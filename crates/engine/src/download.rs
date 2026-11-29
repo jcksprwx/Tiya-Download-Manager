@@ -587,7 +587,7 @@ impl Error {
     fn transient(&self) -> bool {
         match self {
             Error::Throttled(..) => true,
-            Error::Status(s) => matches!(s.as_u16(), 500 | 502 | 504),
+            Error::Status(s) => matches!(s.as_u16(), 408 | 500 | 502 | 504 | 507 | 520..=524),
             Error::Http(h) => h.is_connect() || h.is_timeout() || h.is_request() || h.is_body(),
             Error::ShortBody => true,
             // Too many sessions; no data connection; transfer aborted; file busy; local error.
@@ -614,10 +614,13 @@ impl Error {
 
 /// How long to wait before try number `failures + 1` after `e`: the first retry at once (IDM
 /// reconnects within ~12 ms, lab S5), then `retry_delay` doubling up to 30 s; a busy server's
-/// Retry-After wins (capped at 5 minutes). One policy for the first request and every connection.
+/// Retry-After wins (capped at 5 minutes), and 429/503 without Retry-After waits `retry_delay`.
 fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
     match e {
         Error::Throttled(_, Some(after)) => Some((*after).min(Duration::from_secs(300))),
+        Error::Throttled(_, None) if failures == 1 => {
+            Some(opts.retry_delay.min(Duration::from_secs(30)))
+        }
         _ if failures > 1 => {
             Some((opts.retry_delay * 2u32.pow((failures - 2).min(10))).min(Duration::from_secs(30)))
         }
@@ -1297,7 +1300,7 @@ pub fn http_client(opts: &Options, url: &Url) -> Result<Client, Error> {
 /// A client for one request to `url`'s server, as [`http_client`]'s, that follows no redirect
 /// and adds no `Referer` of its own: its caller follows each hop itself, with a client for that
 /// hop's server (its proxy and adapter checks are that server's), and decides which of its
-/// headers go there (the browser's quality menu reading a stream's manifest, mdm-tools'
+/// headers go there (the browser's quality menu reading a stream's manifest, tdm-tools'
 /// `manifest`: the browser's cookie never reaches another server).
 pub fn hop_client(opts: &Options, url: &Url) -> Result<Client, Error> {
     client_with(
@@ -4972,8 +4975,10 @@ async fn stop_connections(ctx: &Ctx, set: &mut JoinSet<Result<(), Error>>) {
 async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<(), Error> {
     let mut after = None;
     let mut failures = 0u32;
-    // Bytes this connection had received at its last failure: progress since resets the budget.
+    let mut total_failures = 0u32;
+    // Bytes this connection had received at its last failure: 4 KiB+ progress resets consecutive retry budget.
     let mut at_last_failure = 0u64;
+    let max_total_failures = ctx.opts.max_retries.saturating_mul(8).max(32);
     loop {
         if ctx.cancel.is_cancelled() {
             return Err(Error::Cancelled);
@@ -5110,12 +5115,13 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 }
                 let mut received = 0;
                 ctx.shared.conn(id, |c| received = c.downloaded);
-                if received > at_last_failure {
+                if received.saturating_sub(at_last_failure) >= 4096 {
                     failures = 0;
+                    at_last_failure = received;
                 }
-                at_last_failure = received;
                 failures += 1;
-                if failures > ctx.opts.max_retries {
+                total_failures += 1;
+                if failures > ctx.opts.max_retries || total_failures > max_total_failures {
                     let others = ctx.shared.with_planner(|p| p.active_workers()) > 0;
                     ctx.shared
                         .conn(id, |c| c.status = ConnStatus::Failed(e.clone()));

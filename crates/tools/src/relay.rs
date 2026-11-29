@@ -4,7 +4,7 @@
 //! Ethernet adapter's), an address alone doesn't hold on Linux (it routes by destination, the weak
 //! host model), and none of them can bind a device or an interface. So while an adapter is chosen
 //! they are given this proxy (`--proxy`, and `HTTP_PROXY`… for what they start), and it opens
-//! their connections through [`mdm_engine::net`], bound as MDM's own are, with the chosen DNS. The
+//! their connections through [`tdm_engine::net`], bound as MDM's own are, with the chosen DNS. The
 //! same code holds them on Windows, Linux and macOS, IPv4 and IPv6: the binding is the engine's.
 //!
 //! - It listens on 127.0.0.1 only, on a port the system picks (no firewall asks about a socket
@@ -22,7 +22,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use mdm_engine::{DnsChoice, Route};
+use tdm_engine::{DnsChoice, Route};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -191,13 +191,13 @@ async fn serve(mut client: TcpStream, inner: Arc<Inner>) -> io::Result<()> {
 /// A connection to `host:port` through `route`, its name looked up with `dns` (as downloads'
 /// are); else why not, for the helper's error.
 async fn open(route: &Route, dns: &DnsChoice, host: &str, port: u16) -> Result<TcpStream, String> {
-    let ips = mdm_engine::dns::lookup(dns, host, port, &[], route)
+    let ips = tdm_engine::dns::lookup(dns, host, port, &[], route)
         .await
         .map_err(|e| e.to_string())?;
     let mut why = format!("{host} has no address");
     for ip in ips {
         let addr = SocketAddr::new(ip, port);
-        match tokio::time::timeout(CONNECT_TIME, mdm_engine::net::tcp_connect(route, addr)).await {
+        match tokio::time::timeout(CONNECT_TIME, tdm_engine::net::tcp_connect(route, addr)).await {
             Ok(Ok(s)) => return Ok(s),
             Ok(Err(e)) => why = e.to_string(),
             Err(_) => why = format!("{addr} didn't answer"),
@@ -322,11 +322,19 @@ impl Request {
         let mut lines = text.trim_end_matches("\r\n").split("\r\n");
         let mut first = lines.next()?.split(' ');
         let (method, target, version) = (first.next()?, first.next()?, first.next()?);
-        if first.next().is_some() || !version.starts_with("HTTP/1.") {
+        if first.next().is_some()
+            || !version.starts_with("HTTP/1.")
+            || method.contains(['\r', '\n'])
+            || target.contains(['\r', '\n'])
+            || version.contains(['\r', '\n'])
+        {
             return None;
         }
         let mut headers = Vec::new();
         for line in lines {
+            if line.contains(['\r', '\n']) {
+                return None;
+            }
             let (name, value) = line.split_once(':')?;
             headers.push((name.trim().to_owned(), value.trim().to_owned()));
         }
@@ -477,6 +485,8 @@ mod tests {
             );
         }
         assert!(Request::parse(b"GET / HTTP/2\r\n\r\n").is_none());
+        assert!(Request::parse(b"GET http://x.test/\nInjected: 1 HTTP/1.1\r\n\r\n").is_none());
+        assert!(Request::parse(b"GET http://x.test/ HTTP/1.1\r\nX-Test: a\nb\r\n\r\n").is_none());
     }
 
     #[test]

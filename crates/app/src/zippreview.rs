@@ -1,5 +1,5 @@
 //! Zip preview (#1775): the files inside a ZIP on its server, listed from the archive's table of
-//! contents (read with a few range requests, `mdm_engine::remotezip`), to tick those to
+//! contents (read with a few range requests, `tdm_engine::remotezip`), to tick those to
 //! download instead of the whole archive. Opened by Preview in Download File Info, for a `.zip`
 //! address whose server sends parts of files. Its columns: File Name (the path in the archive),
 //! Packed, Size, Modified. OK hands the ticked files back to Download File Info, whose Start
@@ -11,7 +11,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use mdm_engine::remotezip::Listing;
+use tdm_engine::remotezip::Listing;
 
 use crate::dialogs::{self, Outcome};
 use crate::winui::{self, ButtonKind, LIGHT_BG};
@@ -83,7 +83,7 @@ impl ZipPreview {
             let (out, ctx) = (read.clone(), ctx.clone());
             let (headers, opts) = (request.headers.clone(), request.opts.clone());
             rt.spawn(async move {
-                let got = mdm_engine::remotezip::list(&url, &headers, &opts, size)
+                let got = tdm_engine::remotezip::list(&url, &headers, &opts, size)
                     .await
                     .map_err(|e| {
                         tracing::info!("zip preview: the table couldn't be read: {e}");
@@ -312,4 +312,163 @@ fn rows_of(l: &Listing, archive: &str, ticked: &[String]) -> Rows {
         crate::model::size(total)
     );
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    fn crc32_ieee(bytes: &[u8]) -> u32 {
+        let mut c = 0xffff_ffffu32;
+        for &b in bytes {
+            c ^= u32::from(b);
+            for _ in 0..8 {
+                c = (c >> 1) ^ (0xedb8_8320 & (0u32.wrapping_sub(c & 1)));
+            }
+        }
+        !c
+    }
+
+    /// Minimal two-entry stored ZIP archive (valid local headers + central directory + EOCD).
+    fn sample_zip_bytes() -> Vec<u8> {
+        let mut out = Vec::new();
+        let files: [(&[u8], &[u8]); 2] =
+            [(b"docs/readme.txt", b"hello"), (b"bin/app.dat", b"world!")];
+        let mut cd = Vec::new();
+        let mut offsets = Vec::new();
+        for (name, data) in files {
+            let off = out.len() as u32;
+            offsets.push(off);
+            let crc = crc32_ieee(data);
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&20u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&crc.to_le_bytes());
+            out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name);
+            out.extend_from_slice(data);
+
+            cd.extend_from_slice(b"PK\x01\x02");
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&crc.to_le_bytes());
+            cd.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            cd.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            cd.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u32.to_le_bytes());
+            cd.extend_from_slice(&off.to_le_bytes());
+            cd.extend_from_slice(name);
+        }
+        let cd_offset = out.len() as u32;
+        let cd_size = cd.len() as u32;
+        out.extend_from_slice(&cd);
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&(files.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(files.len() as u16).to_le_bytes());
+        out.extend_from_slice(&cd_size.to_le_bytes());
+        out.extend_from_slice(&cd_offset.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn lists_and_picks_entries_from_remote_zip() {
+        let data = Arc::new(sample_zip_bytes());
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let zip_data = data.clone();
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let n = conn.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let total = zip_data.len();
+                let range = req.lines().find_map(|l| {
+                    let (k, v) = l.split_once(':')?;
+                    k.eq_ignore_ascii_case("range")
+                        .then(|| v.trim().strip_prefix("bytes="))
+                        .flatten()
+                });
+                if let Some(spec) = range
+                    && let Some((a, b)) = spec.split_once('-')
+                {
+                    let start = a.parse::<usize>().unwrap_or(0).min(total.saturating_sub(1));
+                    let end = b
+                        .parse::<usize>()
+                        .unwrap_or(total - 1)
+                        .min(total.saturating_sub(1));
+                    let slice = &zip_data[start..=end];
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nETag: \"zip-v1\"\r\nConnection: close\r\n\r\n",
+                        slice.len()
+                    );
+                    let _ = conn.write_all(head.as_bytes());
+                    let _ = conn.write_all(slice);
+                } else {
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {total}\r\nAccept-Ranges: bytes\r\nETag: \"zip-v1\"\r\nConnection: close\r\n\r\n"
+                    );
+                    let _ = conn.write_all(head.as_bytes());
+                    if !req.starts_with("HEAD ") {
+                        let _ = conn.write_all(&zip_data);
+                    }
+                }
+            }
+        });
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let url = url::Url::parse(&format!("http://127.0.0.1:{port}/bundle.zip")).unwrap();
+        let listing = rt
+            .block_on(tdm_engine::remotezip::list(
+                &url,
+                &Default::default(),
+                &Default::default(),
+                Some(data.len() as u64),
+            ))
+            .unwrap();
+        let rows = rows_of(&listing, "bundle.zip", &["docs/readme.txt".to_owned()]);
+        assert_eq!(rows.names, vec!["docs/readme.txt", "bin/app.dat"]);
+        assert_eq!(rows.ticks, vec![true, false]);
+        assert_eq!(rows.sizes, vec![5, 6]);
+
+        let mut preview = ZipPreview::new(
+            "zip-test".into(),
+            "bundle.zip".into(),
+            url,
+            &crate::app::RequestParts {
+                headers: Default::default(),
+                opts: Default::default(),
+            },
+            Some(data.len() as u64),
+            Some(listing),
+            vec!["bin/app.dat".to_owned()],
+            rt.handle(),
+            &egui::Context::default(),
+        );
+        preview.take_read();
+        let picked = preview.chosen();
+        assert_eq!(picked.files, vec!["bin/app.dat".to_owned()]);
+        assert_eq!(picked.size, 6);
+        assert_eq!(picked.archive_size, data.len() as u64);
+    }
 }

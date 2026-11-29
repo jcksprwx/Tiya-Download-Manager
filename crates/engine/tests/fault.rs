@@ -1,12 +1,12 @@
-//! #816: a failed request says what kind of failure it was (`mdm_engine::fault`), from real
+//! #816: a failed request says what kind of failure it was (`tdm_engine::fault`), from real
 //! connections to servers on this computer: refused, an HTTP status, a secure connection that
 //! isn't one, no answer in time, an answer cut short, a name that isn't found (asked of a DNS
 //! server here, `support/fake_dns.rs`); and MDM's own requests go through the proxy Options sets.
 
 use std::time::Duration;
 
-use mdm_engine::fault::{Fault, of_http};
-use mdm_engine::{Dns, DnsChoice, Options, Proxy, http_client};
+use tdm_engine::fault::{Fault, of_http};
+use tdm_engine::{Dns, DnsChoice, Options, Proxy, http_client};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 

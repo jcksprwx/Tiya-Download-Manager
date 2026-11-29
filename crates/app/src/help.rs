@@ -12,14 +12,14 @@ use crate::dialogs::{Outcome, window};
 use crate::winui::{self, ButtonKind, r};
 
 /// The repository: problem reports, releases, source, licences.
-pub const REPO: &str = "https://github.com/anefzaoui/misterdownloadmanager";
+pub const REPO: &str = "https://github.com/jcksprwx/Tiya-Download-Manager";
 /// The creator's GitHub Sponsors page: Help → Support MDM, About's last line. The website, the
 /// extension's popup and the repository's Sponsor button (.github/FUNDING.yml) point there too.
-pub const SPONSORS: &str = "https://github.com/sponsors/anefzaoui";
-const LATEST: &str = "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases/latest";
+pub const SPONSORS: &str = "https://github.com/jcksprwx/Tiya-Download-Manager";
+const LATEST: &str = "https://api.github.com/repos/jcksprwx/Tiya-Download-Manager/releases/latest";
 /// The repository on GitHub (`owner/name`): its release pages when GitHub's API refuses for its
 /// rate limit (#1337).
-const REPO_PATH: &str = "anefzaoui/misterdownloadmanager";
+const REPO_PATH: &str = "jcksprwx/Tiya-Download-Manager";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const COMMIT: &str = env!("MDM_COMMIT");
 /// While MDM runs, the automatic check comes again this often (it also checks at every start).
@@ -141,9 +141,9 @@ fn report_fields() -> Vec<(&'static str, String)> {
     };
     // The processor of a Windows or Linux build other than x64's (Windows on ARM, 32-bit, Linux
     // on ARM): a bug may be its build's alone. The Mac's is in "os" already.
-    let build = match mdm_tools::update::Arch::THIS {
-        Some(mdm_tools::update::Arch::Arm64) if !cfg!(target_os = "macos") => ", ARM64",
-        Some(mdm_tools::update::Arch::X86) => ", 32-bit",
+    let build = match tdm_tools::update::Arch::THIS {
+        Some(tdm_tools::update::Arch::Arm64) if !cfg!(target_os = "macos") => ", ARM64",
+        Some(tdm_tools::update::Arch::X86) => ", 32-bit",
         _ => "",
     };
     let mut fields = vec![
@@ -154,7 +154,7 @@ fn report_fields() -> Vec<(&'static str, String)> {
     ];
     fields.push((
         "install",
-        mdm_tools::update::Install::detect().label().to_owned(),
+        tdm_tools::update::Install::detect().label().to_owned(),
     ));
     fields
 }
@@ -202,7 +202,7 @@ pub fn check(rt: &tokio::runtime::Handle, ctx: &egui::Context) -> Slot {
 fn settled(joined: Result<Result<Found, String>, tokio::task::JoinError>) -> Result<Found, String> {
     joined.unwrap_or_else(|e| {
         tracing::warn!("the update check stopped: {e}");
-        Err(crate::i18n::t("Mister Download Manager hit an internal error").to_owned())
+        Err(crate::i18n::t("Tiya Download Manager hit an internal error").to_owned())
     })
 }
 
@@ -223,12 +223,12 @@ async fn latest() -> Result<Found, String> {
     let var = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
     let sources = Sources {
         feed: var("MDM_UPDATE_FEED", LATEST),
-        web: var("MDM_UPDATE_WEB", mdm_tools::github::WEB),
-        raw: var("MDM_UPDATE_RAW", mdm_tools::github::RAW),
+        web: var("MDM_UPDATE_WEB", tdm_tools::github::WEB),
+        raw: var("MDM_UPDATE_RAW", tdm_tools::github::RAW),
     };
     // Options' proxy, DNS and network adapter, as MDM's own downloads have them (#36, #35,
     // #1558: a SOCKS proxy too), within 20 s a step.
-    let net = mdm_engine::Options {
+    let net = tdm_engine::Options {
         connect_timeout: Duration::from_secs(20),
         read_timeout: Duration::from_secs(20),
         ..crate::settings::own_net()
@@ -236,17 +236,17 @@ async fn latest() -> Result<Found, String> {
     let client_for = |url: &str, follow: bool| -> Result<reqwest::Client, String> {
         let url = url::Url::parse(url).map_err(|e| e.to_string())?;
         if follow {
-            mdm_engine::http_client(&net, &url)
+            tdm_engine::http_client(&net, &url)
         } else {
-            mdm_engine::hop_client(&net, &url)
+            tdm_engine::hop_client(&net, &url)
         }
         .map_err(|e| e.to_string())
     };
     let client = client_for(&sources.feed, true)?;
     // GitHub's pages are read without following their redirects: where `releases/latest` sends
-    // MDM is the answer (mdm_tools::github::latest_tag).
+    // MDM is the answer (tdm_tools::github::latest_tag).
     let pages = |url: &str| client_for(url, false);
-    let install = mdm_tools::update::Install::detect();
+    let install = tdm_tools::update::Install::detect();
     fetch(&client, &pages, &sources, VERSION, install).await
 }
 
@@ -260,10 +260,10 @@ async fn fetch(
     pages: &(dyn Fn(&str) -> Result<reqwest::Client, String> + Sync),
     sources: &Sources,
     current: &str,
-    install: mdm_tools::update::Install,
+    install: tdm_tools::update::Install,
 ) -> Result<Found, String> {
-    use mdm_tools::github::Api;
-    let body = match mdm_tools::github::api_get(client, &sources.feed).await {
+    use tdm_tools::github::Api;
+    let body = match tdm_tools::github::api_get(client, &sources.feed).await {
         Ok(Api::Answer(body)) => body,
         Ok(Api::RateLimited(refusal)) => {
             return match from_pages(pages, sources, current, install).await {
@@ -277,10 +277,10 @@ async fn fetch(
             };
         }
         // No release published yet: nothing newer than this.
-        Err(mdm_tools::Error::Http(e)) if e.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
+        Err(tdm_tools::Error::Http(e)) if e.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
             return Ok(Found::Latest);
         }
-        Err(mdm_tools::Error::Http(e)) => return Err(e.to_string()),
+        Err(tdm_tools::Error::Http(e)) => return Err(e.to_string()),
         Err(e) => return Err(e.to_string()),
     };
     parse_release(&String::from_utf8_lossy(&body), current)
@@ -295,9 +295,9 @@ async fn from_pages(
     pages: &(dyn Fn(&str) -> Result<reqwest::Client, String> + Sync),
     sources: &Sources,
     current: &str,
-    install: mdm_tools::update::Install,
+    install: tdm_tools::update::Install,
 ) -> Result<Found, String> {
-    use mdm_tools::github;
+    use tdm_tools::github;
     let client = pages(&github::latest_page(&sources.web, REPO_PATH))?;
     let tag = github::latest_tag(&client, &sources.web, REPO_PATH)
         .await
@@ -492,7 +492,7 @@ impl Updates {
             self.result = Some(r);
             self.slot = None;
         }
-        let install = mdm_tools::update::Install::detect();
+        let install = tdm_tools::update::Install::detect();
         // The release file arrived (checked) and is in place (on the job's thread): MDM closes
         // once the new copy (or the installer) has started.
         if let Some(res) = self.job.as_ref().and_then(crate::update::Job::result) {
@@ -543,7 +543,7 @@ impl Updates {
                     Some(Ok(Found::Latest)) => {
                         let line = crate::i18n::fmt(
                             crate::i18n::t(
-                                "You have the latest version of Mister Download Manager ({version}).",
+                                "You have the latest version of Tiya Download Manager ({version}).",
                             ),
                             &[("version", VERSION)],
                         );
@@ -565,7 +565,7 @@ impl Updates {
                     Some(Ok(Found::Newer(rel))) => {
                         let line = crate::i18n::fmt(
                             crate::i18n::t(
-                                "Mister Download Manager {version} is available (released {date}).",
+                                "Tiya Download Manager {version} is available (released {date}).",
                             ),
                             &[("version", &rel.version), ("date", &rel.date)],
                         );
@@ -581,7 +581,7 @@ impl Updates {
                         );
                         spoken_line(ui, r(o, 11.0, 10.0, 418.0, 22.0), "update-line", &line);
                         // A package of another package manager (pacman, …): that one updates it.
-                        let have = if install == mdm_tools::update::Install::System {
+                        let have = if install == tdm_tools::update::Install::System {
                             crate::i18n::fmt(
                                 // i18n: Check for updates, under the new version's line, when MDM was installed by the Linux system's package manager (pacman, ...), which MDM can't update itself
                                 crate::i18n::t(
@@ -654,7 +654,7 @@ impl Updates {
                         .filter(|_| !matches!(self.status, Some(UpdateStatus::Failed(_))))
                 });
                 // Another package manager's copy: no Update now nor Download, the notes only.
-                let managed = install == mdm_tools::update::Install::System;
+                let managed = install == tdm_tools::update::Install::System;
                 let close_label = if self.job.is_some() {
                     // i18n: button: stop downloading the update
                     crate::i18n::mark("Cancel")
@@ -906,10 +906,10 @@ impl About {
         window(
             ctx,
             "about",
-            "About Mister Download Manager",
+            "About Tiya Download Manager",
             [
                 420.0,
-                236.0 + extra + crate::app::phone::phone_buttons_extra(ctx, 1),
+                252.0 + extra + crate::app::phone::phone_buttons_extra(ctx, 1),
             ],
             false,
             winui::BG(),
@@ -917,22 +917,22 @@ impl About {
                 let p = ui.painter().clone();
                 let ink = winui::TEXT();
                 egui::Image::from_bytes(
-                    "bytes://mdm-48.png",
-                    include_bytes!("../assets/icons/app/mdm-48.png"),
+                    "bytes://tdm-48.png",
+                    include_bytes!("../assets/icons/app/tdm-48.png"),
                 )
                 .paint_at(ui, winui::r(o, 16.0, 16.0, 48.0, 48.0));
                 winui::text(
                     &p,
                     o.x + 80.0,
                     o.y + 28.0,
-                    crate::i18n::t("Mister Download Manager"),
+                    crate::i18n::t("Tiya Download Manager"),
                     ink,
                 );
                 spoken_line(
                     ui,
                     r(o, 80.0, 14.0, 324.0, 18.0),
                     "about-name",
-                    crate::i18n::t("Mister Download Manager"),
+                    crate::i18n::t("Tiya Download Manager"),
                 );
                 let version = crate::i18n::fmt(
                     crate::i18n::t("Version {version} ({commit})"),
@@ -948,7 +948,7 @@ impl About {
                     &version,
                 );
                 let about = crate::i18n::t(
-                    "The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.",
+                    "High-speed download manager for Windows by Rituraj, derived from Tiya Download Manager (GPL-3.0-or-later). Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.",
                 );
                 let lines =
                     winui::paragraph(&p, o.x + 80.0, o.y + 72.0, about, ink, o.x + 404.0, 13.0);
@@ -996,8 +996,8 @@ impl About {
                     place("Contributors"),
                     place("Licenses and credits"),
                 );
-                if winui::link(ui, &p, home.0, home.1, "Home page", "home") {
-                    open_page("");
+                if winui::link(ui, &p, home.0, home.1, "Home page", "home") && !crate::offscreen() {
+                    crate::launch::open(REPO);
                 }
                 if winui::link(ui, &p, source.0, source.1, "Source code", "source") {
                     crate::launch::open(REPO);
@@ -1007,7 +1007,7 @@ impl About {
                 if winui::link(ui, &p, people.0, people.1, "Contributors", "contributors")
                     && !crate::offscreen()
                 {
-                    crate::launch::open(contributors_page(crate::i18n::code()));
+                    crate::launch::open(format!("{REPO}/graphs/contributors"));
                 }
                 if winui::link(
                     ui,
@@ -1026,7 +1026,7 @@ impl About {
                     &p,
                     o.x + 80.0,
                     y,
-                    "Support MDM on GitHub Sponsors",
+                    "Support TDM on GitHub Sponsors",
                     "support",
                 ) {
                     support();
@@ -1247,7 +1247,7 @@ impl TellFriend {
     fn message() -> String {
         crate::i18n::fmt(
             crate::i18n::t(
-                "I download with Mister Download Manager: fast, free, and it looks like the download manager you already know. {link}",
+                "I download with Tiya Download Manager: fast, free, and it looks like the download manager you already know. {link}",
             ),
             &[("link", SITE)],
         )
@@ -1373,7 +1373,7 @@ impl TellFriend {
                             .collect::<String>()
                             .replace('+', "%20")
                     };
-                    let subject = crate::i18n::t("Mister Download Manager");
+                    let subject = crate::i18n::t("Tiya Download Manager");
                     let opened = open::that_detached(format!(
                         "mailto:?subject={}&body={}",
                         enc(subject),
@@ -1550,7 +1550,7 @@ mod tests {
 
     #[test]
     fn the_check_reads_the_feed_and_fails_softly() {
-        use mdm_tools::update::Install;
+        use tdm_tools::update::Install;
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1603,7 +1603,7 @@ mod tests {
     /// check says GitHub refused too many requests from this network.
     #[test]
     fn a_rate_limited_check_reads_the_release_pages() {
-        use mdm_tools::update::{Arch, Install};
+        use tdm_tools::update::{Arch, Install};
         let files = tempfile::tempdir().unwrap();
         let repo = files.path().join("gh").join(REPO_PATH);
         let release = repo.join("v9.9.9");
@@ -1626,7 +1626,7 @@ mod tests {
             .build()
             .unwrap();
         rt.block_on(async {
-            let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+            let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
                 files: Some(files.path().to_owned()),
                 ..Default::default()
             })
@@ -1739,7 +1739,7 @@ mod tests {
                 .iter()
                 .any(|s| form.contains(s.as_str()))
         };
-        for install in mdm_tools::update::Install::ALL {
+        for install in tdm_tools::update::Install::ALL {
             assert!(named(install.label()), "{}", install.label());
         }
         for option in [
@@ -1845,10 +1845,10 @@ mod tests {
     /// extension window's tutorial and help sections, and every website help address written in
     /// a crate or in the browser extension.
     fn linked_docs() -> Vec<String> {
-        let mut docs = vec![mdm_ipc::extension::GUIDE_DOC.to_owned()];
+        let mut docs = vec![tdm_ipc::extension::GUIDE_DOC.to_owned()];
         // The sections Options' Test browser integration opens (extension::checks' reasons).
         for why in ["options", "not-installed"] {
-            docs.push(mdm_ipc::extension::help_doc(why));
+            docs.push(tdm_ipc::extension::help_doc(why));
         }
         let calls = regex::Regex::new(r#"(?:open_page|HelpPage)\(\s*"([^"]+)""#).unwrap();
         let site =
@@ -1927,7 +1927,7 @@ mod tests {
     }
 
     /// The same pages on a built website: `python tools/website/build.py` (MDM_SITE_PREVIEW=1
-    /// is enough, English), then `MDM_SITE_DIR=target/site cargo test -p mdm-app --
+    /// is enough, English), then `MDM_SITE_DIR=target/site cargo test -p tdm-app --
     /// --ignored linked_help_pages_are_on_the_built_site`: each page is a file there, with its
     /// section's id.
     #[test]

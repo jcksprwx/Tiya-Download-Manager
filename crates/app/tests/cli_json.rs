@@ -3,12 +3,12 @@
 
 use std::process::Command;
 
-use mdm_labserver::{Config, Faults, LabServer};
 use serde_json::Value;
+use tdm_labserver::{Config, Faults, LabServer};
 
 /// The app's program, which runs misterdownloadmanager-cli's commands when its launcher
 /// (crates/cli) starts it with `--cli`.
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 fn lines(out: &[u8]) -> Vec<Value> {
     String::from_utf8_lossy(out)
@@ -32,7 +32,7 @@ async fn a_download_reports_progress_then_done() {
     let data = tempfile::tempdir().unwrap();
     let out = tokio::task::spawn_blocking(move || {
         Command::new(APP)
-            .arg(mdm_cli::FLAG)
+            .arg(tdm_cli::FLAG)
             .args(["--json", "get", &s.url("/gen/3M?seed=5"), "-o"])
             .arg(&dest)
             .env("MDM_DATA_DIR", data.path())
@@ -60,7 +60,7 @@ fn failures_are_json_with_a_failing_exit_code() {
     // No app runs on this data folder.
     let dir = tempfile::tempdir().unwrap();
     let out = Command::new(APP)
-        .arg(mdm_cli::FLAG)
+        .arg(tdm_cli::FLAG)
         .args(["--json", "status"])
         .env("MDM_DATA_DIR", dir.path())
         .output()
@@ -73,7 +73,7 @@ fn failures_are_json_with_a_failing_exit_code() {
     );
 
     let out = Command::new(APP)
-        .arg(mdm_cli::FLAG)
+        .arg(tdm_cli::FLAG)
         .args(["--json", "resume"])
         .arg(dir.path().join("missing.mdm.json"))
         .output()

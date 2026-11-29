@@ -38,7 +38,7 @@ pub enum Browser {
     Other,
 }
 
-/// The names each browser goes by in MDM: mdm_ipc::browsers' table (the extension's window),
+/// The names each browser goes by in MDM: tdm_ipc::browsers' table (the extension's window),
 /// Options' list (settings::BROWSERS, capture::browser_named), and what Windows' registry calls
 /// one MDM finds by its Start menu entry only ("Opera GX Stable", "Yandex"). Matched whole,
 /// ignoring case, or followed by " stable" or " browser" only: "Google Chrome Beta" is another
@@ -82,7 +82,7 @@ impl Browser {
     }
 
     /// The browser named `name` whose program is `program`: Windows names every `opera.exe`
-    /// "Opera" (mdm_ipc::browsers::windows_named), and Opera GX's is in a folder of its own.
+    /// "Opera" (tdm_ipc::browsers::windows_named), and Opera GX's is in a folder of its own.
     pub fn of(name: &str, program: Option<&Path>) -> Browser {
         let named = Browser::named(name);
         let gx = program.is_some_and(|p| {
@@ -98,7 +98,7 @@ impl Browser {
         }
     }
 
-    /// The browser yt-dlp names `id` (`mdm_tools::proc::COOKIE_BROWSERS`: "edge", "chrome"...),
+    /// The browser yt-dlp names `id` (`tdm_tools::proc::COOKIE_BROWSERS`: "edge", "chrome"...),
     /// for Options → Sites Logins' "Cookies for video sites" (#2008). Whale, whose artwork MDM
     /// has no source for, gets the globe.
     pub fn of_cookie_id(id: &str) -> Browser {
@@ -306,7 +306,7 @@ mod tests {
     #[test]
     fn every_browser_mdm_names_has_its_logo() {
         // The extension window's rows (Arc excepted: no artwork to show, the globe).
-        for b in mdm_ipc::browsers::BROWSERS {
+        for b in tdm_ipc::browsers::BROWSERS {
             let got = Browser::named(b.name);
             if b.name == "Arc" {
                 assert_eq!(got, Browser::Other);
@@ -360,7 +360,7 @@ mod tests {
     /// artwork) excepted.
     #[test]
     fn every_cookie_browser_has_its_logo() {
-        for id in mdm_tools::proc::COOKIE_BROWSERS {
+        for id in tdm_tools::proc::COOKIE_BROWSERS {
             let got = Browser::of_cookie_id(id);
             if id == "whale" {
                 assert_eq!(got, Browser::Other);

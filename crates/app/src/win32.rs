@@ -826,7 +826,7 @@ fn own_window(title: &str, known: Option<HWND>) -> Option<HWND> {
 /// The address a connection to `dst` would leave from (PAC's `myIpAddress`), asked of the
 /// routing table (GetBestRoute2). No socket is opened: a UDP socket, the usual way to ask, is a
 /// listening socket to Windows' firewall, which would ask the user about MDM. Installed as the
-/// engine's lookup at start (`mdm_engine::net::set_source_lookup`); unix.rs has none (the
+/// engine's lookup at start (`tdm_engine::net::set_source_lookup`); unix.rs has none (the
 /// engine's UDP way raises no prompt there).
 pub fn source_address(dst: std::net::IpAddr) -> Option<std::net::IpAddr> {
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -6012,12 +6012,12 @@ fn reg_string(key: &str, name: &str) -> Option<String> {
     )
 }
 
-/// The language the installer's wizard ran in (tools/installer/mdm.iss writes it on every
+/// The language the installer's wizard ran in (tools/installer/tdm.iss writes it on every
 /// install), taken once: read, then deleted. A languages.tsv code (`pt-br`); Inno's language
 /// names have `_` for `-`.
 pub fn take_install_language() -> Option<String> {
     use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyValueW};
-    const KEY: &str = r"Software\MisterDownloadManager";
+    const KEY: &str = r"Software\TiyaDownloadManager";
     const NAME: &str = "InstallLanguage";
     let value = reg_string(KEY, NAME)?;
     let w = |s: &str| -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() };
@@ -6030,11 +6030,11 @@ pub fn take_install_language() -> Option<String> {
 }
 
 /// What the installer's task "Open .torrent files and magnet links with Mister Download
-/// Manager" was (tools/installer/mdm.iss writes `1` or `0` on every install): None when no
+/// Manager" was (tools/installer/tdm.iss writes `1` or `0` on every install): None when no
 /// installer wrote it. Only read: the app settles Torrent settings' switch from it once
 /// (`Settings::settle_torrent_handler`, #1058), and an upgrade's value is never asked again.
 pub fn install_torrents() -> Option<bool> {
-    reg_string(r"Software\MisterDownloadManager", "InstallTorrents").map(|v| v.trim() == "1")
+    reg_string(r"Software\TiyaDownloadManager", "InstallTorrents").map(|v| v.trim() == "1")
 }
 
 /// Is this program what Windows opens .torrent files with by their class (the user's or
@@ -6190,8 +6190,8 @@ pub fn windows_version() -> String {
 /// The default browser (#668): the program https links open with (the user's choice in Default
 /// apps, `UserChoice`'s ProgId, and that ProgId's `shell\open\command`), and its file's version.
 /// None when it isn't a browser MDM knows (MDM then speaks as Chrome).
-pub fn default_browser() -> Option<mdm_engine::agent::Found> {
-    use mdm_engine::agent::{Browser, Found};
+pub fn default_browser() -> Option<tdm_engine::agent::Found> {
+    use tdm_engine::agent::{Browser, Found};
     use windows_sys::Win32::System::Registry::HKEY_CLASSES_ROOT;
     const HTTPS: &str = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https";
     // Windows 11 keeps the choice in UserChoiceLatest since 2025, its ProgId in a key of its
@@ -6399,15 +6399,15 @@ pub fn play_sound(file: &str) {
 
 /// The name MDM is listed under in Windows' Default apps: its value in RegisteredApplications,
 /// the same as its Capabilities' ApplicationName (Microsoft: "ApplicationName must always match
-/// the name that is registered under RegisteredApplications"). tools/installer/mdm.iss writes
+/// the name that is registered under RegisteredApplications"). tools/installer/tdm.iss writes
 /// the same.
 pub const REGISTERED_NAME: &str = "Mister Download Manager";
 /// MDM's Capabilities (Default apps' list of what it can open), under HKCU or HKLM.
-const CAPABILITIES: &str = r"Software\MisterDownloadManager\Capabilities";
+const CAPABILITIES: &str = r"Software\TiyaDownloadManager\Capabilities";
 /// The ProgIDs MDM's Capabilities name: Default apps wants an application-specific one for each
 /// file type and protocol, never the generic `magnet` class.
-const TORRENT_PROGID: &str = "MisterDownloadManager.Torrent";
-const MAGNET_PROGID: &str = "MisterDownloadManager.Magnet";
+const TORRENT_PROGID: &str = "TiyaDownloadManager.Torrent";
+const MAGNET_PROGID: &str = "TiyaDownloadManager.Magnet";
 
 /// Make MDM (on) or stop it being (off) what Windows opens magnet links and .torrent files
 /// with, for the current user (HKCU; no admin). Off removes only what points at us.
@@ -6552,7 +6552,7 @@ pub fn set_torrent_handlers(on: bool) {
     }
 }
 
-/// Does everyone's registration (an all-users install, tools/installer/mdm.iss's HKLM) list this
+/// Does everyone's registration (an all-users install, tools/installer/tdm.iss's HKLM) list this
 /// program with Default apps? Its magnet ProgID's command starts `exe`.
 fn registered_for_everyone(exe: &str) -> bool {
     use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
@@ -6715,7 +6715,7 @@ mod default_apps_tests {
     }
 
     /// #1091, run by hand only, as it redirects this process's HKEY_CURRENT_USER, which other
-    /// tests read: `cargo test -p mdm-app --bin misterdownloadmanager scratch_hive -- --ignored
+    /// tests read: `cargo test -p tdm-app --bin misterdownloadmanager scratch_hive -- --ignored
     /// --test-threads=1`. `set_torrent_handlers` writes into a scratch key standing for HKCU
     /// (RegOverridePredefKey), never the account's own associations: on, the classes and MDM's
     /// Default apps registration as Microsoft documents it; off, all of it gone.
@@ -6730,7 +6730,7 @@ mod default_apps_tests {
             HKEY, HKEY_CURRENT_USER, KEY_ALL_ACCESS, REG_OPTION_NON_VOLATILE, RegCloseKey,
             RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegOverridePredefKey,
         };
-        let scratch: Vec<u16> = r"Software\MisterDownloadManagerTest1091"
+        let scratch: Vec<u16> = r"Software\TiyaDownloadManagerTest1091"
             .encode_utf16()
             .chain(Some(0))
             .collect();
@@ -6760,21 +6760,21 @@ mod default_apps_tests {
                 (r"Software\Classes\magnet\shell\open\command", ""),
                 (r"Software\Classes\.torrent", ""),
                 (
-                    r"Software\Classes\MisterDownloadManager.Magnet",
+                    r"Software\Classes\TiyaDownloadManager.Magnet",
                     "URL Protocol",
                 ),
                 (
-                    r"Software\Classes\MisterDownloadManager.Magnet\shell\open\command",
+                    r"Software\Classes\TiyaDownloadManager.Magnet\shell\open\command",
                     "",
                 ),
                 (CAPABILITIES, "ApplicationName"),
                 (CAPABILITIES, "ApplicationDescription"),
                 (
-                    r"Software\MisterDownloadManager\Capabilities\UrlAssociations",
+                    r"Software\TiyaDownloadManager\Capabilities\UrlAssociations",
                     "magnet",
                 ),
                 (
-                    r"Software\MisterDownloadManager\Capabilities\FileAssociations",
+                    r"Software\TiyaDownloadManager\Capabilities\FileAssociations",
                     ".torrent",
                 ),
                 (r"Software\RegisteredApplications", REGISTERED_NAME),
@@ -6816,9 +6816,9 @@ fn run_value() -> Option<String> {
     if crate::offscreen() {
         return std::env::var("MDM_TEST_RUN_VALUE")
             .ok()
-            .filter(|v| v.starts_with("MisterDownloadManagerTest"));
+            .filter(|v| v.starts_with("TiyaDownloadManagerTest"));
     }
-    Some("MisterDownloadManager".to_owned())
+    Some("TiyaDownloadManager".to_owned())
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -6826,7 +6826,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// The startup entry's command for the program `exe`: started with the session, MDM waits in
 /// the notification area (`/startup`, #226).
 fn startup_command(exe: &std::path::Path) -> String {
-    format!("\"{}\" {}", exe.display(), mdm_ipc::STARTUP)
+    format!("\"{}\" {}", exe.display(), tdm_ipc::STARTUP)
 }
 
 /// A startup entry `value` (a command line) written before #226 for the program `exe`: the same
@@ -6854,7 +6854,7 @@ fn startup_outdated(value: &str, exe: &std::path::Path) -> bool {
     };
     !args
         .split_whitespace()
-        .any(|a| a.eq_ignore_ascii_case(mdm_ipc::STARTUP))
+        .any(|a| a.eq_ignore_ascii_case(tdm_ipc::STARTUP))
 }
 
 /// Is Mister Download Manager in the user's Run key (set by Options or by the installer's
@@ -6937,9 +6937,9 @@ mod startup_tests {
         assert_eq!(
             cmd,
             format!("\"{EXE}\" /startup"),
-            "as tools/installer/mdm.iss writes it too"
+            "as tools/installer/tdm.iss writes it too"
         );
-        let args = mdm_ipc::parse_args(&["/startup".to_owned()]).unwrap();
+        let args = tdm_ipc::parse_args(&["/startup".to_owned()]).unwrap();
         assert!(args.startup);
         assert!(!startup_outdated(&cmd, Path::new(EXE)));
     }
@@ -6975,9 +6975,9 @@ mod startup_tests {
     /// The installer's "Start when Windows starts" writes the entry Options writes.
     #[test]
     fn the_installer_writes_the_same_entry() {
-        let iss = include_str!("../../../tools/installer/mdm.iss");
+        let iss = include_str!("../../../tools/installer/tdm.iss");
         assert!(iss.contains(
-            r#"ValueName: "MisterDownloadManager"; ValueData: """{app}\{#AppExe}"" /startup""#
+            r#"ValueName: "TiyaDownloadManager"; ValueData: """{app}\{#AppExe}"" /startup""#
         ));
     }
 }
@@ -7885,22 +7885,22 @@ pub mod ole {
 /// with the process.
 pub fn mark_running() {
     use windows_sys::Win32::System::Threading::CreateMutexW;
-    let name: Vec<u16> = "MisterDownloadManager.Running\0".encode_utf16().collect();
+    let name: Vec<u16> = "TiyaDownloadManager.Running\0".encode_utf16().collect();
     // SAFETY: NUL-terminated name; the handle is deliberately kept for the process's life.
     unsafe {
         CreateMutexW(std::ptr::null(), 0, name.as_ptr());
     }
 }
 
-// ---- Crash reports (crash.rs, mdm-crash) -------------------------------------------------------
+// ---- Crash reports (crash.rs, tdm-crash) -------------------------------------------------------
 
-static CRASH_HANDLER: std::sync::OnceLock<mdm_crash::crash_handler::CrashHandler> =
+static CRASH_HANDLER: std::sync::OnceLock<tdm_crash::crash_handler::CrashHandler> =
     std::sync::OnceLock::new();
 
 /// Catch native crashes (access violations, stack overflows, … : Windows' structured exceptions)
 /// and have `reporter`'s monitor dump this process when one comes. False when it can't attach.
-pub fn attach_crash_handler(reporter: std::sync::Arc<mdm_crash::client::Reporter>) -> bool {
-    use mdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
+pub fn attach_crash_handler(reporter: std::sync::Arc<tdm_crash::client::Reporter>) -> bool {
+    use tdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
     // SAFETY: the closure runs in the exception's context; it only sends the dump request over
     // the monitor's socket, when its connection is open (no allocation needed by minidumper's
     // request; before it is, the dump is refused and the process dies the system's way).
@@ -7920,7 +7920,7 @@ pub fn dump_now() -> bool {
     CRASH_HANDLER.get().is_some_and(|h| {
         matches!(
             h.simulate_exception(None),
-            mdm_crash::crash_handler::CrashEventResult::Handled(true)
+            tdm_crash::crash_handler::CrashEventResult::Handled(true)
         )
     })
 }
@@ -8565,11 +8565,11 @@ fn reg_subkeys(root: windows_sys::Win32::System::Registry::HKEY, key: &str) -> V
 
 /// The browsers installed, by name, with their program: those Windows lists for "default
 /// browser" (StartMenuInternet, this user's then everyone's), named by their program
-/// (mdm_ipc::browsers::windows_named: Helium's chrome.exe isn't Chrome) or else by their own
+/// (tdm_ipc::browsers::windows_named: Helium's chrome.exe isn't Chrome) or else by their own
 /// display name; then the known programs registered only under the shell's App Paths (a zip or
 /// portable install). The browser extension's offer (extension.rs) opens its page in each.
 pub fn browsers() -> Vec<(String, std::path::PathBuf)> {
-    use mdm_ipc::browsers::{command_program, windows_can_run_extension, windows_named};
+    use tdm_ipc::browsers::{command_program, windows_can_run_extension, windows_named};
     use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
     const CLIENTS: &str = r"Software\Clients\StartMenuInternet";
     const APP_PATHS: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths";
@@ -8601,7 +8601,7 @@ pub fn browsers() -> Vec<(String, std::path::PathBuf)> {
             add(name.unwrap_or(sub), std::path::PathBuf::from(program));
         }
     }
-    for (exe, _, _) in mdm_ipc::browsers::WINDOWS_PROGRAMS {
+    for (exe, _, _) in tdm_ipc::browsers::WINDOWS_PROGRAMS {
         let key = format!(r"{APP_PATHS}\{exe}");
         let Some(path) = reg_string_in(HKEY_CURRENT_USER, &key, "")
             .or_else(|| reg_string_in(HKEY_LOCAL_MACHINE, &key, ""))
@@ -8715,8 +8715,8 @@ pub fn rename_no_replace(from: &std::path::Path, to: &std::path::Path) -> std::i
 
 /// The default value of the key at `place` (HKLM or HKCU, in its view: #1688), when it is a
 /// string.
-fn reg_string_at(place: &mdm_ipc::browsers::RegPlace) -> Option<String> {
-    use mdm_ipc::browsers::RegView;
+fn reg_string_at(place: &tdm_ipc::browsers::RegPlace) -> Option<String> {
+    use tdm_ipc::browsers::RegView;
     use windows_sys::Win32::System::Registry::{
         HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY,
         RRF_SUBKEY_WOW6464KEY, RegGetValueW,
@@ -8756,11 +8756,11 @@ fn reg_string_at(place: &mdm_ipc::browsers::RegPlace) -> Option<String> {
 }
 
 /// What each browser's registry entries for the native host lead to, for every key the browsers
-/// read (`mdm_ipc::browsers::WINDOWS_HOST_KEYS`): the user's (HKCU) and the computer's (HKLM)
+/// read (`tdm_ipc::browsers::WINDOWS_HOST_KEYS`): the user's (HKCU) and the computer's (HKLM)
 /// in both its views, 32-bit and 64-bit (#1688), each with its key. Off-screen test copies read
-/// a test registry instead (`mdm_ipc::browsers::test_registry`).
-fn host_holders() -> Vec<(&'static str, mdm_ipc::browsers::HostEntries)> {
-    use mdm_ipc::browsers::{
+/// a test registry instead (`tdm_ipc::browsers::test_registry`).
+fn host_holders() -> Vec<(&'static str, tdm_ipc::browsers::HostEntries)> {
+    use tdm_ipc::browsers::{
         HOST_NAME, Holder, HostEntries, RegView, WINDOWS_HOST_KEYS, reg_place, registered_manifest,
         test_registry,
     };
@@ -8792,7 +8792,7 @@ fn host_holders() -> Vec<(&'static str, mdm_ipc::browsers::HostEntries)> {
 /// one, the one people find, looked right). Options → General → Test browser integration.
 pub fn host_registration() -> crate::extension::Registration {
     use crate::extension::Registration;
-    use mdm_ipc::browsers::{HOST_NAME, Holder, RegView};
+    use tdm_ipc::browsers::{HOST_NAME, Holder, RegView};
     let mut ready = false;
     let mut dead = None;
     let mut in_the_way = None;
@@ -8823,13 +8823,13 @@ pub fn host_registration() -> crate::extension::Registration {
 }
 
 /// At each start, on a thread of its own (#818): when a browser's registration leads nowhere
-/// (`mdm_ipc::browsers::windows_repair`: its manifest or helper gone, such as a copy run from
+/// (`tdm_ipc::browsers::windows_repair`: its manifest or helper gone, such as a copy run from
 /// inside a zip whose temporary folder was deleted; the computer's 32-bit entry too, which the
 /// browsers read first, #1688), the native host's `--repair` points it at this copy, for this
 /// user. Nothing runs while every one works or there is none: one that works naming another copy
 /// is that copy's, and none is the setup's box unticked.
 pub fn repair_browsers() {
-    use mdm_ipc::browsers::{Repair, windows_repair};
+    use tdm_ipc::browsers::{Repair, windows_repair};
     let started = std::thread::Builder::new()
         .name("repair-browsers".into())
         .spawn(|| {
@@ -9825,7 +9825,7 @@ pub fn open_file_shell(path: &std::path::Path) -> Result<(), std::io::Error> {
 mod open_file_tests {
     /// #1216: the program a file opens with starts in the file's folder, not in MDM's own
     /// working folder. A batch file writes where it runs; Windows shows its console a moment,
-    /// so it is run by hand: `cargo test -p mdm-app opened_in_its_folder -- --ignored`.
+    /// so it is run by hand: `cargo test -p tdm-app opened_in_its_folder -- --ignored`.
     #[test]
     #[ignore = "opens a console window for a moment"]
     fn a_file_is_opened_in_its_folder() {
@@ -10679,6 +10679,17 @@ impl Drop for ShareAnchor {
     }
 }
 
+/// Sets the process's AppUserModelID so Windows taskbar grouping and toast notifications
+/// identify Tiya Download Manager consistently.
+pub fn set_app_user_model_id(app_id: &str) {
+    use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    let wide: Vec<u16> = app_id.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: `wide` is a valid null-terminated UTF-16 string for the duration of the call.
+    let hr = unsafe { SetCurrentProcessExplicitAppUserModelID(wide.as_ptr()) };
+    if hr < 0 {
+        tracing::debug!(hr, "SetCurrentProcessExplicitAppUserModelID failed");
+    }
+}
 #[cfg(test)]
 mod fileclip_tests {
     use std::path::Path;

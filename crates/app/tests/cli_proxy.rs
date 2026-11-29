@@ -6,9 +6,9 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-use mdm_labserver::{Config, LabServer};
+use tdm_labserver::{Config, LabServer};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 /// A host nothing on this computer can look up: only through the proxy can it be reached.
 const SITE: &str = "mdm-test.invalid";
 
@@ -36,7 +36,7 @@ async fn get(url: String, data: &Path, extra: &[&str]) -> Output {
     tokio::task::spawn_blocking(move || {
         let out = tempfile::tempdir().unwrap();
         Command::new(APP)
-            .arg(mdm_cli::FLAG)
+            .arg(tdm_cli::FLAG)
             .args(["--json", "get", &url, "-c", "2", "-o"])
             .arg(out.path())
             .args(&extra)
@@ -156,7 +156,7 @@ fn a_password_in_the_proxy_switch_is_refused() {
         ("ftp://127.0.0.1:21", "not a proxy's"),
     ] {
         let out = Command::new(APP)
-            .arg(mdm_cli::FLAG)
+            .arg(tdm_cli::FLAG)
             .args(["get", "http://127.0.0.1:9/a", "--proxy", proxy])
             .env("MDM_DATA_DIR", dir.path())
             .output()

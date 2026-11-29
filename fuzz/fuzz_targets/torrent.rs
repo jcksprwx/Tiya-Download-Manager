@@ -1,14 +1,14 @@
 //! A .torrent file (from a page, a folder MDM watches, or the remote control) and a magnet link:
-//! its file list and names checked (`mdm_torrent::files_from_bytes`), its magnet link, and its
-//! trackers read, filtered and added to (`mdm_torrent::trackers`), which rewrite the file around
+//! its file list and names checked (`tdm_torrent::files_from_bytes`), its magnet link, and its
+//! trackers read, filtered and added to (`tdm_torrent::trackers`), which rewrite the file around
 //! its info dictionary.
 #![no_main]
 
 use std::path::Component;
 
 use libfuzzer_sys::fuzz_target;
-use mdm_torrent::librqbit;
-use mdm_torrent::trackers;
+use tdm_torrent::librqbit;
+use tdm_torrent::trackers;
 
 fn info_hash(bytes: &[u8]) -> Option<String> {
     librqbit::torrent_from_bytes(bytes)
@@ -18,8 +18,8 @@ fn info_hash(bytes: &[u8]) -> Option<String> {
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
-    if let Some(source) = mdm_torrent::Source::magnet(&text) {
-        let mdm_torrent::Source::Magnet(link) = source else {
+    if let Some(source) = tdm_torrent::Source::magnet(&text) {
+        let tdm_torrent::Source::Magnet(link) = source else {
             unreachable!()
         };
         let kept = trackers::in_magnet(&link);
@@ -38,7 +38,7 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 
-    if let Ok(files) = mdm_torrent::files_from_bytes(data) {
+    if let Ok(files) = tdm_torrent::files_from_bytes(data) {
         // Every name a torrent may write was checked: each path is relative, of plain names
         // (padding files are never written).
         for f in files.iter().filter(|f| !f.padding) {
@@ -52,7 +52,7 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
-    let _ = mdm_torrent::magnet_link(data);
+    let _ = tdm_torrent::magnet_link(data);
 
     let hash = info_hash(data);
     let listed = trackers::listed(data);
@@ -104,10 +104,10 @@ fuzz_target!(|data: &[u8]| {
     {
         assert!(private, "librqbit reads it as private, MDM didn't");
     }
-    let list = mdm_torrent::public_trackers::parse(
+    let list = tdm_torrent::public_trackers::parse(
         b"udp://tracker.example.org:1337/announce\nhttp://10.0.0.1/announce\n",
     );
-    if let Some(out) = mdm_torrent::public_trackers::add_to(data, &list) {
+    if let Some(out) = tdm_torrent::public_trackers::add_to(data, &list) {
         assert!(!private, "a public list was added to a private torrent");
         if hash.is_some() {
             assert_eq!(

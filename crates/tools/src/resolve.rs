@@ -257,7 +257,7 @@ pub fn named_after_address(title: &str, page: &str) -> bool {
 /// takes a plain file's extension from its address (`stream.php?file=x.mp4` → `php`), lists it
 /// so ("PHP") and then refuses to save it ("The extracted extension (php) is unusual and will
 /// be skipped for safety reasons"). Such a format's extension is the one MDM names the file with
-/// (`mdm_engine::naming`): its address's `file=` value's, else the server's type, which yt-dlp
+/// (`tdm_engine::naming`): its address's `file=` value's, else the server's type, which yt-dlp
 /// gives a plain file as its format id (`video/mp4` → `mp4`). The answer is given as it came
 /// when nothing in it is such a format, or it isn't JSON.
 pub fn typed_scripts(json: Vec<u8>) -> Vec<u8> {
@@ -281,7 +281,7 @@ pub fn typed_scripts(json: Vec<u8>) -> Vec<u8> {
 /// [`typed_scripts`] for one format (or the chosen one's fields at the top): true when its
 /// extension, a program's or a page's, became its file's type's.
 fn retype(f: &mut serde_json::Value) -> bool {
-    use mdm_engine::naming;
+    use tdm_engine::naming;
     let Some(ext) = f.get("ext").and_then(serde_json::Value::as_str) else {
         return false;
     };
@@ -2053,7 +2053,7 @@ mod tests {
         );
     }
 
-    /// Live (#352): `MDM_LIVE_YTDLP=<yt-dlp> MDM_LIVE_PAGE=<video page> cargo test -p mdm-tools
+    /// Live (#352): `MDM_LIVE_YTDLP=<yt-dlp> MDM_LIVE_PAGE=<video page> cargo test -p tdm-tools
     /// live_look_up -- --ignored --nocapture`. A look-up given cookies; with a yt-dlp that fails
     /// the way a signed-in session does (a wrapper forcing `web_embedded,tv_samsung,web` when it
     /// sees `--cookies`), the second look-up, without them, lists the page's videos.

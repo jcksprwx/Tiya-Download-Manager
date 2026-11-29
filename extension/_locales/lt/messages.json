@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "Perduoda atsisiuntimus iš naršyklės į „Mister Download Manager“."
+    "message": "Perduoda atsisiuntimus iš naršyklės į „Tiya Download Manager“."
   },
   "menu": {
-    "message": "Atsisiųsti naudojant „Mister Download Manager“"
+    "message": "Atsisiųsti naudojant „Tiya Download Manager“"
   },
   "video_download": {
     "message": "Atsisiųsti vaizdo įrašą"
@@ -30,19 +30,19 @@
     "message": "Mygtuko parametrai..."
   },
   "video_sent": {
-    "message": "Išsiųsta į Mister Download Manager"
+    "message": "Išsiųsta į Tiya Download Manager"
   },
   "menu_selected": {
-    "message": "Atsisiųsti pasirinktas nuorodas su Mister Download Manager"
+    "message": "Atsisiųsti pasirinktas nuorodas su Tiya Download Manager"
   },
   "menu_all": {
-    "message": "Atsisiųsti visas nuorodas su Mister Download Manager"
+    "message": "Atsisiųsti visas nuorodas su Tiya Download Manager"
   },
   "status_connected": {
-    "message": "Prijungta prie Mister Download Manager"
+    "message": "Prijungta prie Tiya Download Manager"
   },
   "status_connected_version": {
-    "message": "Prijungta prie Mister Download Manager $version$",
+    "message": "Prijungta prie Tiya Download Manager $version$",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "Pristabdyta: atsisiuntimai lieka naršyklėje"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager neįdiegta arba jos naršyklės integracija nenustatyta"
+    "message": "Tiya Download Manager neįdiegta arba jos naršyklės integracija nenustatyta"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager nepriima šios plėtinio kopijos"
+    "message": "Tiya Download Manager nepriima šios plėtinio kopijos"
   },
   "status_not_running": {
-    "message": "Mister Download Manager nepasileido laiku"
+    "message": "Tiya Download Manager nepasileido laiku"
   },
   "status_host_failed": {
-    "message": "Ryšys su Mister Download Manager nepavyko"
+    "message": "Ryšys su Tiya Download Manager nepavyko"
   },
   "status_too_large": {
     "message": "Šio atsisiuntimo duomenys buvo per dideli, kad juos būtų galima perduoti"
   },
   "status_update_app": {
-    "message": "Atnaujinkite Mister Download Manager, kad galėtumėte naudotis visomis šio plėtinio funkcijomis"
+    "message": "Atnaujinkite Tiya Download Manager, kad galėtumėte naudotis visomis šio plėtinio funkcijomis"
   },
   "popup_take": {
     "message": "Perimti atsisiuntimus iš šios naršyklės"
@@ -78,10 +78,10 @@
     "message": "Siųsti atsisiuntimus per šios naršyklės tarpinio serverio arba VPN plėtinį"
   },
   "popup_proxy_title": {
-    "message": "Tada „Mister Download Manager“ atsisiunčia per tą patį tarpinį serverį, kurį naudoja ši naršyklė. Naršyklė vieną kartą paprašys jūsų tai leisti; išjungus šią parinktį, leidimas atšaukiamas."
+    "message": "Tada „Tiya Download Manager“ atsisiunčia per tą patį tarpinį serverį, kurį naudoja ši naršyklė. Naršyklė vieną kartą paprašys jūsų tai leisti; išjungus šią parinktį, leidimas atšaukiamas."
   },
   "popup_proxy_title_chromium": {
-    "message": "Tada Mister Download Manager atsisiunčia naudodama tą patį tarpinį serverį kaip ir ši naršyklė. Kai ši funkcija išjungta, plėtinys neskaito naršyklės tarpinio serverio."
+    "message": "Tada Tiya Download Manager atsisiunčia naudodama tą patį tarpinį serverį kaip ir ši naršyklė. Kai ši funkcija išjungta, plėtinys neskaito naršyklės tarpinio serverio."
   },
   "popup_exclude_site": {
     "message": "Niekada nepaimti atsisiuntimų iš $site$",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Atidaryti Mister Download Manager"
+    "message": "Atidaryti Tiya Download Manager"
   },
   "popup_options": {
     "message": "Parinktys..."
@@ -111,7 +111,7 @@
     "message": "Žinynas"
   },
   "popup_support": {
-    "message": "Palaikykite MDM"
+    "message": "Palaikykite TDM"
   },
   "popup_fix": {
     "message": "Kaip tai ištaisyti"
@@ -159,7 +159,7 @@
     "message": "Parinktyse „Bendra“ išjungta „Naudoti išplėstinę naršyklės integraciją“."
   },
   "declined_torrents": {
-    "message": "Tai torrentas, o „Atidaryti magnetines nuorodas ir .torrent failus su Mister Download Manager“ yra išjungta torrentų nustatymuose."
+    "message": "Tai torrentas, o „Atidaryti magnetines nuorodas ir .torrent failus su Tiya Download Manager“ yra išjungta torrentų nustatymuose."
   },
   "declined_site_access": {
     "message": "Plėtiniui neleidžiama skaityti šios svetainės (naršyklės prieiga prie svetainės)."
@@ -204,16 +204,16 @@
     "message": "Čia nėra vaizdo įrašo, kurį būtų galima atsisiųsti"
   },
   "video_playlist": {
-    "message": "Vaizdo įrašų sąrašas: pasirinkite juos programoje Mister Download Manager"
+    "message": "Vaizdo įrašų sąrašas: pasirinkite juos programoje Tiya Download Manager"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager šiam vaizdo įrašui reikia yt-dlp"
+    "message": "Tiya Download Manager šiam vaizdo įrašui reikia yt-dlp"
   },
   "video_too_long": {
     "message": "Paieška užtruko per ilgai"
   },
   "video_busy": {
-    "message": "Mister Download Manager užsiėmusi kitais vaizdo įrašais"
+    "message": "Tiya Download Manager užsiėmusi kitais vaizdo įrašais"
   },
   "video_queued": {
     "message": "Pridėta į eilę"
@@ -237,7 +237,7 @@
     "message": "Šis kompiuteris"
   },
   "popup_send_remote": {
-    "message": "Kitas „Mister Download Manager“ (serveris)"
+    "message": "Kitas „Tiya Download Manager“ (serveris)"
   },
   "popup_remote_code": {
     "message": "Susiejimo kodas"
@@ -364,19 +364,19 @@
     "message": "Atsisiųsti geriausią kokybę"
   },
   "video_sending": {
-    "message": "Siunčiama į MDM..."
+    "message": "Siunčiama į TDM..."
   },
   "video_added": {
-    "message": "Pridėta į MDM"
+    "message": "Pridėta į TDM"
   },
   "video_show": {
     "message": "Rodyti"
   },
   "video_no_answer": {
-    "message": "MDM neatsakė"
+    "message": "TDM neatsakė"
   },
   "video_get_mdm": {
-    "message": "Gauti MDM"
+    "message": "Gauti TDM"
   },
   "video_retry": {
     "message": "Bandyti dar kartą"
@@ -394,7 +394,7 @@
     "message": "Atsisiųsti dalį nuo čia..."
   },
   "video_failed": {
-    "message": "Mister Download Manager neįdiegta arba nepasileido"
+    "message": "Tiya Download Manager neįdiegta arba nepasileido"
   },
   "video_download_best": {
     "message": "Atsisiųsti geriausią"
@@ -415,7 +415,7 @@
     "message": "Pamiršti"
   },
   "popup_gear": {
-    "message": "Parinktys programoje Mister Download Manager"
+    "message": "Parinktys programoje Tiya Download Manager"
   },
   "popup_tabs": {
     "message": "Iššokančiojo lango sekcijos"
@@ -448,7 +448,7 @@
     "message": "Pristabdyta"
   },
   "popup_conn_update": {
-    "message": "Atnaujinti Mister Download Manager"
+    "message": "Atnaujinti Tiya Download Manager"
   },
   "popup_conn_remote": {
     "message": "Siunčiama į $server$",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "Tai yra Mister Download Manager atsisiuntimai iš $server$. Atidarykite jų failus ten.",
+    "message": "Tai yra Tiya Download Manager atsisiuntimai iš $server$. Atidarykite jų failus ten.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "Naujausi $shown$ iš $total$. Mister Download Manager pateikia visus.",
+    "message": "Naujausi $shown$ iš $total$. Tiya Download Manager pateikia visus.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "Kol kas nėra atsisiuntimų"
   },
   "popup_dl_none_text": {
-    "message": "Tai, ką atsisiunčiate su Mister Download Manager, rodoma čia."
+    "message": "Tai, ką atsisiunčiate su Tiya Download Manager, rodoma čia."
   },
   "popup_dl_no_match": {
     "message": "Nieko nerasta"
@@ -597,28 +597,28 @@
     "message": "Rodyti visus atsisiuntimus"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager neveikia"
+    "message": "Tiya Download Manager neveikia"
   },
   "popup_list_off_text": {
     "message": "Paleiskite, kad matytumėte atsisiuntimus čia."
   },
   "popup_list_start": {
-    "message": "Paleisti Mister Download Manager"
+    "message": "Paleisti Tiya Download Manager"
   },
   "popup_list_old": {
-    "message": "Atnaujinti Mister Download Manager"
+    "message": "Atnaujinti Tiya Download Manager"
   },
   "popup_list_old_text": {
     "message": "Ši versija dar negali čia pateikti savo atsisiuntimų."
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager užimta. Bandoma dar kartą..."
+    "message": "Tiya Download Manager užimta. Bandoma dar kartą..."
   },
   "popup_list_unreached": {
-    "message": "Nepavyksta pasiekti Mister Download Manager"
+    "message": "Nepavyksta pasiekti Tiya Download Manager"
   },
   "popup_list_remote_unreachable": {
-    "message": "Nepavyksta pasiekti Mister Download Manager serveryje $server$",
+    "message": "Nepavyksta pasiekti Tiya Download Manager serveryje $server$",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "Ši sistema to negali padaryti."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager neveikia."
+    "message": "Tiya Download Manager neveikia."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager neatsakė laiku. Bandykite dar kartą."
+    "message": "Tiya Download Manager neatsakė laiku. Bandykite dar kartą."
   },
   "popup_act_failed": {
     "message": "Nepavyko. Bandykite dar kartą."

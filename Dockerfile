@@ -29,7 +29,7 @@ COPY . .
 # mounts either, so the classic builder (Ubuntu's docker.io, some NAS systems) builds it too.
 ENV CARGO_PROFILE_RELEASE_DEBUG=false
 RUN set -e; \
-    cargo build --locked --profile "$PROFILE" -p mdm-app -p mdm-cli; \
+    cargo build --locked --profile "$PROFILE" -p tdm-app -p tdm-cli; \
     out="target/$PROFILE"; if [ "$PROFILE" = dev ]; then out=target/debug; fi; \
     mkdir -p /out; cp "$out/misterdownloadmanager" "$out/misterdownloadmanager-cli" /out/; \
     strip /out/*; \

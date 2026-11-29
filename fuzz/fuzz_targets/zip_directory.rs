@@ -1,4 +1,4 @@
-//! A ZIP's table of contents as a server sends it (#1775, `mdm_engine::remotezip`): the input
+//! A ZIP's table of contents as a server sends it (#1775, `tdm_engine::remotezip`): the input
 //! is the archive's last bytes, read as the end record, the ZIP64 record and the table they
 //! point to, then each entry's local header. Nothing may panic or overflow, nothing past the
 //! limits is taken, and every name offered is a plain relative path whose data lies before the
@@ -6,7 +6,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use mdm_engine::remotezip::{
+use tdm_engine::remotezip::{
     self, LOCAL_FIXED, MAX_DIRECTORY, MAX_ENTRIES, Tail, directory, local_header, tail, zip64_end,
 };
 

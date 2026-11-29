@@ -361,7 +361,7 @@ fn chapter_title_room(folder: &Path, stem: &str) -> usize {
     const NUMBER: usize = 6;
     const EXTENSION: usize = 5;
     const MARGIN: usize = 12;
-    let limits = mdm_engine::naming::Limits::here();
+    let limits = tdm_engine::naming::Limits::here();
     let base = limits.len(stem) + NUMBER + EXTENSION + MARGIN;
     let path_room = limits
         .path
@@ -1957,7 +1957,7 @@ fn supervise(
     retry: Option<&SubsRetry>,
     preloaded: Option<Preloaded>,
     engine: Option<&ByEngine>,
-    saved: Option<&mdm_engine::FileHook>,
+    saved: Option<&tdm_engine::FileHook>,
     recorder: &Recorder,
     part: Option<&PartRun>,
     cover: bool,
@@ -2172,7 +2172,7 @@ fn supervise(
 /// for what it holds, its size and the subtitles beside it said, shown to `saved` first (#1103).
 fn done(
     progress: &Mutex<Progress>,
-    saved: Option<&mdm_engine::FileHook>,
+    saved: Option<&tdm_engine::FileHook>,
     f: PathBuf,
     problems: Vec<SubProblem>,
     chapter_files: Vec<PathBuf>,
@@ -3643,7 +3643,7 @@ impl ByEngine {
         if let (crate::streams::Fetched::Done, Some(view)) = (&out, &mut p.engine) {
             view.connections
                 .iter_mut()
-                .for_each(mdm_engine::download::ConnView::finish);
+                .for_each(tdm_engine::download::ConnView::finish);
         }
         drop(p);
         match out {
@@ -3723,7 +3723,7 @@ pub fn too_long(error: &str) -> Option<PathBuf> {
     SAID.iter().find_map(|(said, always)| {
         let (_, rest) = error.split_once(said)?;
         let path = python_quoted(rest.split_once(": ")?.1)?;
-        (*always || !mdm_engine::naming::fits(&path)).then_some(path)
+        (*always || !tdm_engine::naming::fits(&path)).then_some(path)
     })
 }
 
@@ -3824,7 +3824,7 @@ impl VideoJob {
         subs: &Subs,
         preloaded: Option<Preloaded>,
         engine: Option<crate::streams::Engine>,
-        saved: Option<mdm_engine::FileHook>,
+        saved: Option<tdm_engine::FileHook>,
         part: Option<crate::part::Part>,
     ) -> Result<VideoJob, ProcError> {
         proc::safe(url)?;
@@ -3833,7 +3833,7 @@ impl VideoJob {
         let folder = crate::workdir::absolute(dir);
         // Every file of the video within the path limits (#1102), or the download says so now:
         // yt-dlp would only say `[Errno 2] No such file or directory` once it has the page.
-        if !mdm_engine::naming::stem_fits(&folder, stem) {
+        if !tdm_engine::naming::stem_fits(&folder, stem) {
             return Err(ProcError::PathTooLong(folder.join(stem)));
         }
         let output = folder.join(format!("{}.%(ext)s", template_text(stem)));
@@ -4336,7 +4336,7 @@ mod tests {
     }
 
     /// Live (network, yt-dlp): `MDM_LIVE_YTDLP=<yt-dlp.exe> MDM_LIVE_PAGE=<video page>
-    /// cargo test -p mdm-tools live_download -- --ignored --nocapture`. Downloads the smallest
+    /// cargo test -p tdm-tools live_download -- --ignored --nocapture`. Downloads the smallest
     /// audio and prints the log (a swapped server shows there).
     #[test]
     #[ignore]
@@ -4353,7 +4353,7 @@ mod tests {
                 .is_none()
                 .then(|| crate::streams::Engine {
                     handle: rt.handle().clone(),
-                    opts: mdm_engine::Options::default(),
+                    opts: tdm_engine::Options::default(),
                 });
         let job = VideoJob::start(
             &exe,
@@ -4403,7 +4403,7 @@ mod tests {
     }
 
     /// Live (#61): `MDM_LIVE_YTDLP=<yt-dlp.exe> MDM_LIVE_SLOW=<a slow file's address>
-    /// cargo test -p mdm-tools live_stop -- --ignored --nocapture` (the lab server:
+    /// cargo test -p tdm-tools live_stop -- --ignored --nocapture` (the lab server:
     /// `/gen/20M/clip.mp4?rate=50K`). Stopping a video download ends every yt-dlp process it
     /// started (Windows: the launcher and its child), and the part file stops growing.
     #[test]
@@ -4948,7 +4948,7 @@ mod tests {
     /// number alone, never past the system's limits.
     #[test]
     fn a_deep_folder_names_chapters_by_their_number() {
-        let limits = mdm_engine::naming::Limits::here();
+        let limits = tdm_engine::naming::Limits::here();
         let deep = PathBuf::from(format!("/{}", "d".repeat(limits.path - 30)));
         assert_eq!(chapter_title_room(&deep, "Clip"), 0);
         let args = split_chapter_args(true, true, &deep, "Clip");
@@ -5901,7 +5901,7 @@ mod tests {
         );
     }
 
-    /// Real ffmpeg: `MDM_LIVE_FFMPEG=<ffmpeg> cargo test -p mdm-tools real_ -- --ignored
+    /// Real ffmpeg: `MDM_LIVE_FFMPEG=<ffmpeg> cargo test -p tdm-tools real_ -- --ignored
     /// --nocapture` (ffprobe beside it, as MDM's ffmpeg has it). `args` for ffmpeg, which must end
     /// well.
     fn ffmpeg_made(ffmpeg: &Path, args: &[&str], out: &Path) {

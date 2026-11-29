@@ -8,14 +8,14 @@
 //! host uses). Both dialogs must open and the app must keep running.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test handoff_hidden -- --ignored`. tools/lab/magnet-hidden.ps1 plays
+//! `cargo test -p tdm-app --test handoff_hidden -- --ignored`. tools/lab/magnet-hidden.ps1 plays
 //! the same on a release build, through the browser's native host too, in more window states.
 
 use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {
@@ -158,7 +158,7 @@ fn browser_hand_over_when_started_from_host() {
     )
     .unwrap();
     let mut app = Command::new(APP)
-        .arg(mdm_ipc::FROM_HOST)
+        .arg(tdm_ipc::FROM_HOST)
         .env("MDM_DATA_DIR", data)
         .env("MDM_OFFSCREEN", "1")
         .spawn()

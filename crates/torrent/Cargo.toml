@@ -1,5 +1,5 @@
 [package]
-name = "mdm-torrent"
+name = "tdm-torrent"
 description = "BitTorrent and magnet downloads for Mister Download Manager (librqbit, D-014)"
 version.workspace = true
 edition.workspace = true
@@ -16,8 +16,8 @@ librqbit = { version = "9.1.0", default-features = false, features = ["rust-tls"
 # `port_for_both`); already in the tree through librqbit.
 librqbit-dualstack-sockets = "0.7.0"
 # The TLS setup of the session's HTTP clients (trackers, UPnP), MDM's own: a system without CA
-# certificates still starts a session (mdm_engine::tls).
-mdm-engine.workspace = true
+# certificates still starts a session (tdm_engine::tls).
+tdm-engine.workspace = true
 flate2.workspace = true
 # The session's HTTP client: its redirects and the names it looks up checked (tracker_http.rs);
 # librqbit's own reqwest, already in the tree.

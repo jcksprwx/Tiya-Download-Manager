@@ -42,7 +42,7 @@ pub fn find_hatchzip() -> Option<PathBuf> {
 /// `<archive's name>.hatchzip-out` beside the archive (numbered when that name is taken). The
 /// record of the run keeps it, so a second run continues the first in the same folder.
 pub fn work_folder(dest: &Path, base: &str) -> PathBuf {
-    let name = mdm_engine::naming::sanitize(base);
+    let name = tdm_engine::naming::sanitize(base);
     let name = if name.is_empty() {
         "extracted".to_owned()
     } else {

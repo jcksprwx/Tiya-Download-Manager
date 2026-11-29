@@ -28,11 +28,11 @@ The build must be release mode. A debug build is "built from source", and those 
 
 ```powershell
 # Windows
-cargo build --release -p mdm-app --features test-update -p mdm-labserver
+cargo build --release -p tdm-app --features test-update -p tdm-labserver
 ```
 ```bash
 # Linux (mdm-lab: the vmtest profile)
-cargo build --profile vmtest -p mdm-app --features test-update -p mdm-labserver
+cargo build --profile vmtest -p tdm-app --features test-update -p tdm-labserver
 ```
 
 ## Windows: the portable zip

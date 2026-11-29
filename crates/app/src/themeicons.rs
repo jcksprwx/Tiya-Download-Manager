@@ -575,6 +575,18 @@ static SETS: LazyLock<Mutex<HashMap<String, Arc<Set>>>> = LazyLock::new(|| {
             "tb-scheduler.png", "tb-start-queue.png", "tb-stop-all.png", "tb-stop-queue.png",
             "tb-stop.png", "ui-to-tray.png"]);
     sets.insert("aqua".to_owned(), Arc::new(Set::from_files(aqua, false)));
+    // Tiya's original dual-tone electric-blue & slate geometric icons.
+    let tiya = builtin_files!("tiya";
+        16: ["ui-close-symbolic.svg", "ui-maximize-symbolic.svg", "ui-minimize-symbolic.svg",
+            "ui-restore-symbolic.svg", "ui-to-tray-symbolic.png"];
+        24: ["st-checking.svg", "st-complete.svg", "st-downloading.svg", "st-error.svg",
+            "st-paused.svg", "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg",
+            "tb-add-url.svg", "tb-delete-completed.svg", "tb-delete.svg", "tb-options.svg",
+            "tb-resume.svg", "tb-scheduler.svg", "tb-start-queue.svg", "tb-stop-all.svg",
+            "tb-stop-queue.svg", "tb-stop.svg", "ui-to-tray-symbolic.png"];
+        32: ["ui-to-tray-symbolic.png"];
+        48: ["ui-to-tray-symbolic.png"]);
+    sets.insert("tiya".to_owned(), Arc::new(Set::from_files(tiya, false)));
     Mutex::new(sets)
 });
 
@@ -808,7 +820,7 @@ mod tests {
     fn a_need_added_later_is_drawn_by_every_built_in_set() {
         for (need, stand_in) in STAND_INS {
             assert!(NEEDS.iter().any(|(n, _)| n == need), "{need}");
-            for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+            for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua", "tiya"] {
                 let set = set(name).unwrap();
                 assert!(
                     set.has(need) || set.has(stand_in),
@@ -886,7 +898,7 @@ mod tests {
     #[test]
     fn every_built_in_icon_file_is_a_need_and_carried() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/themes");
-        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua", "tiya"] {
             let carried = set(name).unwrap();
             let mut n = 0;
             for px in SIZES {
@@ -918,7 +930,7 @@ mod tests {
     /// drawing's largest scales cleanly), so no picture is stretched.
     #[test]
     fn pictures_come_in_every_size_the_loader_asks_for() {
-        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua", "tiya"] {
             let set = set(name).unwrap();
             for (need, _) in NEEDS {
                 let sizes: Vec<u32> = SIZES

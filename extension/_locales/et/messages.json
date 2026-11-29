@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "Annab allalaadimised brauserist rakendusele Mister Download Manager."
+    "message": "Annab allalaadimised brauserist rakendusele Tiya Download Manager."
   },
   "menu": {
-    "message": "Laadi alla rakendusega Mister Download Manager"
+    "message": "Laadi alla rakendusega Tiya Download Manager"
   },
   "video_download": {
     "message": "Laadi video alla"
@@ -30,19 +30,19 @@
     "message": "Nupu sätted..."
   },
   "video_sent": {
-    "message": "Saadetud rakendusse Mister Download Manager"
+    "message": "Saadetud rakendusse Tiya Download Manager"
   },
   "menu_selected": {
-    "message": "Laadi valitud lingid alla rakendusega Mister Download Manager"
+    "message": "Laadi valitud lingid alla rakendusega Tiya Download Manager"
   },
   "menu_all": {
-    "message": "Laadi kõik lingid alla rakendusega Mister Download Manager"
+    "message": "Laadi kõik lingid alla rakendusega Tiya Download Manager"
   },
   "status_connected": {
-    "message": "Ühendatud rakendusega Mister Download Manager"
+    "message": "Ühendatud rakendusega Tiya Download Manager"
   },
   "status_connected_version": {
-    "message": "Ühendatud rakendusega Mister Download Manager $version$",
+    "message": "Ühendatud rakendusega Tiya Download Manager $version$",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "Peatatud: allalaadimised jäävad brauserisse"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager pole installitud või selle brauseri integreerimine pole seadistatud"
+    "message": "Tiya Download Manager pole installitud või selle brauseri integreerimine pole seadistatud"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager ei aktsepteeri seda laienduse koopiat"
+    "message": "Tiya Download Manager ei aktsepteeri seda laienduse koopiat"
   },
   "status_not_running": {
-    "message": "Mister Download Manager ei käivitunud õigel ajal"
+    "message": "Tiya Download Manager ei käivitunud õigel ajal"
   },
   "status_host_failed": {
-    "message": "Ühenduse loomine rakendusega Mister Download Manager nurjus"
+    "message": "Ühenduse loomine rakendusega Tiya Download Manager nurjus"
   },
   "status_too_large": {
     "message": "Selle allalaadimise üksikasjad olid edastamiseks liiga suured"
   },
   "status_update_app": {
-    "message": "Värskendage rakendust Mister Download Manager, et kasutada kõiki laienduse võimalusi"
+    "message": "Värskendage rakendust Tiya Download Manager, et kasutada kõiki laienduse võimalusi"
   },
   "popup_take": {
     "message": "Suuna allalaadimised sellest brauserist rakendusse"
@@ -78,10 +78,10 @@
     "message": "Suuna allalaadimised selle brauseri puhverserveri või VPN-laienduse kaudu"
   },
   "popup_proxy_title": {
-    "message": "Mister Download Manager laadib seejärel alla sama puhverserveri kaudu, mida see brauser kasutab. Brauser küsib teilt selleks ühe korra luba; selle väljalülitamisel luba tühistatakse."
+    "message": "Tiya Download Manager laadib seejärel alla sama puhverserveri kaudu, mida see brauser kasutab. Brauser küsib teilt selleks ühe korra luba; selle väljalülitamisel luba tühistatakse."
   },
   "popup_proxy_title_chromium": {
-    "message": "Mister Download Manager laadib seejärel alla sama puhverserveri kaudu, mida see brauser kasutab. Kui see on välja lülitatud, ei loe laiendus brauseri puhverserverit."
+    "message": "Tiya Download Manager laadib seejärel alla sama puhverserveri kaudu, mida see brauser kasutab. Kui see on välja lülitatud, ei loe laiendus brauseri puhverserverit."
   },
   "popup_exclude_site": {
     "message": "Ära võta enam allalaadimisi saidilt $site$",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Ava Mister Download Manager"
+    "message": "Ava Tiya Download Manager"
   },
   "popup_options": {
     "message": "Suvandid..."
@@ -111,7 +111,7 @@
     "message": "Abi"
   },
   "popup_support": {
-    "message": "Toeta MDM-i"
+    "message": "Toeta TDM-i"
   },
   "popup_fix": {
     "message": "Kuidas seda parandada"
@@ -159,7 +159,7 @@
     "message": "Valik „Kasuta täiustatud brauseri integreerimist” on valikutes Suvandid → Üldine välja lülitatud."
   },
   "declined_torrents": {
-    "message": "See on torrent ja „Ava magnetlingid ja .torrent-failid programmiga Mister Download Manager” on torrenti sätetes välja lülitatud."
+    "message": "See on torrent ja „Ava magnetlingid ja .torrent-failid programmiga Tiya Download Manager” on torrenti sätetes välja lülitatud."
   },
   "declined_site_access": {
     "message": "Laiendil pole lubatud seda saiti lugeda (brauseri saidi juurdepääs)."
@@ -204,16 +204,16 @@
     "message": "Siin pole allalaaditavat videot"
   },
   "video_playlist": {
-    "message": "Videode loend: valige need rakenduses Mister Download Manager"
+    "message": "Videode loend: valige need rakenduses Tiya Download Manager"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager vajab selle video jaoks programmi yt-dlp"
+    "message": "Tiya Download Manager vajab selle video jaoks programmi yt-dlp"
   },
   "video_too_long": {
     "message": "Otsimine võttis liiga kaua aega"
   },
   "video_busy": {
-    "message": "Mister Download Manager on teiste videotega hõivatud"
+    "message": "Tiya Download Manager on teiste videotega hõivatud"
   },
   "video_queued": {
     "message": "Lisatud järjekorda"
@@ -237,7 +237,7 @@
     "message": "See arvuti"
   },
   "popup_send_remote": {
-    "message": "Muu Mister Download Manager (server)"
+    "message": "Muu Tiya Download Manager (server)"
   },
   "popup_remote_code": {
     "message": "Sidumiskood"
@@ -364,19 +364,19 @@
     "message": "Laadi alla parim kvaliteet"
   },
   "video_sending": {
-    "message": "Saadan MDM-i..."
+    "message": "Saadan TDM-i..."
   },
   "video_added": {
-    "message": "MDM-i lisatud"
+    "message": "TDM-i lisatud"
   },
   "video_show": {
     "message": "Näita"
   },
   "video_no_answer": {
-    "message": "MDM ei vastanud"
+    "message": "TDM ei vastanud"
   },
   "video_get_mdm": {
-    "message": "Hangi MDM"
+    "message": "Hangi TDM"
   },
   "video_retry": {
     "message": "Proovi uuesti"
@@ -394,7 +394,7 @@
     "message": "Laadi osa siit alla..."
   },
   "video_failed": {
-    "message": "Mister Download Manager pole installitud või ei käivitunud"
+    "message": "Tiya Download Manager pole installitud või ei käivitunud"
   },
   "video_download_best": {
     "message": "Laadi parim alla"
@@ -415,7 +415,7 @@
     "message": "Unusta"
   },
   "popup_gear": {
-    "message": "Valikud rakenduses Mister Download Manager"
+    "message": "Valikud rakenduses Tiya Download Manager"
   },
   "popup_tabs": {
     "message": "Hüpikakna jaotised"
@@ -448,7 +448,7 @@
     "message": "Peatatud"
   },
   "popup_conn_update": {
-    "message": "Värskenda rakendust Mister Download Manager"
+    "message": "Värskenda rakendust Tiya Download Manager"
   },
   "popup_conn_remote": {
     "message": "Saadetakse serverisse $server$",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "Need on rakenduse Mister Download Manager allalaadimised serveris $server$. Ava nende failid seal.",
+    "message": "Need on rakenduse Tiya Download Manager allalaadimised serveris $server$. Ava nende failid seal.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "Kuvatakse $total$ allalaadimisest uusimat $shown$. Mister Download Manager loetleb need kõik.",
+    "message": "Kuvatakse $total$ allalaadimisest uusimat $shown$. Tiya Download Manager loetleb need kõik.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "Allalaadimisi pole veel"
   },
   "popup_dl_none_text": {
-    "message": "See, mida rakendusega Mister Download Manager alla laadid, kuvatakse siin."
+    "message": "See, mida rakendusega Tiya Download Manager alla laadid, kuvatakse siin."
   },
   "popup_dl_no_match": {
     "message": "Midagi ei sobi"
@@ -597,28 +597,28 @@
     "message": "Näita kõiki allalaadimisi"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager ei tööta"
+    "message": "Tiya Download Manager ei tööta"
   },
   "popup_list_off_text": {
     "message": "Allalaadimiste nägemiseks käivita see."
   },
   "popup_list_start": {
-    "message": "Käivita Mister Download Manager"
+    "message": "Käivita Tiya Download Manager"
   },
   "popup_list_old": {
-    "message": "Värskenda rakendust Mister Download Manager"
+    "message": "Värskenda rakendust Tiya Download Manager"
   },
   "popup_list_old_text": {
     "message": "See versioon ei saa veel oma allalaadimisi siin loetleda."
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager on hõivatud. Proovin uuesti..."
+    "message": "Tiya Download Manager on hõivatud. Proovin uuesti..."
   },
   "popup_list_unreached": {
-    "message": "Rakendusega Mister Download Manager ei saa ühendust"
+    "message": "Rakendusega Tiya Download Manager ei saa ühendust"
   },
   "popup_list_remote_unreachable": {
-    "message": "Rakendusega Mister Download Manager serveris $server$ ei saa ühendust",
+    "message": "Rakendusega Tiya Download Manager serveris $server$ ei saa ühendust",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "See süsteem ei saa seda teha."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager ei tööta."
+    "message": "Tiya Download Manager ei tööta."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager ei vastanud õigel ajal. Proovi uuesti."
+    "message": "Tiya Download Manager ei vastanud õigel ajal. Proovi uuesti."
   },
   "popup_act_failed": {
     "message": "See ei õnnestunud. Proovi uuesti."

@@ -6,7 +6,7 @@
 //! must open.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test magnet_while_open -- --ignored`.
+//! `cargo test -p tdm-app --test magnet_while_open -- --ignored`.
 //!
 //! Windows only: the window is closed with `PostMessage(WM_CLOSE)` through PowerShell; the
 //! queue itself is the same code on every system (app.rs `torrent_waiting`).
@@ -16,7 +16,7 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {

@@ -66,6 +66,8 @@ pub enum IconKey {
     Silk(&'static str),
     /// The theme icon set's icon for a need (`crate::themeicons`), else this Silk icon.
     Themed(&'static str, &'static str),
+    /// A crisp vector Lucide/TDM UI icon (`crate::icons::Icon`).
+    Svg(crate::icons::Icon),
 }
 
 /// The embedded Silk icons (XP-era look, like IDM's tree icons).
@@ -145,6 +147,19 @@ impl ShellIcons {
                     format!("x.{e}")
                 };
                 crate::fileicons::paint(ui, painter, crate::fileicons::Kind::File(&name), rc);
+            }
+            IconKey::Svg(icon) => {
+                let img = icon.image(true);
+                if let Ok(egui::load::TexturePoll::Ready { texture }) =
+                    img.load_for_size(ui.ctx(), rc.size())
+                {
+                    painter.image(
+                        texture.id,
+                        rc,
+                        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
+                }
             }
         }
     }
@@ -1719,7 +1734,7 @@ fn popup_level<C: Clone>(
         // Where the submenu is, for its menu's next pass (`heading_into`, #579).
         ctx.data_mut(|d| d.insert_temp(sub_key.with("sub-rect"), screen));
     }
-    let title = format!("misterdownloadmanager menu {depth}"); // not translated: an id
+    let title = format!("tiyadownloadmanager menu {depth}"); // not translated: an id
     let builder = popup_viewport(&title)
         .with_active(false)
         .with_position(screen.min)
@@ -2154,6 +2169,8 @@ pub enum ToolbarEvent {
     /// The toolbar takes the keys at this button: the arrows, Home or End moved them there, or
     /// a screen reader moved its focus there (#1190).
     Keys(usize),
+    /// Right-click on the toolbar band to open the customization menu.
+    Context(Pos2),
 }
 
 /// Paint the etch (y 20, 21) and the toolbar band (y 22–91).
@@ -2178,6 +2195,19 @@ pub fn toolbar(
     buttons: &[(Icon, &str, bool)],
     toggle: Option<(Icon, &str, bool)>,
     keys: Option<usize>,
+) -> Option<ToolbarEvent> {
+    toolbar_with_search(ui, o, width, buttons, toggle, keys, None)
+}
+
+/// Main toolbar with optional inline live search input before the trailing toggle button.
+pub fn toolbar_with_search(
+    ui: &mut Ui,
+    o: Pos2,
+    width: f32,
+    buttons: &[(Icon, &str, bool)],
+    toggle: Option<(Icon, &str, bool)>,
+    keys: Option<usize>,
+    search: Option<&mut String>,
 ) -> Option<ToolbarEvent> {
     // The toggle after the buttons, with its state: (icon, label, enabled, on).
     let all: Vec<(Icon, &str, bool, Option<bool>)> = buttons
@@ -2204,8 +2234,19 @@ pub fn toolbar(
     p.rect_filled(band, 0.0, WINDOW_BG());
     let mut x = o.x;
     let mut event = None;
-    let is_dropdown =
-        |icon: &Icon| matches!(icon, Icon::StartQueue | Icon::StopQueue | Icon::AddTorrent);
+    let is_dropdown = |icon: &Icon| {
+        matches!(
+            icon,
+            Icon::StartQueue | Icon::StopQueue | Icon::AddTorrent | Icon::Import
+        )
+    };
+    let show_search = search.is_some() && width >= 540.0;
+    let search_w = if show_search {
+        (width * 0.20).clamp(150.0, 220.0).round()
+    } else {
+        0.0
+    };
+    let avail_w = (width - if show_search { search_w + 14.0 } else { 0.0 }).max(120.0);
     // A toolbar wider than the window (long translations): the longest labels give way first,
     // cut with "..." and whole on hover, so every button stays on screen.
     let natural: Vec<(f32, f32)> = all
@@ -2215,7 +2256,7 @@ pub fn toolbar(
             (ext, if is_dropdown(icon) { 15.0 } else { 0.0 })
         })
         .collect();
-    let cap = label_cap(&natural, base_w, width);
+    let cap = label_cap(&natural, base_w, avail_w);
     // For screen readers (#1190: the buttons weren't there at all): a toolbar, named as View's
     // menu item names it, its buttons inside it.
     let bar = ui.interact(
@@ -2239,6 +2280,9 @@ pub fn toolbar(
     let keys = keys.map(|k| k.min(all.len().saturating_sub(1)));
     // Each button's leading x, for its drop-down menu opened from the keys.
     let mut lefts = Vec::with_capacity(all.len());
+    // Leading end before the trailing toggle so inline search fits cleanly beside Preview.
+    let mut right_edge_before_toggle = o.x + width;
+    let rad = crate::theme::metrics().part_radius;
     for (i, (icon, label, enabled, on)) in all.iter().enumerate() {
         let full = crate::i18n::tc("toolbar", label);
         let dropdown = is_dropdown(icon);
@@ -2258,7 +2302,8 @@ pub fn toolbar(
         // The toggle at the band's trailing end, as Explorer's pane buttons are; right after the
         // last button when there is no room for that.
         if on.is_some() {
-            x = x.max(o.x + width - total);
+            right_edge_before_toggle = o.x + width - total;
+            x = x.max(right_edge_before_toggle);
         }
         lefts.push(x);
         // Laid out in English from the leading edge; each part made where it is on screen (the
@@ -2300,10 +2345,10 @@ pub fn toolbar(
         // any button's, below).
         if *on == Some(true) && !resp.hovered() {
             let rc = winui::rect(Rect::from_min_size(pos2(x, band.top()), vec2(bw, 65.0)));
-            p.rect_filled(rc, 0.0, c.toolbar_pressed);
+            p.rect_filled(rc, rad, c.toolbar_pressed);
             p.rect_stroke(
                 rc,
-                0.0,
+                rad,
                 egui::Stroke::new(1.0, c.toolbar_hot_border),
                 egui::StrokeKind::Inside,
             );
@@ -2338,11 +2383,11 @@ pub fn toolbar(
                     (true, false) => hot_c,
                     (false, _) => faint_c,
                 };
-                p.rect_filled(r, 0.0, c);
+                p.rect_filled(r, rad, c);
                 // None in the dark look (a transparent border isn't drawn).
                 p.rect_stroke(
                     r,
-                    0.0,
+                    rad,
                     egui::Stroke::new(1.0, border_c),
                     egui::StrokeKind::Inside,
                 );
@@ -2441,6 +2486,83 @@ pub fn toolbar(
         let dropdown = all.get(k).is_some_and(|b| is_dropdown(&b.0));
         let at = pos2(winui::mx(lefts.get(k).copied().unwrap_or(o.x)), o.y + 85.0);
         event = ui.input_mut(|i| toolbar_keys(i, k, all.len(), enabled, dropdown, at));
+    }
+    if show_search && let Some(query) = search {
+        let sx = (right_edge_before_toggle - search_w - 8.0).min(o.x + width - search_w - 8.0);
+        let box_h = 26.0;
+        let sy = band.top() + ((band_h - box_h) / 2.0).round();
+        let search_box = winui::rect(Rect::from_min_size(pos2(sx, sy), vec2(search_w, box_h)));
+        let srad = rad.max(6.0);
+        let id = egui::Id::unique("toolbar-live-search");
+        let focused = ui.ctx().memory(|m| m.has_focus(id));
+        p.rect_filled(search_box, srad, TREE_BG());
+        p.rect_stroke(
+            search_box,
+            srad,
+            egui::Stroke::new(1.0, if focused { c.accent } else { CAT_FRAME() }),
+            egui::StrokeKind::Inside,
+        );
+        let ico_rc = Rect::from_min_size(
+            pos2(search_box.left() + 7.0, search_box.center().y - 7.0),
+            vec2(14.0, 14.0),
+        );
+        Icon::Search.image(true).paint_at(ui, ico_rc);
+        let clear_w = if query.is_empty() { 6.0 } else { 22.0 };
+        let edit_rc = Rect::from_min_max(
+            pos2(search_box.left() + 25.0, search_box.top() + 3.0),
+            pos2(search_box.right() - clear_w, search_box.bottom() - 3.0),
+        );
+        ui.scope_builder(egui::UiBuilder::new().max_rect(edit_rc), |ui| {
+            let te = egui::TextEdit::singleline(query)
+                .id(id)
+                .frame(egui::Frame::NONE)
+                .font(font.clone())
+                .text_color(TEXT())
+                .hint_text(
+                    egui::RichText::new(crate::i18n::t("Search downloads..."))
+                        .font(font.clone())
+                        .color(winui::MUTED()),
+                )
+                .desired_width(edit_rc.width());
+            ui.add(te);
+        });
+        if !query.is_empty() {
+            let clr = Rect::from_center_size(
+                pos2(search_box.right() - 11.0, search_box.center().y),
+                vec2(16.0, 16.0),
+            );
+            let cr = ui.interact(
+                clr,
+                egui::Id::unique("toolbar-search-clear"),
+                winui::pointer_only(),
+            );
+            if cr.hovered() {
+                p.rect_filled(clr, 4.0, c.toolbar_hot);
+            }
+            text_font(
+                &p,
+                winui::arial_bold(),
+                clr.left() + 4.0,
+                clr.top() + 12.0,
+                "x",
+                TEXT(),
+            );
+            if cr.clicked() {
+                query.clear();
+            }
+        }
+    }
+    let band_screen = winui::rect(band);
+    if event.is_none()
+        && let Some(pos) = ui.input(|i| {
+            i.pointer
+                .secondary_clicked()
+                .then(|| i.pointer.interact_pos())
+                .flatten()
+        })
+        && band_screen.contains(pos)
+    {
+        event = Some(ToolbarEvent::Context(pos));
     }
     event
 }
@@ -2576,14 +2698,23 @@ pub fn side_pane(
     key: &str,
 ) -> bool {
     let p = ui.painter();
+    let rad = crate::theme::metrics().part_radius;
     let frame = winui::rect(Rect::from_min_max(pos2(left, top), pos2(right, bottom)));
+    p.rect_filled(frame, rad, TREE_BG());
     p.rect_stroke(
         frame,
-        0.0,
+        rad,
         Stroke::new(1.0, CAT_FRAME()),
         egui::StrokeKind::Inside,
     );
-    winui::fill_l(p, left, top + 18.0, right - 1.0, top + 18.0, CAT_FRAME()); // caption underline
+    winui::fill_l(
+        p,
+        left + 1.0,
+        top + 18.0,
+        right - 1.0,
+        top + 18.0,
+        CAT_FRAME(),
+    ); // caption underline
     // Short of the close box: in a narrow pane or a long translation, "..." and whole on hover.
     let shown = winui::ellipsize(p, &winui::tahoma(), caption, right - 21.0 - (left + 6.0));
     let drawn = text_font(p, winui::tahoma(), left + 6.0, top + 13.0, &shown, TEXT());
@@ -2616,7 +2747,15 @@ pub fn side_pane(
     cr.clicked()
 }
 
-/// The Categories pane: frame x 6 .. `right` (IDM: 148, resizable by the splitter), caption, close "x", tree (rows 16 px, indent 19).
+/// Sidebar row height obeying UI density (22 px Compact, 26 px Comfortable).
+fn tree_row_h() -> f32 {
+    match crate::theme::density() {
+        crate::settings::Density::Compact => 22.0,
+        crate::settings::Density::Comfortable => 26.0,
+    }
+}
+
+/// The Categories / navigation sidebar: frame x 6 .. `right` (resizable by the splitter), caption, close "x", tree.
 pub fn categories(
     ui: &mut Ui,
     icons: &mut ShellIcons,
@@ -2628,6 +2767,7 @@ pub fn categories(
     keys: bool,
 ) -> Option<TreeEvent> {
     let p = ui.painter().clone();
+    let row_h = tree_row_h();
     let y0 = o.y + pane_top() + MENU_H; // frame top
     // i18n: title of the side pane that lists the categories
     let caption = crate::i18n::t("Categories");
@@ -2643,12 +2783,12 @@ pub fn categories(
     ) {
         event = Some(TreeEvent::Close);
     }
-    let tree = Rect::from_min_max(pos2(o.x + 8.0, y0 + 18.0), pos2(right - 3.0, bottom - 9.0));
+    let tree = Rect::from_min_max(pos2(o.x + 8.0, y0 + 19.0), pos2(right - 3.0, bottom - 9.0));
     p.rect_filled(winui::rect(tree), 0.0, TREE_BG());
 
     // Scroll bars (notes/ui-spec/scrollbars.md "Categories tree"): by rows vertically, by
     // pixels horizontally; each shows when the content overflows (Win32 rule).
-    let content_h = rows.len() as f32 * 16.0;
+    let content_h = rows.len() as f32 * row_h;
     let content_w = rows
         .iter()
         .map(|r| {
@@ -2680,9 +2820,9 @@ pub fn categories(
         .ctx()
         .data(|d| d.get_temp::<(f32, f32)>(scroll_id))
         .unwrap_or_default();
-    let page_rows = (area.height() / 16.0).floor().max(1.0);
+    let page_rows = (area.height() / row_h).floor().max(1.0);
     if ui.rect_contains_pointer(winui::rect(tree)) {
-        vpos += winui::wheel_rows(ui, 16.0, page_rows);
+        vpos += winui::wheel_rows(ui, row_h, page_rows);
         hpos -= ui.input(|i| i.smooth_scroll_delta.x);
     }
     // A node newly chosen (the keys, a screen reader) out of view is brought into it: a screen
@@ -2705,7 +2845,7 @@ pub fn categories(
     // Everything below is laid out from a horizontally scrolled origin.
     let o = pos2(o.x - hpos, o.y);
     let tp = p.with_clip_rect(winui::rect(area));
-    let row_top = |k: usize| area.top() + 16.0 * (k as f32 - first_row);
+    let row_top = |k: usize| area.top() + row_h * (k as f32 - first_row);
     // Blank space (registered first, so the rows sit above it): the selected node's menu, at
     // the pointer (IDM places it beside the node; user decision: at the pointer).
     let blank = ui.interact(
@@ -2742,10 +2882,11 @@ pub fn categories(
     let mut selected_at: Option<(usize, Pos2)> = None;
 
     // Connector dots (#6d6d6d, every other pixel), painted first; expander boxes cover them.
+    let mid_dy = (row_h / 2.0).floor();
     let roots: Vec<usize> = (0..rows.len()).filter(|&k| rows[k].level == 0).collect();
     if let (Some(&first), Some(&last)) = (roots.first(), roots.last()) {
         let mut y = row_top(first);
-        while y <= row_top(last) + 8.0 {
+        while y <= row_top(last) + mid_dy {
             if (y - tree.top()) as i32 % 2 == 0 {
                 winui::px_l(&tp, o.x + 19.0, y, TREE_LINES());
             }
@@ -2754,7 +2895,7 @@ pub fn categories(
         for &k in &roots {
             let mut x = o.x + 19.0;
             while x <= o.x + 29.0 {
-                winui::px_l(&tp, x, row_top(k) + 8.0, TREE_LINES());
+                winui::px_l(&tp, x, row_top(k) + mid_dy, TREE_LINES());
                 x += 2.0;
             }
         }
@@ -2763,15 +2904,15 @@ pub fn categories(
         if r.level == 1 {
             let mut x = o.x + 38.0;
             while x <= o.x + 48.0 {
-                winui::px_l(&tp, x, row_top(k) + 8.0, TREE_LINES());
+                winui::px_l(&tp, x, row_top(k) + mid_dy, TREE_LINES());
                 x += 2.0;
             }
             let is_last = rows.get(k + 1).is_none_or(|n| n.level == 0);
             let start = row_top(k);
             let end = if is_last {
-                row_top(k) + 8.0
+                row_top(k) + mid_dy
             } else {
-                row_top(k) + 15.0
+                row_top(k) + row_h - 1.0
             };
             let mut y = start;
             while y <= end {
@@ -2783,6 +2924,8 @@ pub fn categories(
         }
     }
 
+    let c = crate::theme::colors();
+    let rad = crate::theme::metrics().part_radius.max(4.0);
     for (k, r) in rows.iter().enumerate() {
         let top = row_top(k);
         // Rows outside the viewport (icons are not clipped by `tp`).
@@ -2791,33 +2934,56 @@ pub fn categories(
         }
         let icon_x = o.x + if r.level == 0 { 30.0 } else { 49.0 };
         let text_x = o.x + if r.level == 0 { 51.0 } else { 70.0 };
+        let mid_top = top + ((row_h - 16.0) / 2.0).floor().max(0.0);
+        let text_y = top + (row_h / 2.0 + 4.0).round();
+        let pill = winui::rect(
+            Rect::from_min_max(
+                pos2(area.left() + 4.0, top + 1.0),
+                pos2(area.right() - 4.0, top + row_h - 1.0),
+            )
+            .intersect(area),
+        );
+        let row = winui::rect(
+            Rect::from_min_size(pos2(area.left(), top), vec2(area.width(), row_h)).intersect(area),
+        );
+        let hovered = ui.rect_contains_pointer(row);
         let ext = text_width_font(&p, winui::tahoma(), crate::i18n::t(&r.label));
         if r.selected {
-            // The inactive selection grey behind the label, in both modes (#f0f0f0 on the white
-            // tree could not be seen).
-            winui::fill_l(
-                &tp,
-                text_x - 2.0,
-                top,
-                text_x + ext + 1.0,
-                top + 15.0,
-                winui::SELECTED_INACTIVE(),
+            let pill_fill = if c.tree_chevrons {
+                c.toolbar_hot
+            } else {
+                winui::SELECTED_INACTIVE()
+            };
+            tp.rect_filled(pill, rad, pill_fill);
+            let bar_x = if crate::i18n::rtl() {
+                pill.right() - 3.0
+            } else {
+                pill.left()
+            };
+            tp.rect_filled(
+                Rect::from_min_max(
+                    pos2(bar_x, pill.top() + 3.0),
+                    pos2(bar_x + 3.0, pill.bottom() - 3.0),
+                ),
+                1.5,
+                c.accent,
             );
+        } else if hovered && let Some(hover_bg) = winui::subtle_fill(winui::State::Hot, c) {
+            tp.rect_filled(pill, rad, hover_bg);
         }
         if let Some(open) = r.expander {
-            if crate::theme::colors().tree_chevrons {
-                winui::fill_l(&tp, o.x + 11.0, top, o.x + 26.0, top + 15.0, TREE_BG());
-                chevron(&tp, o.x, top, open, r.selected);
+            if c.tree_chevrons {
+                chevron(&tp, o.x, mid_top, open, r.selected);
             } else {
                 // Classic box; nothing opaque around it, so connectors run up to it.
-                expander_box(&tp, o.x, top, open);
+                expander_box(&tp, o.x, mid_top, open);
             }
         }
         // Icons placed, not mirrored.
-        icons.paint_in(ui, &tp, r.icon.clone(), pos2(icon_x, top));
+        icons.paint_in(ui, &tp, r.icon.clone(), pos2(icon_x, mid_top));
         if let Some(name) = r.badge {
             let rc = winui::rect(Rect::from_min_size(
-                pos2(icon_x + 7.0, top + 7.0),
+                pos2(icon_x + 7.0, mid_top + 7.0),
                 vec2(9.0, 9.0),
             ));
             // The check badge from the theme's icon set, where it has one.
@@ -2831,7 +2997,7 @@ pub fn categories(
             &tp,
             winui::tahoma(),
             text_x,
-            top + 11.0,
+            text_y,
             crate::i18n::t(&r.label),
             TEXT(),
         );
@@ -2839,8 +3005,8 @@ pub fn categories(
             winui::focus_ring(
                 &tp,
                 winui::rect(Rect::from_min_max(
-                    pos2(text_x - 3.0, top),
-                    pos2(text_x + ext + 3.0, top + 16.0),
+                    pos2(text_x - 3.0, top + 1.0),
+                    pos2(text_x + ext + 3.0, top + row_h - 1.0),
                 )),
             );
         }
@@ -2850,15 +3016,12 @@ pub fn categories(
                 &tp,
                 winui::tahoma(),
                 text_x + ext + 5.0,
-                top + 11.0,
+                text_y,
                 &count,
                 winui::MUTED(),
             );
         }
 
-        let row = winui::rect(
-            Rect::from_min_size(pos2(area.left(), top), vec2(area.width(), 16.0)).intersect(area),
-        );
         let resp = rows_ui.interact(
             row,
             egui::Id::unique(("tree-row", k)),

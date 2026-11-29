@@ -134,7 +134,7 @@ fn after_bare_503(since: Duration, every: Duration, limit: Duration) -> Option<D
 
 /// What an error answer means for MDM (the API documentation's list of codes).
 pub(crate) fn fault(status: u16, body: &[u8], retry_after: Option<u64>) -> Fault {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     let e: ErrorBody = serde_json::from_slice(body).unwrap_or(ErrorBody {
         error: String::new(),
         error_code: None,
@@ -193,7 +193,7 @@ pub(crate) async fn unrestrict(
     note: &(dyn Fn(String, Option<f32>) + Send + Sync),
     cancel: &CancellationToken,
 ) -> Result<Unrestricted, Fault> {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     let rd = &http.services.rd;
     let url = rd.rest.join("unrestrict/link").expect("relative");
     let form = [("link", link.as_str()), ("remote", "0")];
@@ -258,8 +258,8 @@ pub(crate) async fn device_credentials(
         // Not allowed yet: Real-Debrid answers with an error until then (its wording isn't
         // documented); a service that is down or asks to slow down is said as such.
         Err(Fault::Service(
-            mdm_engine::ServiceFault::ServiceDown | mdm_engine::ServiceFault::TooManyRequests(_),
-        )) => Err(Fault::Service(mdm_engine::ServiceFault::ServiceDown)),
+            tdm_engine::ServiceFault::ServiceDown | tdm_engine::ServiceFault::TooManyRequests(_),
+        )) => Err(Fault::Service(tdm_engine::ServiceFault::ServiceDown)),
         Err(Fault::Service(_)) => Ok(None),
         Err(e) => Err(e),
     }
@@ -320,7 +320,7 @@ pub(crate) async fn torrent_status(
     let info: crate::torrents::RdInfo = http.json(http.get(&url).bearer_auth(token), fault).await?;
     if info.status == "waiting_files_selection" {
         let files = crate::torrents::rd_selection(&info, chosen)
-            .map_err(|p| Fault::Service(mdm_engine::ServiceFault::ChosenFileMissing(p)))?;
+            .map_err(|p| Fault::Service(tdm_engine::ServiceFault::ChosenFileMissing(p)))?;
         let url = rest
             .join(&format!("torrents/selectFiles/{id}"))
             .expect("relative");
@@ -354,7 +354,7 @@ pub(crate) async fn torrent_delete(http: &Http, token: &str, id: &str) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
 
     #[test]
     fn a_bare_503_is_asked_again_every_5_minutes_for_an_hour() {

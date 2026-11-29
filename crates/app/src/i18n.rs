@@ -63,7 +63,7 @@ static CURRENT: RwLock<Option<Lang>> = RwLock::new(None);
 /// The interface language: the one chosen, else Windows' display language (English when no
 /// catalog matches it).
 pub fn lang() -> Lang {
-    if let Some(l) = *CURRENT.read().unwrap() {
+    if let Some(l) = *CURRENT.read().unwrap_or_else(|e| e.into_inner()) {
         return l;
     }
     // A test asserts the texts it reads: the interface language must not depend on the machine
@@ -90,7 +90,7 @@ pub fn set_lang(code: Option<&str>) {
 /// The interface language becomes `l`, and numbers (counts, sizes, speeds, percentages) are
 /// written its way from now on.
 fn use_lang(l: Lang) {
-    *CURRENT.write().unwrap() = Some(l);
+    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = Some(l);
     i18n().set_format(number_format(i18n().code(l), &Region::system()));
 }
 
@@ -480,8 +480,8 @@ mod tests {
         // No isolate: untouched, in any direction.
         for rtl in [false, true] {
             assert_eq!(
-                os_text_in("Mister Download Manager", rtl),
-                "Mister Download Manager"
+                os_text_in("Tiya Download Manager", rtl),
+                "Tiya Download Manager"
             );
             assert_eq!(os_text_in("مدير التنزيل", rtl), "مدير التنزيل");
         }
@@ -503,7 +503,7 @@ mod tests {
             // Counts in an Arabic tip, one per line (the notification area's icon).
             (
                 format!(
-                    "Mister Download Manager\n{}",
+                    "Tiya Download Manager\n{}",
                     fmt(
                         "{n} تنزيلات، {speed}",
                         &[("n", &ltr("3")), ("speed", &ltr("1.2 MB/s"))]

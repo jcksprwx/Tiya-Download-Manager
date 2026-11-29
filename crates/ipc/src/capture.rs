@@ -281,10 +281,13 @@ impl CaptureRules {
 /// Download panels' list)? A name without `*` takes its subdomains too (#532, #1049), and `*`
 /// matches anything ([`panel_site_matches`], #759).
 pub fn site_listed(sites: &str, host: &str) -> bool {
-    sites.split_whitespace().any(|p| {
-        panel_site_matches(host, p)
-            || (!p.starts_with('*') && panel_site_matches(host, &format!("*.{p}")))
-    })
+    sites
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|p| !p.is_empty())
+        .any(|p| {
+            panel_site_matches(host, p)
+                || (!p.starts_with('*') && panel_site_matches(host, &format!("*.{p}")))
+        })
 }
 
 /// An http(s) address (a referrer may be empty, or a page of the browser's own).
@@ -409,13 +412,23 @@ pub fn type_listed(types: &str, name: &str) -> bool {
         return false;
     };
     let ext = ext.to_ascii_uppercase();
-    types.split_whitespace().any(|t| {
-        let t = t.to_ascii_uppercase();
-        match t.strip_suffix('*') {
-            Some(prefix) => ext.starts_with(prefix),
-            None => ext == t,
-        }
-    })
+    types
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|t| !t.is_empty())
+        .any(|raw| {
+            let t = raw.to_ascii_uppercase();
+            if t == "*" {
+                return true;
+            }
+            let t = t.trim_start_matches("*.").trim_start_matches('.');
+            if t.is_empty() {
+                return false;
+            }
+            match t.strip_suffix('*') {
+                Some(prefix) => ext.starts_with(prefix),
+                None => ext == t,
+            }
+        })
 }
 
 /// The browser by the names Options lists, from its User-Agent and, for those that say who
@@ -1233,5 +1246,18 @@ mod tests {
         r.advanced_integration = false;
         assert_eq!(r.capture_off(CHROME), Some(Declined::IntegrationOff));
         assert!(!r.captures(CHROME));
+    }
+
+    #[test]
+    fn hardening_comma_and_dot_types_and_sites() {
+        assert!(type_listed("*.zip, .exe", "archive.zip"));
+        assert!(type_listed("*.zip, .exe", "setup.exe"));
+        assert!(!type_listed("*.zip, .exe", "notes.txt"));
+        assert!(type_listed("*", "anything.bin"));
+        assert!(site_listed(
+            "cdn.example.com, static.test",
+            "img.cdn.example.com"
+        ));
+        assert!(!site_listed("cdn.example.com, static.test", "other.org"));
     }
 }

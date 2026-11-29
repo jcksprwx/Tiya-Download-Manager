@@ -7,9 +7,9 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mdm_debrid::{Account, Credential, Debrid, Http, ServiceKind, Services, check};
-use mdm_engine::{Destination, Download, Options, Request};
-use mdm_labserver::{Config, LabServer};
+use tdm_debrid::{Account, Credential, Debrid, Http, ServiceKind, Services, check};
+use tdm_engine::{Destination, Download, Options, Request};
+use tdm_labserver::{Config, LabServer};
 use url::Url;
 
 /// The token: distinctive, so finding it anywhere is a leak.
@@ -86,9 +86,9 @@ async fn no_token_in_any_log() {
                 let s = dl.snapshot();
                 if !matches!(
                     s.state,
-                    mdm_engine::download::State::Probing
-                        | mdm_engine::download::State::Downloading
-                        | mdm_engine::download::State::Completing
+                    tdm_engine::download::State::Probing
+                        | tdm_engine::download::State::Downloading
+                        | tdm_engine::download::State::Completing
                 ) {
                     break s;
                 }

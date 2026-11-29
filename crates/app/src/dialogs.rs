@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use egui::{Pos2, Ui, ViewportId, vec2};
-use mdm_engine::ProbeInfo;
+use tdm_engine::ProbeInfo;
 use url::Url;
 
 use crate::model::{self, Category};
@@ -1066,7 +1066,7 @@ impl AddUrl {
             _ => clip,
         };
         if let Ok(u) = Url::parse(clip)
-            && (mdm_engine::supported(&u) || u.scheme() == "magnet")
+            && (tdm_engine::supported(&u) || u.scheme() == "magnet")
         {
             self.address = clip.to_owned();
         }
@@ -1278,7 +1278,7 @@ impl AddUrl {
                         Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
                             self.error = crate::edition::refused(url.as_str());
                         }
-                        Ok(url) if mdm_engine::supported(&url) || url.scheme() == "magnet" => {
+                        Ok(url) if tdm_engine::supported(&url) || url.scheme() == "magnet" => {
                             return Outcome::Done(NewUrl {
                                 url,
                                 login: self.typed_login(),
@@ -1388,14 +1388,14 @@ pub(crate) type Look = Arc<dyn Fn(&PlaceAsk) -> Found + Send + Sync>;
 /// Once the old files being deleted in that folder for a new start are gone (a duplicate
 /// overwritten: its new copy takes its name, `naming::clear`).
 fn look(ask: &PlaceAsk) -> Found {
-    mdm_engine::naming::wait_cleared(&ask.dir);
+    tdm_engine::naming::wait_cleared(&ask.dir);
     Found {
         dest: if ask.number {
             match &ask.own {
                 // The download that started early is already writing here: its own part and
                 // state files must not number it (#597).
-                Some(own) if mdm_engine::naming::guess(&ask.dir, &ask.name) == *own => own.clone(),
-                _ => mdm_engine::naming::destination(&ask.dir, &ask.name),
+                Some(own) if tdm_engine::naming::guess(&ask.dir, &ask.name) == *own => own.clone(),
+                _ => tdm_engine::naming::destination(&ask.dir, &ask.name),
             }
         } else {
             ask.dir.join(&ask.name)
@@ -1446,7 +1446,7 @@ impl SaveAsPlace {
     /// `name` in `dir` as MDM names it: Save As's text for now (fitted, not numbered: no wait
     /// for the disk), its free numbered name asked for.
     pub fn name_in(&mut self, dir: &Path, name: &str) -> String {
-        let shown = display_path(&mdm_engine::naming::guess(dir, name));
+        let shown = display_path(&tdm_engine::naming::guess(dir, name));
         let ask = PlaceAsk {
             dir: dir.to_owned(),
             name: name.to_owned(),
@@ -1546,7 +1546,7 @@ pub struct FileInfo {
     probe: Arc<Mutex<Option<Probed>>>,
     info: Option<Result<ProbeInfo, ProbeError>>,
     /// The look's open answer, for the download to read instead of asking again (#28).
-    kept: Option<mdm_engine::KeptAnswer>,
+    kept: Option<tdm_engine::KeptAnswer>,
     edited: bool,
     downloads: PathBuf,
     /// Options → Save to folders per category (label, folder).
@@ -1556,7 +1556,7 @@ pub struct FileInfo {
     one_folder: bool,
     category_open: bool,
     /// Browser request context for the download this dialog adds.
-    pub context: mdm_ipc::Command,
+    pub context: tdm_ipc::Command,
     /// Start or Later held while the folder is looked at, and asked to be created when missing.
     asking: FolderGate<Start>,
     /// Save As's name was typed by the user (its keys), not given by MDM or the Save dialog
@@ -1613,18 +1613,18 @@ pub struct FileInfo {
     /// The files ticked in Zip preview: Start (or Later) adds only them, as one download.
     pub zip_pick: Option<crate::zippreview::Chosen>,
     /// Certificates allowed for this download only ("Continue once", #1964).
-    pub once_certs: Vec<mdm_engine::AllowedCert>,
+    pub once_certs: Vec<tdm_engine::AllowedCert>,
     /// Certificates the user chose "Always for this site" for while this dialog was open (#1964).
-    pub new_allowed_certs: Vec<mdm_engine::AllowedCert>,
+    pub new_allowed_certs: Vec<tdm_engine::AllowedCert>,
     /// Certificate warning prompt open over this Download File Info window (#1964).
-    cert_ask: Option<(String, mdm_engine::CertInfo)>,
+    cert_ask: Option<(String, tdm_engine::CertInfo)>,
 }
 
 /// How `FileInfo`'s background probe failed (#1964).
 #[derive(Clone, Debug)]
 enum ProbeError {
     Text(String),
-    Cert(String, mdm_engine::CertInfo),
+    Cert(String, tdm_engine::CertInfo),
 }
 
 impl ProbeError {
@@ -1637,7 +1637,7 @@ impl ProbeError {
 
 /// [`FileInfo::zip_look`]'s answer, once it came.
 type ZipLook =
-    Arc<Mutex<Option<Result<Option<mdm_engine::remotezip::Listing>, mdm_engine::Error>>>>;
+    Arc<Mutex<Option<Result<Option<tdm_engine::remotezip::Listing>, tdm_engine::Error>>>>;
 
 pub enum Start {
     Now,
@@ -1652,7 +1652,7 @@ impl FileInfo {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         new: NewUrl,
-        context: mdm_ipc::Command,
+        context: tdm_ipc::Command,
         request: crate::app::RequestParts,
         route: crate::debrid::Route,
         downloads: PathBuf,
@@ -1665,7 +1665,7 @@ impl FileInfo {
         let from_browser = context
             .name
             .as_deref()
-            .map(mdm_engine::naming::sanitize)
+            .map(tdm_engine::naming::sanitize)
             .filter(|n| !n.is_empty());
         let name = from_browser
             .clone()
@@ -1777,14 +1777,14 @@ impl FileInfo {
     /// Later back.
     fn url_edited(&mut self, ctx: &egui::Context) {
         match crate::model::parse_address(&self.url_text) {
-            Ok(url) if mdm_engine::supported(&url) => {
+            Ok(url) if tdm_engine::supported(&url) => {
                 self.url_bad = false;
                 if url == self.url {
                     return;
                 }
                 let from_browser = crate::debrid::browser_started(&self.context);
                 if !self.edited {
-                    let name = mdm_engine::naming::file_name(None, &url);
+                    let name = tdm_engine::naming::file_name(None, &url);
                     self.category = Category::of(&name);
                     let dir = self.folder_of(self.category);
                     self.save_as = self.place.name_in(&dir, &name);
@@ -1876,7 +1876,7 @@ impl FileInfo {
 
     /// The look's open answer, for the download of this address to start from (#28); taken
     /// once.
-    pub fn take_kept(&mut self) -> Option<mdm_engine::KeptAnswer> {
+    pub fn take_kept(&mut self) -> Option<tdm_engine::KeptAnswer> {
         self.kept.take()
     }
 
@@ -1921,7 +1921,7 @@ impl FileInfo {
             self.size(),
         );
         self.rt.spawn(async move {
-            let got = mdm_engine::remotezip::look(&url, &headers, &opts, size).await;
+            let got = tdm_engine::remotezip::look(&url, &headers, &opts, size).await;
             if let Err(e) = &got {
                 tracing::info!("zip preview: no look inside: {e}");
             }
@@ -2001,7 +2001,7 @@ impl FileInfo {
     /// folder (each file keeps its path in the archive there).
     pub fn zip_folder(&self) -> PathBuf {
         let dest = self.dest();
-        let name = mdm_engine::naming::sanitize(&mdm_extract::base_name(&dest));
+        let name = tdm_engine::naming::sanitize(&tdm_extract::base_name(&dest));
         let name = if name.is_empty() {
             "zip".to_owned()
         } else {
@@ -2632,7 +2632,7 @@ impl FileInfo {
             match cert_warning(ctx, &info, &reason, Some(self.nth)) {
                 Outcome::Open => {}
                 Outcome::Done(CertChoice::Once) => {
-                    let cert = mdm_engine::AllowedCert {
+                    let cert = tdm_engine::AllowedCert {
                         host: info.host.to_ascii_lowercase(),
                         port: info.port,
                         sha256: info.sha256,
@@ -2644,7 +2644,7 @@ impl FileInfo {
                     self.look_again(ctx);
                 }
                 Outcome::Done(CertChoice::Always) => {
-                    let cert = mdm_engine::AllowedCert {
+                    let cert = tdm_engine::AllowedCert {
                         host: info.host.to_ascii_lowercase(),
                         port: info.port,
                         sha256: info.sha256,
@@ -2802,7 +2802,7 @@ fn cancel_waiting(ctx: &egui::Context, n: usize, nth: Nth) -> Outcome<bool> {
     question_nth(
         ctx,
         "cancel-waiting",
-        "Mister Download Manager",
+        "Tiya Download Manager",
         [374.0, 100.0 + extra],
         false,
         winui::BG(),
@@ -2861,7 +2861,7 @@ fn cancel_waiting(ctx: &egui::Context, n: usize, nth: Nth) -> Outcome<bool> {
 /// Look `url` up in the background (name, size) as the download will ask it (`request`), the
 /// answer landing in the slot returned.
 /// A look's result: what it learned, and its open answer when the download can read it.
-type Probed = Result<(ProbeInfo, Option<mdm_engine::KeptAnswer>), ProbeError>;
+type Probed = Result<(ProbeInfo, Option<tdm_engine::KeptAnswer>), ProbeError>;
 
 fn start_probe(
     rt: &tokio::runtime::Handle,
@@ -2874,12 +2874,12 @@ fn start_probe(
     let (headers, opts) = (request.headers.clone(), request.opts.clone());
     rt.spawn(async move {
         // In the interface language (the engine's own words are English).
-        let res = mdm_engine::probe_kept(url, headers, &opts)
+        let res = tdm_engine::probe_kept(url, headers, &opts)
             .await
             .map_err(|e| {
                 let text = crate::errors::describe(&e);
                 match e {
-                    mdm_engine::Error::Certificate(refusal)
+                    tdm_engine::Error::Certificate(refusal)
                         if refusal.problem.can_allow() && refusal.info.is_some() =>
                     {
                         ProbeError::Cert(text, *refusal.info.unwrap())
@@ -2927,7 +2927,7 @@ pub fn site_label(host: &str, port: u16) -> String {
 /// **Continue once**, **Always for this site**, or **Cancel**.
 pub fn cert_warning(
     ctx: &egui::Context,
-    info: &mdm_engine::CertInfo,
+    info: &tdm_engine::CertInfo,
     reason: &str,
     nth: Option<Nth>,
 ) -> Outcome<CertChoice> {
@@ -3738,7 +3738,7 @@ impl SpeedSettings {
                     ui,
                     o + vec2(11.0, 86.0),
                     &mut self.on_startup,
-                    "Always turn on Speed Limiter on Mister Download Manager startup",
+                    "Always turn on Speed Limiter on Tiya Download Manager startup",
                     true,
                 );
                 // Beyond IDM: a limit for all downloads together.
@@ -4006,7 +4006,7 @@ impl TurnOffCountdown {
         question(
             ctx,
             "turn-off",
-            "Mister Download Manager",
+            "Tiya Download Manager",
             [374.0, 100.0],
             false,
             winui::LIGHT_BG(),
@@ -4197,7 +4197,7 @@ impl ConfirmDelete {
                 let text = if n == 1 && self.unfinished {
                     crate::i18n::t(
                         "The selected download is not complete. Are you sure you want to delete
-it from Mister Download Manager list of downloads?",
+it from Tiya Download Manager list of downloads?",
                     )
                     .to_owned()
                 } else if n == 1 {
@@ -4205,7 +4205,7 @@ it from Mister Download Manager list of downloads?",
                     let name = self.name.clone();
                     crate::i18n::fmt(
                         crate::i18n::t(
-                            "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
+                            "Are you sure you want to delete \"{name}\" from Tiya Download Manager list of downloads?",
                         ),
                         // A file name keeps its own direction (an Arabic one reads right to left).
                         &[("name", &crate::i18n::isolate(&name))],
@@ -4217,8 +4217,8 @@ it from Mister Download Manager list of downloads?",
                         // i18n: never shown for a single download
                         &crate::i18n::tn(
                             n,
-                            "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
-                            "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
+                            "Are you sure you want to delete {n} download from Tiya Download Manager list of downloads?",
+                            "Are you sure you want to delete these {n} downloads from Tiya Download Manager list of downloads?",
                         ),
                         &[("n", &crate::i18n::integer(n))],
                     )
@@ -4569,6 +4569,421 @@ impl Columns {
             self.focus_requested = true;
         }
         out
+    }
+}
+
+// ---- Customize Toolbar --------------------------------------------------------------------------
+
+const TB_ROW: f32 = 17.0;
+const TB_LIST_H: f32 = TB_ROW * 15.0 + 4.0;
+const TB_LIST_Y: f32 = 30.0;
+const TB_CHECK_Y: f32 = TB_LIST_Y + TB_LIST_H + 8.0;
+const TB_BUTTONS_Y: f32 = TB_CHECK_Y + 28.0;
+
+pub type ToolbarChoice = (Vec<crate::settings::ToolbarItem>, bool);
+
+/// "Customize Toolbar" (View -> Toolbar -> Customize Toolbar... or toolbar right-click).
+pub struct CustomizeToolbar {
+    items: Vec<(crate::settings::ToolbarItem, bool)>,
+    show_search: bool,
+    rows: winui::RowList,
+    list_focused: bool,
+    focus_requested: bool,
+    side_w: f32,
+}
+
+impl CustomizeToolbar {
+    pub fn new(active: &[crate::settings::ToolbarItem], show_search: bool) -> Self {
+        let mut items = Vec::with_capacity(crate::settings::ToolbarItem::ALL.len());
+        for &it in active {
+            if !items.iter().any(|(x, _)| *x == it) {
+                items.push((it, true));
+            }
+        }
+        for &it in &crate::settings::ToolbarItem::ALL {
+            if !items.iter().any(|(x, _)| *x == it) {
+                items.push((it, false));
+            }
+        }
+        let mut rows = winui::RowList::default();
+        rows.selected = Some(0);
+        Self {
+            items,
+            show_search,
+            rows,
+            list_focused: false,
+            focus_requested: false,
+            side_w: 95.0,
+        }
+    }
+
+    fn shift(&mut self, by: isize) {
+        let Some(i) = self.rows.selected else { return };
+        let to = i as isize + by;
+        if to < 0 || to as usize >= self.items.len() {
+            return;
+        }
+        self.items.swap(i, to as usize);
+        self.rows.selected = Some(to as usize);
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<ToolbarChoice> {
+        let out = window(
+            ctx,
+            "customize-toolbar",
+            "Customize Toolbar",
+            [265.0 + self.side_w, TB_BUTTONS_Y + 32.0],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                const UP: &str = crate::i18n::mark("Move up");
+                const DOWN: &str = crate::i18n::mark("Move down");
+                const RESET: &str = crate::i18n::mark("Reset");
+                let side_w = [UP, DOWN, RESET]
+                    .iter()
+                    .map(|l| winui::button_width(&p, l, 95.0))
+                    .fold(95.0, f32::max);
+                if side_w != self.side_w {
+                    self.side_w = side_w;
+                    ui.ctx().request_repaint();
+                }
+                let right = 265.0 + self.side_w;
+                winui::text(
+                    &p,
+                    o.x + 11.0,
+                    o.y + 20.0,
+                    crate::i18n::t("Choose toolbar buttons and order"),
+                    winui::TEXT(),
+                );
+                let n = self.items.len();
+                let (lift, lower) = if self.list_focused {
+                    ui.input_mut(|i| {
+                        (
+                            i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowUp),
+                            i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown),
+                        )
+                    })
+                } else {
+                    (false, false)
+                };
+                if lift {
+                    self.shift(-1);
+                }
+                if lower {
+                    self.shift(1);
+                }
+                self.rows.name = crate::i18n::t("Toolbar buttons");
+                let items = &mut self.items;
+                let mut toggle = None;
+                let ev = winui::row_list(
+                    ui,
+                    "toolbar-rows",
+                    r(o, 11.0, TB_LIST_Y, 232.0, TB_LIST_H),
+                    n,
+                    TB_ROW,
+                    &mut self.rows,
+                    |ui, clip, i, row, look| {
+                        let (item, on) = &mut items[i];
+                        let name = crate::i18n::t(item.label()).to_owned();
+                        let glyph = egui::pos2(row.left() + 5.0, row.top() + 2.0);
+                        if winui::row_check(ui, clip, glyph, on, &name, ("tb-row", i)) {
+                            toggle = Some(i);
+                        }
+                        look.name = name.clone();
+                        winui::fit(
+                            ui,
+                            clip,
+                            glyph.x + 19.0,
+                            row.top() + 12.0,
+                            &name,
+                            look.ink,
+                            row.right() - 4.0,
+                            ("tb-name", i),
+                        );
+                    },
+                );
+                self.list_focused = ev.focused;
+                if ev.focused {
+                    self.rows.type_to(ui, "toolbar-rows", n, |i| {
+                        crate::i18n::t(self.items[i].0.label()).to_owned()
+                    });
+                }
+                if let Some(i) = toggle.or(ev.space).or(ev.double_clicked) {
+                    if let Some((_, on)) = self.items.get_mut(i) {
+                        *on = !*on;
+                    }
+                }
+                let at = self.rows.selected;
+                let can_up = at.is_some_and(|i| i > 0);
+                let can_down = at.is_some_and(|i| i + 1 < n);
+                let state = |on: bool| {
+                    if on {
+                        ButtonKind::Normal
+                    } else {
+                        ButtonKind::Disabled
+                    }
+                };
+                if winui::button(
+                    ui,
+                    r(o, 254.0, TB_LIST_Y, self.side_w, 21.0),
+                    UP,
+                    state(can_up),
+                    false,
+                    None,
+                )
+                .clicked()
+                {
+                    self.shift(-1);
+                }
+                if winui::button(
+                    ui,
+                    r(o, 254.0, TB_LIST_Y + 27.0, self.side_w, 21.0),
+                    DOWN,
+                    state(can_down),
+                    false,
+                    None,
+                )
+                .clicked()
+                {
+                    self.shift(1);
+                }
+                if winui::button(
+                    ui,
+                    r(o, 254.0, TB_LIST_Y + 62.0, self.side_w, 21.0),
+                    RESET,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked()
+                {
+                    let defs = crate::settings::ToolbarItem::DEFAULTS;
+                    let mut next = Vec::with_capacity(crate::settings::ToolbarItem::ALL.len());
+                    for &it in &defs {
+                        next.push((it, true));
+                    }
+                    for &it in &crate::settings::ToolbarItem::ALL {
+                        if !defs.contains(&it) {
+                            next.push((it, false));
+                        }
+                    }
+                    self.items = next;
+                    self.show_search = true;
+                    self.rows.selected = Some(0);
+                }
+                winui::checkbox(
+                    ui,
+                    egui::pos2(o.x + 11.0, o.y + TB_CHECK_Y),
+                    &mut self.show_search,
+                    "Show live search bar",
+                    true,
+                );
+                let ok = winui::button(
+                    ui,
+                    r(o, right - 172.0, TB_BUTTONS_Y, 73.0, 21.0),
+                    "OK",
+                    ButtonKind::Default,
+                    false,
+                    None,
+                )
+                .clicked();
+                let cancel = winui::button(
+                    ui,
+                    r(o, right - 88.0, TB_BUTTONS_Y, 73.0, 21.0),
+                    "Cancel",
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if ok || winui::enter_pressed(ui) {
+                    let picked = self
+                        .items
+                        .iter()
+                        .filter_map(|(it, on)| (*on).then_some(*it))
+                        .collect();
+                    Outcome::Done((picked, self.show_search))
+                } else {
+                    Outcome::Open
+                }
+            },
+        );
+        if matches!(out, Outcome::Open)
+            && !self.focus_requested
+            && focus_when_shown(ctx, "customize-toolbar")
+        {
+            focus(ctx, dialog_viewport("customize-toolbar"));
+            self.focus_requested = true;
+        }
+        out
+    }
+}
+
+// ---- Custom Accent Color ------------------------------------------------------------------------
+
+/// "Accent Color" (View -> Theme -> Custom accent color...).
+pub struct AccentDialog {
+    hex: String,
+    focus_requested: bool,
+}
+
+impl AccentDialog {
+    pub fn new(current: Option<&str>) -> Self {
+        let cur_c = current
+            .and_then(crate::palette::parse_hex)
+            .unwrap_or_else(|| crate::theme::colors().accent);
+        Self {
+            hex: format!("#{:02x}{:02x}{:02x}", cur_c.r(), cur_c.g(), cur_c.b()),
+            focus_requested: false,
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Option<String>> {
+        const PRESETS: [(&str, &str); 8] = [
+            ("#3b82f6", "Electric Blue"),
+            ("#0ea5e9", "Sky Cyan"),
+            ("#6366f1", "Indigo"),
+            ("#8b5cf6", "Violet"),
+            ("#10b981", "Emerald"),
+            ("#f59e0b", "Amber"),
+            ("#f43f5e", "Rose"),
+            ("#64748b", "Slate"),
+        ];
+        window(
+            ctx,
+            "accent-color",
+            "Custom Accent Color",
+            [340.0, 178.0],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                winui::text(
+                    &p,
+                    o.x + 12.0,
+                    o.y + 22.0,
+                    crate::i18n::t("Choose a preset or enter a #RRGGBB color:"),
+                    winui::TEXT(),
+                );
+                for (idx, (code, name)) in PRESETS.iter().enumerate() {
+                    let sx = o.x + 12.0 + idx as f32 * 39.0;
+                    let sy = o.y + 34.0;
+                    let swatch = winui::rect(egui::Rect::from_min_size(
+                        egui::pos2(sx, sy),
+                        vec2(30.0, 26.0),
+                    ));
+                    let c = crate::palette::parse_hex(code).unwrap_or(egui::Color32::BLUE);
+                    let active = self.hex.trim().eq_ignore_ascii_case(code);
+                    p.rect_filled(swatch, 5.0, c);
+                    p.rect_stroke(
+                        swatch,
+                        5.0,
+                        egui::Stroke::new(
+                            if active { 2.0 } else { 1.0 },
+                            if active {
+                                winui::TEXT()
+                            } else {
+                                crate::theme::colors().group_line
+                            },
+                        ),
+                        egui::StrokeKind::Inside,
+                    );
+                    let sr = ui
+                        .interact(
+                            swatch,
+                            egui::Id::unique(("accent-preset", idx)),
+                            winui::pointer_only(),
+                        )
+                        .on_hover_text(*name);
+                    if sr.clicked() {
+                        self.hex = (*code).to_owned();
+                    }
+                }
+                winui::text(
+                    &p,
+                    o.x + 12.0,
+                    o.y + 88.0,
+                    crate::i18n::t("Hex:"),
+                    winui::TEXT(),
+                );
+                let parsed = crate::palette::parse_hex(self.hex.trim());
+                let preview = winui::rect(egui::Rect::from_min_size(
+                    egui::pos2(o.x + 50.0, o.y + 73.0),
+                    vec2(26.0, 23.0),
+                ));
+                p.rect_filled(
+                    preview,
+                    4.0,
+                    parsed.unwrap_or_else(|| crate::theme::colors().accent),
+                );
+                p.rect_stroke(
+                    preview,
+                    4.0,
+                    egui::Stroke::new(1.0, crate::theme::colors().group_line),
+                    egui::StrokeKind::Inside,
+                );
+                let edit = winui::edit(
+                    ui,
+                    r(o, 84.0, 73.0, 118.0, 23.0),
+                    &mut self.hex,
+                    true,
+                    false,
+                );
+                if !self.focus_requested {
+                    edit.request_focus();
+                    self.focus_requested = true;
+                }
+                let mut reset = false;
+                if winui::button(
+                    ui,
+                    r(o, 210.0, 73.0, 116.0, 23.0),
+                    "Theme default",
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked()
+                {
+                    reset = true;
+                }
+                let ok_kind = if parsed.is_some() {
+                    ButtonKind::Default
+                } else {
+                    ButtonKind::Disabled
+                };
+                let ok = winui::button(
+                    ui,
+                    r(o, 168.0, 142.0, 73.0, 21.0),
+                    "OK",
+                    ok_kind,
+                    false,
+                    None,
+                )
+                .clicked();
+                let cancel = winui::button(
+                    ui,
+                    r(o, 252.0, 142.0, 73.0, 21.0),
+                    "Cancel",
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if reset {
+                    Outcome::Done(None)
+                } else if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if (ok || winui::enter_pressed(ui)) && parsed.is_some() {
+                    let c = parsed.unwrap();
+                    Outcome::Done(Some(format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())))
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
     }
 }
 
@@ -4964,7 +5379,7 @@ fn moved_away_text(path: &Path) -> String {
     let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
-            "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it.",
+            "{file} was moved elsewhere by dragging it out of TDM, and TDM couldn't learn where. Look for it where you dropped it.",
         ),
         &[("file", &name)],
     )
@@ -5964,7 +6379,7 @@ pub fn ensure_replace_asked<T>(
         || {
             move |d: &PathBuf| {
                 if let Some(dir) = d.parent().filter(|p| !p.as_os_str().is_empty()) {
-                    mdm_engine::naming::wait_cleared(dir);
+                    tdm_engine::naming::wait_cleared(dir);
                 }
                 exists(d)
             }
@@ -6098,7 +6513,7 @@ mod tests {
             "in front now, still on its own"
         );
         forget_window(&ctx, ViewportId::from_hash_of("owned-test"), key);
-        assert!(owned_by_main(&ctx, key, || true), "opened from MDM: owned");
+        assert!(owned_by_main(&ctx, key, || true), "opened from TDM: owned");
         assert!(owned_by_main(&ctx, key, || panic!("asked again")));
     }
 
@@ -6509,7 +6924,7 @@ mod tests {
                         ui.painter().text(
                             origin + vec2(10.0, 10.0),
                             egui::Align2::LEFT_TOP,
-                            "Mister Download Manager",
+                            "Tiya Download Manager",
                             egui::FontId::proportional(12.0),
                             egui::Color32::BLACK,
                         );
@@ -6644,7 +7059,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("a.zip"), b"x").unwrap();
         std::fs::write(
-            mdm_engine::naming::part_path(&d.path().join("a (1).zip")),
+            tdm_engine::naming::part_path(&d.path().join("a (1).zip")),
             b"x",
         )
         .unwrap();
@@ -6654,7 +7069,7 @@ mod tests {
         assert_eq!(save_as, display_path(&d.path().join("a (2).zip")));
         assert_eq!(
             resolve_path(&save_as),
-            mdm_engine::naming::destination(d.path(), "a.zip")
+            tdm_engine::naming::destination(d.path(), "a.zip")
         );
         let gone = d.path().join("not-there");
         let mut save_as = place.name_in(&gone, "a.zip");
@@ -6669,8 +7084,8 @@ mod tests {
     fn the_early_downloads_own_part_and_state_keep_its_name() {
         let d = tempfile::tempdir().unwrap();
         let own = d.path().join("song.mp3");
-        std::fs::write(mdm_engine::naming::part_path(&own), b"x").unwrap();
-        std::fs::write(mdm_engine::state::state_path(&own), b"{}").unwrap();
+        std::fs::write(tdm_engine::naming::part_path(&own), b"x").unwrap();
+        std::fs::write(tdm_engine::state::state_path(&own), b"{}").unwrap();
         let mut place = SaveAsPlace::new(None);
         place.own(Some(own.clone()));
         let mut save_as = place.name_in(d.path(), "song.mp3");
@@ -6680,7 +7095,7 @@ mod tests {
         assert_eq!(resolve_path(&save_as), own);
         // Another download's part beside another name still counts.
         std::fs::write(
-            mdm_engine::naming::part_path(&d.path().join("other.mp3")),
+            tdm_engine::naming::part_path(&d.path().join("other.mp3")),
             b"x",
         )
         .unwrap();
@@ -6710,7 +7125,7 @@ mod tests {
         assert_eq!(resolve_path(&save_as), d.path().join("testName.7z"));
         // Where the download goes as it starts: the next free name.
         assert_eq!(
-            mdm_engine::naming::destination(d.path(), "testName.7z"),
+            tdm_engine::naming::destination(d.path(), "testName.7z"),
             d.path().join("testName (1).7z")
         );
     }
@@ -6726,7 +7141,7 @@ mod tests {
                 url: Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap(),
                 login: None,
             },
-            mdm_ipc::Command {
+            tdm_ipc::Command {
                 name: Some(name.to_owned()),
                 ..Default::default()
             },

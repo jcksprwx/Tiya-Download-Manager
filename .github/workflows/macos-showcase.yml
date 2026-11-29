@@ -84,7 +84,7 @@ jobs:
       - name: Build
         id: build
         run: |
-          cargo build -p mdm-app -p mdm-cli -p mdm-nmhost -p mdm-labserver
+          cargo build -p tdm-app -p tdm-cli -p tdm-nmhost -p tdm-labserver
           bash tools/lab/macos/bundle.sh target/debug "$RUNNER_TEMP/Mister Download Manager.app"
 
       - name: Verify (a download to its end, the API, the windows, /exit)

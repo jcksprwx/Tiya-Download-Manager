@@ -16,9 +16,9 @@ pub fn allow_foreground(pid: u32) {
 
 /// The default value of the key at `place` (HKLM or HKCU, in its view: #1688), when it is a
 /// string.
-pub fn reg_string(place: &mdm_ipc::browsers::RegPlace) -> Option<String> {
-    use mdm_ipc::browsers::RegView;
+pub fn reg_string(place: &tdm_ipc::browsers::RegPlace) -> Option<String> {
     use std::ffi::c_void;
+    use tdm_ipc::browsers::RegView;
     use windows_sys::Win32::System::Registry::{
         HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY,
         RRF_SUBKEY_WOW6464KEY, RegGetValueW,

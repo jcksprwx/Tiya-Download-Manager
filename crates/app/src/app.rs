@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use egui::{Pos2, Ui, pos2};
-use mdm_engine::state::state_path;
-use mdm_engine::{Destination, Download, Options, Request};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+use tdm_engine::state::state_path;
+use tdm_engine::{Destination, Download, Options, Request};
 
 use crate::chrome::{
     self, IconKey, MenuBarEvent, MenuEntry, MenuKind, PopupResult, ShellIcons, ToolbarEvent,
@@ -25,12 +25,17 @@ use crate::queue::{self, Member, Queue};
 use crate::settings::Settings;
 use crate::store;
 use crate::winui;
-use mdm_ipc as ipc;
+use tdm_ipc as ipc;
 
 /// A node of the Categories tree, what the list shows (saved: the last one comes back).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum View {
     All,
+    Downloading,
+    Queued,
+    Paused,
+    VideoDownloads,
+    Torrents,
     Cat(Category),
     Unfinished(Option<Category>),
     Finished(Option<Category>),
@@ -294,10 +299,10 @@ fn answered(dup: u64, there: bool, choice: usize, pending: Pending) -> Answer {
 /// only while fresh ([`crate::videolookup::TTL`], as at its start): a question answered long
 /// after, or a download queued, looks the page up afresh.
 fn kept_lookup(
-    preloaded: Option<mdm_tools::video::Preloaded>,
+    preloaded: Option<tdm_tools::video::Preloaded>,
     goes: VideoGoes,
     now: Instant,
-) -> Option<mdm_tools::video::Preloaded> {
+) -> Option<tdm_tools::video::Preloaded> {
     preloaded.filter(|p| {
         goes == VideoGoes::Start
             && now.saturating_duration_since(p.slot.born()) < crate::videolookup::TTL
@@ -307,7 +312,7 @@ fn kept_lookup(
 /// What replacing download `id` takes from the disk; None when it isn't in `items` or runs (it
 /// is left alone, the new copy then gets a numbered name). Its finished file, state and part
 /// file, as for any download; with `yt_dlp` (Options' overwrite, chosen: never #342's automatic
-/// one), for a video also what yt-dlp left for it (`mdm_tools::video::own_files`). Never a file
+/// one), for a video also what yt-dlp left for it (`tdm_tools::video::own_files`). Never a file
 /// another download may own: its file, or one named after its name or stem and a dot (its part
 /// files, running or paused) in that folder, letter case aside.
 ///
@@ -344,7 +349,7 @@ fn replaced_files(items: &[Item], id: u64, yt_dlp: bool) -> Option<Vec<PathBuf>>
     replaced(items, id, yt_dlp).map(crate::deleter::Doomed::all_files)
 }
 
-/// What yt-dlp left beside video download `id`'s file (`mdm_tools::video::own_files`): the
+/// What yt-dlp left beside video download `id`'s file (`tdm_tools::video::own_files`): the
 /// streams of an unfinished run or a failed merge, their part files, the merge's file; with
 /// `outputs`, also the finished file and its subtitles. Never a file another download in that
 /// folder may own: one named after its name or stem and a dot, letter case aside. Nothing for a
@@ -429,7 +434,7 @@ impl LeftoverSearch {
     /// The look in the folder (the disk).
     fn find(self) -> Vec<PathBuf> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
-        let mut found = mdm_tools::video::own_files(&self.dir, &self.stem, self.outputs);
+        let mut found = tdm_tools::video::own_files(&self.dir, &self.stem, self.outputs);
         for p in self.kept {
             if p.is_file() && !found.iter().any(|f| low(f) == low(&p)) {
                 found.push(p);
@@ -482,6 +487,8 @@ enum Cmd {
     Support,
     Exit,
     Stop,
+    /// Stop active transfer if running and remove from list (via delete confirmation if enabled).
+    Cancel,
     Remove,
     /// Shift+Delete: Remove with "Also delete the files from disk" ticked.
     RemoveWithFiles,
@@ -528,6 +535,20 @@ enum Cmd {
     ToggleDarkMode,
     /// View → Always dark (#60).
     ToggleAlwaysDark,
+    /// View → Appearance (Light / Dark / System).
+    Appearance(crate::theme::AppearanceMode),
+    /// View → Density (hompact / homfortable).
+    Density(crate::settings::Density),
+    /// View → Theme → custom accent color...
+    AccentDialog,
+    /// View → Toolbar → toggle a button.
+    ToggleToolbarItem(crate::settings::ToolbarItem),
+    /// View → Toolbar → Show search bar.
+    ToggleSearchBar,
+    /// View → Toolbar → Customize Toolbar...
+    CustomizeToolbar,
+    /// View → Toolbar → Reset Toolbar.
+    ResetToolbar,
     /// View → Theme → a theme (#45): a built-in's id or a theme file's name.
     Theme(&'static str),
     /// View → Theme → Open themes folder.
@@ -590,6 +611,12 @@ enum Cmd {
     BatchClipboard,
     /// Tasks → Download video from a page… (yt-dlp, M9).
     VideoPage,
+    /// Tasks → Download gallery… (gallery-dl).
+    GalleryPage,
+    /// View → Tray icon behavior toggles.
+    ToggleMinimizeToTray,
+    ToggleCloseToTray,
+    ToggleTrayPanel,
     /// Add torrent → Add magnet link… (M15): the Add torrent dialog, empty or with the
     /// clipboard's magnet.
     AddMagnet,
@@ -644,7 +671,8 @@ enum RssEvent {
         rule: u64,
         feed: u64,
         title: String,
-        res: Result<mdm_torrent::Meta, String>,
+        from_magnet: bool,
+        res: Result<tdm_torrent::Meta, String>,
     },
 }
 
@@ -692,8 +720,8 @@ enum AutoStop {
 /// its recorder opens its file, before its first block is written (0 bytes recorded): ffmpeg is
 /// connected and holds what it has read, which a restart would drop. A network adapter change
 /// still restarts a recording (its next start sets the recording so far aside).
-fn auto_stop_spares(why: AutoStop, live: Option<mdm_tools::video::LiveState>) -> bool {
-    use mdm_tools::video::LiveState;
+fn auto_stop_spares(why: AutoStop, live: Option<tdm_tools::video::LiveState>) -> bool {
+    use tdm_tools::video::LiveState;
     match live {
         Some(LiveState::Saving) => true,
         Some(LiveState::Recording) => why == AutoStop::SpeedLimit,
@@ -704,10 +732,10 @@ fn auto_stop_spares(why: AutoStop, live: Option<mdm_tools::video::LiveState>) ->
 /// `halt`'s stop began to save a live stream's recording: it was recording as it was stopped
 /// (`before`), or is being saved now (`after`: its recording had begun in between).
 fn halt_saved(
-    before: Option<mdm_tools::video::LiveState>,
-    after: Option<mdm_tools::video::LiveState>,
+    before: Option<tdm_tools::video::LiveState>,
+    after: Option<tdm_tools::video::LiveState>,
 ) -> bool {
-    use mdm_tools::video::LiveState;
+    use tdm_tools::video::LiveState;
     before == Some(LiveState::Recording) || after == Some(LiveState::Saving)
 }
 
@@ -799,10 +827,10 @@ fn place_in(
         Some(i) if i > 0 => (&name[..i], &name[i..]),
         _ => (name, ""),
     };
-    let mut at = mdm_engine::naming::destination(dir, name);
+    let mut at = tdm_engine::naming::destination(dir, name);
     let mut n = 1u32;
     while !taken.insert(at.clone()) {
-        at = mdm_engine::naming::destination(dir, &format!("{stem} ({n}){ext}"));
+        at = tdm_engine::naming::destination(dir, &format!("{stem} ({n}){ext}"));
         n += 1;
     }
     at
@@ -992,7 +1020,7 @@ fn folder_has_untracked_item_files(item: &Item) -> bool {
     {
         let manifest = crate::torrents::torrent_file(&spec.hash)
             .and_then(|f| std::fs::read(f).ok())
-            .and_then(|b| mdm_torrent::files_from_bytes(&b).ok());
+            .and_then(|b| tdm_torrent::files_from_bytes(&b).ok());
         if let Some(entries) = manifest {
             let allowed: Vec<PathBuf> = entries
                 .into_iter()
@@ -1082,16 +1110,16 @@ fn place_to_take(item: &Item, items: &[Item]) -> Option<PathBuf> {
             && !item
                 .dest
                 .file_stem()
-                .is_some_and(|s| mdm_engine::naming::stem_fits(dir, &s.to_string_lossy()));
+                .is_some_and(|s| tdm_engine::naming::stem_fits(dir, &s.to_string_lossy()));
         let in_use = |s: &str| {
             let s = s.to_lowercase();
             others().any(|o| stem(o).as_ref() == Some(&s) && o.holds_place())
         };
         (too_long || others().any(|o| stem(o) == stem(item) && o.holds_place())).then(|| {
             if video.named {
-                mdm_engine::naming::typed_stem_destination(dir, &item.file_name, in_use)
+                tdm_engine::naming::typed_stem_destination(dir, &item.file_name, in_use)
             } else {
-                mdm_engine::naming::stem_destination(dir, &item.file_name, in_use)
+                tdm_engine::naming::stem_destination(dir, &item.file_name, in_use)
             }
         })
     } else {
@@ -1122,7 +1150,7 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
     // the old files being deleted there for a new start are gone (a duplicate overwritten: the
     // new copy takes its name, `naming::clear`).
     if let Some(dir) = item.dest.parent().filter(|d| !d.as_os_str().is_empty()) {
-        mdm_engine::naming::wait_cleared(dir);
+        tdm_engine::naming::wait_cleared(dir);
         if item.video.is_some() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -1143,9 +1171,9 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
         })
     };
     Some(if item.video.as_ref().is_some_and(|v| v.named) {
-        mdm_engine::naming::typed_stem_destination(dir, &item.file_name, in_use)
+        tdm_engine::naming::typed_stem_destination(dir, &item.file_name, in_use)
     } else {
-        mdm_engine::naming::stem_destination(dir, &item.file_name, in_use)
+        tdm_engine::naming::stem_destination(dir, &item.file_name, in_use)
     })
 }
 
@@ -1157,7 +1185,7 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
 struct RenameCheck {
     disabled: Option<&'static str>,
     is_dir: bool,
-    target: Option<(PathBuf, Option<mdm_engine::naming::Reservation>)>,
+    target: Option<(PathBuf, Option<tdm_engine::naming::Reservation>)>,
 }
 
 impl RenameCheck {
@@ -1220,6 +1248,10 @@ enum Popup {
     QueueDrop(bool),
     /// The Add Torrent button's drop-down arrow.
     TorrentDrop,
+    /// The Import button's drop-down arrow.
+    ImportDrop,
+    /// Right-click on the toolbar band.
+    Toolbarhontext,
     /// Right-click on the drop target.
     DropTarget,
     /// Categories right-click: the node's view (None: the "Queues" root).
@@ -1368,14 +1400,16 @@ enum Branch {
     Unfinished,
     Finished,
     Queues,
+    LinkGrabber,
+    Scheduler,
 }
 
 /// A newer helper for a failing download: found and ready, none, or why it couldn't be looked for.
-type HealSlot = Arc<Mutex<Option<Result<Option<mdm_tools::Installed>, String>>>>;
+type HealSlot = Arc<Mutex<Option<Result<Option<tdm_tools::Installed>, String>>>>;
 
 /// A failing download's helper being brought up to date (#1544, [`App::heal_if_outdated`]).
 struct Healing {
-    tool: mdm_tools::autoupdate::Tool,
+    tool: tdm_tools::autoupdate::Tool,
     /// The newer version found and ready, none, or why it couldn't be looked for.
     slot: HealSlot,
     /// The download's error as it failed, put back when nothing newer is found.
@@ -1432,17 +1466,18 @@ pub struct App {
     zip_preview_asked: Option<usize>,
     /// Download File Info's open answers, for the download each was given to (by id) to start
     /// from (#28: a one-time link refuses a second request).
-    kept_answers: std::collections::HashMap<u64, mdm_engine::KeptAnswer>,
+    kept_answers: std::collections::HashMap<u64, tdm_engine::KeptAnswer>,
     /// Certificates allowed for one download only ("Continue once", #1964).
-    once_certs: std::collections::HashMap<u64, Vec<mdm_engine::AllowedCert>>,
+    once_certs: std::collections::HashMap<u64, Vec<tdm_engine::AllowedCert>>,
     /// Downloads started interactively (not by a queue/scheduler), which may prompt on a
     /// refused certificate (#1964).
     interactive_starts: std::collections::HashSet<u64>,
     /// Refused-certificate prompts waiting to be shown (#1964).
-    cert_asks: std::collections::VecDeque<(u64, mdm_engine::CertInfo, String)>,
+    cert_asks: std::collections::VecDeque<(u64, tdm_engine::CertInfo, String)>,
     /// The refused-certificate prompt currently open (#1964).
-    cert_ask: Option<(u64, mdm_engine::CertInfo, String)>,
+    cert_ask: Option<(u64, tdm_engine::CertInfo, String)>,
     /// Help menu windows.
+    splash: Option<crate::splash::Splash>,
     about: Option<crate::help::About>,
     updates: Option<crate::help::Updates>,
     shortcuts: Option<crate::help::Shortcuts>,
@@ -1544,7 +1579,7 @@ pub struct App {
     /// The tests MDM's closing stopped were queued again (at the first frame).
     tests_resumed: bool,
     /// A damaged ZIP's file being made a part file again beside the window, its damaged parts to
-    /// download (`mdm_engine::repair::reopen`): the download and the answer.
+    /// download (`tdm_engine::repair::reopen`): the download and the answer.
     refetching: Vec<(u64, std::sync::mpsc::Receiver<std::io::Result<u64>>)>,
     /// Deleted downloads' files, deleted beside the window (#1170).
     deleter: crate::deleter::Deleter,
@@ -1625,7 +1660,7 @@ pub struct App {
     /// The torrent session, started on first use (D-014).
     torrent_host: crate::torrents::Host,
     /// The remote control (#141): paired phones and computers on the local network.
-    pub remote: Option<mdm_remote::Remote>,
+    pub remote: Option<tdm_remote::Remote>,
     /// Torrents a paired device sent, their files being looked up (`remote::poll_torrents`).
     pub remote_torrents: Vec<crate::remote::Lookup>,
     /// Click'n'Load (#37): what pages post waits here, for its site's answer and Link grabber.
@@ -1640,9 +1675,9 @@ pub struct App {
     netwatch: crate::netwatch::NetWatch,
     /// Options → Accounts (#44): the debrid accounts downloads go through, and what they were
     /// set up from (so they are set up again only when that changes).
-    debrid: mdm_debrid::Debrid,
+    debrid: tdm_debrid::Debrid,
     debrid_from: u64,
-    route: mdm_engine::Route,
+    route: tdm_engine::Route,
     adapter_paused: Vec<u64>,
     /// Videos and galleries (#708): yt-dlp and gallery-dl take a speed limit only as they start
     /// (`--limit-rate`). The limits each running one was started under (`helper_limits`), the limit
@@ -1690,9 +1725,9 @@ pub struct App {
     /// A finished queue asked to turn the computer off: the countdown, cancellable.
     turn_off: Option<dialogs::TurnOffCountdown>,
     /// The global speed cap shared by every download (Speed Limiter settings).
-    global: std::sync::Arc<mdm_engine::limiter::Limiter>,
+    global: std::sync::Arc<tdm_engine::limiter::Limiter>,
     /// Connection caps learned per host, shared by every download.
-    host_limits: std::sync::Arc<mdm_engine::hosts::HostLimits>,
+    host_limits: std::sync::Arc<tdm_engine::hosts::HostLimits>,
     /// Scheduler → Download limits: traffic in the window, and what the limit holds back.
     quota: crate::quota::Quota,
     /// "Show warning before stopping downloads": the notice, while open.
@@ -1732,6 +1767,10 @@ pub struct App {
     confirm_delete: Option<dialogs::ConfirmDelete>,
     /// The Columns dialog (header right-click).
     columns_dialog: Option<dialogs::Columns>,
+    /// The Customize Toolbar dialog (View -> Toolbar -> Customize Toolbar...).
+    customize_toolbar: Option<dialogs::CustomizeToolbar>,
+    /// The Custom Accent Color dialog (View -> Theme -> custom accent color...).
+    accent_dialog: Option<dialogs::AccentDialog>,
     /// Queue right-click → Delete, asking first: the queue and the question.
     confirm_queue_delete: Option<(usize, dialogs::Confirm)>,
     /// Redownload, asking first: the download and the question.
@@ -1919,9 +1958,9 @@ fn page_data_for(link: &str, page: Option<&str>, data: Option<&str>) -> Option<S
 /// before they say they are done (#1103): never on the window's thread, where a disk slow to take
 /// the mark froze the window (#510), and always before the file can be opened or renamed (a
 /// rename keeps the mark).
-pub(crate) fn mark_hook(url: &url::Url, referrer: Option<&str>) -> mdm_engine::FileHook {
+pub(crate) fn mark_hook(url: &url::Url, referrer: Option<&str>) -> tdm_engine::FileHook {
     let (url, referrer) = (url.to_string(), referrer.map(str::to_owned));
-    mdm_engine::FileHook::new(move |path: &std::path::Path| {
+    tdm_engine::FileHook::new(move |path: &std::path::Path| {
         crate::webmark::mark(path, &url, referrer.as_deref());
     })
 }
@@ -1946,7 +1985,7 @@ fn torrent_file_path(s: &str) -> bool {
 /// own stream (on Google's hosts), the file identified by `driveid` / `docid` or the page it came from
 /// (`referer`). None for any other video.
 fn drive_file_behind_player(cmd: &ipc::Command) -> Option<String> {
-    use mdm_engine::sites::gdrive;
+    use tdm_engine::sites::gdrive;
     let drive_file = |s: &str| {
         url::Url::parse(s)
             .ok()
@@ -2003,10 +2042,10 @@ fn drive_file_behind_player(cmd: &ipc::Command) -> Option<String> {
 /// being dropped. The one place that reads it.
 fn add_checksum(
     cmd: &ipc::Command,
-) -> Result<Option<mdm_engine::verify::Hash>, (&'static str, &'static str)> {
+) -> Result<Option<tdm_engine::verify::Hash>, (&'static str, &'static str)> {
     match cmd.checksum.as_deref() {
         None => Ok(None),
-        Some(text) => mdm_engine::verify::Hash::parse(text).map(Some).ok_or((
+        Some(text) => tdm_engine::verify::Hash::parse(text).map(Some).ok_or((
             "bad-request",
             "not a readable checksum (hex MD5, SHA-1, SHA-256, SHA-512 or CRC32, optionally \
              named \"sha256:…\")",
@@ -2062,11 +2101,11 @@ fn video_goes(start_now: bool, from_menu: bool, queue_panel: bool) -> VideoGoes 
 /// engine makes an empty one, for the cookies servers set on the way).
 fn browser_jar(
     cookies: &[ipc::BrowserCookie],
-) -> Option<std::sync::Arc<mdm_engine::cookies::CookieJar>> {
+) -> Option<std::sync::Arc<tdm_engine::cookies::CookieJar>> {
     if cookies.is_empty() {
         return None;
     }
-    let jar = mdm_engine::cookies::CookieJar::new();
+    let jar = tdm_engine::cookies::CookieJar::new();
     for c in cookies {
         jar.add_browser(
             &c.name,
@@ -2085,7 +2124,8 @@ pub fn auth_headers(login: Option<&(String, String)>) -> HeaderMap {
     let mut h = HeaderMap::new();
     if let Some((user, pass)) = login {
         let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{pass}"));
-        if let Ok(v) = HeaderValue::from_str(&format!("Basic {token}")) {
+        if let Ok(mut v) = HeaderValue::from_str(&format!("Basic {token}")) {
+            v.set_sensitive(true);
             h.insert(AUTHORIZATION, v);
         }
     }
@@ -2104,6 +2144,54 @@ pub fn token_headers(login: Option<&(String, String)>) -> HeaderMap {
     h
 }
 
+/// Checks directory existence without blocking the UI thread on sleeping disks or network shares.
+fn dir_exists_nonblocking(path: &std::path::Path, rt: &tokio::runtime::Handle) -> bool {
+    #[cfg(test)]
+    {
+        let _ = rt;
+        return path.is_dir();
+    }
+    #[cfg(not(test))]
+    {
+        use std::sync::{Mutex, OnceLock};
+        const TTL: Duration = Duration::from_secs(5);
+        static CACHE: OnceLock<Mutex<HashMap<PathBuf, (bool, Option<Instant>)>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        let now = Instant::now();
+        let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
+        let needs_probe = match map.get(path) {
+            Some(&(exists, Some(at))) if now.duration_since(at) < TTL => return exists,
+            Some(&(exists, None)) => return exists, // probe in flight
+            Some(&(exists, Some(_))) => {
+                // Keep cached status while refreshing in background.
+                map.insert(path.to_path_buf(), (exists, None));
+                true
+            }
+            None => {
+                if map.len() >= 1024 {
+                    map.clear();
+                }
+                map.insert(path.to_path_buf(), (false, None));
+                true
+            }
+        };
+        let result = map.get(path).map_or(false, |&(exists, _)| exists);
+        drop(map);
+        if needs_probe {
+            let probe = path.to_path_buf();
+            rt.spawn_blocking(move || {
+                let exists = probe.is_dir();
+                let mut map = CACHE
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                map.insert(probe, (exists, Some(Instant::now())));
+            });
+        }
+        result
+    }
+}
+
 /// The icon for a file name's extension (empty: none).
 fn file_icon(name: &str) -> IconKey {
     match name.rsplit_once('.') {
@@ -2112,8 +2200,30 @@ fn file_icon(name: &str) -> IconKey {
     }
 }
 
-/// Sort key for list column col: numbers where IDM sorts numerically, else text.
-/// `queued`: the download is in a queue (the Q column's mark).
+/// Short human-readable file type label for the download table.
+fn file_type_label(name: &str, torrent: bool, video: bool) -> String {
+    if torrent {
+        return crate::i18n::t("Torrent").to_owned();
+    }
+    let ext = std::path::Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_uppercase)
+        .unwrap_or_default();
+    if !ext.is_empty() {
+        return ext;
+    }
+    if video {
+        return crate::i18n::t("Video").to_owned();
+    }
+    crate::i18n::t("File").to_owned()
+}
+
+const SORT_REFERER: usize = list::COLS;
+const SORT_PAGE: usize = list::COLS + 1;
+
+// Sort key: numbers where numerical, else lowercase text.
+// Kept outside list::COLS so View -> Arrange files can sort by Referer or Web Page too.
 fn sort_key(it: &Item, col: usize, queued: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -2167,6 +2277,33 @@ fn sort_key(it: &Item, col: usize, queued: bool) -> (f64, String) {
             String::new(),
         ),
         list::SAVE_TO => (0.0, it.save_folder().display().to_string().to_lowercase()),
+        list::FILE_TYPE => (
+            0.0,
+            file_type_label(
+                &it.file_name,
+                it.torrent.is_some() || it.remote.is_some(),
+                it.video.is_some(),
+            )
+            .to_lowercase(),
+        ),
+        list::DOWNLOADED => (it.downloaded as f64, String::new()),
+        list::PROGRESS => (
+            if it.status == Status::Complete {
+                1.0
+            } else {
+                frac
+            },
+            String::new(),
+        ),
+        SORT_REFERER => (
+            0.0,
+            it.context
+                .referer
+                .as_deref()
+                .unwrap_or_default()
+                .to_lowercase(),
+        ),
+        SORT_PAGE => (0.0, it.web_page().unwrap_or_default().to_lowercase()),
         _ => (0.0, it.description.to_lowercase()),
     }
 }
@@ -2210,8 +2347,10 @@ impl App {
         loaded: store::Loaded,
         start: crate::Start,
     ) -> Self {
-        // The look (#45): the chosen theme before anything is drawn.
+        // The look (#45): the chosen theme, density, and accent before anything is drawn.
+        crate::theme::set_density(loaded.settings.density);
         crate::theme::select(&crate::theme::startup_id(&loaded.settings.theme), ctx);
+        crate::theme::set_accent_override(loaded.settings.accent_color.as_deref());
         crate::theme::apply(ctx);
         // The zoom lib.rs started at (View → Interface size, #262).
         let zoom = crate::scale::startup(loaded.settings.interface_size);
@@ -2223,7 +2362,7 @@ impl App {
         // leaves the value; take it so an upgrade's can't override a later choice); a portable
         // copy writes nothing to the registry. With neither, the first start asks.
         #[cfg(windows)]
-        let installer = mdm_ipc::portable_dir()
+        let installer = tdm_ipc::portable_dir()
             .is_none()
             .then(crate::win32::take_install_language)
             .flatten();
@@ -2252,7 +2391,7 @@ impl App {
         #[cfg(windows)]
         {
             settings.launch_on_startup = crate::win32::run_at_startup();
-            if settings.launch_on_startup && mdm_ipc::portable_dir().is_none() {
+            if settings.launch_on_startup && tdm_ipc::portable_dir().is_none() {
                 crate::win32::update_run_at_startup();
             }
         }
@@ -2261,7 +2400,7 @@ impl App {
         // option says whether the entry is on and starts this very program (#1484).
         #[cfg(unix)]
         {
-            if mdm_ipc::portable_dir().is_none() {
+            if tdm_ipc::portable_dir().is_none() {
                 crate::unix::update_run_at_startup();
             }
             settings.launch_on_startup = crate::unix::run_at_startup();
@@ -2365,7 +2504,9 @@ impl App {
         let downloads = dirs::download_dir();
         let downloads = downloads
             .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
-            .unwrap_or_else(|| PathBuf::from("."));
+            .unwrap_or_else(|| {
+                tdm_ipc::data_dir().map_or_else(|| PathBuf::from("."), |d| d.join("Downloads"))
+            });
         // The Categories pane as it was left, and the node shown (if it still exists).
         let [all_open, unfinished_open, finished_open, queues_open] = settings.branches;
         let known = |c: Option<Category>| c.is_none_or(|c| Category::all().contains(&c));
@@ -2373,6 +2514,14 @@ impl App {
             Some(View::Queue(q)) if q < queues.len() => View::Queue(q),
             Some(v @ View::Cat(c)) if known(Some(c)) => v,
             Some(v @ (View::Unfinished(c) | View::Finished(c))) if known(c) => v,
+            Some(
+                v @ (View::All
+                | View::Downloading
+                | View::Queued
+                | View::Paused
+                | View::VideoDownloads
+                | View::Torrents),
+            ) => v,
             _ => View::All,
         };
         let show_categories = settings.show_categories;
@@ -2409,6 +2558,8 @@ impl App {
             move_many_for: Vec::new(),
             list_view: view,
             add_url: None,
+            splash: (start == crate::Start::Shown && !crate::offscreen())
+                .then(crate::splash::Splash::on_startup),
             about: None,
             updates: None,
             shortcuts: None,
@@ -2522,7 +2673,7 @@ impl App {
             netwatch: Default::default(),
             debrid: Default::default(),
             debrid_from: 0,
-            route: mdm_engine::Route::Any,
+            route: tdm_engine::Route::Any,
             adapter_paused: Vec::new(),
             helper_rates: HashMap::new(),
             helper_started: HashMap::new(),
@@ -2541,7 +2692,7 @@ impl App {
             rename_checks: Vec::new(),
             deferred_torrent_queue,
             turn_off: None,
-            global: std::sync::Arc::new(mdm_engine::limiter::Limiter::new(None)),
+            global: std::sync::Arc::new(tdm_engine::limiter::Limiter::new(None)),
             host_limits: Default::default(),
             quota: Default::default(),
             limit_notice: None,
@@ -2566,6 +2717,8 @@ impl App {
             headless: false,
             confirm_delete: None,
             columns_dialog: None,
+            customize_toolbar: None,
+            accent_dialog: None,
             confirm_queue_delete: None,
             confirm_redownload: None,
             duplicate: None,
@@ -2790,7 +2943,8 @@ impl App {
     /// The list's rows as drawn: the view's downloads in the list's order that pass the column
     /// filters (Find, Select all and scrolling count these, so they match what is shown).
     fn shown_ids(&self) -> Vec<u64> {
-        if self.list.filters.iter().all(Option::is_none) {
+        if self.list.filters.iter().all(Option::is_none) && self.list.search_query.trim().is_empty()
+        {
             return self.view_ids();
         }
         self.list_rows().0
@@ -2804,7 +2958,7 @@ impl App {
             .flat_map(|q| q.items.iter().copied())
             .collect();
         let running = self.running();
-        self.view_items()
+        self.view_items_with_queued(&queued)
             .into_iter()
             .map(|it| (it.id, self.row(it, &queued, running)))
             .filter(|(_, r)| list::matches(&self.list, r))
@@ -2816,7 +2970,26 @@ impl App {
     fn row(&self, it: &Item, queued: &std::collections::HashSet<u64>, running: usize) -> list::Row {
         // Every byte in (#736): no rate, as once it is complete.
         let receiving = it.live.is_some() && !it.past_last_byte();
+        let file_type = file_type_label(
+            &it.file_name,
+            it.torrent.is_some() || it.remote.is_some(),
+            it.video.is_some(),
+        );
+        let downloaded_text = model::size_list(it.downloaded);
+        let progress_text = if it.status == Status::Complete {
+            crate::i18n::percent(1.0, 0)
+        } else {
+            it.list_fraction().map_or(String::new(), |f| {
+                crate::i18n::percent(f.clamp(0.0, 1.0), 0)
+            })
+        };
         list::Row {
+            id: it.id,
+            can_pause: it.live.is_some(),
+            can_resume: it.can_start(),
+            can_open_folder: it.status == Status::Complete
+                || it.torrent.is_some()
+                || dir_exists_nonblocking(it.save_folder(), &self.rt),
             status_group: match it.status {
                 // i18n: a download's status (state it is in, not a command): being downloaded now
                 Status::Downloading => "Downloading",
@@ -2885,6 +3058,9 @@ impl App {
                     .map_or(String::new(), |t| model::rate(t.up_speed)),
                 // A path reads left to right in any window, as Explorer's address bar shows it.
                 crate::i18n::ltr(&it.save_folder().display().to_string()),
+                file_type,
+                downloaded_text,
+                progress_text,
             ],
             // A short word and a percentage in the cell while checked or joined (#736): the
             // whole words in its tip and for a screen reader.
@@ -2940,15 +3116,19 @@ impl App {
     /// [`Self::view_ids`]'s downloads themselves (each sort key worked out once, not at
     /// every comparison).
     fn view_items(&self) -> Vec<&Item> {
-        let shown = self.items.iter().filter(|i| self.in_view(self.view, i));
-        let Some((col, asc)) = self.list.sort else {
-            return shown.collect();
-        };
         let queued: std::collections::HashSet<u64> = self
             .queues
             .iter()
             .flat_map(|q| q.items.iter().copied())
             .collect();
+        self.view_items_with_queued(&queued)
+    }
+
+    fn view_items_with_queued(&self, queued: &std::collections::HashSet<u64>) -> Vec<&Item> {
+        let shown = self.items.iter().filter(|i| self.in_view(self.view, i));
+        let Some((col, asc)) = self.list.sort else {
+            return shown.collect();
+        };
         let mut keyed: Vec<((f64, String), &Item)> = shown
             .map(|i| (sort_key(i, col, queued.contains(&i.id)), i))
             .collect();
@@ -2964,6 +3144,15 @@ impl App {
         let in_cat = |c: Option<Category>| c.is_none_or(|c| i.category == c);
         match view {
             View::All => true,
+            View::Downloading => i.status == Status::Downloading,
+            View::Queued => {
+                i.status == Status::Queued || self.queues.iter().any(|q| q.items.contains(&i.id))
+            }
+            View::Paused => matches!(i.status, Status::Stopped | Status::Error),
+            View::VideoDownloads => i.video.is_some() || i.category == Category::Video,
+            View::Torrents => {
+                i.torrent.is_some() || i.remote.is_some() || i.category == Category::Torrents
+            }
             View::Cat(c) => i.category == c,
             View::Unfinished(c) => i.status != Status::Complete && in_cat(c),
             View::Finished(c) => i.status == Status::Complete && in_cat(c),
@@ -3320,7 +3509,7 @@ impl App {
             crate::i18n::fmt(
                 // i18n: the notice shown once, the first time a download comes from a browser's private (incognito) window: it stays in MDM's list like any other, after a restart too; where to turn that off. {options} = the Options window, {general} = its General tab, {checkbox} = the checkbox "Keep private-window downloads in the list"
                 crate::i18n::t(
-                    "Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.",
+                    "Downloads from a browser's private window stay in TDM's list like any other, also after TDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.",
                 ),
                 &[
                     ("options", crate::i18n::t("Options")),
@@ -3379,7 +3568,7 @@ impl App {
             return;
         }
         self.debrid_from = from;
-        let accounts: Vec<mdm_debrid::Account> = self
+        let accounts: Vec<tdm_debrid::Account> = self
             .settings
             .debrid_accounts
             .iter()
@@ -3413,7 +3602,7 @@ impl App {
             let before = std::mem::replace(&mut self.route, route.clone());
             self.route_changed(&before);
         }
-        if matches!(self.route, mdm_engine::Route::Down { .. }) || self.adapter_paused.is_empty() {
+        if matches!(self.route, tdm_engine::Route::Down { .. }) || self.adapter_paused.is_empty() {
             return;
         }
         // Started again once their jobs have ended.
@@ -3430,9 +3619,9 @@ impl App {
         }
     }
 
-    fn route_changed(&mut self, before: &mdm_engine::Route) {
+    fn route_changed(&mut self, before: &tdm_engine::Route) {
         let note = match &self.route {
-            mdm_engine::Route::Down { label } => crate::i18n::fmt(
+            tdm_engine::Route::Down { label } => crate::i18n::fmt(
                 // i18n: event log entry: the download stopped because the chosen network adapter (a VPN's, usually) went away; {adapter} its name
                 crate::i18n::t("Stopped: {adapter} is not connected; it goes on when it is back"),
                 &[("adapter", label)],
@@ -3502,7 +3691,7 @@ impl App {
             };
             // Keep the session's in-memory checking progress visible for stopped/complete
             // torrents too; normal download progress is restored when initialization ends.
-            i.torrent_check = (st.phase == mdm_torrent::Phase::Checking)
+            i.torrent_check = (st.phase == tdm_torrent::Phase::Checking)
                 .then_some((st.checked.unwrap_or(st.done), st.total));
             let sent = self.accountant.sent(&spec.hash, st.uploaded);
             if sent > 0 {
@@ -3513,14 +3702,14 @@ impl App {
             // it changes as peers come and go, and the next tick brings the list up to date.
             spec.peers = st.peers_live;
             spec.up_speed = st.up_speed;
-            if st.phase == mdm_torrent::Phase::Finished && dt > 0 {
+            if st.phase == tdm_torrent::Phase::Finished && dt > 0 {
                 spec.seeded_secs += dt;
                 changed = true;
             }
             // Torrent settings' seeding limits: a finished torrent over one stops being shared
             // (paused; it stays so after a restart, `complete_torrents`), with or without a Run.
             let mut stopped = None;
-            if st.phase == mdm_torrent::Phase::Finished
+            if st.phase == tdm_torrent::Phase::Finished
                 && let Some(why) = crate::torrents::sharing_limit_reached(spec, st.done, limits)
             {
                 let (t2, hash) = (t.clone(), spec.hash.clone());
@@ -3543,7 +3732,7 @@ impl App {
             // checked it: the list's numbers are the session's. One not running in the list
             // takes its standing from them; one no longer complete is held paused (shared, it
             // would fetch what is missing out of sight).
-            if st.phase != mdm_torrent::Phase::Checking
+            if st.phase != tdm_torrent::Phase::Checking
                 && !self.torrent_host.busy(&hash)
                 && let Some(report) = self.torrent_resync.remove(&hash)
             {
@@ -3640,7 +3829,7 @@ impl App {
         }
     }
 
-    /// `/show <window>` (mdm_ipc::Command::show): open one of the windows by name, as its menu
+    /// `/show <window>` (tdm_ipc::Command::show): open one of the windows by name, as its menu
     /// command does. Unknown names do nothing.
     fn show_named(&mut self, name: &str, ctx: &egui::Context) {
         // MDM_CRASH_TEST=1 only (crash.rs): a stall in a later tick of the window hidden in the
@@ -3686,6 +3875,7 @@ impl App {
                 }
             }
             "about" => self.run(Cmd::About, None, ctx),
+            "splash" => self.splash = Some(crate::splash::Splash::preview()),
             // Mesa's software renderer's window (#476), as View → Draw with opens it.
             #[cfg(windows)]
             "software-renderer" => self.run(Cmd::SoftwareRenderer, None, ctx),
@@ -3826,7 +4016,7 @@ impl App {
             "category" | "category-delete" | "category-remove" => {
                 if let Some(c) = Category::all()
                     .into_iter()
-                    // `/show` arrives in lower case (mdm_ipc::parse_args).
+                    // `/show` arrives in lower case (tdm_ipc::parse_args).
                     .find(|c| c.key().eq_ignore_ascii_case(tab) || c.shown().to_lowercase() == tab)
                 {
                     let cmd = if window == "category" {
@@ -4103,7 +4293,7 @@ impl App {
                     .find(|i| {
                         i.status == Status::Complete
                             && crate::extractq::archive_name(&i.file_name)
-                            && mdm_extract::volume_key(&i.file_name).is_none_or(|v| v.is_first())
+                            && tdm_extract::volume_key(&i.file_name).is_none_or(|v| v.is_first())
                     })
                     .or(self.items.last())
                     .map(|i| i.id);
@@ -4182,7 +4372,7 @@ impl App {
             .find_map(crate::edition::refused)
         {
             tracing::info!("an address this edition doesn't download from, not added");
-            crate::dialogs::tell("Mister Download Manager", why);
+            crate::dialogs::tell("Tiya Download Manager", why);
             return;
         }
         // Without a window (#157): an address, magnet or .torrent is added as a paired device's
@@ -4240,14 +4430,14 @@ impl App {
         // Its menu: never on this site.
         if let Some(host) = cmd.panel_hide_site.as_deref() {
             self.settings.video_panel_sites =
-                mdm_ipc::capture::add_site(&self.settings.video_panel_sites, host);
+                tdm_ipc::capture::add_site(&self.settings.video_panel_sites, host);
             self.dirty = true;
             return;
         }
         // Its "Turn on": on this site again.
         if let Some(host) = cmd.panel_show_site.as_deref() {
             self.settings.video_panel_sites =
-                mdm_ipc::capture::remove_site(&self.settings.video_panel_sites, host);
+                tdm_ipc::capture::remove_site(&self.settings.video_panel_sites, host);
             self.dirty = true;
             return;
         }
@@ -4307,14 +4497,14 @@ impl App {
         // The browser's toolbar button: this site's downloads stay with the browser.
         if let Some(host) = cmd.exclude_site.as_deref() {
             self.settings.excluded_sites =
-                mdm_ipc::capture::add_site(&self.settings.excluded_sites, host);
+                tdm_ipc::capture::add_site(&self.settings.excluded_sites, host);
             self.dirty = true;
             return;
         }
         // Its Undo (#404): that site's downloads come to MDM again.
         if let Some(host) = cmd.include_site.as_deref() {
             self.settings.excluded_sites =
-                mdm_ipc::capture::unlist_site(&self.settings.excluded_sites, host);
+                tdm_ipc::capture::unlist_site(&self.settings.excluded_sites, host);
             self.dirty = true;
             return;
         }
@@ -4326,7 +4516,7 @@ impl App {
         if let Some(m) = cmd
             .url
             .as_deref()
-            .filter(|u| mdm_torrent::Source::magnet(u).is_some() || torrent_file_path(u))
+            .filter(|u| tdm_torrent::Source::magnet(u).is_some() || torrent_file_path(u))
         {
             let m = m.trim().to_owned();
             self.show_for_dialog(ctx);
@@ -4337,7 +4527,7 @@ impl App {
             .url
             .as_deref()
             .and_then(|u| url::Url::parse(u.trim()).ok())
-            .filter(mdm_engine::supported);
+            .filter(tdm_engine::supported);
         let Some(url) = url else {
             if !cmd.start_queue {
                 // A plain second launch brings the window to the front, as IDM does.
@@ -4373,7 +4563,7 @@ impl App {
         if !cmd.silent
             && cmd.name.is_none()
             && cmd.post.is_none()
-            && mdm_engine::hub::Source::of(&url).is_some()
+            && tdm_engine::hub::Source::of(&url).is_some()
         {
             self.show_for_dialog(ctx);
             let found = crate::transfer::Imported {
@@ -4403,7 +4593,7 @@ impl App {
                 .name
                 .clone()
                 .unwrap_or_else(|| crate::model::browser_guess(&url, &cmd));
-            let name = mdm_engine::naming::sanitize(&name);
+            let name = tdm_engine::naming::sanitize(&name);
             // The automation API's `category` (by its key) and `queue` (by name), when given.
             let category = cmd
                 .category
@@ -4423,7 +4613,7 @@ impl App {
             // Its name as given, numbered on as it starts if it is taken then (#743): the window
             // doesn't wait for the folder, and a duplicate overwritten just before leaves its name
             // to it once its files are gone (`naming::clear`).
-            let dest = mdm_engine::naming::guess(&dir, &name);
+            let dest = tdm_engine::naming::guess(&dir, &name);
             let later = cmd.later || (skip_dialog && self.settings.only_add_to_queue);
             let source = if cmd.referer.is_some() || cmd.cookies.is_some() {
                 crate::i18n::mark("from the browser")
@@ -4459,13 +4649,13 @@ impl App {
         direct: bool,
     ) -> RequestParts {
         let site_login = self.settings.site_login(url);
-        let url_login = mdm_engine::ftp::is_ftp(url)
+        let url_login = tdm_engine::ftp::is_ftp(url)
             .then(|| url_login(url))
             .flatten();
         let login = login.or(site_login.as_ref()).or(url_login.as_ref());
         // Hugging Face (#1772): Sites Logins' password for it is an access token, sent as one,
         // to its own hosts only (a redirect to its file servers drops it).
-        let mut headers = if mdm_engine::hub::takes_token(url) {
+        let mut headers = if tdm_engine::hub::takes_token(url) {
             token_headers(login)
         } else {
             auth_headers(login)
@@ -4510,7 +4700,7 @@ impl App {
             ignore_mtime: self.settings.ignore_mtime,
             server_time: self.settings.set_creation_date,
             ftp_passive: self.settings.ftp_passive,
-            user_agent: given.map_or_else(mdm_engine::agent::automatic, str::to_owned),
+            user_agent: given.map_or_else(tdm_engine::agent::automatic, str::to_owned),
             automatic_agent: given.is_none(),
             // A browser's User-Agent (handed over, or the automatic one) may be refused on this
             // connection (#372): the one set in Options, else MDM's former one (Internet
@@ -4518,7 +4708,7 @@ impl App {
             // user set is the user's choice: no other.
             agent_fallback: match (context.user_agent.is_some(), own) {
                 (true, Some(own)) => Some(own.to_owned()),
-                (_, None) => Some(mdm_engine::agent::IE11_USER_AGENT.to_owned()),
+                (_, None) => Some(tdm_engine::agent::IE11_USER_AGENT.to_owned()),
                 (false, Some(_)) => None,
             },
             // A site whose bot check refuses the browser's User-Agent and the browser-like
@@ -4527,7 +4717,7 @@ impl App {
             // user set for every download is the user's choice: no other.
             own_agent: match (context.user_agent.is_some(), own) {
                 (true, Some(own)) => Some(own.to_owned()),
-                (_, None) => Some(mdm_engine::agent::OWN_USER_AGENT.to_owned()),
+                (_, None) => Some(tdm_engine::agent::OWN_USER_AGENT.to_owned()),
                 (false, Some(_)) => None,
             },
             // Where the browser's own download of it ended: asked when the link itself is
@@ -4536,7 +4726,7 @@ impl App {
                 .final_url
                 .as_deref()
                 .and_then(|u| url::Url::parse(u).ok())
-                .filter(|f| f != url && mdm_engine::supported(f)),
+                .filter(|f| f != url && tdm_engine::supported(f)),
             post: context.post.clone().map(|body| body.into_bytes().into()),
             on_file_created: Some(mark_hook(url, context.referer.as_deref())),
             // The browser's own download's type: a web page instead is an error (#533).
@@ -4548,7 +4738,7 @@ impl App {
             // (a script, a bare id) is named by its title when the engine names it.
             page_title: context.video_title.clone(),
             // The page it was started from (#607): a site whose links expire gives a fresh one
-            // there (Rapidgator's file page, `mdm_engine` `sites::origin`).
+            // there (Rapidgator's file page, `tdm_engine` `sites::origin`).
             page: context
                 .page_url
                 .as_deref()
@@ -4998,7 +5188,8 @@ impl App {
         let s = &self.settings;
         (
             own.or(s.speed_limit()),
-            s.global_limit_on.then(|| s.global_limit_kb.max(1) * 1024),
+            s.global_limit_on
+                .then(|| s.global_limit_kb.max(1).saturating_mul(1024)),
         )
     }
 
@@ -5391,7 +5582,7 @@ impl App {
         #[cfg(not(windows))]
         let active = true;
         let rate = (s.global_limit_on && (!s.global_only_active || active))
-            .then(|| s.global_limit_kb.max(1) * 1024);
+            .then(|| s.global_limit_kb.max(1).saturating_mul(1024));
         self.global_cap = rate;
         let torrents = self.torrent_speed();
         let files = self.file_speed();
@@ -5776,7 +5967,7 @@ impl App {
         if self.hidden && self.tray_wait.is_none() && self.tray.as_ref().is_some_and(|t| t.rescue())
         {
             tracing::info!(
-                "hidden, and the shell has no tray icon of MDM's: back in the taskbar, minimized"
+                "hidden, and the shell has no tray icon of TDM's: back in the taskbar, minimized"
             );
             self.hidden = false;
             self.trim_when_hidden = None;
@@ -5883,7 +6074,7 @@ impl App {
             let taskbar = cfg!(not(target_os = "linux"));
             match crate::tray::on_close(quitting, keep, tray, icon, taskbar, dock) {
                 OnClose::Hide if dock => {
-                    tracing::info!("close: hidden; MDM's icon in the Dock brings it back");
+                    tracing::info!("close: hidden; TDM's icon in the Dock brings it back");
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                     self.hide_to_tray(ctx);
                 }
@@ -5998,8 +6189,8 @@ impl App {
         if crate::edition::refused(url.as_str()).is_some() {
             return;
         }
-        let name = mdm_engine::naming::file_name(None, &url);
-        if mdm_engine::supported(&url) && self.settings.clipboard_type(&name) {
+        let name = tdm_engine::naming::file_name(None, &url);
+        if tdm_engine::supported(&url) && self.settings.clipboard_type(&name) {
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
             // Its Download File Info waits during a full-screen app, as every window that comes
@@ -6080,7 +6271,7 @@ impl App {
         let move_to = c
             .move_to
             .filter(|dir| item.dest.parent() != Some(dir.as_path()))
-            .map(|dir| mdm_engine::naming::destination(&dir, &item.file_name));
+            .map(|dir| tdm_engine::naming::destination(&dir, &item.file_name));
         if rerouted || readdressed.is_some() {
             self.rewrite_state(c.id, rerouted, readdressed);
         }
@@ -6104,9 +6295,9 @@ impl App {
         else {
             return;
         };
-        let state = mdm_engine::state::state_path(&place);
+        let state = tdm_engine::state::state_path(&place);
         self.deleter.rewrite(&place, move || {
-            if let Ok(mut saved) = mdm_engine::state::ResumeState::load(&state) {
+            if let Ok(mut saved) = tdm_engine::state::ResumeState::load(&state) {
                 if rerouted {
                     saved.final_url = saved.url.clone();
                 }
@@ -6138,7 +6329,7 @@ impl App {
             .name
             .clone()
             .unwrap_or_else(|| crate::model::browser_guess(url, cmd));
-        let name = mdm_engine::naming::sanitize(&name);
+        let name = tdm_engine::naming::sanitize(&name);
         let page = cmd.page_url.as_deref().filter(|p| !p.is_empty());
         let offer = crate::freshlink::Offer {
             url,
@@ -6304,17 +6495,17 @@ impl App {
         let (Some(dir), Some(name)) = (target.parent(), target.file_name()) else {
             return;
         };
-        let target = mdm_engine::naming::destination(dir, &name.to_string_lossy());
+        let target = tdm_engine::naming::destination(dir, &name.to_string_lossy());
         let old = item.dest.clone();
         if target == old {
             return;
         }
         // Both names held while it moves: nothing of this process takes either meanwhile (its
         // old one may still be held by its run letting go: then that run holds it).
-        let Some(hold_new) = mdm_engine::naming::reserve(&target) else {
+        let Some(hold_new) = tdm_engine::naming::reserve(&target) else {
             return;
         };
-        let hold_old = mdm_engine::naming::reserve(&old);
+        let hold_old = tdm_engine::naming::reserve(&old);
         // It ran once (its folder was made then), or has bytes in: a folder of it that isn't
         // there now is a drive away, not one still to be made.
         let had_data = item.downloaded > 0 || item.last_try.is_some();
@@ -6356,9 +6547,9 @@ impl App {
             let moved = written.wait().and_then(|()| {
                 // Paused a moment before and still writing (#1328), or its state being
                 // rewritten (File Properties' new address): after those.
-                mdm_engine::naming::wait_settled(&old);
+                tdm_engine::naming::wait_settled(&old);
                 if let Some(dir) = old.parent() {
-                    mdm_engine::naming::wait_cleared(dir);
+                    tdm_engine::naming::wait_cleared(dir);
                 }
                 crate::relocate::move_unfinished(
                     &old,
@@ -6454,7 +6645,7 @@ impl App {
                 (None, true) => item.note(crate::i18n::fmt(
                     // i18n: event log, at start: MDM was closed while this download was being moved to another folder; {folder} is where its file is now
                     crate::i18n::t(
-                        "A move was cut short when MDM closed: the download is in {folder}",
+                        "A move was cut short when TDM closed: the download is in {folder}",
                     ),
                     &[("folder", &folder)],
                 )),
@@ -6834,7 +7025,7 @@ impl App {
     /// Download video from a page, opened for a page (looked up at once) or from the menu: Save
     /// to is the Video category's folder, the Music category's while a sound-only choice is
     /// chosen (#611; not when the user deleted Music).
-    fn video_dialog(&self, page: Option<(&str, mdm_ipc::Command)>) -> crate::videodlg::VideoDialog {
+    fn video_dialog(&self, page: Option<(&str, tdm_ipc::Command)>) -> crate::videodlg::VideoDialog {
         let dir = self.settings.save_dir(Category::Video, &self.downloads);
         let music = (!Category::Music.deleted())
             .then(|| self.settings.save_dir(Category::Music, &self.downloads));
@@ -6868,7 +7059,7 @@ impl App {
         // fit the path limits with the files the video has beside it; a name the user typed is
         // kept as typed (#1102). The folder is read beside the window (`video_place`): the row
         // shows the name as given until then, and a start waits for it.
-        let dest = mdm_engine::naming::stem_guess(&folder, &name, add.named);
+        let dest = tdm_engine::naming::stem_guess(&folder, &name, add.named);
         let id = self.push_item(
             add.page,
             dest,
@@ -6911,7 +7102,7 @@ impl App {
     /// selected and scrolled to, in All Downloads when the view shown hides it (the button's
     /// "Show", #703).
     fn select_download_of(&mut self, address: &str) {
-        let looked = mdm_tools::pages::video_address(address.trim());
+        let looked = tdm_tools::pages::video_address(address.trim());
         let found = self
             .items
             .iter()
@@ -6940,9 +7131,9 @@ impl App {
         }
         let now = Instant::now();
         if let Some(ask) = &cmd.video_lookup {
-            let Some(tool) = mdm_tools::tools_dir()
+            let Some(tool) = tdm_tools::tools_dir()
                 .as_deref()
-                .and_then(mdm_tools::installed)
+                .and_then(tdm_tools::installed)
             else {
                 return VideoLookupAnswer::failed(lookup::NO_YTDLP, None);
             };
@@ -6999,11 +7190,11 @@ impl App {
             .filter_map(|i| i.dest.file_stem())
             .map(|s| s.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
-        let mut stems = mdm_engine::naming::Stems::listed(&folder, in_use);
+        let mut stems = tdm_engine::naming::Stems::listed(&folder, in_use);
         self.items.reserve(add.entries.len());
         let mut ids = Vec::with_capacity(add.entries.len());
         for (page, title) in add.entries {
-            let stem = mdm_engine::naming::sanitize(&title);
+            let stem = tdm_engine::naming::sanitize(&title);
             let dest = stems.pick(&format!("{stem}.{}", add.ext));
             let id = self.push_item(
                 page,
@@ -7076,17 +7267,17 @@ impl App {
             self.video_places.wait(id, show);
             return;
         }
-        let tools = mdm_tools::tools_dir();
+        let tools = tdm_tools::tools_dir();
         // Tried again for a newer yt-dlp (#1544): that one, even while other downloads keep the
         // switch to it waiting.
         let retry = self.heal_retry.contains(&id);
         let tool = tools.as_deref().and_then(|d| {
             retry
-                .then(|| mdm_tools::autoupdate::ready(d, mdm_tools::autoupdate::Tool::YtDlp))
+                .then(|| tdm_tools::autoupdate::ready(d, tdm_tools::autoupdate::Tool::YtDlp))
                 .flatten()
-                .or_else(|| mdm_tools::installed(d))
+                .or_else(|| tdm_tools::installed(d))
         });
-        let ffmpeg = tools.as_deref().and_then(mdm_tools::ffmpeg::installed);
+        let ffmpeg = tools.as_deref().and_then(tdm_tools::ffmpeg::installed);
         let rate = self.helper_starts(id);
         // The engine downloads the streams with what a file from the page gets (#769): Options'
         // connections, proxy, network adapter and DNS, the limit for all downloads (shared with
@@ -7097,7 +7288,7 @@ impl App {
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
             opts.speed_limit = one_file;
-            mdm_tools::streams::Engine {
+            tdm_tools::streams::Engine {
                 handle: self.rt.clone(),
                 opts,
             }
@@ -7130,7 +7321,7 @@ impl App {
             .preloaded
             .take()
             .filter(|p| p.slot.born().elapsed() < crate::videolookup::TTL);
-        let started = mdm_tools::video::VideoJob::start_with(
+        let started = tdm_tools::video::VideoJob::start_with(
             &tool.exe,
             item.url.as_str(),
             &spec.selector,
@@ -7166,8 +7357,8 @@ impl App {
                 item.error = Some(match e {
                     // Its files would pass the path limits (#1102): said in the interface's
                     // language, with the video's path.
-                    mdm_tools::proc::ProcError::PathTooLong(_) => {
-                        crate::errors::describe(&mdm_engine::Error::PathTooLong(item.dest.clone()))
+                    tdm_tools::proc::ProcError::PathTooLong(_) => {
+                        crate::errors::describe(&tdm_engine::Error::PathTooLong(item.dest.clone()))
                     }
                     e => e.to_string(),
                 });
@@ -7216,11 +7407,11 @@ impl App {
     fn start_gallery(&mut self, id: u64, show: bool) {
         // Tried again for a newer gallery-dl (#1544): that one.
         let retry = self.heal_retry.contains(&id);
-        let tool = mdm_tools::tools_dir().as_deref().and_then(|d| {
+        let tool = tdm_tools::tools_dir().as_deref().and_then(|d| {
             retry
-                .then(|| mdm_tools::autoupdate::ready(d, mdm_tools::autoupdate::Tool::GalleryDl))
+                .then(|| tdm_tools::autoupdate::ready(d, tdm_tools::autoupdate::Tool::GalleryDl))
                 .flatten()
-                .or_else(|| mdm_tools::gallery::installed(d))
+                .or_else(|| tdm_tools::gallery::installed(d))
         });
         let rate = self.helper_starts(id);
         // The engine downloads the files gallery-dl lists (#769), as a file from the page would
@@ -7230,7 +7421,7 @@ impl App {
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
             opts.speed_limit = one_file;
-            mdm_tools::streams::Engine {
+            tdm_tools::streams::Engine {
                 handle: self.rt.clone(),
                 opts,
             }
@@ -7251,11 +7442,11 @@ impl App {
             self.dirty = true;
             return;
         };
-        let ask = mdm_tools::gallery::Ask {
+        let ask = tdm_tools::gallery::Ask {
             limit: spec.limit,
             rate,
         };
-        let started = mdm_tools::gallery::GalleryJob::start(
+        let started = tdm_tools::gallery::GalleryJob::start(
             &tool,
             item.url.as_str(),
             &item.dest,
@@ -7331,9 +7522,9 @@ impl App {
         self.notice = Some((
             crate::i18n::mark("Torrent settings"),
             crate::i18n::fmt(
-                // i18n: after ticking "Open magnet links and .torrent files with Mister Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
+                // i18n: after ticking "Open magnet links and .torrent files with Tiya Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
                 crate::i18n::t(
-                    "Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.",
+                    "Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Tiya Download Manager for MAGNET and .torrent.",
                 ),
                 &[("apps", &crate::i18n::isolate(&others.join(", ")))],
             ),
@@ -7406,10 +7597,10 @@ impl App {
             && self.torrent_account().is_some()
             && let Some(magnet) = source
                 .as_deref()
-                .and_then(mdm_torrent::Source::magnet)
+                .and_then(tdm_torrent::Source::magnet)
                 .and_then(|s| match s {
-                    mdm_torrent::Source::Magnet(m) => url::Url::parse(&m).ok(),
-                    mdm_torrent::Source::File(_) => None,
+                    tdm_torrent::Source::Magnet(m) => url::Url::parse(&m).ok(),
+                    tdm_torrent::Source::File(_) => None,
                 })
         {
             let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
@@ -7449,7 +7640,7 @@ impl App {
 
     /// The debrid account torrents go to (#44): Options → Accounts' "Torrents and magnet links
     /// through the first account", with an account there.
-    fn torrent_account(&self) -> Option<(u64, mdm_debrid::ServiceKind)> {
+    fn torrent_account(&self) -> Option<(u64, tdm_debrid::ServiceKind)> {
         (self.settings.debrid_on && self.settings.debrid_torrents)
             .then(|| self.debrid.torrent_account())
             .flatten()
@@ -7474,13 +7665,13 @@ impl App {
         };
         let name = renamed
             .as_deref()
-            .map(mdm_engine::naming::sanitize)
+            .map(tdm_engine::naming::sanitize)
             .filter(|n| !n.is_empty())
             .or_else(|| {
                 magnet
                     .query_pairs()
                     .find(|(k, _)| k == "dn")
-                    .map(|(_, v)| mdm_engine::naming::sanitize(&v))
+                    .map(|(_, v)| tdm_engine::naming::sanitize(&v))
                     .filter(|n| !n.is_empty())
             })
             .unwrap_or_else(|| "torrent".to_owned());
@@ -7508,7 +7699,7 @@ impl App {
             item.note(crate::i18n::fmt(
                 // i18n: event log: a torrent goes through the user's debrid account, not to peers; {service} its name ("Real-Debrid")
                 crate::i18n::t(
-                    "Through {service}: the service downloads the torrent, then MDM its files",
+                    "Through {service}: the service downloads the torrent, then TDM its files",
                 ),
                 &[("service", service.name())],
             ));
@@ -7546,9 +7737,9 @@ impl App {
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
         let _guard = rt.enter();
-        let job = mdm_debrid::torrents::RemoteTorrent::start(
+        let job = tdm_debrid::torrents::RemoteTorrent::start(
             &self.debrid,
-            mdm_debrid::torrents::Order {
+            tdm_debrid::torrents::Order {
                 account: spec.account,
                 magnet: url,
                 transfer: spec.transfer.clone(),
@@ -7578,7 +7769,7 @@ impl App {
     /// Files picked out of a ZIP on its server (#1775, Zip preview): the archive's table read
     /// again, then each file not out yet fetched alone, unpacked, checked against its CRC-32 and
     /// written under the download's folder, keeping its path there, by the extraction's own
-    /// writer (`mdm_extract::put_file`). The download's own request (its referer, cookies,
+    /// writer (`tdm_extract::put_file`). The download's own request (its referer, cookies,
     /// login), speed limit and Options' network.
     fn start_zip(&mut self, id: u64, show: bool) {
         let limit = self.settings.speed_limit();
@@ -7599,13 +7790,13 @@ impl App {
             self.request_parts(&url, login.as_ref(), &context, direct);
         opts.speed_limit = own.or(limit);
         let into = folder.clone();
-        let sink: mdm_engine::remotezip::Sink = Box::new(move |e, data| {
-            mdm_extract::put_file(&into, &e.name, e.size, data).map_err(|e| match e {
-                mdm_extract::Error::Io(e) => e,
+        let sink: tdm_engine::remotezip::Sink = Box::new(move |e, data| {
+            tdm_extract::put_file(&into, &e.name, e.size, data).map_err(|e| match e {
+                tdm_extract::Error::Io(e) => e,
                 other => std::io::Error::other(other.to_string()),
             })
         });
-        let pick = mdm_engine::remotezip::Pick {
+        let pick = tdm_engine::remotezip::Pick {
             files: spec.files,
             done: spec.done,
             size: spec.archive_size,
@@ -7613,7 +7804,7 @@ impl App {
         };
         let rt = self.rt.clone();
         let _guard = rt.enter();
-        let job = mdm_engine::remotezip::Fetch::start(url, headers, opts, pick, sink);
+        let job = tdm_engine::remotezip::Fetch::start(url, headers, opts, pick, sink);
         let Some(item) = self.item(id) else { return };
         item.note(if item.downloaded > 0 {
             crate::i18n::t("Resumed")
@@ -7685,7 +7876,7 @@ impl App {
         }
         if self.torrent_account().is_some()
             && let Some(magnet) =
-                mdm_torrent::magnet_link(&meta.torrent).and_then(|m| url::Url::parse(&m).ok())
+                tdm_torrent::magnet_link(&meta.torrent).and_then(|m| url::Url::parse(&m).ok())
         {
             let renamed = crate::torrent_rename::renamed_target(meta);
             // Only the files ticked go to the service's list of files to download, matched
@@ -7930,8 +8121,9 @@ impl App {
                     rule,
                     feed,
                     title,
+                    from_magnet,
                     res,
-                } => self.rss_add(rule, feed, &title, res),
+                } => self.rss_add(rule, feed, &title, from_magnet, res),
             }
         }
         for id in self.rss.due(now) {
@@ -7956,7 +8148,7 @@ impl App {
         }
     }
 
-    /// Fetch feed `id` in the background (once at a time), with MDM's own connection settings.
+    /// Fetch feed `id` in the background (once at a time), honoring site rules, logins, and proxy.
     fn rss_fetch(&mut self, id: u64) {
         let Some(feed) = self.rss.feeds.iter().find(|f| f.id == id) else {
             return;
@@ -7964,18 +8156,17 @@ impl App {
         if !self.rss_busy.insert(id) {
             return;
         }
-        let url = feed.url.clone();
+        let parsed = url::Url::parse(&feed.url);
+        let url_str = feed.url.clone();
+        let parts = parsed
+            .as_ref()
+            .ok()
+            .map(|u| self.request_parts(u, None, &Default::default(), false));
         let out = self.rss_events.clone();
         self.rt.spawn(async move {
-            let res = match url::Url::parse(&url) {
-                Ok(url) => {
-                    let remote = crate::torrents::Remote {
-                        url,
-                        parts: crate::app::RequestParts {
-                            headers: Default::default(),
-                            opts: crate::settings::own_net(),
-                        },
-                    };
+            let res = match (parsed, parts) {
+                (Ok(url), Some(parts)) => {
+                    let remote = crate::torrents::Remote { url, parts };
                     match crate::torrents::fetch_small(remote, crate::rss::MAX_FEED).await {
                         Ok(Some(bytes)) => crate::rss::parse(&String::from_utf8_lossy(&bytes)),
                         // i18n: RSS: a feed bigger than MDM reads (5 MB)
@@ -7983,7 +8174,8 @@ impl App {
                         Err(e) => Err(e),
                     }
                 }
-                Err(e) => Err(e.to_string()),
+                (Err(e), _) => Err(e.to_string()),
+                _ => Err(format!("invalid feed URL: {url_str}")),
             };
             out.lock().unwrap().push(RssEvent::Fetched(id, res));
         });
@@ -7992,6 +8184,14 @@ impl App {
     /// A rule took an article: what its torrent holds is looked up (a magnet asks the swarm, a
     /// .torrent's address is fetched), then `rss_add` adds it.
     fn rss_look_up(&mut self, rule: u64, feed: u64, article: crate::rss::Article) {
+        let from_magnet = tdm_torrent::Source::magnet(&article.torrent).is_some();
+        let remote_parts = (!from_magnet)
+            .then(|| url::Url::parse(article.torrent.trim()).ok())
+            .flatten()
+            .map(|u| {
+                let parts = self.request_parts(&u, None, &Default::default(), false);
+                crate::torrents::Remote { url: u, parts }
+            });
         let (host, known, out) = (
             self.torrent_host.clone(),
             self.session_hashes(),
@@ -7999,20 +8199,20 @@ impl App {
         );
         self.rt.spawn(async move {
             let res = async {
-                let src = match mdm_torrent::Source::magnet(&article.torrent) {
+                let src = match tdm_torrent::Source::magnet(&article.torrent) {
                     Some(m) => m,
-                    None => {
-                        let url =
-                            url::Url::parse(article.torrent.trim()).map_err(|e| e.to_string())?;
-                        let remote = crate::torrents::Remote {
-                            url,
-                            parts: crate::app::RequestParts {
-                                headers: Default::default(),
-                                opts: crate::settings::own_net(),
-                            },
-                        };
-                        mdm_torrent::Source::File(crate::torrents::fetch_torrent(remote).await?)
-                    }
+                    None => match remote_parts {
+                        Some(remote) => {
+                            tdm_torrent::Source::File(crate::torrents::fetch_torrent(remote).await?)
+                        }
+                        None => {
+                            let err = url::Url::parse(article.torrent.trim()).err().map_or_else(
+                                || "invalid torrent URL".to_owned(),
+                                |e| e.to_string(),
+                            );
+                            return Err(err);
+                        }
+                    },
                 };
                 let t = host.session(known).await?;
                 t.metadata(&src, std::time::Duration::from_secs(180), None)
@@ -8024,6 +8224,7 @@ impl App {
                 rule,
                 feed,
                 title: article.title,
+                from_magnet,
                 res,
             });
         });
@@ -8037,7 +8238,8 @@ impl App {
         rule: u64,
         feed: u64,
         title: &str,
-        res: Result<mdm_torrent::Meta, String>,
+        from_magnet: bool,
+        res: Result<tdm_torrent::Meta, String>,
     ) {
         let Some(r) = self.rss.rules.iter().find(|r| r.id == rule).cloned() else {
             return;
@@ -8077,7 +8279,12 @@ impl App {
         let dir = if r.folder.trim().is_empty() {
             self.settings.save_dir(Category::Torrents, &self.downloads)
         } else {
-            PathBuf::from(r.folder.trim())
+            let path = PathBuf::from(r.folder.trim());
+            if path.is_relative() {
+                self.downloads.join(path)
+            } else {
+                path
+            }
         };
         if !meta.existing_in(&dir).is_empty() {
             tracing::warn!(
@@ -8102,7 +8309,6 @@ impl App {
             return;
         }
         let hash = meta.info_hash.clone();
-        let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
@@ -8366,14 +8572,14 @@ impl App {
     fn add_batch(&mut self, added: crate::batch::Added) {
         let mut ids = Vec::new();
         for url in added.urls {
-            let name = mdm_engine::naming::file_name(None, &url);
+            let name = tdm_engine::naming::file_name(None, &url);
             let category = Category::of(&name);
             let dir = match &added.folder {
                 Some(folder) => folder.clone(),
                 None => self.settings.save_dir(category, &self.downloads),
             };
             // Numbered on as it starts if the name is taken then (#743): no disk here.
-            let dest = mdm_engine::naming::guess(&dir, &name);
+            let dest = tdm_engine::naming::guess(&dir, &name);
             let id = self.push_item(
                 url,
                 dest,
@@ -8450,13 +8656,16 @@ impl App {
         }
         if !cmd.remote && cmd.api.is_none() && !self.settings.automation_api {
             return line(&ErrorAnswer {
-                error: "the automation API is off (misterdownloadmanager-cli api on)".into(),
+                error: "the automation API is off (TiyaDownloadManager-cli api on)".into(),
                 code: Some(ipc::api::API_OFF.into()),
             });
         }
         if let Some(action @ ("start_queue" | "stop_queue")) = cmd.action.as_deref() {
             let at = match cmd.queue.as_deref() {
-                Some(n) => self.queues.iter().position(|q| q.name == n),
+                Some(n) => self
+                    .queues
+                    .iter()
+                    .position(|q| q.name.eq_ignore_ascii_case(n)),
                 None => (!self.queues.is_empty()).then_some(0),
             };
             let Some(q) = at else {
@@ -8685,7 +8894,7 @@ impl App {
         line(&PairAnswer {
             qr: crate::remote::qr_text(&format!("{first}#pair={code}")),
             code,
-            minutes: (mdm_remote::pairing::VALID.as_secs() / 60) as u32,
+            minutes: (tdm_remote::pairing::VALID.as_secs() / 60) as u32,
             urls,
         })
     }
@@ -8707,7 +8916,7 @@ impl App {
                     .find(|d| d.is_dir())
                     .map(std::path::Path::to_owned);
                 let free = at
-                    .and_then(|d| mdm_engine::disk::volume_of(&d))
+                    .and_then(|d| tdm_engine::disk::volume_of(&d))
                     .map(|v| v.free);
                 slot.lock().unwrap().1 = free;
             });
@@ -8748,14 +8957,21 @@ impl App {
         }
         let category = match cmd.category.as_deref() {
             None => None,
-            Some(key) => match Category::all().into_iter().find(|c| c.key() == key) {
+            Some(key) => match Category::all()
+                .into_iter()
+                .find(|c| c.key().eq_ignore_ascii_case(key))
+            {
                 Some(c) => Some(c),
                 None => return fail("unknown-category", "no such category"),
             },
         };
         let queue = match cmd.queue.as_deref() {
             None => None,
-            Some(name) => match self.queues.iter().position(|q| q.name == name) {
+            Some(name) => match self
+                .queues
+                .iter()
+                .position(|q| q.name.eq_ignore_ascii_case(name))
+            {
                 Some(q) => Some(q),
                 None => return fail("unknown-queue", "no such queue"),
             },
@@ -8764,8 +8980,8 @@ impl App {
         let queue = cmd.later.then(|| queue.unwrap_or(0));
         let text = cmd.url.clone().unwrap_or_default();
         let torrent = match cmd.torrent_file.take() {
-            Some(bytes) => Some((mdm_torrent::Source::File(bytes), false)),
-            None => mdm_torrent::Source::magnet(text.trim()).map(|m| (m, true)),
+            Some(bytes) => Some((tdm_torrent::Source::File(bytes), false)),
+            None => tdm_torrent::Source::magnet(text.trim()).map(|m| (m, true)),
         };
         if let Some((source, from_magnet)) = torrent {
             let slot = self.look_up_torrent(source);
@@ -8785,9 +9001,9 @@ impl App {
         }
         let Some(url) = url::Url::parse(text.trim())
             .ok()
-            .filter(mdm_engine::supported)
+            .filter(tdm_engine::supported)
         else {
-            return fail("unsupported", "not an address MDM downloads");
+            return fail("unsupported", "not an address TDM downloads");
         };
         // Already in the list: no one at the computer to ask, so Options' choice, with "ask"
         // taken as "add it again" (under a numbered name).
@@ -8803,11 +9019,11 @@ impl App {
                 _ => {}
             }
         }
-        let name = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
+        let name = tdm_engine::naming::sanitize(&tdm_engine::naming::file_name(None, &url));
         let category = category.unwrap_or_else(|| Category::of(&name));
         let dir = self.settings.save_dir(category, &self.downloads);
         // Numbered on as it starts if the name is taken then (#743): no disk here.
-        let dest = mdm_engine::naming::guess(&dir, &name);
+        let dest = tdm_engine::naming::guess(&dir, &name);
         cmd.remote = false;
         let id = self.push_item(
             url,
@@ -8835,7 +9051,7 @@ impl App {
 
     /// A torrent's files looked up on the runtime (a magnet link asks the swarm); the answer
     /// comes in the slot.
-    fn look_up_torrent(&self, source: mdm_torrent::Source) -> crate::remote::Slot {
+    fn look_up_torrent(&self, source: tdm_torrent::Source) -> crate::remote::Slot {
         let slot: crate::remote::Slot = Default::default();
         let (out, host, known) = (
             slot.clone(),
@@ -9001,7 +9217,7 @@ impl App {
         new.publish_categories();
         // Portable mode writes nothing outside its folder (the option is off there).
         if new.launch_on_startup != self.settings.launch_on_startup
-            && mdm_ipc::portable_dir().is_none()
+            && tdm_ipc::portable_dir().is_none()
         {
             #[cfg(windows)]
             crate::win32::set_run_at_startup(new.launch_on_startup);
@@ -9183,7 +9399,13 @@ impl App {
                     && sch.starts_on(date, weekday)
                     && queue::crossed(t, prev, now_s, moved)
                 {
+                    if !self.queues[q].running {
+                        self.sound(2);
+                    }
                     self.queues[q].running = true;
+                    for id in &self.queues[q].items {
+                        self.stopped_by_hand.remove(id);
+                    }
                 }
                 if let Some(t) = sch.stop_at
                     && queue::crossed(t, prev, now_s, moved)
@@ -9343,15 +9565,15 @@ impl App {
                     item.note(crate::i18n::fmt(note, &[("folder", &folder)]));
                 }
                 dialogs::DraggedOut::MovedAway => {
-                    tracing::info!("drag out: download {id}'s file moved where MDM can't follow");
+                    tracing::info!("drag out: download {id}'s file moved where TDM can't follow");
                     item.moved_away = true;
                     item.note(match dragged_from {
                         DraggedFrom::Complete => crate::i18n::t(
-                            "Dragged out of Download complete and moved to a place MDM couldn't learn",
+                            "Dragged out of Download complete and moved to a place TDM couldn't learn",
                         ),
                         DraggedFrom::List => crate::i18n::t(
                             // i18n: a download's note: its file was dragged out of the download list and moved somewhere MDM can't tell (a program took it, the Recycle Bin)
-                            "Dragged out of the list and moved to a place MDM couldn't learn",
+                            "Dragged out of the list and moved to a place TDM couldn't learn",
                         ),
                     });
                 }
@@ -9416,6 +9638,14 @@ impl App {
                         self.stop_by_hand(id);
                     }
                 }
+            }
+            Cmd::Cancel => {
+                for &id in &many {
+                    if self.item(id).is_some_and(|i| i.live.is_some()) {
+                        self.stop_by_hand(id);
+                    }
+                }
+                self.ask_delete(many, false);
             }
             Cmd::Remove => self.ask_delete(many, false),
             Cmd::RemoveWithFiles => self.ask_delete(many, true),
@@ -9510,6 +9740,56 @@ impl App {
             Cmd::ToggleAlwaysDark => {
                 self.settings.always_dark = !self.settings.always_dark;
                 self.theme_checked = None;
+                self.dirty = true;
+            }
+            Cmd::Appearance(mode) => {
+                let (dark_mode_support, always_dark) = mode.to_flags();
+                self.settings.dark_mode_support = dark_mode_support;
+                self.settings.always_dark = always_dark;
+                self.theme_checked = None;
+                crate::theme::apply_mode(ctx);
+                ctx.request_repaint();
+                self.dirty = true;
+            }
+            Cmd::Density(d) => {
+                self.settings.density = d;
+                crate::theme::set_density(d);
+                ctx.request_repaint();
+                self.dirty = true;
+            }
+            Cmd::AccentDialog => {
+                self.accent_dialog = Some(dialogs::AccentDialog::new(
+                    self.settings.accent_color.as_deref(),
+                ));
+            }
+            Cmd::ToggleToolbarItem(it) => {
+                let mut items = self.settings.effective_toolbar();
+                if let Some(pos) = items.iter().position(|x| *x == it) {
+                    if items.len() > 1 {
+                        items.remove(pos);
+                    }
+                } else {
+                    items.push(it);
+                }
+                self.settings.toolbar = Some(items);
+                self.dirty = true;
+            }
+            Cmd::ToggleSearchBar => {
+                self.settings.show_search_bar = !self.settings.show_search_bar;
+                if !self.settings.show_search_bar {
+                    self.list.search_query.clear();
+                }
+                self.dirty = true;
+            }
+            Cmd::CustomizeToolbar => {
+                self.customize_toolbar = Some(dialogs::CustomizeToolbar::new(
+                    &self.settings.effective_toolbar(),
+                    self.settings.show_search_bar,
+                ));
+            }
+            Cmd::ResetToolbar => {
+                self.settings.toolbar = None;
+                self.settings.show_search_bar = true;
                 self.dirty = true;
             }
             Cmd::Theme(id) => {
@@ -9724,6 +10004,28 @@ impl App {
                 if self.video_dlg.is_none() {
                     self.video_dlg = Some(self.video_dialog(None));
                 }
+            }
+            Cmd::GalleryPage => {
+                if self.gallery_dlg.is_none() {
+                    let dir = self
+                        .settings
+                        .category_dir(Category::General, &self.downloads);
+                    self.gallery_dlg = Some(crate::gallerydlg::GalleryDialog::new(dir, ""));
+                } else {
+                    dialogs::raise(ctx, dialogs::dialog_viewport("gallery-page"));
+                }
+            }
+            Cmd::ToggleMinimizeToTray => {
+                self.settings.minimize_to_tray = !self.settings.minimize_to_tray;
+                self.dirty = true;
+            }
+            Cmd::ToggleCloseToTray => {
+                self.settings.close_to_tray = !self.settings.close_to_tray;
+                self.dirty = true;
+            }
+            Cmd::ToggleTrayPanel => {
+                self.settings.tray_panel = !self.settings.tray_panel;
+                self.dirty = true;
             }
             Cmd::AddMagnet => self.open_torrent_dialog(None, ctx),
             Cmd::HelpPage(page) => crate::help::open_page(page),
@@ -9979,7 +10281,7 @@ impl App {
         for id in &failed {
             if self.interactive_starts.remove(id)
                 && let Some(item) = self.items.iter().find(|i| i.id == *id)
-                && let Some(mdm_engine::Error::Certificate(refusal)) =
+                && let Some(tdm_engine::Error::Certificate(refusal)) =
                     item.snap.as_ref().and_then(|s| s.failure.as_ref())
                 && refusal.problem.can_allow()
                 && let Some(info) = &refusal.info
@@ -10163,7 +10465,7 @@ impl App {
                     let (tx, rx) = std::sync::mpsc::channel();
                     let wake = ctx.clone();
                     crate::launch::spawn("refetch", move || {
-                        let _ = tx.send(mdm_engine::repair::reopen(&state, &ranges, modified));
+                        let _ = tx.send(tdm_engine::repair::reopen(&state, &ranges, modified));
                         wake.request_repaint();
                     });
                     self.refetching.push((id, rx));
@@ -10200,7 +10502,7 @@ impl App {
                 }
                 Err(e) => {
                     tracing::warn!("archive test: download {id}: no re-fetch: {e}");
-                    let why = crate::errors::describe(&mdm_engine::Error::Io(Arc::new(e)));
+                    let why = crate::errors::describe(&tdm_engine::Error::Io(Arc::new(e)));
                     if let Some(id) = self.tests.refetch_failed(id, &why, &mut self.items) {
                         finished.push(id);
                     }
@@ -10213,12 +10515,12 @@ impl App {
     }
 
     /// A video or gallery that just failed with words that usually mean its helper (MDM's own
-    /// yt-dlp or gallery-dl) is out of date (#1544, `mdm_tools::autoupdate::outdated`): a newer one
+    /// yt-dlp or gallery-dl) is out of date (#1544, `tdm_tools::autoupdate::outdated`): a newer one
     /// is looked for at once, in the background, the download waiting as running meanwhile, its
     /// log saying so ([`App::healed`] goes on). Once per start: the start that follows fails as
     /// any other. Returns whether it waits.
     fn heal_if_outdated(&mut self, id: u64, ctx: &egui::Context) -> bool {
-        use mdm_tools::autoupdate::{self as au, Tool};
+        use tdm_tools::autoupdate::{self as au, Tool};
         // Not where helpers may not update from outside the store (edition.rs).
         if !crate::edition::SELF_UPDATE {
             return false;
@@ -10226,7 +10528,7 @@ impl App {
         if self.heal_retry.remove(&id) || self.healing.contains_key(&id) {
             return false;
         }
-        let Some(dir) = mdm_tools::tools_dir() else {
+        let Some(dir) = tdm_tools::tools_dir() else {
             return false;
         };
         let Some(item) = self.items.iter().find(|i| i.id == id) else {
@@ -10287,7 +10589,7 @@ impl App {
     /// was found, else failed as they did (returned, for the failures' bookkeeping). A download
     /// stopped or removed meanwhile is left as it is.
     fn healed(&mut self, ctx: &egui::Context) -> Vec<u64> {
-        let done: Vec<(u64, Result<Option<mdm_tools::Installed>, String>)> = self
+        let done: Vec<(u64, Result<Option<tdm_tools::Installed>, String>)> = self
             .healing
             .iter()
             .filter_map(|(id, h)| h.slot.lock().unwrap().take().map(|r| (*id, r)))
@@ -10520,10 +10822,10 @@ impl App {
                 Err(e) => {
                     if self.save_failed.as_ref() != Some(&e) {
                         self.notice = Some((
-                            crate::i18n::mark("Mister Download Manager"),
+                            crate::i18n::mark("Tiya Download Manager"),
                             crate::i18n::fmt(
                                 crate::i18n::t(
-                                    "The download list could not be saved: {error}. Changes are kept while MDM runs.",
+                                    "The download list could not be saved: {error}. Changes are kept while TDM runs.",
                                 ),
                                 &[("error", &e)],
                             ),
@@ -10566,6 +10868,7 @@ impl App {
                     true,
                     false,
                 ),
+                I("Download &gallery...", Cmd::GalleryPage, true, false),
                 // i18n: Tasks menu: open Link grabber (links in packages, to tick before adding)
                 I("&Link grabber...", Cmd::LinkGrabber, true, false),
                 // i18n: Tasks menu: the RSS feeds window (feeds of torrents, and rules that add them)
@@ -10701,11 +11004,12 @@ impl App {
                     false,
                 ),
                 self.arrange_menu(),
-                // i18n: noun: the toolbar (submenu of View with its settings)
-                Sub("Toolbar", false, vec![]),
-                Sub("&Tray icon", false, vec![]),
+                self.toolbar_menu(),
+                self.tray_icon_menu(),
                 // The list's columns, as the header's Columns... (#1566).
                 I("C&ustomize URL List...", Cmd::ColumnsDialog, true, false),
+                self.appearance_menu(),
+                self.density_menu(),
                 I(
                     "Dark Mode support",
                     Cmd::ToggleDarkMode,
@@ -10748,7 +11052,7 @@ impl App {
                 I("&Keyboard shortcuts", Cmd::Shortcuts, true, false),
                 Sep,
                 I(
-                    "Mister Download Manager &Home Page",
+                    "Tiya Download Manager &Home Page",
                     Cmd::HelpPage(""),
                     true,
                     false,
@@ -10757,10 +11061,10 @@ impl App {
                 Sep,
                 I("Check for &updates...", Cmd::CheckUpdates, true, false),
                 Sep,
-                I("&About Mister Download Manager", Cmd::About, true, false),
+                I("&About Tiya Download Manager", Cmd::About, true, false),
                 I("Tell a &friend", Cmd::TellFriend, true, false),
-                // MDM's, not IDM's: the creator's GitHub Sponsors page, asked for only.
-                I("Support &MDM", Cmd::Support, true, false),
+                // TDM's, not IDM's: the creator's GitHub Sponsors page, asked for only.
+                I("Support TD&M", Cmd::Support, true, false),
             ],
         };
         // View → Theme (MDM's, #45), after Always dark; then Draw with (#89, #206), where wgpu is
@@ -10821,6 +11125,7 @@ impl App {
         items.push(Radio("Aqua", Cmd::Theme("aqua"), true, on("aqua")));
         // i18n: View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
         items.push(Radio("Emerald", Cmd::Theme("emerald"), true, on("emerald")));
+        items.push(Radio("Tiya", Cmd::Theme("tiya"), true, on("tiya")));
         let wal = crate::themefile::PYWAL;
         for e in self.theme_list.iter().filter(|e| e.path.is_some()) {
             if !files {
@@ -10838,12 +11143,136 @@ impl App {
             items.push(Radio(name, Cmd::Theme(id), true, e.id == chosen));
         }
         items.push(Sep);
+        items.push(I("Custom &accent color...", Cmd::AccentDialog, true, false));
+        items.push(Sep);
         // i18n: View → Theme: picks a theme file or a Base16 or pywal colour scheme, copies it into the themes folder and uses it
         items.push(I("Add a theme file…", Cmd::AddThemeFile, true, false));
         // i18n: View → Theme: opens the folder where theme files go (TOML or JSON)
         items.push(I("Open themes folder", Cmd::OpenThemesFolder, true, false));
         // i18n: View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Native…
         Sub("Theme", true, items)
+    }
+
+    /// View -> Appearance: Light / Dark / System.
+    fn appearance_menu(&self) -> MenuEntry<Cmd> {
+        use crate::theme::AppearanceMode;
+        use MenuEntry::{Radio, Sub};
+        let mode = AppearanceMode::from_settings(
+            self.settings.dark_mode_support,
+            self.settings.always_dark,
+        );
+        Sub(
+            "Appearance",
+            true,
+            vec![
+                Radio(
+                    "&Light",
+                    Cmd::Appearance(AppearanceMode::Light),
+                    true,
+                    mode == AppearanceMode::Light,
+                ),
+                Radio(
+                    "&Dark",
+                    Cmd::Appearance(AppearanceMode::Dark),
+                    true,
+                    mode == AppearanceMode::Dark,
+                ),
+                Radio(
+                    "&System",
+                    Cmd::Appearance(AppearanceMode::System),
+                    true,
+                    mode == AppearanceMode::System,
+                ),
+            ],
+        )
+    }
+
+    /// View -> Density: hompact / homfortable.
+    fn density_menu(&self) -> MenuEntry<Cmd> {
+        use crate::settings::Density;
+        use MenuEntry::{Radio, Sub};
+        let cur = self.settings.density;
+        Sub(
+            "Density",
+            true,
+            vec![
+                Radio(
+                    "ho&mpact",
+                    Cmd::Density(Density::Compact),
+                    true,
+                    cur == Density::Compact,
+                ),
+                Radio(
+                    "hom&fortable",
+                    Cmd::Density(Density::Comfortable),
+                    true,
+                    cur == Density::Comfortable,
+                ),
+            ],
+        )
+    }
+
+    /// View -> Toolbar: toggle individual buttons, search bar, customize, or reset.
+    fn toolbar_menu(&self) -> MenuEntry<Cmd> {
+        use crate::settings::ToolbarItem;
+        use MenuEntry::{Item as I, Sep, Sub};
+        let active = self.settings.effective_toolbar();
+        let mut items: Vec<MenuEntry<Cmd>> = ToolbarItem::ALL
+            .iter()
+            .map(|&it| {
+                I(
+                    it.label(),
+                    Cmd::ToggleToolbarItem(it),
+                    true,
+                    active.contains(&it),
+                )
+            })
+            .collect();
+        items.push(Sep);
+        items.push(I(
+            "Show live search bar",
+            Cmd::ToggleSearchBar,
+            true,
+            self.settings.show_search_bar,
+        ));
+        items.push(I(
+            "Customize Toolbar...",
+            Cmd::CustomizeToolbar,
+            true,
+            false,
+        ));
+        items.push(I("Reset Toolbar", Cmd::ResetToolbar, true, false));
+        Sub("Toolbar", true, items)
+    }
+
+    /// View -> Tray icon: minimize/close/panel behavior for notification area icon.
+    fn tray_icon_menu(&self) -> MenuEntry<Cmd> {
+        use MenuEntry::{Item as I, Sub};
+        let tray = crate::tray::available();
+        Sub(
+            "&Tray icon",
+            true,
+            vec![
+                I(
+                    "&Minimize to tray",
+                    Cmd::ToggleMinimizeToTray,
+                    tray,
+                    self.settings.minimize_to_tray,
+                ),
+                I(
+                    "Keep running when &closing",
+                    Cmd::ToggleCloseToTray,
+                    true,
+                    self.settings.close_to_tray,
+                ),
+                I(
+                    "Show downloads &panel on tray click",
+                    Cmd::ToggleTrayPanel,
+                    tray,
+                    self.settings.tray_panel,
+                ),
+            ],
+        )
     }
 
     /// View → Interface size (#262): every window larger, as a browser zooms (Ctrl + / Ctrl − /
@@ -10991,7 +11420,7 @@ impl App {
             items.push(Sep);
             // i18n: View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
             items.push(off(
-                "Software (llvmpipe): no graphics card here has a driver for MDM",
+                "Software (llvmpipe): no graphics card here has a driver for TDM",
             ));
         } else if active.is_some_and(|a| a != chosen) || software {
             items.push(Sep);
@@ -11026,12 +11455,12 @@ impl App {
                 (None, None) if software => items.push(software_note),
                 (None, None) if unfit.is_some() => {}
                 // i18n: View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
-                (None, None) => notes.push(off("Applies the next time MDM starts")),
+                (None, None) => notes.push(off("Applies the next time TDM starts")),
             }
             if let Some(why) = unfit {
                 notes.push(match why {
                     // i18n: View → Draw with: a greyed note; this computer's OpenGL (its graphics driver) is too old, so MDM doesn't draw with it
-                    Why::TooOld => off("OpenGL here is too old to draw MDM"),
+                    Why::TooOld => off("OpenGL here is too old to draw TDM"),
                     // i18n: View → Draw with: a greyed note; why MDM no longer draws with OpenGL: its window froze inside the graphics card's driver while OpenGL drew
                     Why::FrozeInDriver => off("OpenGL froze inside the graphics driver here"),
                     // i18n: View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed inside the graphics card's driver while OpenGL drew ("its": OpenGL's)
@@ -11102,15 +11531,15 @@ impl App {
         };
         let template = match (a.next_start, a.at, a.on_update) {
             // i18n: View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries that graphics system again when it next starts
-            (true, ..) => t("Since {date}: MDM tries it again at its next start"),
+            (true, ..) => t("Since {date}: TDM tries it again at its next start"),
             (false, Some(_), true) => {
                 // i18n: View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again, unless the graphics driver is updated before
-                t("Since {date}: MDM tries it again on {retry}, or after a driver update")
+                t("Since {date}: TDM tries it again on {retry}, or after a driver update")
             }
             // i18n: View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again
-            (false, Some(_), false) => t("Since {date}: MDM tries it again on {retry}"),
+            (false, Some(_), false) => t("Since {date}: TDM tries it again on {retry}"),
             // i18n: View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries it again once the graphics driver is updated
-            (false, None, true) => t("Since {date}: MDM tries it again after a driver update"),
+            (false, None, true) => t("Since {date}: TDM tries it again after a driver update"),
             // i18n: View → Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
             (false, None, false) => t("Since {date}"),
         };
@@ -11158,7 +11587,7 @@ impl App {
         ];
         if pick.is_some_and(|p| (p == P::Wayland) != ws.wayland) {
             // i18n: View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
-            items.push(off("Applies the next time MDM starts"));
+            items.push(off("Applies the next time TDM starts"));
         }
         // i18n: View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
         Sub("&Window system", true, items)
@@ -11200,7 +11629,6 @@ impl App {
     /// View → Arrange files, also on the list's blank space.
     fn arrange_menu(&self) -> MenuEntry<Cmd> {
         use MenuEntry::{Item as I, Sub};
-        let off = |label| I(label, Cmd::None, false, false);
         Sub("Arrange files", true, {
             let sorted = self.list.sort.map(|s| s.0);
             let by = |label, col: Option<usize>| I(label, Cmd::Arrange(col), true, sorted == col);
@@ -11215,8 +11643,8 @@ impl App {
                 by("By Date &Added", Some(list::ADDED)),
                 by("By &Description", Some(7)),
                 by("By Save &Path", Some(list::SAVE_TO)),
-                off("By R&eferer"),
-                off("By Parent &Web Page"),
+                by("By R&eferer", Some(SORT_REFERER)),
+                by("By Parent &Web Page", Some(SORT_PAGE)),
             ]
         })
     }
@@ -11277,11 +11705,39 @@ impl App {
                 ],
                 None,
             ),
+            Popup::ImportDrop => (
+                vec![
+                    MenuEntry::Item(
+                        "From &text file...",
+                        Cmd::Import { ef2: false },
+                        true,
+                        false,
+                    ),
+                    MenuEntry::Item("From &.ef2 file...", Cmd::Import { ef2: true }, true, false),
+                    MenuEntry::Sep,
+                    MenuEntry::Item("&Link grabber...", Cmd::LinkGrabber, true, false),
+                ],
+                None,
+            ),
+            Popup::Toolbarhontext => (
+                vec![
+                    MenuEntry::Item("&Customize Toolbar...", Cmd::CustomizeToolbar, true, false),
+                    MenuEntry::Item(
+                        "Show &search bar",
+                        Cmd::ToggleSearchBar,
+                        true,
+                        self.settings.show_search_bar,
+                    ),
+                    MenuEntry::Sep,
+                    MenuEntry::Item("&Reset Toolbar", Cmd::ResetToolbar, true, false),
+                ],
+                None,
+            ),
             Popup::Node(node) => (self.node_entries(node), None),
             Popup::PhoneMore => (self.phone_more_entries(), None),
             Popup::DropTarget => (
                 vec![
-                    MenuEntry::Item("Show Mister Download Manager", Cmd::ShowMain, true, false),
+                    MenuEntry::Item("Show Tiya Download Manager", Cmd::ShowMain, true, false),
                     MenuEntry::Item("&Add new download", Cmd::AddUrl, true, false),
                     MenuEntry::Sep,
                     MenuEntry::Item("Hide drop target", Cmd::ToggleDropTarget, true, false),
@@ -11326,7 +11782,7 @@ impl App {
             I("&Language...", Cmd::ChooseLanguage, true, false),
             Sep,
             I("H&elp contents", Cmd::HelpPage("README.md"), true, false),
-            I("&About Mister Download Manager", Cmd::About, true, false),
+            I("&About Tiya Download Manager", Cmd::About, true, false),
             I("&Exit", Cmd::Exit, true, false),
         ]
     }
@@ -11415,23 +11871,24 @@ impl App {
         let torrent = it.and_then(|i| i.torrent.as_ref().map(|t| (i, t)));
         let mut entries = vec![
             // i18n: verb: opens the downloaded file
-            I("Open", Cmd::Open, done, false),
+            I("Open file", Cmd::Open, done, false),
             I("Open with...", Cmd::OpenWith, done, false),
             // A torrent's folder is there while it downloads (#354).
             I(
-                "Open folder",
+                "Open containing folder",
                 Cmd::OpenFolder,
-                done || it.is_some_and(|i| i.torrent.is_some()),
+                done || it.is_some_and(|i| i.torrent.is_some() || i.save_folder().is_dir()),
                 false,
             ),
             Sep,
             I("Move/Rename (Ctrl-M)", Cmd::MoveRename, movable, false),
             Sep,
             // i18n: verb: download the file again from the start
-            I("Redownload", Cmd::Redownload, redo, false),
+            I("Restart", Cmd::Redownload, redo, false),
             Sep,
-            I("Resume Download", Cmd::Resume, any_resumable, false),
-            I("Stop Download", Cmd::Stop, any_live, false),
+            I("Resume", Cmd::Resume, any_resumable, false),
+            I("Pause", Cmd::Stop, any_live, false),
+            I("Cancel", Cmd::Cancel, any_live, false),
             Sep,
             I(
                 "Refresh download address",
@@ -11446,7 +11903,7 @@ impl App {
             I("Test archive", Cmd::TestArchive, testable, false),
             Sep,
             // i18n: verb: removes the download from the list
-            I("Remove", Cmd::Remove, any_idle, false),
+            I("Remove from history", Cmd::Remove, any_idle, false),
             // i18n: verb: removes the download from the list and its file from the disk
             I("Remove with files", Cmd::RemoveWithFiles, any_idle, false),
             Sep,
@@ -11503,7 +11960,7 @@ impl App {
                 .is_some_and(|s| {
                     matches!(
                         s.phase,
-                        mdm_torrent::Phase::Downloading | mdm_torrent::Phase::Finished
+                        tdm_torrent::Phase::Downloading | tdm_torrent::Phase::Finished
                     )
                 });
             let at = entries
@@ -11644,33 +12101,40 @@ impl App {
         };
         let mut rows = Vec::new();
         // Silk icons in IDM's roles: folder, folder + green arrow, folder + tick, page stacks.
-        let mut branch =
-            |label, open: bool, icon, badge, view: View, b: Branch, child: fn(Category) -> View| {
-                rows.push((
-                    row(0, label, Some(open), icon, badge, Some(view)),
-                    Some(view),
-                    b,
-                ));
-                if open {
-                    for c in Category::named() {
-                        let v = child(c);
-                        rows.push((
-                            TreeRow {
-                                level: 1,
-                                label: c.label(),
-                                expander: None,
-                                selected: v == cur,
-                                icon: c.icon(),
-                                badge: None,
-                                count: None,
-                            },
-                            Some(v),
-                            Branch::Leaf,
-                        ));
-                    }
+        let branch = |rows: &mut Vec<(TreeRow<'static>, Option<View>, Branch)>,
+                      label,
+                      open: bool,
+                      icon,
+                      badge,
+                      view: View,
+                      b: Branch,
+                      child: fn(Category) -> View| {
+            rows.push((
+                row(0, label, Some(open), icon, badge, Some(view)),
+                Some(view),
+                b,
+            ));
+            if open {
+                for c in Category::named() {
+                    let v = child(c);
+                    rows.push((
+                        TreeRow {
+                            level: 1,
+                            label: c.label(),
+                            expander: None,
+                            selected: v == cur,
+                            icon: c.icon(),
+                            badge: None,
+                            count: None,
+                        },
+                        Some(v),
+                        Branch::Leaf,
+                    ));
                 }
-            };
+            }
+        };
         branch(
+            &mut rows,
             "All Downloads",
             self.all_open,
             IconKey::Themed("cat-all", "folder"),
@@ -11679,7 +12143,105 @@ impl App {
             Branch::All,
             View::Cat,
         );
+        rows.push((
+            row(
+                0,
+                "Downloading",
+                None,
+                IconKey::Svg(Icon::Resume),
+                None,
+                Some(View::Downloading),
+            ),
+            Some(View::Downloading),
+            Branch::Leaf,
+        ));
+        rows.push((
+            row(
+                0,
+                "Queued",
+                None,
+                IconKey::Silk("page_white_stack"),
+                None,
+                Some(View::Queued),
+            ),
+            Some(View::Queued),
+            Branch::Leaf,
+        ));
         branch(
+            &mut rows,
+            // i18n: adjective: the downloads that are complete
+            "hompleted",
+            self.finished_open,
+            IconKey::Themed("cat-finished", "folder"),
+            Some("tick"),
+            View::Finished(None),
+            Branch::Finished,
+            |c| View::Finished(Some(c)),
+        );
+        rows.push((
+            row(
+                0,
+                "Paused",
+                None,
+                IconKey::Svg(Icon::Pause),
+                None,
+                Some(View::Paused),
+            ),
+            Some(View::Paused),
+            Branch::Leaf,
+        ));
+        rows.push((
+            row(
+                0,
+                "Video Downloads",
+                None,
+                Category::Video.icon(),
+                None,
+                Some(View::VideoDownloads),
+            ),
+            Some(View::VideoDownloads),
+            Branch::Leaf,
+        ));
+        rows.push((
+            row(
+                0,
+                "Torrents",
+                None,
+                Category::Torrents.icon(),
+                None,
+                Some(View::Torrents),
+            ),
+            Some(View::Torrents),
+            Branch::Leaf,
+        ));
+        rows.push((
+            TreeRow {
+                level: 0,
+                label: "Link Grabber".into(),
+                expander: None,
+                selected: self.grabber.is_some(),
+                icon: IconKey::Svg(Icon::LinkGrabber),
+                badge: None,
+                count: None,
+            },
+            None,
+            Branch::LinkGrabber,
+        ));
+        rows.push((
+            TreeRow {
+                level: 0,
+                label: "Scheduler".into(),
+                expander: None,
+                selected: self.scheduler.is_some(),
+                icon: IconKey::Svg(Icon::Scheduler),
+                badge: None,
+                count: None,
+            },
+            None,
+            Branch::Scheduler,
+        ));
+        branch(
+            &mut rows,
             // i18n: adjective: the downloads that are not complete yet
             "Unfinished",
             self.unfinished_open,
@@ -11688,16 +12250,6 @@ impl App {
             View::Unfinished(None),
             Branch::Unfinished,
             |c| View::Unfinished(Some(c)),
-        );
-        branch(
-            // i18n: adjective: the downloads that are complete
-            "Finished",
-            self.finished_open,
-            IconKey::Themed("cat-finished", "folder"),
-            Some("tick"),
-            View::Finished(None),
-            Branch::Finished,
-            |c| View::Finished(Some(c)),
         );
         let stack = IconKey::Silk("page_white_stack");
         rows.push((
@@ -11933,11 +12485,14 @@ impl App {
     }
 
     fn toggle(&mut self, b: Branch) {
+        let ctx = self.ui_ctx.clone();
         match b {
             Branch::All => self.all_open = !self.all_open,
             Branch::Unfinished => self.unfinished_open = !self.unfinished_open,
             Branch::Finished => self.finished_open = !self.finished_open,
             Branch::Queues => self.queues_open = !self.queues_open,
+            Branch::LinkGrabber => self.run(Cmd::LinkGrabber, None, &ctx),
+            Branch::Scheduler => self.run(Cmd::Scheduler, None, &ctx),
             Branch::Leaf => {}
         }
     }
@@ -12219,47 +12774,75 @@ impl App {
             }
         }
 
-        // Toolbar — full labels (IDM truncates "Delete Co...", "Start Qu...": user decision).
+        // Toolbar — customizable button list + optional inline live search + Preview toggle.
         let picked = self.chosen(None);
         let running = picked.iter().any(|i| i.live.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
         let any_complete = self.items.iter().any(|i| i.status == Status::Complete);
-        let buttons = [
-            (Icon::AddUrl, "Add URL", true, Cmd::AddUrl),
-            (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile),
-            // i18n: verb: continue the selected downloads
-            (Icon::Resume, "Resume", resumable, Cmd::Resume),
-            // i18n: verb: stop the selected downloads
-            (Icon::Stop, "Stop", running, Cmd::Stop),
-            (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll),
-            // i18n: verb: delete the selected downloads
-            (Icon::Delete, "Delete", deletable, Cmd::Remove),
-            (
-                Icon::DeleteCompleted,
-                "Delete Completed",
-                any_complete,
-                Cmd::DeleteCompleted,
-            ),
-            // i18n: plural noun: opens the Options window (settings)
-            (Icon::Options, "Options", true, Cmd::Options),
-            // i18n: noun: the tool that starts and stops queues on time
-            (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler),
-            (
-                Icon::StartQueue,
-                "Start Queue",
-                // The button acts on the main queue (the others: its arrow, the menus).
-                self.queues.first().is_some_and(|q| !q.running),
-                Cmd::StartQueue(0),
-            ),
-            (
-                Icon::StopQueue,
-                "Stop Queue",
-                self.queues.first().is_some_and(|q| q.running),
-                Cmd::StopQueue(0),
-            ),
-        ];
+        let buttons: Vec<(Icon, &str, bool, Cmd)> = self
+            .settings
+            .effective_toolbar()
+            .into_iter()
+            .map(|item| match item {
+                crate::settings::ToolbarItem::AddUrl => {
+                    (Icon::AddUrl, "Add URL", true, Cmd::AddUrl)
+                }
+                crate::settings::ToolbarItem::AddTorrent => {
+                    (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile)
+                }
+                crate::settings::ToolbarItem::BatchDownload => {
+                    (Icon::BatchDownload, "Batch Download", true, Cmd::Batch)
+                }
+                crate::settings::ToolbarItem::Import => {
+                    (Icon::Import, "Import", true, Cmd::Import { ef2: false })
+                }
+                // i18n: verb: continue the selected downloads
+                crate::settings::ToolbarItem::Resume => {
+                    (Icon::Resume, "Resume", resumable, Cmd::Resume)
+                }
+                // i18n: verb: pause/stop the selected downloads
+                crate::settings::ToolbarItem::Stop => (Icon::Stop, "Pause", running, Cmd::Stop),
+                crate::settings::ToolbarItem::StopAll => {
+                    (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll)
+                }
+                // i18n: verb: delete the selected downloads
+                crate::settings::ToolbarItem::Delete => {
+                    (Icon::Delete, "Delete", deletable, Cmd::Remove)
+                }
+                crate::settings::ToolbarItem::DeleteCompleted => (
+                    Icon::DeleteCompleted,
+                    "Delete hompleted",
+                    any_complete,
+                    Cmd::DeleteCompleted,
+                ),
+                // i18n: noun: the tool that starts and stops queues on time
+                crate::settings::ToolbarItem::Scheduler => {
+                    (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler)
+                }
+                crate::settings::ToolbarItem::StartQueue => (
+                    Icon::StartQueue,
+                    "Start Queue",
+                    self.queues.first().is_some_and(|q| !q.running),
+                    Cmd::StartQueue(0),
+                ),
+                crate::settings::ToolbarItem::StopQueue => (
+                    Icon::StopQueue,
+                    "Stop Queue",
+                    self.queues.first().is_some_and(|q| q.running),
+                    Cmd::StopQueue(0),
+                ),
+                crate::settings::ToolbarItem::LinkGrabber => {
+                    (Icon::LinkGrabber, "Link Grabber", true, Cmd::LinkGrabber)
+                }
+                crate::settings::ToolbarItem::Search => (Icon::Search, "Search", true, Cmd::Find),
+                // i18n: plural noun: opens the Options window (settings)
+                crate::settings::ToolbarItem::Settings => {
+                    (Icon::Options, "Settings", true, Cmd::Options)
+                }
+            })
+            .collect();
         let tb: Vec<(Icon, &str, bool)> = buttons.iter().map(|(i, l, e, _)| (*i, *l, *e)).collect();
         let tb_keys = (self.toolbar_keys && free).then_some(self.toolbar_at);
         // The preview pane's toggle at the band's end (#1368), its picture on the pane's side.
@@ -12268,7 +12851,11 @@ impl App {
         if winui::rtl() {
             toggle.0 = Icon::PreviewPaneLeft;
         }
-        match chrome::toolbar(ui, o, w, &tb, Some(toggle), tb_keys) {
+        let search = self
+            .settings
+            .show_search_bar
+            .then_some(&mut self.list.search_query);
+        match chrome::toolbar_with_search(ui, o, w, &tb, Some(toggle), tb_keys, search) {
             Some(ToolbarEvent::Click(k)) if k == buttons.len() => {
                 chosen = Some((Cmd::TogglePreview, None));
             }
@@ -12276,6 +12863,7 @@ impl App {
             Some(ToolbarEvent::Drop(k, at)) => {
                 let kind = match buttons[k].0 {
                     Icon::AddTorrent => Popup::TorrentDrop,
+                    Icon::Import => Popup::ImportDrop,
                     icon => Popup::QueueDrop(matches!(icon, Icon::StartQueue)),
                 };
                 self.open_popup_asked(kind, at, &ctx);
@@ -12283,6 +12871,9 @@ impl App {
             Some(ToolbarEvent::Keys(k)) => {
                 self.give_keys(Pane::Toolbar);
                 self.toolbar_at = k;
+            }
+            Some(ToolbarEvent::Context(at)) => {
+                self.open_popup_asked(Popup::Toolbarhontext, at, &ctx);
             }
             None => {}
         }
@@ -12451,6 +13042,14 @@ impl App {
         }
         if let Some(i) = r.properties {
             self.properties(ids[i]);
+        }
+        if let Some(action) = r.row_action {
+            match action {
+                list::RowAction::Pause(i) => self.run(Cmd::Stop, Some(ids[i]), &ctx),
+                list::RowAction::Resume(i) => self.run(Cmd::Resume, Some(ids[i]), &ctx),
+                list::RowAction::OpenFolder(i) => self.run(Cmd::OpenFolder, Some(ids[i]), &ctx),
+                list::RowAction::Properties(i) => self.properties(ids[i]),
+            }
         }
         // A finished download: Open or Properties (IDM's default), as the context menu sets.
         if let Some(i) = r.double_clicked {
@@ -13035,7 +13634,7 @@ impl App {
         let dt = self
             .drop_target
             .get_or_insert_with(|| crate::droptarget::DropTarget::new(pos));
-        let icon = egui::include_image!("../assets/icons/app/mdm-48.png");
+        let icon = egui::include_image!("../assets/icons/app/tdm-48.png");
         for ev in dt.show(ctx, &icon) {
             use crate::droptarget::Event;
             match ev {
@@ -13237,7 +13836,7 @@ impl App {
         }
         let (links, other): (Vec<String>, Vec<String>) = items
             .into_iter()
-            .partition(|s| url::Url::parse(s.trim()).is_ok_and(|u| mdm_engine::supported(&u)));
+            .partition(|s| url::Url::parse(s.trim()).is_ok_and(|u| tdm_engine::supported(&u)));
         if links.len() > 1 {
             self.show_window(ctx);
             let found = links
@@ -13266,7 +13865,7 @@ impl App {
             }
         }
         for s in other {
-            let torrent = mdm_torrent::Source::magnet(&s).is_some() || torrent_file_path(&s);
+            let torrent = tdm_torrent::Source::magnet(&s).is_some() || torrent_file_path(&s);
             if torrent {
                 self.handle_command(
                     ipc::Command {
@@ -13278,7 +13877,7 @@ impl App {
             } else {
                 // A file MDM can't download or import (a picture, a program).
                 self.notice = Some((
-                    crate::i18n::mark("Mister Download Manager"),
+                    crate::i18n::mark("Tiya Download Manager"),
                     crate::i18n::fmt(
                         crate::i18n::t(
                             "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).",
@@ -13487,6 +14086,7 @@ impl App {
             )
         });
         grabber.set_one_folder(s.one_folder);
+        grabber.set_known(known.clone());
         grabber.add(found, source, |u| known.contains(u.as_str()));
     }
 
@@ -13525,7 +14125,7 @@ impl App {
                 password: pk.password.clone(),
             };
             for (d, name, size) in pk.links {
-                if let Some(magnet) = mdm_torrent::Source::magnet(&d.url) {
+                if let Some(magnet) = tdm_torrent::Source::magnet(&d.url) {
                     let dir = (!pk.folder.as_os_str().is_empty()).then(|| pk.folder.clone());
                     magnets.push((magnet, dir));
                     continue;
@@ -13542,13 +14142,13 @@ impl App {
                 // A package's file (#1772) in the folders it is in inside the package's, each a
                 // plain name again, as a folder's tree's are.
                 let dir = d.within.iter().fold(dir, |dir, name| {
-                    dir.join(mdm_engine::naming::sanitize(name))
+                    dir.join(tdm_engine::naming::sanitize(name))
                 });
                 let checksum = d.checksum.clone();
                 let explicit_name = d.name.is_some();
                 // Numbered on as it starts if the name is taken then (#743): no disk here, for
                 // each of thousands of links.
-                let dest = mdm_engine::naming::guess(&dir, &name);
+                let dest = tdm_engine::naming::guess(&dir, &name);
                 let context = ipc::Command {
                     referer: d.referer,
                     cookies: d.cookies,
@@ -13629,10 +14229,10 @@ impl App {
             // The same rule as every link added: one in the download list comes unticked.
             self.show_import(found, note);
         }
+        self.grabber_reads(ctx);
         if !self.settings.grabber_check {
             return;
         }
-        self.grabber_reads(ctx);
         let Some(g) = &self.grabber else { return };
         for (i, url, d) in g.to_check() {
             let context = ipc::Command {
@@ -13645,7 +14245,7 @@ impl App {
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
-                let res = mdm_engine::probe(url, parts.headers, &parts.opts)
+                let res = tdm_engine::probe(url, parts.headers, &parts.opts)
                     .await
                     .map_err(|e| crate::grabber::state_of(&e));
                 *out.lock().unwrap() = Some(res);
@@ -13678,11 +14278,11 @@ impl App {
             let parts = self.request_parts(&url, None, &context, false);
             let slot: crate::grabber::Read = Default::default();
             // A Hugging Face repository or a GitHub release (#1772): its site's API lists it.
-            if let Some(source) = mdm_engine::hub::Source::of(&url) {
+            if let Some(source) = tdm_engine::hub::Source::of(&url) {
                 let token = self.settings.site_login(&url).is_some();
                 let (out, ctx) = (slot.clone(), ctx.clone());
                 self.rt.spawn(async move {
-                    let listed = mdm_engine::hub::list(&source, parts.headers, &parts.opts).await;
+                    let listed = tdm_engine::hub::list(&source, parts.headers, &parts.opts).await;
                     *out.lock().unwrap() = Some(crate::grabber::package_read(listed, &d, token));
                     ctx.request_repaint();
                 });
@@ -13694,10 +14294,10 @@ impl App {
             let (out, ctx, types) = (slot.clone(), ctx.clone(), types.clone());
             self.rt.spawn(async move {
                 let keep =
-                    |name: &str| types.is_empty() || mdm_ipc::capture::type_listed(&types, name);
-                let read = mdm_engine::folder::read(url, parts.headers, &parts.opts, depth, keep);
+                    |name: &str| types.is_empty() || tdm_ipc::capture::type_listed(&types, name);
+                let read = tdm_engine::folder::read(url, parts.headers, &parts.opts, depth, keep);
                 let found = match read.await {
-                    Ok(mdm_engine::folder::Read::Page(at, links)) => {
+                    Ok(tdm_engine::folder::Read::Page(at, links)) => {
                         tracing::info!("link grabber: {} links on a page", links.len());
                         let links = links
                             .into_iter()
@@ -13714,7 +14314,7 @@ impl App {
                             ..Default::default()
                         }
                     }
-                    Ok(mdm_engine::folder::Read::Folder(f)) => {
+                    Ok(tdm_engine::folder::Read::Folder(f)) => {
                         tracing::info!(
                             "link grabber: {} files in a folder{}",
                             f.files.len(),
@@ -13754,7 +14354,10 @@ impl App {
                     }
                     Err(e) => {
                         tracing::info!("link grabber: a page couldn't be read: {e}");
-                        Default::default()
+                        crate::grabber::Listed {
+                            failed: Some(crate::grabber::state_of(&e)),
+                            ..Default::default()
+                        }
                     }
                 };
                 *out.lock().unwrap() = Some(found);
@@ -13836,7 +14439,7 @@ impl App {
         }
         if !texts.is_empty() {
             self.notice = Some((
-                crate::i18n::mark("Mister Download Manager"),
+                crate::i18n::mark("Tiya Download Manager"),
                 texts.join("\n\n"),
             ));
         }
@@ -14170,6 +14773,11 @@ impl App {
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
+        if let Some(s) = &mut self.splash
+            && !s.show(ctx)
+        {
+            self.splash = None;
+        }
         if let Some(d) = &mut self.about
             && !matches!(d.show(ctx), Outcome::Open)
         {
@@ -14456,7 +15064,7 @@ impl App {
                 }
                 // A Hugging Face repository or folder, a GitHub release or tag (#1772): its files
                 // in Link grabber, to tick those wanted.
-                Outcome::Done(new) if mdm_engine::hub::Source::of(&new.url).is_some() => {
+                Outcome::Done(new) if tdm_engine::hub::Source::of(&new.url).is_some() => {
                     self.add_url = None;
                     let found = crate::transfer::Imported {
                         url: new.url.to_string(),
@@ -14465,13 +15073,13 @@ impl App {
                     self.grab_package(found, ctx);
                 }
                 // A video's page, not a file (YouTube, Vimeo…): the video window looks it up.
-                Outcome::Done(new) if mdm_tools::pages::is_video_page(&new.url) => {
+                Outcome::Done(new) if tdm_tools::pages::is_video_page(&new.url) => {
                     self.add_url = None;
                     self.video_dlg =
                         Some(self.video_dialog(Some((new.url.as_str(), Default::default()))));
                 }
                 // An image gallery's page (Wikimedia Commons, Flickr…): gallery-dl (#58).
-                Outcome::Done(new) if mdm_tools::pages::is_gallery_page(&new.url) => {
+                Outcome::Done(new) if tdm_tools::pages::is_gallery_page(&new.url) => {
                     self.add_url = None;
                     let dir = self
                         .settings
@@ -14514,6 +15122,36 @@ impl App {
                         self.list.reset_columns();
                     }
                     self.list.set_columns(order, visible);
+                }
+            }
+        }
+        if let Some(d) = &mut self.customize_toolbar {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.customize_toolbar = None,
+                Outcome::Done((picked, show_search)) => {
+                    self.customize_toolbar = None;
+                    self.settings.toolbar = Some(picked);
+                    self.settings.show_search_bar = show_search;
+                    if !show_search {
+                        self.list.search_query.clear();
+                    }
+                    self.dirty = true;
+                }
+            }
+        }
+        if let Some(d) = &mut self.accent_dialog {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.accent_dialog = None,
+                Outcome::Done(color) => {
+                    self.accent_dialog = None;
+                    self.settings.accent_color = color.clone();
+                    crate::theme::set_accent_override(color.as_deref());
+                    crate::theme::apply_theme(ctx);
+                    self.caption_set = false;
+                    ctx.request_repaint();
+                    self.dirty = true;
                 }
             }
         }
@@ -14639,7 +15277,7 @@ impl App {
             if self.settings.torrent_associations.is_none() {
                 let system = !crate::offscreen();
                 #[cfg(windows)]
-                let installer = (system && mdm_ipc::portable_dir().is_none())
+                let installer = (system && tdm_ipc::portable_dir().is_none())
                     .then(crate::win32::install_torrents)
                     .flatten();
                 #[cfg(not(windows))]
@@ -14652,7 +15290,7 @@ impl App {
                 };
                 if self.settings.settle_torrent_handler(installer, registered) {
                     tracing::info!(
-                        "torrents: Open magnet links and .torrent files with MDM settled {}",
+                        "torrents: Open magnet links and .torrent files with TDM settled {}",
                         if self.settings.torrent_associations == Some(true) {
                             "on"
                         } else {
@@ -14772,10 +15410,7 @@ impl App {
                         .ok()
                         .filter(|u| matches!(u.scheme(), "http" | "https"))
                         .map(|url| crate::torrents::Remote {
-                            parts: crate::app::RequestParts {
-                                headers: Default::default(),
-                                opts: crate::settings::own_net(),
-                            },
+                            parts: self.request_parts(&url, None, &Default::default(), false),
                             url,
                         });
                     self.open_torrent_dialog_with(Some(link), remote, ctx);
@@ -15072,7 +15707,7 @@ impl App {
                     self.once_certs
                         .entry(id)
                         .or_default()
-                        .push(mdm_engine::AllowedCert {
+                        .push(tdm_engine::AllowedCert {
                             host: info.host.to_ascii_lowercase(),
                             port: info.port,
                             sha256: info.sha256,
@@ -15238,6 +15873,22 @@ impl App {
                             run.set_upload_limit(limit);
                         }
                         self.dirty = true;
+                    }
+                }
+                progress::Action::TorrentInOrder(on) => {
+                    if let Some(item) = self.item(id)
+                        && let Some(spec) = item.torrent.as_mut()
+                        && spec.in_order != on
+                    {
+                        self.toggle_torrent_order(id, true);
+                    }
+                }
+                progress::Action::TorrentEndsFirst(on) => {
+                    if let Some(item) = self.item(id)
+                        && let Some(spec) = item.torrent.as_mut()
+                        && spec.ends_first != on
+                    {
+                        self.toggle_torrent_order(id, false);
                     }
                 }
                 progress::Action::Choose { files, all, size } => {
@@ -15493,7 +16144,7 @@ impl App {
         }
         crate::settings::share_proxy(self.settings.proxy());
         // The site rules' proxies for the helpers' runs (#1960), as the pages' downloads get them.
-        mdm_tools::proc::set_site_rules(&self.settings.site_rules);
+        tdm_tools::proc::set_site_rules(&self.settings.site_rules);
         crate::settings::share_dns(self.settings.dns());
         crate::settings::share_video_settings(&self.settings);
         crate::extractq::share_chosen_7zip(&self.settings.seven_zip_path);
@@ -15733,7 +16384,7 @@ impl App {
                     .url
                     .as_deref()
                     .and_then(|u| url::Url::parse(u.trim()).ok())
-                    .filter(mdm_engine::supported)
+                    .filter(tdm_engine::supported)
             {
                 unseen.push((url, None, inc.cmd));
             }
@@ -15744,11 +16395,11 @@ impl App {
                 .name
                 .clone()
                 .unwrap_or_else(|| crate::model::browser_guess(&url, &context));
-            let name = mdm_engine::naming::sanitize(&name);
+            let name = tdm_engine::naming::sanitize(&name);
             let category = Category::of(&name);
             let dir = self.settings.save_dir(category, &self.downloads);
             // Numbered on as it starts if the name is taken then (#743): no disk here.
-            let dest = mdm_engine::naming::guess(&dir, &name);
+            let dest = tdm_engine::naming::guess(&dir, &name);
             let size = context.size;
             let id = self.push_item(
                 url,
@@ -15836,7 +16487,7 @@ impl App {
         crate::android::note_interrupted(&stopping);
         // yt-dlp, gallery-dl and all they started end, and none starts any more (#1301: on
         // Linux and macOS nothing else ends them with MDM).
-        mdm_tools::proc::end_all();
+        tdm_tools::proc::end_all();
         let left = |cap: Duration| {
             deadline.map_or(cap, |d| {
                 d.saturating_duration_since(Instant::now()).min(cap)
@@ -15870,7 +16521,7 @@ impl App {
         let unsaved = self.wait_stopped(&stopping, until);
         // Those paused a moment before, still writing to a slow disk (#1328): their rows say
         // they are stopped already.
-        let settling = mdm_engine::naming::wait_all_settled(until);
+        let settling = tdm_engine::naming::wait_all_settled(until);
         if settling > 0 {
             tracing::warn!(
                 "{settling} paused download(s) still saving after {} ms: those resume from their \
@@ -15930,7 +16581,7 @@ impl App {
     /// The end ([`App::finish`]): the file downloads that run are stopped as Stop stops them,
     /// which flushes what they received and saves their resume state; their ids. Torrents keep
     /// their own resume data as they go, and a video's or a gallery's helpers end with MDM
-    /// (`mdm_tools::proc::end_all`).
+    /// (`tdm_tools::proc::end_all`).
     fn stop_for_the_end(&self) -> Vec<u64> {
         self.items
             .iter()
@@ -15973,8 +16624,8 @@ fn saves_by(began: Instant, deadline: Option<Instant>) -> Instant {
 }
 
 /// A download's run is over, its last state saved: done, failed or stopped.
-fn ended(state: &mdm_engine::download::State) -> bool {
-    use mdm_engine::download::State;
+fn ended(state: &tdm_engine::download::State) -> bool {
+    use tdm_engine::download::State;
     matches!(state, State::Done | State::Failed | State::Cancelled)
 }
 
@@ -16235,10 +16886,10 @@ mod same_name_tests {
 
         // A crash left the list's count at nothing, but the resume state says whose the pieces
         // are: that row stays and resumes, the other leaves.
-        let state = mdm_engine::state::state_path(&at);
+        let state = tdm_engine::state::state_path(&at);
         let mut items = [waiting(1), waiting(2)];
         let url = items[0].url.clone();
-        mdm_engine::state::ResumeState::new(url.clone(), url, at.clone(), 9, Default::default())
+        tdm_engine::state::ResumeState::new(url.clone(), url, at.clone(), 9, Default::default())
             .write(&state)
             .unwrap();
         assert_eq!(place_to_take(&items[0], &items), None);
@@ -16531,7 +17182,7 @@ mod video_goes_tests {
 #[cfg(test)]
 mod duplicate_tests {
     use super::*;
-    use mdm_tools::video::{InfoSlot, Preloaded};
+    use tdm_tools::video::{InfoSlot, Preloaded};
 
     const SELECTOR: &str = "bv*[height=720]+ba/b[height=720]";
 
@@ -17123,7 +17774,7 @@ mod duplicate_tests {
         }
         let mut running = video_row(1, d, "Clip.mp4", Status::Downloading);
         // A run of a yt-dlp that isn't there: it fails at once, on its own thread (no network).
-        let job = mdm_tools::video::VideoJob::start(
+        let job = tdm_tools::video::VideoJob::start(
             &d.join("no-yt-dlp.exe"),
             page().as_str(),
             SELECTOR,
@@ -17147,7 +17798,7 @@ mod duplicate_tests {
             files,
             [
                 state_path(&d.join("Clip.mp4")),
-                mdm_engine::naming::part_path(&d.join("Clip.mp4")),
+                tdm_engine::naming::part_path(&d.join("Clip.mp4")),
                 d.join("Clip.mp4"),
             ]
         );
@@ -17337,7 +17988,7 @@ mod add_checksum_tests {
         assert_eq!(first.items.len(), 1);
         assert_eq!(
             first.items[0].checksum,
-            mdm_engine::verify::Hash::parse(sha256)
+            tdm_engine::verify::Hash::parse(sha256)
         );
         // Unreadable: refused as `bad-request`, not as the API being off.
         let mut again = app();
@@ -17372,7 +18023,7 @@ mod add_checksum_tests {
         assert_eq!(app.items.len(), 1);
         assert_eq!(
             app.items[0].checksum,
-            mdm_engine::verify::Hash::parse(sha256)
+            tdm_engine::verify::Hash::parse(sha256)
         );
     }
 }
@@ -18024,6 +18675,8 @@ mod access_key_tests {
             Popup::QueueDrop(true),
             Popup::QueueDrop(false),
             Popup::TorrentDrop,
+            Popup::ImportDrop,
+            Popup::Toolbarhontext,
             Popup::DropTarget,
             Popup::Item(None),
         ];
@@ -18096,6 +18749,250 @@ mod access_key_tests {
         found.sort();
         found.dedup();
         assert!(found.is_empty(), "{}", found.join(", "));
+    }
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use super::*;
+
+    fn test_app() -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap(),
+        ));
+        let url = |n: &str| url::Url::parse(&format!("https://example.com/{n}")).unwrap();
+        let mut d1 = Item::new(1, url("a.bin"), PathBuf::from("a.bin"), Category::General);
+        d1.status = Status::Downloading;
+        d1.context.referer = Some("https://zeta.example/ref".into());
+        d1.page = Some("https://zebra.example/page1".into());
+
+        let mut d2 = Item::new(2, url("b.mp4"), PathBuf::from("b.mp4"), Category::Video);
+        d2.status = Status::Stopped;
+        d2.context.referer = Some("https://alpha.example/ref".into());
+        d2.page = Some("https://apple.example/page2".into());
+
+        let mut d3 = Item::new(3, url("c.iso"), PathBuf::from("c.iso"), Category::General);
+        d3.status = Status::Queued;
+
+        let mut d4 = Item::new(
+            4,
+            url("d.torrent"),
+            PathBuf::from("d.torrent"),
+            Category::Torrents,
+        );
+        d4.status = Status::Complete;
+        d4.torrent = Some(
+            serde_json::from_value(serde_json::json!({
+                "hash": "0123456789abcdef0123456789abcdef01234567",
+                "folder": "d",
+            }))
+            .unwrap(),
+        );
+
+        let mut main = Queue::new("Main download queue", false);
+        main.items.push(3);
+        let loaded = store::Loaded {
+            next_id: 5,
+            items: vec![d1, d2, d3, d4],
+            columns: None,
+            settings: Settings::default(),
+            queues: vec![main, Queue::new("Synchronization queue", true)],
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    #[test]
+    fn arrange_by_referer_and_page_sorts_downloads() {
+        let app = test_app();
+        let k1_ref = sort_key(&app.items[0], SORT_REFERER, false);
+        let k2_ref = sort_key(&app.items[1], SORT_REFERER, false);
+        assert!(k2_ref < k1_ref, "{k2_ref:?} should precede {k1_ref:?}");
+
+        let k1_page = sort_key(&app.items[0], SORT_PAGE, false);
+        let k2_page = sort_key(&app.items[1], SORT_PAGE, false);
+        assert!(k2_page < k1_page, "{k2_page:?} should precede {k1_page:?}");
+    }
+
+    #[test]
+    fn sidebar_views_and_menu_commands_wire_cleanly() {
+        let mut app = test_app();
+        let ctx = egui::Context::default();
+        assert_eq!(
+            app.items
+                .iter()
+                .filter(|i| app.in_view(View::Downloading, i))
+                .map(|i| i.id)
+                .collect::<Vec<_>>(),
+            vec![1]
+        );
+        assert_eq!(
+            app.items
+                .iter()
+                .filter(|i| app.in_view(View::Paused, i))
+                .map(|i| i.id)
+                .collect::<Vec<_>>(),
+            vec![2]
+        );
+        assert_eq!(
+            app.items
+                .iter()
+                .filter(|i| app.in_view(View::Queued, i))
+                .map(|i| i.id)
+                .collect::<Vec<_>>(),
+            vec![3]
+        );
+        assert_eq!(
+            app.items
+                .iter()
+                .filter(|i| app.in_view(View::VideoDownloads, i))
+                .map(|i| i.id)
+                .collect::<Vec<_>>(),
+            vec![2]
+        );
+        assert_eq!(
+            app.items
+                .iter()
+                .filter(|i| app.in_view(View::Torrents, i))
+                .map(|i| i.id)
+                .collect::<Vec<_>>(),
+            vec![4]
+        );
+
+        app.run(Cmd::GalleryPage, None, &ctx);
+        assert!(app.gallery_dlg.is_some());
+
+        let (m0, c0, p0) = (
+            app.settings.minimize_to_tray,
+            app.settings.close_to_tray,
+            app.settings.tray_panel,
+        );
+        app.run(Cmd::ToggleMinimizeToTray, None, &ctx);
+        app.run(Cmd::ToggleCloseToTray, None, &ctx);
+        app.run(Cmd::ToggleTrayPanel, None, &ctx);
+        assert_eq!(app.settings.minimize_to_tray, !m0);
+        assert_eq!(app.settings.close_to_tray, !c0);
+        assert_eq!(app.settings.tray_panel, !p0);
+    }
+
+    #[test]
+    fn api_queue_and_remote_add_match_case_insensitively() {
+        let mut app = test_app();
+        app.settings.automation_api = true;
+        let ctx = egui::Context::default();
+
+        let ans = app.answer(
+            &ipc::Command {
+                action: Some("start_queue".into()),
+                queue: Some("main download queue".into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert!(!ans.contains("\"error\""), "{ans}");
+        assert!(app.queues[0].running);
+
+        let ans = app.answer(
+            &ipc::Command {
+                action: Some("stop_queue".into()),
+                queue: Some("MAIN DOWNLOAD QUEUE".into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert!(!ans.contains("\"error\""), "{ans}");
+        assert!(!app.queues[0].running);
+
+        let remote_res = app.remote_add(ipc::Command {
+            url: Some("https://example.com/queued.zip".into()),
+            category: Some("compressed".into()),
+            queue: Some("synchronization queue".into()),
+            later: true,
+            ..Default::default()
+        });
+        assert!(!remote_res.contains("\"error\""), "{remote_res}");
+    }
+
+    #[test]
+    fn rss_add_sets_magnet_flag_and_resolves_relative_folder() {
+        let mut app = test_app();
+        let tmp = tempfile::tempdir().unwrap();
+        app.downloads = tmp.path().to_path_buf();
+        app.rss.feeds.push(crate::rss::Feed {
+            id: 1,
+            url: "https://example.com/feed.xml".into(),
+            title: "Feed".into(),
+            articles: Vec::new(),
+            seen: Vec::new(),
+            fetched: None,
+            error: None,
+            good: true,
+        });
+        let mut rule = crate::rss::Rule::new(7, "ShowRule");
+        rule.feeds = vec![1];
+        rule.folder = "Shows".into();
+        rule.later = true;
+        app.rss.rules.push(rule);
+        let meta = tdm_torrent::Meta {
+            info_hash: "fedcba9876543210fedcba9876543210fedcba98".into(),
+            name: "Episode 01".into(),
+            files: vec![tdm_torrent::FileEntry {
+                path: PathBuf::from("episode01.mkv"),
+                size: 1024,
+                padding: false,
+            }],
+            piece_length: 16384,
+            torrent: vec![],
+            peers: vec![],
+        };
+        app.rss_add(7, 1, "Episode 01", true, Ok(meta));
+        let added = app
+            .items
+            .iter()
+            .find(|i| {
+                i.torrent
+                    .as_ref()
+                    .is_some_and(|t| t.hash.starts_with("fedcba"))
+            })
+            .expect("rss torrent added");
+        assert_eq!(added.dest.parent().unwrap(), tmp.path().join("Shows"));
+        assert!(added.log_lines(10).contains("from a magnet link"));
+    }
+
+    #[test]
+    fn grabber_paste_marks_existing_downloads_as_known() {
+        let mut app = test_app();
+        app.show_import(Vec::new(), String::new());
+        let pasted =
+            crate::transfer::import("https://example.com/a.bin\nhttps://example.com/new.bin");
+        let known = app
+            .items
+            .iter()
+            .map(|i| i.url.to_string())
+            .collect::<std::collections::HashSet<_>>();
+        let g = app.grabber.as_mut().unwrap();
+        g.set_known(known.clone());
+        g.add(pasted, "Pasted".into(), |u| known.contains(u.as_str()));
+        assert!(
+            g.packages
+                .iter()
+                .any(|p| p.name == crate::i18n::t("Already in the list"))
+        );
+        let picked: Vec<String> = g
+            .picked()
+            .into_iter()
+            .flat_map(|p| p.links)
+            .map(|(imp, ..)| imp.url)
+            .collect();
+        assert_eq!(picked, vec!["https://example.com/new.bin".to_owned()]);
     }
 }
 
@@ -18239,7 +19136,7 @@ mod stop_all_tests {
 #[cfg(test)]
 mod live_save_tests {
     use super::*;
-    use mdm_tools::video::LiveState;
+    use tdm_tools::video::LiveState;
 
     /// A recording being saved is left alone by every stop of MDM's own (none would stop it, and
     /// a start after would record over it); a recording is left alone by a new speed limit only
@@ -18462,9 +19359,9 @@ mod pane_tests {
 mod start_disk_tests {
     use super::*;
     use crate::resumeread::Loader;
-    use mdm_engine::state::ResumeState;
     use std::path::Path;
     use std::sync::{Arc, Mutex};
+    use tdm_engine::state::ResumeState;
 
     /// Far less than a share's 21 s. The fake disk stays held throughout each call timed with
     /// it, so a call that waited for it would never return; the bound only leaves room for a
@@ -18513,7 +19410,7 @@ mod start_disk_tests {
 
     fn state_of(url: url::Url, dest: &Path, done: u64) -> ResumeState {
         let mut s = ResumeState::new(url.clone(), url, dest.to_owned(), 100, Default::default());
-        s.segments = vec![mdm_engine::planner::SavedSegment {
+        s.segments = vec![tdm_engine::planner::SavedSegment {
             start: 0,
             cursor: done,
             end: 100,
@@ -18908,7 +19805,7 @@ mod start_disk_tests {
         let (a, b) = (dir.path().join("a.bin"), dir.path().join("b.bin"));
         for dest in [&a, &b] {
             std::fs::write(state_path(dest), b"not a state").unwrap();
-            std::fs::write(mdm_engine::naming::part_path(dest), b"old part").unwrap();
+            std::fs::write(tdm_engine::naming::part_path(dest), b"old part").unwrap();
         }
         std::fs::write(&a, b"the finished file").unwrap();
         let mut app = app_running(vec![
@@ -18945,9 +19842,9 @@ mod start_disk_tests {
             seen,
             [
                 state_path(&a),
-                mdm_engine::naming::part_path(&a),
+                tdm_engine::naming::part_path(&a),
                 state_path(&b),
-                mdm_engine::naming::part_path(&b),
+                tdm_engine::naming::part_path(&b),
             ],
             "in order, the finished file of a Redownload kept"
         );
@@ -18956,7 +19853,7 @@ mod start_disk_tests {
         for id in [1, 2] {
             let run = get(&app, id).live.as_ref().unwrap().dl.snapshot();
             assert!(
-                !matches!(run.failure, Some(mdm_engine::Error::BadState(_))),
+                !matches!(run.failure, Some(tdm_engine::Error::BadState(_))),
                 "{id}: {:?}",
                 run.failure
             );
@@ -19127,7 +20024,7 @@ mod start_disk_tests {
         assert!(at.elapsed() < AT_ONCE, "the window doesn't wait");
         assert_eq!(get(&app, 1).url, new);
         assert!(
-            mdm_engine::naming::being_cleared(dir.path()),
+            tdm_engine::naming::being_cleared(dir.path()),
             "its start would wait"
         );
         let saved = || ResumeState::load(&state_path(&a)).unwrap();
@@ -19294,7 +20191,7 @@ mod start_disk_tests {
         let mut app = app_with(vec![]);
         app.hidden = true;
         let ctx = egui::Context::default();
-        let cmd = mdm_ipc::Command {
+        let cmd = tdm_ipc::Command {
             hidden: true,
             ..Default::default()
         };
@@ -19313,7 +20210,7 @@ mod start_disk_tests {
 #[cfg(test)]
 mod redownload_tests {
     use super::*;
-    use mdm_labserver::{Config, Faults, LabServer, content};
+    use tdm_labserver::{Config, Faults, LabServer, content};
 
     const SIZE: u64 = 1 << 20;
     /// What the finished file held before its Redownload.
@@ -19431,7 +20328,7 @@ mod redownload_tests {
         until(&mut app, |i| i.downloaded > 0);
         // Mid-way: the finished file as it was, the new copy in its part file.
         assert_eq!(std::fs::read(&dest).unwrap(), OLD);
-        assert!(mdm_engine::naming::part_path(&dest).exists());
+        assert!(tdm_engine::naming::part_path(&dest).exists());
         s.set_faults(Faults::default());
         until(&mut app, |i| i.status == Status::Complete);
         assert_eq!(names(dir.path()), ["data.bin"]);
@@ -19454,10 +20351,10 @@ mod redownload_tests {
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
         let mut row = finished(&s, dir.path(), 32);
-        row.checksum = Some(mdm_engine::verify::Hash {
-            algo: mdm_engine::verify::Algo::Sha256,
+        row.checksum = Some(tdm_engine::verify::Hash {
+            algo: tdm_engine::verify::Algo::Sha256,
             value: vec![0; 32],
-            origin: mdm_engine::verify::Origin::User,
+            origin: tdm_engine::verify::Origin::User,
         });
         let mut app = app_with(rt, vec![row]);
         app.redownload(1);
@@ -19588,7 +20485,7 @@ mod redownload_tests {
 #[cfg(test)]
 mod fresh_address_tests {
     use super::*;
-    use mdm_labserver::{Config, Faults, LabServer, content};
+    use tdm_labserver::{Config, Faults, LabServer, content};
 
     const SIZE: u64 = 2 << 20;
     const SEED: u64 = 7;
@@ -19665,7 +20562,7 @@ mod fresh_address_tests {
         rt: &tokio::runtime::Runtime,
         s: &LabServer,
         dest: &std::path::Path,
-    ) -> (Item, mdm_engine::state::ResumeState) {
+    ) -> (Item, tdm_engine::state::ResumeState) {
         let port = s.addr().port();
         let expires = now_ms() + 1500;
         let old = url::Url::parse(&format!(
@@ -19707,7 +20604,7 @@ mod fresh_address_tests {
         while now_ms() <= expires {
             std::thread::sleep(Duration::from_millis(20));
         }
-        let saved = mdm_engine::state::ResumeState::load(&state_path(dest)).unwrap();
+        let saved = tdm_engine::state::ResumeState::load(&state_path(dest)).unwrap();
         let mut item = Item::new(1, old, dest.to_owned(), Category::General);
         item.size = Some(SIZE);
         item.downloaded = saved.downloaded();
@@ -19719,7 +20616,7 @@ mod fresh_address_tests {
     }
 
     /// Bytes of `range` (`bytes=a-b`; none: the whole file) that `saved` says were on disk.
-    pub(super) fn on_disk(range: Option<&str>, saved: &mdm_engine::state::ResumeState) -> u64 {
+    pub(super) fn on_disk(range: Option<&str>, saved: &tdm_engine::state::ResumeState) -> u64 {
         let (from, to) = match range.and_then(|r| r.strip_prefix("bytes=")?.split_once('-')) {
             Some((a, b)) => (
                 a.parse::<u64>().unwrap(),
@@ -19997,7 +20894,7 @@ mod fresh_address_tests {
 mod killed_tests {
     use super::fresh_address_tests::{app_with, get, on_disk, runtime};
     use super::*;
-    use mdm_labserver::{Config, Faults, LabServer, content};
+    use tdm_labserver::{Config, Faults, LabServer, content};
 
     const SIZE: u64 = 4 << 20;
     const SEED: u64 = 1705;
@@ -20019,7 +20916,7 @@ mod killed_tests {
         s: &LabServer,
         url: &url::Url,
         dest: &std::path::Path,
-    ) -> mdm_engine::state::ResumeState {
+    ) -> tdm_engine::state::ResumeState {
         let faults = s.faults();
         s.set_faults(Faults {
             stall_at: Some(1 << 20),
@@ -20048,7 +20945,7 @@ mod killed_tests {
         assert!(rt.block_on(dl.wait()).is_err());
         s.set_faults(faults);
         settled(rt, s);
-        let saved = mdm_engine::state::ResumeState::load(&state_path(dest)).unwrap();
+        let saved = tdm_engine::state::ResumeState::load(&state_path(dest)).unwrap();
         assert!(saved.downloaded() > 0 && saved.downloaded() < SIZE);
         saved
     }
@@ -20136,7 +21033,7 @@ mod killed_tests {
         finish(&mut app, 1);
         assert_eq!(get(&app, 1).dest, dir.path().join("data (1).bin"));
         assert_eq!(std::fs::metadata(&get(&app, 1).dest).unwrap().len(), SIZE);
-        let untouched = mdm_engine::state::ResumeState::load(&state_path(&dest)).unwrap();
+        let untouched = tdm_engine::state::ResumeState::load(&state_path(&dest)).unwrap();
         assert_eq!(untouched, saved, "the first row's state is as it was");
     }
 }
@@ -20345,9 +21242,9 @@ mod delete_tests {
 mod move_unfinished_tests {
     use super::start_disk_tests::app_with;
     use super::*;
-    use mdm_engine::naming::part_path;
-    use mdm_engine::state::{ResumeState, state_path};
     use std::path::Path;
+    use tdm_engine::naming::part_path;
+    use tdm_engine::state::{ResumeState, state_path};
 
     /// The tests' own data folder (the list a move saves goes there, never a real one's).
     fn data_dir() -> PathBuf {
@@ -20355,8 +21252,8 @@ mod move_unfinished_tests {
         DIR.get_or_init(|| {
             let dir = std::env::temp_dir().join(format!("mdm-move-tests-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
-            mdm_ipc::set_data_dir(dir);
-            mdm_ipc::data_dir().unwrap()
+            tdm_ipc::set_data_dir(dir);
+            tdm_ipc::data_dir().unwrap()
         })
         .clone()
     }
@@ -20370,12 +21267,12 @@ mod move_unfinished_tests {
         std::fs::write(part_path(dest), [7u8; 100]).unwrap();
         let mut s = ResumeState::new(url.clone(), url, dest.to_owned(), 100, Default::default());
         s.segments = vec![
-            mdm_engine::planner::SavedSegment {
+            tdm_engine::planner::SavedSegment {
                 start: 0,
                 cursor: 20,
                 end: 50,
             },
-            mdm_engine::planner::SavedSegment {
+            tdm_engine::planner::SavedSegment {
                 start: 50,
                 cursor: 70,
                 end: 100,
@@ -20542,7 +21439,7 @@ mod move_unfinished_tests {
 #[cfg(test)]
 mod stop_and_keep_tests {
     use super::*;
-    use mdm_labserver::{Config, LabServer};
+    use tdm_labserver::{Config, LabServer};
 
     fn runtime() -> &'static tokio::runtime::Runtime {
         Box::leak(Box::new(

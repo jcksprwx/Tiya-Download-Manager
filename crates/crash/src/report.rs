@@ -40,7 +40,7 @@ const SORRY: &[&str] = &[
 pub fn text(input: &Input, home: Option<&Path>) -> String {
     let kind = input.kind.unwrap_or(Kind::Crash);
     let mut s = String::new();
-    let _ = writeln!(s, "---- Mister Download Manager crash report ----");
+    let _ = writeln!(s, "---- Tiya Download Manager crash report ----");
     let n = input.time.bytes().map(usize::from).sum::<usize>();
     let _ = writeln!(s, "// {}", SORRY[n % SORRY.len()]);
     let _ = writeln!(s);
@@ -142,7 +142,7 @@ pub fn text(input: &Input, home: Option<&Path>) -> String {
             if let Some(n) = input.notes.freeze.as_ref().and_then(|f| f.busy?.pageins) {
                 let _ = writeln!(
                     s,
-                    "{n} page-ins during the freeze (pages of MDM read from disk: its code or its memory)."
+                    "{n} page-ins during the freeze (pages of TDM read from disk: its code or its memory)."
                 );
             }
             // Where the frame was when the watchdog saw the freeze: what held it, when the
@@ -389,11 +389,11 @@ pub fn make(
 /// The kind in a sentence.
 pub fn description(kind: Kind, notes: &Notes) -> &'static str {
     match kind {
-        Kind::Crash => "MDM crashed",
-        Kind::Panic => "MDM hit an internal error and closed",
+        Kind::Crash => "TDM crashed",
+        Kind::Panic => "TDM hit an internal error and closed",
         Kind::Freeze if notes.recovered => "The window stopped responding (it recovered)",
         Kind::Freeze => "The window stopped responding",
-        Kind::Exit => "MDM closed unexpectedly",
+        Kind::Exit => "TDM closed unexpectedly",
     }
 }
 
@@ -626,7 +626,7 @@ fn first_own_frame(frames: &[Frame], main_module: Option<&str>) -> Option<String
         .iter()
         .find(|p| {
             let c = crate_of(p);
-            c == own_crate || (c.starts_with("mdm_") && c != "mdm_crash")
+            c == own_crate || (c.starts_with("mdm_") && c != "tdm_crash")
         })
         .or_else(|| paths.first())
         .cloned()
@@ -640,7 +640,7 @@ fn is_code(path: &str) -> bool {
         "alloc::",
         "parking_lot",
         "lock_api",
-        "mdm_crash::",
+        "tdm_crash::",
         "crash_handler",
         "minidumper",
         "backtrace",
@@ -738,18 +738,104 @@ fn duration(secs: u64) -> String {
     }
 }
 
-/// The home folder as `~` (in paths of either kind of separator).
+/// Scrubs the home folder path plus embedded credentials, bearer tokens, cookies, and
+/// secret query parameters from text included in crash reports.
 pub fn scrub(text: &str, home: Option<&Path>) -> String {
-    let Some(home) = home.map(|h| h.display().to_string()) else {
-        return text.to_owned();
-    };
-    if home.len() < 3 {
-        return text.to_owned();
+    let mut out = text.to_owned();
+    if let Some(home_str) = home.map(|h| h.display().to_string())
+        && home_str.len() >= 3
+    {
+        out = out.replace(&home_str, "~");
+        let flipped = home_str.replace('\\', "/");
+        if flipped != home_str {
+            out = out.replace(&flipped, "~");
+        }
     }
-    let mut out = text.replace(&home, "~");
-    let flipped = home.replace('\\', "/");
-    if flipped != home {
-        out = out.replace(&flipped, "~");
+    scrub_secrets(&out)
+}
+
+fn scrub_secrets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        // Redact URL userinfo passwords: scheme://user:SECRET@host -> scheme://user:***@host
+        if let Some(idx) = rest.find("://") {
+            let after_scheme = idx + 3;
+            let segment_end = rest[after_scheme..]
+                .find(|c: char| {
+                    matches!(
+                        c,
+                        '/' | '?' | '#' | ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '<' | '>'
+                    )
+                })
+                .map_or(rest.len(), |n| after_scheme + n);
+            let authority = &rest[after_scheme..segment_end];
+            if let Some(at_pos) = authority.rfind('@')
+                && let Some(colon_pos) = authority[..at_pos].find(':')
+            {
+                out.push_str(&rest[..after_scheme + colon_pos + 1]);
+                out.push_str("***");
+                out.push_str(&rest[after_scheme + at_pos..segment_end]);
+                rest = &rest[segment_end..];
+                continue;
+            }
+            out.push_str(&rest[..after_scheme]);
+            rest = &rest[after_scheme..];
+            continue;
+        }
+        out.push_str(rest);
+        break;
+    }
+    let mut header_scrubbed = Vec::new();
+    for line in out.lines() {
+        let lower = line.to_ascii_lowercase();
+        let redacted_line = [
+            "authorization:",
+            "proxy-authorization:",
+            "cookie:",
+            "set-cookie:",
+        ]
+        .iter()
+        .find_map(|hdr| lower.find(hdr).map(|p| p + hdr.len()));
+        if let Some(val_start) = redacted_line {
+            header_scrubbed.push(format!("{} [REDACTED]", &line[..val_start]));
+        } else {
+            header_scrubbed.push(scrub_query_params(line));
+        }
+    }
+    let mut joined = header_scrubbed.join("\n");
+    if out.ends_with('\n') && !joined.ends_with('\n') {
+        joined.push('\n');
+    }
+    joined
+}
+
+fn scrub_query_params(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    let keys = ["token=", "api_key=", "apikey=", "password=", "secret="];
+    while i < bytes.len() {
+        let rem = &line[i..];
+        let matched = keys.iter().find(|k| {
+            rem.as_bytes()
+                .get(..k.len())
+                .is_some_and(|b| b.eq_ignore_ascii_case(k.as_bytes()))
+                && (i == 0 || matches!(bytes[i - 1], b'?' | b'&' | b' '))
+        });
+        if let Some(k) = matched {
+            out.push_str(&rem[..k.len()]);
+            out.push_str("[REDACTED]");
+            let val_end = rem[k.len()..]
+                .find(|c: char| matches!(c, '&' | ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '#'))
+                .map_or(rem.len(), |n| k.len() + n);
+            i += val_end;
+        } else if let Some(ch) = rem.chars().next() {
+            out.push(ch);
+            i += ch.len_utf8();
+        } else {
+            break;
+        }
     }
     out
 }
@@ -786,7 +872,7 @@ mod tests {
                 Thread {
                     id: 2,
                     name: Some("watchdog".into()),
-                    frames: vec![frame("mdm_crash::client::dump")],
+                    frames: vec![frame("tdm_crash::client::dump")],
                 },
             ],
             ..Default::default()
@@ -991,7 +1077,7 @@ mod tests {
         assert!(
             t.contains(
                 "
-812 page-ins during the freeze (pages of MDM read from disk: its code or its memory).
+812 page-ins during the freeze (pages of TDM read from disk: its code or its memory).
 "
             ),
             "{t}"
@@ -1191,8 +1277,27 @@ mod tests {
             "misterdownloadmanager::winui::combo_edit"
         );
         assert_eq!(
-            trim_function("mdm_engine::job::Job<alloc::string::String>::run"),
-            "mdm_engine::job::Job::run"
+            trim_function("tdm_engine::job::Job<alloc::string::String>::run"),
+            "tdm_engine::job::Job::run"
         );
+    }
+
+    #[test]
+    fn hardening_scrub_redacts_urls_headers_and_tokens() {
+        let raw = "fetch https://alice:s3cret@files.example/get?token=abc123&ok=1\n\
+                   Authorization: Bearer top-secret-token\n\
+                   Cookie: session=xyz\n\
+                   Proxy-Authorization: Basic dXNlcjpwYXNz\n";
+        let scrubbed = scrub(raw, None);
+        assert!(!scrubbed.contains("s3cret"), "{scrubbed}");
+        assert!(
+            scrubbed.contains("https://alice:***@files.example/get"),
+            "{scrubbed}"
+        );
+        assert!(!scrubbed.contains("abc123"), "{scrubbed}");
+        assert!(!scrubbed.contains("top-secret-token"), "{scrubbed}");
+        assert!(!scrubbed.contains("session=xyz"), "{scrubbed}");
+        assert!(!scrubbed.contains("dXNlcjpwYXNz"), "{scrubbed}");
+        assert!(scrubbed.contains("&ok=1"), "{scrubbed}");
     }
 }

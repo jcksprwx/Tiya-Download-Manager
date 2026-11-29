@@ -1323,7 +1323,7 @@ Everything below ships together, in version 0.6.0, the next release.
   options for verifying finished downloads, custom DNS resolvers, and network adapter routing (thanks to
   [@abdul-karim-mia](https://github.com/abdul-karim-mia))
 - ✅ The tests run in English whatever Windows' display language is: a Chinese, German or
-  Arabic Windows ran 27 of `mdm-app`'s tests red on code CI's English runner passed, as the
+  Arabic Windows ran 27 of `tdm-app`'s tests red on code CI's English runner passed, as the
   interface language followed the system in tests too
 - ✅ **Alt** and a button's underlined letter press the button (the **Scheduler**'s **Apply**,
   **Close** and the others pressed nothing), letters of other scripts too, and **Alt** in such a

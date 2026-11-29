@@ -1,10 +1,10 @@
 //! End-to-end: the engine downloads from a labserver (with faults) and the file is verified
 //! byte for byte against the generator.
 
-use mdm_engine::cookies::CookieJar;
-use mdm_engine::{Destination, Download, Options, Request};
-use mdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 use std::sync::Arc;
+use tdm_engine::cookies::CookieJar;
+use tdm_engine::{Destination, Download, Options, Request};
+use tdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 
 #[path = "support/resume.rs"]
 mod resume;
@@ -164,7 +164,7 @@ async fn a_slow_download_does_not_rewrite_its_state_every_tick() {
     let state = loop {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         if let Some(f) = dl.snapshot().file {
-            let p = mdm_engine::state::state_path(&f);
+            let p = tdm_engine::state::state_path(&f);
             if p.exists() {
                 break p;
             }
@@ -195,7 +195,7 @@ async fn a_slow_download_does_not_rewrite_its_state_every_tick() {
     // Pausing always flushes and records the progress.
     dl.cancel();
     let _ = dl.wait().await;
-    let last = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let last = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(last.downloaded() > 0);
     assert_ne!(std::fs::read(&state).unwrap(), first);
 }
@@ -206,7 +206,7 @@ async fn a_global_cap_is_shared_by_all_downloads() {
     // Timed from the cap's start: its budget builds up from then on, however long the
     // downloads take to start (a burst of up to a second's), so 2 MiB can't take less than 2 s.
     let started = std::time::Instant::now();
-    let global = std::sync::Arc::new(mdm_engine::limiter::Limiter::new(Some(1 << 20)));
+    let global = std::sync::Arc::new(tdm_engine::limiter::Limiter::new(Some(1 << 20)));
     let opts = Options {
         global: Some(global),
         ..fast_opts()
@@ -225,17 +225,17 @@ async fn a_global_cap_is_shared_by_all_downloads() {
 }
 
 /// The SHA-256 of generated content `seed` of `size` bytes.
-fn sha256_of(seed: u64, size: usize) -> mdm_engine::verify::Hash {
+fn sha256_of(seed: u64, size: usize) -> tdm_engine::verify::Hash {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("want");
     let mut want = vec![0; size];
     content::fill(seed, 0, &mut want);
     std::fs::write(&p, &want).unwrap();
-    let algo = mdm_engine::verify::Algo::Sha256;
-    mdm_engine::verify::Hash {
+    let algo = tdm_engine::verify::Algo::Sha256;
+    tdm_engine::verify::Hash {
         algo,
-        value: mdm_engine::verify::digest(&p, algo).unwrap(),
-        origin: mdm_engine::verify::Origin::User,
+        value: tdm_engine::verify::digest(&p, algo).unwrap(),
+        origin: tdm_engine::verify::Origin::User,
     }
 }
 
@@ -248,7 +248,7 @@ fn content_md5_of(seed: u64, size: usize) -> String {
     let mut want = vec![0; size];
     content::fill(seed, 0, &mut want);
     std::fs::write(&p, &want).unwrap();
-    let md5 = mdm_engine::verify::digest(&p, mdm_engine::verify::Algo::Md5).unwrap();
+    let md5 = tdm_engine::verify::digest(&p, tdm_engine::verify::Algo::Md5).unwrap();
     base64::engine::general_purpose::STANDARD
         .encode(md5)
         .replace('+', "%2B")
@@ -263,8 +263,8 @@ async fn to_its_end(
     path: &str,
     opts: Options,
 ) -> (
-    Result<mdm_engine::Outcome, mdm_engine::Error>,
-    mdm_engine::Snapshot,
+    Result<tdm_engine::Outcome, tdm_engine::Error>,
+    tdm_engine::Snapshot,
     tempfile::TempDir,
 ) {
     let dir = tempfile::tempdir().unwrap();
@@ -279,7 +279,7 @@ async fn to_its_end(
         let snap = dl.snapshot();
         if matches!(
             snap.state,
-            mdm_engine::download::State::Done | mdm_engine::download::State::Failed
+            tdm_engine::download::State::Done | tdm_engine::download::State::Failed
         ) {
             break snap;
         }
@@ -289,7 +289,7 @@ async fn to_its_end(
     (dl.wait().await, snap, dir)
 }
 
-fn said(snap: &mdm_engine::Snapshot, part: &str) -> bool {
+fn said(snap: &tdm_engine::Snapshot, part: &str) -> bool {
     snap.events.iter().any(|e| e.text.contains(part))
 }
 
@@ -302,10 +302,10 @@ async fn a_servers_wrong_checksum_completes_with_a_warning() {
     let out = out.expect("completes");
     assert_eq!(
         out.checksum_warning,
-        Some(mdm_engine::verify::Algo::Md5),
+        Some(tdm_engine::verify::Algo::Md5),
         "with a warning"
     );
-    assert_eq!(snap.checksum_warning, Some(mdm_engine::verify::Algo::Md5));
+    assert_eq!(snap.checksum_warning, Some(tdm_engine::verify::Algo::Md5));
     assert_eq!(content_len(&out.path, 31), Some(1 << 20), "the file whole");
     assert_eq!(out.path, dir.path().join("served.bin"));
     assert!(!dir.path().join("served.bin.mdm.part").exists());
@@ -344,7 +344,7 @@ async fn a_users_checksum_still_must_match() {
     let (out, _, dir) = to_its_end(&s, "/gen/1M/typed.bin?seed=33", wrong).await;
     let err = out.unwrap_err();
     assert!(
-        matches!(err, mdm_engine::Error::ChecksumMismatch("SHA-256")),
+        matches!(err, tdm_engine::Error::ChecksumMismatch("SHA-256")),
         "{err}"
     );
     assert!(dir.path().join("typed.bin.mdm.part").exists(), "kept");
@@ -357,7 +357,7 @@ async fn a_users_checksum_still_must_match() {
     let (out, _, _dir) = to_its_end(&s, "/gen/1M/hub.bin?seed=34", published).await;
     assert!(matches!(
         out.unwrap_err(),
-        mdm_engine::Error::ChecksumMismatch("SHA-256")
+        tdm_engine::Error::ChecksumMismatch("SHA-256")
     ));
     let right = Options {
         checksum: Some(sha256_of(35, 1 << 20)),
@@ -413,7 +413,7 @@ async fn a_wrong_checksum_fails_and_keeps_the_data() {
     };
     let err = Download::start(req, opts).wait().await.unwrap_err();
     assert!(
-        matches!(err, mdm_engine::Error::ChecksumMismatch("SHA-256")),
+        matches!(err, tdm_engine::Error::ChecksumMismatch("SHA-256")),
         "{err}"
     );
     assert!(
@@ -441,7 +441,7 @@ async fn the_event_log_tells_what_happened() {
     let snap = loop {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         let snap = dl.snapshot();
-        if snap.state == mdm_engine::download::State::Done {
+        if snap.state == tdm_engine::download::State::Done {
             break snap;
         }
         assert!(std::time::Instant::now() < deadline, "never finished");
@@ -461,7 +461,7 @@ async fn a_host_connection_limit_is_learned_and_reused() {
     // byte at 256 KiB, inside the probe's part however the file is split, is held back until
     // the cap is learned: the probe keeps receiving while the other connection fetches the rest.
     let s = server("rate=2M&max_conns=2&stall_at=256K").await;
-    let limits = std::sync::Arc::new(mdm_engine::hosts::HostLimits::default());
+    let limits = std::sync::Arc::new(tdm_engine::hosts::HostLimits::default());
     let opts = Options {
         host_limits: Some(limits.clone()),
         ..fast_opts()
@@ -511,7 +511,7 @@ async fn a_host_connection_limit_is_learned_and_reused() {
         .filter(|e| matches!(e.status, 200 | 206))
         .map(|e| e.body_start)
         .collect();
-    let done = |h: &mdm_labserver::Held| starts.iter().any(|&s| h.from < s && s <= h.sent_to);
+    let done = |h: &tdm_labserver::Held| starts.iter().any(|&s| h.from < s && s <= h.sent_to);
     let too_many: Vec<_> = second
         .iter()
         .filter(|e| e.outcome == "fault:max_conns" && !e.held.iter().any(done))
@@ -539,7 +539,7 @@ async fn a_refusal_below_the_learned_cap_is_retried() {
     // has joined, so on a starved CPU the first one can't fetch the whole file alone before it.
     let s = server("rate=2M&max_conns=2&stall_at=6M").await;
     let ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
-    let limits = std::sync::Arc::new(mdm_engine::hosts::HostLimits::default());
+    let limits = std::sync::Arc::new(tdm_engine::hosts::HostLimits::default());
     limits.refused("127.0.0.1", 2);
     limits.refused("127.0.0.1", 2);
     let blocker = s.hold_slot(ip);
@@ -574,7 +574,7 @@ async fn a_refusal_below_the_learned_cap_is_retried() {
         dl.snapshot()
             .connections
             .iter()
-            .filter(|c| matches!(c.status, mdm_engine::download::ConnStatus::Receiving))
+            .filter(|c| matches!(c.status, tdm_engine::download::ConnStatus::Receiving))
             .count()
     };
     while receiving(&dl) < 2 {
@@ -662,7 +662,7 @@ async fn fetch_counting_sheds(
         headers: Default::default(),
         dest: Destination::Dir(dir.path().to_owned()),
     };
-    let slow = mdm_engine::Error::SlowConnection.to_string();
+    let slow = tdm_engine::Error::SlowConnection.to_string();
     let dl = Download::start(req, opts);
     let (mut seen, mut shed) = (0, 0);
     loop {
@@ -674,9 +674,9 @@ async fn fetch_counting_sheds(
         }
         if !matches!(
             v.state,
-            mdm_engine::download::State::Probing
-                | mdm_engine::download::State::Downloading
-                | mdm_engine::download::State::Completing
+            tdm_engine::download::State::Probing
+                | tdm_engine::download::State::Downloading
+                | tdm_engine::download::State::Completing
         ) {
             break;
         }
@@ -1034,7 +1034,7 @@ async fn probe_is_a_plain_get() {
     assert_eq!(log.iter().filter(|e| e.range.is_none()).count(), 1);
     assert!(
         log.iter()
-            .all(|e| e.user_agent.as_deref() == Some(mdm_engine::agent::automatic().as_str()))
+            .all(|e| e.user_agent.as_deref() == Some(tdm_engine::agent::automatic().as_str()))
     );
 }
 
@@ -1084,7 +1084,7 @@ async fn paused(s: &LabServer, path: &str) -> (tempfile::TempDir, std::path::Pat
     dl.cancel();
     let stopped = dl.wait().await;
     assert!(
-        matches!(stopped, Err(mdm_engine::Error::Cancelled)),
+        matches!(stopped, Err(tdm_engine::Error::Cancelled)),
         "{:?}",
         stopped.map(|o| o.size)
     );
@@ -1093,7 +1093,7 @@ async fn paused(s: &LabServer, path: &str) -> (tempfile::TempDir, std::path::Pat
     tokio::time::timeout(SETTLE, s.settled())
         .await
         .expect("the stopped download's requests end");
-    (dir, mdm_engine::state::state_path(&file))
+    (dir, tdm_engine::state::state_path(&file))
 }
 
 /// Watch `dl` to its end: the file its view last named, and the path it reports. The view is what
@@ -1102,13 +1102,13 @@ async fn view_and_outcome(dl: Download) -> (Option<std::path::PathBuf>, std::pat
     let until = std::time::Instant::now() + SETTLE;
     let file = loop {
         let v = dl.snapshot();
-        if v.state == mdm_engine::download::State::Done {
+        if v.state == tdm_engine::download::State::Done {
             break v.file;
         }
         assert!(
             !matches!(
                 v.state,
-                mdm_engine::download::State::Failed | mdm_engine::download::State::Cancelled
+                tdm_engine::download::State::Failed | tdm_engine::download::State::Cancelled
             ),
             "{:?}",
             v.error
@@ -1160,7 +1160,7 @@ async fn a_name_given_unlooked_is_numbered_as_it_starts() {
     let dir = tempfile::tempdir().unwrap();
     let dest = dir.path().join("master.mp4");
     std::fs::write(&dest, b"someone else's").unwrap();
-    let part = mdm_engine::naming::part_path(&dir.path().join("master (1).mp4"));
+    let part = tdm_engine::naming::part_path(&dir.path().join("master (1).mp4"));
     std::fs::write(&part, b"another download's").unwrap();
     let dl = Download::start(
         Request {
@@ -1235,14 +1235,14 @@ async fn a_file_chosen_to_be_replaced_is_replaced_as_the_download_completes() {
             }
             assert_eq!(dl.snapshot().file.as_deref(), Some(dest.as_path()), "{i}");
             assert_eq!(std::fs::read(&dest).unwrap(), b"the old file", "{i}");
-            assert!(mdm_engine::naming::part_path(&dest).exists(), "{i}");
+            assert!(tdm_engine::naming::part_path(&dest).exists(), "{i}");
             s.set_faults(Faults::default());
             let (file, path) = view_and_outcome(dl).await;
             assert_eq!(path, dest, "{i} {free}");
             assert_eq!(file.as_deref(), Some(dest.as_path()));
             assert_eq!(std::fs::read(&dest).unwrap(), generated(21, 1 << 20));
             assert!(!dir.path().join("taken (1).7z").exists());
-            assert!(!mdm_engine::naming::part_path(&dest).exists());
+            assert!(!tdm_engine::naming::part_path(&dest).exists());
         }
     }
 }
@@ -1271,7 +1271,7 @@ async fn a_file_chosen_to_be_replaced_stays_when_the_download_fails() {
     .await
     .unwrap_err();
     assert!(
-        matches!(err, mdm_engine::Error::ChecksumMismatch(_)),
+        matches!(err, tdm_engine::Error::ChecksumMismatch(_)),
         "{err}"
     );
     assert_eq!(std::fs::read(&dest).unwrap(), b"the old file");
@@ -1298,7 +1298,7 @@ async fn a_file_chosen_to_be_replaced_stays_when_the_download_fails() {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     dl.cancel();
-    assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
+    assert!(matches!(dl.wait().await, Err(tdm_engine::Error::Cancelled)));
     assert_eq!(std::fs::read(&dest).unwrap(), b"the old file");
     s.set_faults(Faults::default());
 }
@@ -1311,7 +1311,7 @@ async fn a_resume_replaces_the_file_chosen_to_be_replaced() {
     let s = server("rate=1M").await;
     for replace in [true, false] {
         let (dir, state) = paused(&s, "/gen/8M/master.mp4?seed=25").await;
-        let dest = mdm_engine::state::ResumeState::load(&state).unwrap().dest;
+        let dest = tdm_engine::state::ResumeState::load(&state).unwrap().dest;
         std::fs::write(&dest, b"the old file").unwrap();
         s.set_faults(Faults::default());
         let opts = Options {
@@ -1376,7 +1376,7 @@ async fn a_file_that_cannot_be_replaced_is_kept_and_the_download_numbered() {
 async fn the_view_names_the_file_when_a_resume_finds_its_place_taken() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/master.mp4?seed=13").await;
-    let dest = mdm_engine::state::ResumeState::load(&state).unwrap().dest;
+    let dest = tdm_engine::state::ResumeState::load(&state).unwrap().dest;
     std::fs::write(&dest, b"someone else's").unwrap();
     s.set_faults(Faults::default());
     let dl = Download::resume(state.clone(), Default::default(), fast_opts()).unwrap();
@@ -1395,7 +1395,7 @@ async fn the_view_names_the_file_when_a_resume_finds_its_place_taken() {
 async fn a_resume_shows_the_bytes_on_disk_from_its_first_snapshot() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M/shown.bin?seed=73").await;
-    let before = mdm_engine::state::ResumeState::load(&state)
+    let before = tdm_engine::state::ResumeState::load(&state)
         .unwrap()
         .downloaded();
     assert!(before > 0, "partial progress saved");
@@ -1411,7 +1411,7 @@ async fn a_resume_shows_the_bytes_on_disk_from_its_first_snapshot() {
 async fn pause_and_resume_continues_where_it_stopped() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M/r.bin?seed=7").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     let before = saved.downloaded();
     assert!(
         before > 0 && before < 8 << 20,
@@ -1460,7 +1460,7 @@ async fn pause_and_resume_continues_where_it_stopped() {
 async fn resume_or_start_finds_its_state_beside_the_caller() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/r.bin?seed=21").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     let before = saved.downloaded();
     s.set_faults(Faults::default());
     let req = |dest: Destination| Request {
@@ -1486,7 +1486,7 @@ async fn resume_or_start_finds_its_state_beside_the_caller() {
     // No state: from scratch, into the file asked for.
     let fresh = dir.path().join("fresh.bin");
     let out = Download::resume_or_start(
-        mdm_engine::state::state_path(&fresh),
+        tdm_engine::state::state_path(&fresh),
         req(Destination::File(fresh.clone())),
         fast_opts(),
         None,
@@ -1500,7 +1500,7 @@ async fn resume_or_start_finds_its_state_beside_the_caller() {
 
     // A state that doesn't read: failed, its data there as it was.
     let broken = dir.path().join("broken.bin");
-    let broken_state = mdm_engine::state::state_path(&broken);
+    let broken_state = tdm_engine::state::state_path(&broken);
     std::fs::write(&broken_state, b"not a state").unwrap();
     let err = Download::resume_or_start(
         broken_state.clone(),
@@ -1512,7 +1512,7 @@ async fn resume_or_start_finds_its_state_beside_the_caller() {
     .wait()
     .await
     .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::BadState(_)), "{err}");
+    assert!(matches!(err, tdm_engine::Error::BadState(_)), "{err}");
     assert_eq!(std::fs::read(&broken_state).unwrap(), b"not a state");
     assert!(!broken.exists());
 }
@@ -1527,16 +1527,16 @@ async fn a_start_waits_for_its_places_old_files() {
     let dir = tempfile::tempdir().unwrap();
     let dest = dir.path().join("again.bin");
     // The old download's state (another address: resuming it would fail) and finished file.
-    std::fs::write(mdm_engine::state::state_path(&dest), b"the old state").unwrap();
+    std::fs::write(tdm_engine::state::state_path(&dest), b"the old state").unwrap();
     std::fs::write(&dest, b"the old file").unwrap();
     let req = |dest: Destination| Request {
         url: s.url("/gen/1M?seed=3").parse().unwrap(),
         headers: Default::default(),
         dest,
     };
-    let clearing = mdm_engine::naming::clear(&dest);
+    let clearing = tdm_engine::naming::clear(&dest);
     let resumed = Download::resume_or_start(
-        mdm_engine::state::state_path(&dest),
+        tdm_engine::state::state_path(&dest),
         req(Destination::File(dest.clone())),
         fast_opts(),
         None,
@@ -1544,23 +1544,23 @@ async fn a_start_waits_for_its_places_old_files() {
     );
     let free = dir.path().join("free.bin");
     std::fs::write(&free, b"old").unwrap();
-    let freed = mdm_engine::naming::clear(&free);
+    let freed = tdm_engine::naming::clear(&free);
     let numbered = Download::start(req(Destination::Free(free.clone())), fast_opts());
     let cancelled = Download::start(
         req(Destination::Free(dir.path().join("c.bin"))),
         fast_opts(),
     );
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert!(!mdm_engine::naming::part_path(&dest).exists(), "waits");
+    assert!(!tdm_engine::naming::part_path(&dest).exists(), "waits");
     assert_eq!(std::fs::read(&free).unwrap(), b"old");
     cancelled.cancel();
     let err = tokio::time::timeout(std::time::Duration::from_secs(5), cancelled.wait())
         .await
         .expect("a cancel doesn't wait for the delete")
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::Cancelled), "{err}");
+    assert!(matches!(err, tdm_engine::Error::Cancelled), "{err}");
     // The delete, beside the downloads.
-    std::fs::remove_file(mdm_engine::state::state_path(&dest)).unwrap();
+    std::fs::remove_file(tdm_engine::state::state_path(&dest)).unwrap();
     std::fs::remove_file(&dest).unwrap();
     std::fs::remove_file(&free).unwrap();
     drop((clearing, freed));
@@ -1571,7 +1571,7 @@ async fn a_start_waits_for_its_places_old_files() {
     assert!(std::fs::read(&dest).unwrap() == want);
     let out = numbered.wait().await.unwrap();
     assert_eq!(out.path, free, "the name the old file left");
-    assert!(!mdm_engine::naming::being_cleared(dir.path()));
+    assert!(!tdm_engine::naming::being_cleared(dir.path()));
 }
 
 #[tokio::test]
@@ -1580,7 +1580,7 @@ async fn resume_detects_changed_file() {
     let (_dir, state) = paused(&s, "/gen/8M?seed=8").await;
     // Pretend the data so far was fetched under another version of the file (another ETag
     // and date; another ETag alone is what CDN nodes do — see per_node_etags_...).
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     saved.validators.etag = Some("\"another-version\"".into());
     saved.validators.last_modified = Some("Wed, 21 Oct 2015 07:28:00 GMT".into());
     std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
@@ -1589,7 +1589,7 @@ async fn resume_detects_changed_file() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
 }
 
 /// #1577: a download paused on one copy goes on when its CDN now also serves another copy (its
@@ -1598,7 +1598,7 @@ async fn resume_detects_changed_file() {
 async fn resume_goes_on_across_copies_with_one_digest() {
     let s = server("rate=1M&digest=1").await;
     let (_dir, state) = paused(&s, "/gen/8M/model.gguf?seed=25").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(!saved.validators.digests.is_empty(), "the digest is kept");
     s.set_faults(Faults::parse("rate=1M&digest=1&nodes=2").unwrap());
     s.clear_log();
@@ -1625,7 +1625,7 @@ async fn resume_goes_on_across_copies_with_one_digest() {
 async fn a_resumed_download_learns_its_digest_from_a_validated_part() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=29").await;
-    let first = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let first = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(first.validators.digests.is_empty());
     // One copy, now sending its digest: resumed, then paused again a little later.
     s.set_faults(Faults::parse("rate=1M&digest=1").unwrap());
@@ -1645,9 +1645,9 @@ async fn a_resumed_download_learns_its_digest_from_a_validated_part() {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
     dl.cancel();
-    assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
+    assert!(matches!(dl.wait().await, Err(tdm_engine::Error::Cancelled)));
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(
         !saved.validators.digests.is_empty(),
         "{:?}",
@@ -1674,7 +1674,7 @@ async fn resume_without_a_digest_learns_it_while_the_other_copy_answers() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M/model.gguf?seed=30").await;
     assert!(
-        mdm_engine::state::ResumeState::load(&state)
+        tdm_engine::state::ResumeState::load(&state)
             .unwrap()
             .validators
             .digests
@@ -1697,7 +1697,7 @@ async fn resume_without_a_digest_learns_it_while_the_other_copy_answers() {
 async fn resume_without_a_digest_stops_when_every_copy_changed() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=31").await;
-    let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+    let part = tdm_engine::naming::part_path(&dir.path().join("model.gguf"));
     let before = std::fs::read(&part).unwrap();
     s.set_faults(Faults::parse("rate=1M&digest=1&nodes=2&etag_change_every=1").unwrap());
     let err = tokio::time::timeout(
@@ -1709,7 +1709,7 @@ async fn resume_without_a_digest_stops_when_every_copy_changed() {
     .await
     .expect("the wait for a digest ends")
     .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     assert!(std::fs::read(&part).unwrap() == before, "nothing written");
 }
 
@@ -1725,7 +1725,7 @@ async fn resume_across_copies_without_a_digest_stops() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
 }
 
@@ -1735,14 +1735,14 @@ async fn resume_across_copies_without_a_digest_stops() {
 async fn resume_across_copies_stops_when_the_digest_changes() {
     let s = server("rate=1M&digest=1").await;
     let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=26").await;
-    let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+    let part = tdm_engine::naming::part_path(&dir.path().join("model.gguf"));
     let before = std::fs::read(&part).unwrap();
     // Every answer from now on is another version (`etag_change_every=1`: its ETag, date and
     // digest), from either copy.
     s.set_faults(Faults::parse("rate=1M&digest=1&nodes=2&etag_change_every=1").unwrap());
     let dl = Download::resume(state, Default::default(), fast_opts()).unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while dl.snapshot().state != mdm_engine::download::State::Failed {
+    while dl.snapshot().state != tdm_engine::download::State::Failed {
         assert!(std::time::Instant::now() < deadline, "it never stopped");
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
@@ -1750,14 +1750,14 @@ async fn resume_across_copies_stops_when_the_digest_changes() {
     assert!(
         conns.iter().all(|c| !matches!(
             c.status,
-            mdm_engine::download::ConnStatus::Connecting
-                | mdm_engine::download::ConnStatus::Receiving
-                | mdm_engine::download::ConnStatus::Retrying(_)
+            tdm_engine::download::ConnStatus::Connecting
+                | tdm_engine::download::ConnStatus::Receiving
+                | tdm_engine::download::ConnStatus::Retrying(_)
         )),
         "{conns:?}"
     );
     let err = dl.wait().await.unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     assert!(std::fs::read(&part).unwrap() == before, "nothing written");
 }
 
@@ -1771,14 +1771,14 @@ async fn a_part_without_the_digest_is_refused_once_going_by_it() {
     ] {
         let s = server(faults).await;
         let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=27").await;
-        let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
-        saved.validators = mdm_engine::state::Validators {
+        let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
+        saved.validators = tdm_engine::state::Validators {
             digests: vec![digest.into()],
             by_digest: true,
             ..Default::default()
         };
         std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
-        let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+        let part = tdm_engine::naming::part_path(&dir.path().join("model.gguf"));
         let before = std::fs::read(&part).unwrap();
         s.clear_log();
         let err = Download::resume(state, Default::default(), fast_opts())
@@ -1787,7 +1787,7 @@ async fn a_part_without_the_digest_is_refused_once_going_by_it() {
             .await
             .unwrap_err();
         assert!(
-            matches!(err, mdm_engine::Error::FileChanged),
+            matches!(err, tdm_engine::Error::FileChanged),
             "{faults}: {err}"
         );
         assert!(
@@ -1813,29 +1813,29 @@ async fn resume_rejects_a_changed_mirror_of_the_same_size() {
     )
     .parse()
     .unwrap();
-    let validators = mdm_engine::state::Validators::from_response(
+    let validators = tdm_engine::state::Validators::from_response(
         Some("\"old-version\""),
         Some("Wed, 21 Oct 2015 07:28:00 GMT"),
         Some("Wed, 21 Oct 2015 08:00:00 GMT"),
         Some("original.test"),
     );
-    let mut saved = mdm_engine::state::ResumeState::new(
+    let mut saved = tdm_engine::state::ResumeState::new(
         target.clone(),
         target,
         dest.clone(),
         256 << 10,
         validators.clone(),
     );
-    saved.segments = vec![mdm_engine::planner::SavedSegment {
+    saved.segments = vec![tdm_engine::planner::SavedSegment {
         start: 0,
         cursor: 64 << 10,
         end: saved.size,
     }];
     let mut bytes = vec![0; saved.size as usize];
     content::fill(11, 0, &mut bytes[..64 << 10]);
-    let part = mdm_engine::naming::part_path(&dest);
+    let part = tdm_engine::naming::part_path(&dest);
     std::fs::write(&part, &bytes).unwrap();
-    let state = mdm_engine::state::state_path(&dest);
+    let state = tdm_engine::state::state_path(&dest);
     std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
     s.clear_log();
     let opts = Options {
@@ -1854,14 +1854,14 @@ async fn resume_rejects_a_changed_mirror_of_the_same_size() {
     .await
     .expect("the changed mirror is refused promptly")
     .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     assert!(!dest.exists(), "no mixed file is published");
     assert!(
         std::fs::read(&part).unwrap() == bytes,
         "no new bytes written"
     );
     assert_eq!(
-        mdm_engine::state::ResumeState::load(&state)
+        tdm_engine::state::ResumeState::load(&state)
             .unwrap()
             .validators,
         validators,
@@ -1884,7 +1884,7 @@ async fn paused_without_validator(
     path: &str,
 ) -> (tempfile::TempDir, std::path::PathBuf) {
     let (dir, state) = paused(s, path).await;
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     saved.validators = Default::default();
     std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
     (dir, state)
@@ -1914,8 +1914,8 @@ async fn resume_overlap_check_detects_changed_data() {
     let (_dir, state) = paused_without_validator(&s, "/gen/8M/c.bin?seed=12").await;
     // Make the data on disk differ from the server's just before every resume point, as if
     // the file had changed on the server since.
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
-    let part = mdm_engine::naming::part_path(&saved.dest);
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
+    let part = tdm_engine::naming::part_path(&saved.dest);
     let mut bytes = std::fs::read(&part).unwrap();
     // Every part with data resumes inside it: a finished one is saved as half done (its data is
     // on disk all the same). Which parts are under way when the download stops depends on the
@@ -1940,7 +1940,7 @@ async fn resume_overlap_check_detects_changed_data() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
 }
 
 #[tokio::test]
@@ -2085,7 +2085,7 @@ async fn a_link_that_cannot_be_refreshed_reports_link_expired() {
     let target = s.url("/gen/8M/x.bin?seed=24");
     let (_dir, state) = paused(&s, &redirect_path(&target)).await;
     // The stored link has expired and the original address is gone too.
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     saved.final_url = format!("{target}&expires=1").parse().unwrap();
     saved.url = s.url("/gone").parse().unwrap();
     std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
@@ -2094,7 +2094,7 @@ async fn a_link_that_cannot_be_refreshed_reports_link_expired() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::LinkExpired), "{err}");
+    assert!(matches!(err, tdm_engine::Error::LinkExpired), "{err}");
     assert!(state.exists(), "the data is kept for a fresh address");
 }
 
@@ -2104,7 +2104,7 @@ async fn resume_follows_the_original_address_when_the_redirected_one_expired() {
     let target = s.url("/gen/8M/e.bin?seed=14");
     let (_dir, state) = paused(&s, &redirect_path(&target)).await;
     // The signed CDN link has expired: the stored final address now answers 404.
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert_ne!(saved.url, saved.final_url, "the download was redirected");
     saved.final_url = s.url("/expired-link").parse().unwrap();
     std::fs::write(&state, serde_json::to_vec(&saved).unwrap()).unwrap();
@@ -2127,7 +2127,7 @@ async fn a_dead_link_fails_fast_instead_of_retrying() {
     let (_dir, state) = paused(&s, "/gen/8M/d.bin?seed=15").await;
     // The address now answers 404 (and there is no other address to fall back to); the server
     // logs it ("gone" is no size).
-    let mut saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     let gone: url::Url = s.url("/gen/gone/d.bin").parse().unwrap();
     saved.url = gone.clone();
     saved.final_url = gone;
@@ -2140,7 +2140,7 @@ async fn a_dead_link_fails_fast_instead_of_retrying() {
         .await
         .unwrap_err();
     assert!(
-        matches!(err, mdm_engine::Error::Status(s) if s.as_u16() == 404),
+        matches!(err, tdm_engine::Error::Status(s) if s.as_u16() == 404),
         "{err}"
     );
     asked_once(&s).await;
@@ -2167,7 +2167,7 @@ async fn asked_once(s: &LabServer) {
 
 /// Point a paused download's state at its own address plus the fault overrides `faults`.
 fn with_faults(state: &std::path::Path, faults: &str) {
-    let mut saved = mdm_engine::state::ResumeState::load(state).unwrap();
+    let mut saved = tdm_engine::state::ResumeState::load(state).unwrap();
     for url in [&mut saved.url, &mut saved.final_url] {
         let q = format!("{}&{faults}", url.query().unwrap_or(""));
         url.set_query(Some(&q));
@@ -2188,7 +2188,7 @@ async fn a_web_page_instead_of_the_file_stops_the_resume() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::GotWebPage), "{err}");
+    assert!(matches!(err, tdm_engine::Error::GotWebPage), "{err}");
     asked_once(&s).await;
     assert!(state.exists(), "the data is kept for a later resume");
 }
@@ -2220,7 +2220,7 @@ async fn a_missing_folder_is_reported_and_nothing_restarts() {
         .err()
         .expect("refused");
     assert!(
-        matches!(&err, mdm_engine::Error::DestinationUnavailable(p) if *p == gone),
+        matches!(&err, tdm_engine::Error::DestinationUnavailable(p) if *p == gone),
         "{err}"
     );
 }
@@ -2237,7 +2237,7 @@ async fn a_path_too_long_for_windows_is_refused_before_anything_is_created() {
         dest: Destination::File(dest),
     };
     let err = Download::start(req, fast_opts()).wait().await.unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::PathTooLong(_)), "{err}");
+    assert!(matches!(err, tdm_engine::Error::PathTooLong(_)), "{err}");
     assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
 }
 
@@ -2252,7 +2252,7 @@ async fn a_file_bigger_than_the_drive_is_refused_before_it_starts() {
         dest: Destination::Dir(dir.path().to_owned()),
     };
     let err = Download::start(req, fast_opts()).wait().await.unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::NoSpace { .. }), "{err}");
+    assert!(matches!(err, tdm_engine::Error::NoSpace { .. }), "{err}");
     assert!(
         std::fs::read_dir(dir.path()).unwrap().next().is_none(),
         "nothing is left behind"
@@ -2475,7 +2475,7 @@ async fn a_download_completing_during_a_progress_save_finishes() {
     assert_eq!(std::fs::metadata(&out.path).unwrap().len(), 8 << 20);
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     assert!(
-        !mdm_engine::state::state_path(&out.path).exists(),
+        !tdm_engine::state::state_path(&out.path).exists(),
         "no progress file beside the finished file"
     );
 }
@@ -2485,8 +2485,8 @@ async fn crash_after_the_final_rename_completes_on_resume() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M/f.bin?seed=13").await;
     // Simulate a crash right after the part file was renamed, before the state was removed.
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
-    std::fs::rename(mdm_engine::naming::part_path(&saved.dest), &saved.dest).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
+    std::fs::rename(tdm_engine::naming::part_path(&saved.dest), &saved.dest).unwrap();
     let out = Download::resume(state.clone(), Default::default(), fast_opts())
         .unwrap()
         .wait()
@@ -2500,10 +2500,10 @@ async fn crash_after_the_final_rename_completes_on_resume() {
 async fn resume_rejects_damaged_part_file() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M?seed=9").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     std::fs::OpenOptions::new()
         .write(true)
-        .open(mdm_engine::naming::part_path(&saved.dest))
+        .open(tdm_engine::naming::part_path(&saved.dest))
         .unwrap()
         .set_len(10)
         .unwrap();
@@ -2512,7 +2512,7 @@ async fn resume_rejects_damaged_part_file() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::BadState(_)), "{err}");
+    assert!(matches!(err, tdm_engine::Error::BadState(_)), "{err}");
 }
 
 #[tokio::test]
@@ -2527,7 +2527,7 @@ async fn changed_file_fails() {
         dest: Destination::Dir(dir.path().to_owned()),
     };
     let err = Download::start(req, fast_opts()).wait().await.unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
 }
 
 /// #1646: the file changes during the very first burst of requests, before any part has come
@@ -2546,7 +2546,7 @@ async fn a_file_that_changes_in_the_first_burst_fails_by_its_digest() {
         dest: Destination::Dir(dir.path().to_owned()),
     };
     let err = Download::start(req, fast_opts()).wait().await.unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     // The ranged requests were all answered whole, with the next version: none was a part.
     let ranged: Vec<_> = s.log().into_iter().filter(|e| e.range.is_some()).collect();
     assert!(!ranged.is_empty(), "no ranged request was sent");
@@ -2597,7 +2597,7 @@ async fn speed_limit_caps_the_whole_download() {
     // connection, with no limit of ours. It takes 2 s on an idle machine, and as long as the
     // machine makes it on a busy one.
     // An unlimited global cap beside the limit counts the bytes the connections pay for.
-    let paid = std::sync::Arc::new(mdm_engine::limiter::Limiter::new(None));
+    let paid = std::sync::Arc::new(tdm_engine::limiter::Limiter::new(None));
     let limited = Options {
         speed_limit: Some(1 << 20),
         global: Some(paid.clone()),
@@ -2639,7 +2639,7 @@ async fn stop_is_prompt_under_a_low_limit() {
     };
     // The global cap starts unlimited: it only counts the bytes each connection pays for, until
     // the test needs a connection in a long wait.
-    let global = std::sync::Arc::new(mdm_engine::limiter::Limiter::new(None));
+    let global = std::sync::Arc::new(tdm_engine::limiter::Limiter::new(None));
     let opts = Options {
         speed_limit: Some(32 << 10),
         global: Some(global.clone()),
@@ -2672,7 +2672,7 @@ async fn stop_is_prompt_under_a_low_limit() {
         .await
         .expect("Stop waited out the speed limit");
     assert!(
-        matches!(stopped, Err(mdm_engine::Error::Cancelled)),
+        matches!(stopped, Err(tdm_engine::Error::Cancelled)),
         "{:?}",
         stopped.map(|o| o.size)
     );
@@ -2695,7 +2695,7 @@ async fn a_raised_limit_wakes_the_connections_waiting() {
             headers: Default::default(),
             dest: Destination::Dir(dir.path().to_owned()),
         };
-        let cap = std::sync::Arc::new(mdm_engine::limiter::Limiter::new(Some(256)));
+        let cap = std::sync::Arc::new(tdm_engine::limiter::Limiter::new(Some(256)));
         let opts = Options {
             speed_limit: (!global).then_some(256),
             global: global.then(|| cap.clone()),
@@ -2782,7 +2782,7 @@ async fn a_pac_script_routes_through_its_proxy() {
            return dnsDomainIs(host, '.invalid') ? 'PROXY 127.0.0.1:{port}' : 'DIRECT'; }}"
     );
     let opts = Options {
-        proxy: mdm_engine::Proxy::Pac {
+        proxy: tdm_engine::Proxy::Pac {
             script: std::sync::Arc::from(script.as_str()),
         },
         max_connections: 1,
@@ -2821,7 +2821,7 @@ async fn a_one_time_link_is_read_from_the_kept_answer() {
             max_connections: connections,
             ..fast_opts()
         };
-        let (info, kept) = mdm_engine::probe_kept(url.clone(), Default::default(), &opts)
+        let (info, kept) = tdm_engine::probe_kept(url.clone(), Default::default(), &opts)
             .await
             .unwrap();
         assert_eq!(info.size, Some(2 << 20));
@@ -2843,7 +2843,7 @@ async fn a_one_time_link_is_read_from_the_kept_answer() {
     }
     // Asked again (the look's answer not kept): refused.
     let url: url::Url = s.url("/gen/1M/once9.zip?once=1&seed=9").parse().unwrap();
-    mdm_engine::probe(url.clone(), Default::default(), &fast_opts())
+    tdm_engine::probe(url.clone(), Default::default(), &fast_opts())
         .await
         .unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -2869,7 +2869,7 @@ struct Watched {
     /// test can't hold it to a pace. A flush of the modelled disk holds the writes before they
     /// reach it, so its stalls still count.
     ///
-    /// [`SlowDisk::writing`]: mdm_engine::slowdisk::SlowDisk::writing
+    /// [`SlowDisk::writing`]: tdm_engine::slowdisk::SlowDisk::writing
     quiet: std::time::Duration,
     /// Connections shed as much slower than the others.
     shed: usize,
@@ -2878,16 +2878,16 @@ struct Watched {
 async fn watch(
     d: Download,
     size: u64,
-    disk: Option<&mdm_engine::slowdisk::SlowDisk>,
-) -> (Result<mdm_engine::Outcome, mdm_engine::Error>, Watched) {
-    use mdm_engine::download::State;
+    disk: Option<&tdm_engine::slowdisk::SlowDisk>,
+) -> (Result<tdm_engine::Outcome, tdm_engine::Error>, Watched) {
+    use tdm_engine::download::State;
     let started = std::time::Instant::now();
     let mut received = None;
     // `downloaded` when the flush was first seen holding the gate.
     let mut flush_began: Option<u64> = None;
     let mut during_flush = None;
     let (mut last, mut last_at, mut quiet) = (0, started, std::time::Duration::ZERO);
-    let (slow, mut shed, mut seen) = (mdm_engine::Error::SlowConnection.to_string(), 0, 0);
+    let (slow, mut shed, mut seen) = (tdm_engine::Error::SlowConnection.to_string(), 0, 0);
     loop {
         let v = d.snapshot();
         // The last bytes may wait for the disk with the rest of their connection's memory.
@@ -2976,7 +2976,7 @@ async fn a_slow_disk_does_not_stop_the_transfer() {
         .await
         .expect("every request ends");
     let before = s.log().len();
-    let slow = mdm_engine::slowdisk::SlowDisk::slow_flush(std::time::Duration::from_millis(1500));
+    let slow = tdm_engine::slowdisk::SlowDisk::slow_flush(std::time::Duration::from_millis(1500));
     let opts = Options {
         save_interval: std::time::Duration::from_millis(100),
         slow_disk: Some(slow.clone()),
@@ -3034,7 +3034,7 @@ async fn a_slow_disk_does_not_stop_the_transfer() {
     // didn't take, so a connection that stood still restarts at the link's pace).
     const BEHIND: u64 = 768 << 20;
     let s = server("rate=20M&burst=1M").await;
-    let disk = mdm_engine::slowdisk::SlowDisk::new(48 << 20, 256 << 20, Default::default());
+    let disk = tdm_engine::slowdisk::SlowDisk::new(48 << 20, 256 << 20, Default::default());
     let (out, behind) = watch(
         Download::start(
             Request {
@@ -3128,7 +3128,7 @@ async fn a_busy_disk_at_the_start_does_not_stop_the_transfer() {
     ] {
         let s = server(rate).await;
         let dir = tempfile::tempdir().unwrap();
-        let disk = mdm_engine::slowdisk::SlowDisk::new(48 << 20, 256 << 20, Default::default());
+        let disk = tdm_engine::slowdisk::SlowDisk::new(48 << 20, 256 << 20, Default::default());
         // 240 MiB already queued on the 48 MiB/s disk (5 s before the start-up state's sync finishes).
         disk.write(240 << 20, || ());
         let (out, behind) = watch(
@@ -3181,12 +3181,12 @@ const PROMPT: std::time::Duration = std::time::Duration::from_secs(4);
 /// rather than the one it was handed.
 #[tokio::test]
 async fn pause_is_prompt_while_the_disk_flushes() {
-    use mdm_engine::download::State;
+    use tdm_engine::download::State;
     const SIZE: u64 = 32 << 20;
     let s = server("rate=512K").await; // 8 connections, 4 MB/s together
     let dir = tempfile::tempdir().unwrap();
     let flush = std::time::Duration::from_secs(10);
-    let disk = mdm_engine::slowdisk::SlowDisk::slow_flush(flush);
+    let disk = tdm_engine::slowdisk::SlowDisk::slow_flush(flush);
     let opts = Options {
         save_interval: std::time::Duration::from_millis(100),
         slow_disk: Some(disk.clone()),
@@ -3208,7 +3208,7 @@ async fn pause_is_prompt_while_the_disk_flushes() {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     let file = dl.snapshot().file.expect("the download has its file");
-    let state = mdm_engine::state::state_path(&file);
+    let state = tdm_engine::state::state_path(&file);
     let asked = std::time::Instant::now();
     dl.cancel();
     while !matches!(dl.snapshot().state, State::Stopping | State::Cancelled) {
@@ -3230,12 +3230,12 @@ async fn pause_is_prompt_while_the_disk_flushes() {
         dl.snapshot().state == State::Stopping,
         "the flush still runs"
     );
-    assert!(mdm_engine::naming::is_settling(&file));
+    assert!(tdm_engine::naming::is_settling(&file));
     // What came in: all of it is saved once the disk lets it.
     let received = dl.snapshot().downloaded;
     // The state as it is now, from before the flush under way: resumed from it, everything
     // since would come again.
-    let stale = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let stale = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(
         stale.downloaded() < received,
         "{} of {received}",
@@ -3243,15 +3243,15 @@ async fn pause_is_prompt_while_the_disk_flushes() {
     );
     s.clear_log();
     let resumed = Download::resume(state.clone(), Default::default(), fast_opts()).unwrap();
-    assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
-    assert!(!mdm_engine::naming::is_settling(&file));
+    assert!(matches!(dl.wait().await, Err(tdm_engine::Error::Cancelled)));
+    assert!(!tdm_engine::naming::is_settling(&file));
     eprintln!(
         "#1328: stopped {stopped:?} after Pause, connections closed {closed:?}, saved {:?}",
         asked.elapsed()
     );
     // The state the stopped download saved last (the resume's own first save, as it starts,
     // writes the same parts; its next comes seconds later).
-    let last = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let last = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(
         last.downloaded() >= received,
         "{} of {received} saved",
@@ -3291,10 +3291,10 @@ async fn a_resume_asks_for_its_first_part_at_once() {
     let s = server("rate=1M").await;
     let target = s.url("/gen/8M/r.bin?seed=1329");
     let (_dir, state) = paused(&s, &format!("{}&ttl_ms=600000", redirect_path(&target))).await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     s.clear_log();
     let opts = Options {
-        slow_disk: Some(mdm_engine::slowdisk::SlowDisk::slow_every_flush(
+        slow_disk: Some(tdm_engine::slowdisk::SlowDisk::slow_every_flush(
             std::time::Duration::from_secs(5),
         )),
         ..fast_opts()
@@ -3348,7 +3348,7 @@ async fn a_refused_browser_agent_is_asked_again_as_mdm() {
     .wait()
     .await;
     assert!(
-        matches!(refused, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 403),
+        matches!(refused, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 403),
         "{refused:?}"
     );
     // With it, the same download succeeds under MDM's agent, every connection.
@@ -3391,7 +3391,7 @@ async fn handed_over(
     link: String,
     browser_final: Option<&str>,
     dir: &std::path::Path,
-) -> Result<mdm_engine::Outcome, mdm_engine::Error> {
+) -> Result<tdm_engine::Outcome, tdm_engine::Error> {
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(reqwest::header::COOKIE, "sid=1".parse().unwrap());
     headers.insert(
@@ -3426,7 +3426,7 @@ async fn a_refused_link_goes_on_where_the_browser_download_ended() {
     // Without the browser's address, the 412 is the end of it (what 0.5.2 did).
     let refused = handed_over(link.clone(), None, dir.path()).await;
     assert!(
-        matches!(refused, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 412),
+        matches!(refused, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 412),
         "{refused:?}"
     );
     let out = handed_over(link, Some(&cdn), dir.path())
@@ -3504,7 +3504,7 @@ async fn a_spent_link_goes_on_where_the_browser_download_ended() {
     let gone = s.url("/gen/1M/once.bin?seed=631&refuse=403");
     let refused = handed_over(link, Some(&gone), dir.path()).await;
     assert!(
-        matches!(refused, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 410),
+        matches!(refused, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 410),
         "{refused:?}"
     );
 }
@@ -3578,7 +3578,7 @@ async fn a_capped_download_resumes_within_the_cap() {
     }
     dl.cancel();
     let _ = dl.wait().await;
-    let state = mdm_engine::state::state_path(&dest);
+    let state = tdm_engine::state::state_path(&dest);
     assert!(state.exists(), "the resume state is kept");
     s.clear_log();
     let out = Download::resume(state, Default::default(), opts)
@@ -3704,7 +3704,7 @@ async fn a_scripts_video_is_named_by_what_it_is() {
         .url("/remote_control.php?id=9&type=none&magic=mp4&seed=5")
         .parse()
         .unwrap();
-    let (info, kept) = mdm_engine::probe_kept(url.clone(), Default::default(), &opts)
+    let (info, kept) = tdm_engine::probe_kept(url.clone(), Default::default(), &opts)
         .await
         .unwrap();
     assert_eq!(info.file_name, "Lecture one.mp4");
@@ -3811,7 +3811,7 @@ async fn a_name_only_the_redirected_answer_gives_is_the_files() {
     for (path, want) in cases {
         let url: url::Url = s.url(&path).parse().unwrap();
         // Download File Info's look.
-        let info = mdm_engine::probe(url.clone(), Default::default(), &fast_opts())
+        let info = tdm_engine::probe(url.clone(), Default::default(), &fast_opts())
             .await
             .unwrap_or_else(|e| panic!("{path}: {e}"));
         assert_eq!(info.file_name, want, "the look at {path}");
@@ -3871,11 +3871,11 @@ async fn ended(
     dl: Download,
     s: &LabServer,
 ) -> (
-    Result<mdm_engine::Outcome, mdm_engine::Error>,
+    Result<tdm_engine::Outcome, tdm_engine::Error>,
     Vec<String>,
     Vec<LogEntry>,
 ) {
-    use mdm_engine::download::State;
+    use tdm_engine::download::State;
     let events = loop {
         let v = dl.snapshot();
         if matches!(v.state, State::Done | State::Failed | State::Cancelled) {
@@ -3897,7 +3897,7 @@ async fn get_at_host(
     host: &str,
     ips: &[&str],
 ) -> (
-    Result<mdm_engine::Outcome, mdm_engine::Error>,
+    Result<tdm_engine::Outcome, tdm_engine::Error>,
     Vec<String>,
     Vec<LogEntry>,
 ) {
@@ -3952,7 +3952,7 @@ async fn a_403_over_both_families_stands_and_keeps_the_host_to_neither() {
     let host = "forbidden.mdm.test";
     let (out, events, log) = get_at_host(&s, host, &["::1", "127.0.0.1"]).await;
     assert!(
-        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 403),
+        matches!(out, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 403),
         "{out:?}"
     );
     let peers: Vec<bool> = log.iter().map(|e| e.peer.is_ipv6()).collect();
@@ -3975,7 +3975,7 @@ async fn only_a_403_of_a_host_with_both_families_is_asked_over_the_other() {
     let s = on_both_families("rate=20M&refuse_family=4").await;
     let (out, _, log) = get_at_host(&s, "v4-only.mdm.test", &["127.0.0.1"]).await;
     assert!(
-        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 403),
+        matches!(out, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 403),
         "{out:?}"
     );
     assert_eq!(log.len(), 1, "{log:?}");
@@ -3983,7 +3983,7 @@ async fn only_a_403_of_a_host_with_both_families_is_asked_over_the_other() {
     s.set_faults(Faults::parse("refuse=404").unwrap());
     let (out, _, log) = get_at_host(&s, "gone.mdm.test", &["127.0.0.1", "::1"]).await;
     assert!(
-        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 404),
+        matches!(out, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 404),
         "{out:?}"
     );
     assert_eq!(log.len(), 1, "{log:?}");
@@ -3997,7 +3997,7 @@ async fn the_other_family_is_asked_once_without_retries() {
     let started = std::time::Instant::now();
     let (out, events, log) = get_at_host(&s, "half-down.mdm.test", &["127.0.0.1", "::1"]).await;
     assert!(
-        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 403),
+        matches!(out, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 403),
         "{out:?}"
     );
     assert_eq!(log.len(), 1, "{log:?}");
@@ -4111,7 +4111,7 @@ async fn the_look_at_a_link_asks_the_other_family_and_the_download_says_so() {
     let s = on_both_families("rate=20M&refuse_family=6").await;
     let host = "looked-at.mdm.test";
     let (url, opts) = at_host(&s, host, &["::1", "127.0.0.1"], "/gen/2M/a.bin?seed=1660");
-    let (info, kept) = mdm_engine::probe_kept(url.clone(), Default::default(), &opts)
+    let (info, kept) = tdm_engine::probe_kept(url.clone(), Default::default(), &opts)
         .await
         .expect("the look gets through over IPv4");
     assert_eq!(info.size, Some(2 << 20));
@@ -4159,13 +4159,13 @@ async fn a_resume_goes_on_over_the_family_that_worked() {
         assert!(std::time::Instant::now() < deadline, "never started");
     };
     dl.cancel();
-    assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
+    assert!(matches!(dl.wait().await, Err(tdm_engine::Error::Cancelled)));
     s.set_faults(Faults::parse("rate=20M&refuse_family=6").unwrap());
     tokio::time::timeout(SETTLE, s.settled())
         .await
         .expect("the stopped download's requests end");
-    let state = mdm_engine::state::state_path(&file);
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let state = tdm_engine::state::state_path(&file);
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert_eq!(saved.ipv4, Some(true));
 
     // Another run (MDM restarted, or not): it knows the family from the state alone.
@@ -4189,7 +4189,7 @@ async fn a_resume_goes_on_over_the_family_that_worked() {
 async fn a_name_to_be_numbered_resumes_the_downloads_own_state() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/kill.bin?seed=1705").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     let dest = saved.dest.clone();
     s.set_faults(Faults::default());
     s.clear_log();
@@ -4214,7 +4214,7 @@ async fn a_name_to_be_numbered_resumes_the_downloads_own_state() {
 
     s.set_faults(Faults::parse("rate=1M").unwrap());
     let (dir, state) = paused(&s, "/gen/8M/kill.bin?seed=1").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     s.set_faults(Faults::default());
     let other = Request {
         url: s.url("/gen/1M/kill.bin?seed=2").parse().unwrap(),
@@ -4225,7 +4225,7 @@ async fn a_name_to_be_numbered_resumes_the_downloads_own_state() {
     let out = dl.wait().await.expect("downloads under the next name");
     assert_eq!(out.path, dir.path().join("kill (1).bin"));
     assert_eq!(std::fs::read(&out.path).unwrap(), generated(2, 1 << 20));
-    let left = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let left = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert_eq!(left, saved, "the other download's state is as it was");
 }
 
@@ -4239,7 +4239,7 @@ async fn garbled_download(
     tempfile::TempDir,
     tempfile::TempDir,
     std::path::PathBuf,
-    std::sync::Arc<mdm_engine::state::ResumeState>,
+    std::sync::Arc<tdm_engine::state::ResumeState>,
 ) {
     let served = tempfile::tempdir().unwrap();
     let file = served.path().join("a.zip");
@@ -4281,11 +4281,11 @@ async fn garbled_download(
     let until = std::time::Instant::now() + SETTLE;
     let kept = loop {
         let v = dl.snapshot();
-        if v.state == mdm_engine::download::State::Done {
+        if v.state == tdm_engine::download::State::Done {
             break v.kept.expect("its last state, handed back");
         }
         assert!(
-            v.state != mdm_engine::download::State::Failed,
+            v.state != tdm_engine::download::State::Failed,
             "{:?}",
             v.error
         );
@@ -4301,7 +4301,7 @@ async fn garbled_download(
     let path = dl.wait().await.unwrap().path;
     assert_eq!(kept.dest, path);
     assert!(
-        !mdm_engine::state::state_path(&path).exists(),
+        !tdm_engine::state::state_path(&path).exists(),
         "its state file still goes"
     );
     (s, served, dir, path, kept)
@@ -4326,9 +4326,9 @@ async fn a_finished_files_damaged_range_comes_again() {
     );
     let bad = (at - 1000, at + 1000);
     let modified = std::fs::metadata(&path).unwrap().modified().ok();
-    let missing = mdm_engine::repair::reopen(&kept, &[bad], modified).unwrap();
+    let missing = tdm_engine::repair::reopen(&kept, &[bad], modified).unwrap();
     assert_eq!(missing, 2000);
-    let state = mdm_engine::state::state_path(&path);
+    let state = tdm_engine::state::state_path(&path);
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
     s.clear_log();
     let out = Download::resume(state.clone(), Default::default(), fast_opts())
@@ -4342,7 +4342,7 @@ async fn a_finished_files_damaged_range_comes_again() {
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
     // Only the damaged range, from the overlap check's bytes before it, each under the date the
     // file was downloaded under.
-    let overlap = mdm_engine::repair::OVERLAP;
+    let overlap = tdm_engine::repair::OVERLAP;
     let log = s.log();
     assert!(!log.is_empty());
     let date = kept.validators.last_modified.clone();
@@ -4380,7 +4380,7 @@ async fn changed_on_the_server(dated: bool) {
     if !dated {
         kept.validators = Default::default();
     }
-    mdm_engine::repair::reopen(&kept, &[(at, at + 64)], None).unwrap();
+    tdm_engine::repair::reopen(&kept, &[(at, at + 64)], None).unwrap();
     let mut other = vec![0; 2 << 20];
     content::fill(23, 0, &mut other);
     let file = served.path().join("a.zip");
@@ -4395,17 +4395,17 @@ async fn changed_on_the_server(dated: bool) {
         .unwrap();
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
     s.clear_log();
-    let state = mdm_engine::state::state_path(&path);
+    let state = tdm_engine::state::state_path(&path);
     let r = Download::resume(state.clone(), Default::default(), fast_opts())
         .unwrap()
         .wait()
         .await;
     assert!(
-        matches!(r, Err(mdm_engine::Error::FileChanged)),
+        matches!(r, Err(tdm_engine::Error::FileChanged)),
         "{:?}",
         r.map(|o| o.path)
     );
-    let part = mdm_engine::naming::part_path(&path);
+    let part = tdm_engine::naming::part_path(&path);
     assert!(
         std::fs::read(&part).unwrap() == got,
         "nothing of the other file in it"
@@ -4430,7 +4430,7 @@ fn edited(proxy: &LabServer, connections: u32) -> (reqwest::header::HeaderMap, O
     let opts = Options {
         max_connections: connections,
         user_agent: "Edited/1.0".into(),
-        proxy: mdm_engine::Proxy::Manual {
+        proxy: tdm_engine::Proxy::Manual {
             url: proxy.url("").trim_end_matches('/').to_owned(),
             login: None,
             http: true,
@@ -4487,7 +4487,7 @@ async fn a_resume_after_an_edit_goes_on_with_the_new_settings() {
 async fn a_resume_after_an_edit_refuses_a_changed_file() {
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/edited.bin?seed=1779").await;
-    let part = mdm_engine::naming::part_path(&dir.path().join("edited.bin"));
+    let part = tdm_engine::naming::part_path(&dir.path().join("edited.bin"));
     let before = std::fs::read(&part).unwrap();
     let proxy = server("rate=1M&etag_change_every=1").await;
     let (headers, opts) = edited(&proxy, 4);
@@ -4496,7 +4496,7 @@ async fn a_resume_after_an_edit_refuses_a_changed_file() {
         .wait()
         .await
         .unwrap_err();
-    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(matches!(err, tdm_engine::Error::FileChanged), "{err}");
     assert!(std::fs::read(&part).unwrap() == before, "nothing written");
     assert!(state.exists(), "kept, as any stopped download's");
     tokio::time::timeout(SETTLE, proxy.settled()).await.unwrap();

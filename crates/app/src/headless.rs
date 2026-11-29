@@ -50,13 +50,13 @@ pub fn main(args: Vec<String>) -> ExitCode {
     #[cfg(windows)]
     crate::win32::cli_console(None);
     if let Some(dir) = setting(&args, "data", "MDM_DATA_DIR") {
-        mdm_ipc::set_data_dir(PathBuf::from(dir));
+        tdm_ipc::set_data_dir(PathBuf::from(dir));
     }
-    let Some(data) = mdm_ipc::data_dir() else {
+    let Some(data) = tdm_ipc::data_dir() else {
         eprintln!("No data folder: give one with --data <folder>.");
         return ExitCode::FAILURE;
     };
-    if let Err(e) = mdm_ipc::private_dir(&data) {
+    if let Err(e) = tdm_ipc::private_dir(&data) {
         eprintln!(
             "The data folder {} can't be used: {e}{}",
             data.display(),
@@ -64,19 +64,21 @@ pub fn main(args: Vec<String>) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    let Some(_instance) = mdm_ipc::instance_lock() else {
+    let Some(_instance) = tdm_ipc::instance_lock() else {
         eprintln!(
-            "Another Mister Download Manager uses the data folder {}.",
+            "Another Tiya Download Manager uses the data folder {}.",
             data.display()
         );
         return ExitCode::FAILURE;
     };
-    mdm_crash::logs::init(&data, mdm_crash::logs::APP);
+    #[cfg(windows)]
+    crate::win32::mark_running();
+    tdm_crash::logs::init(&data, tdm_crash::logs::APP);
     // The default browser, looked for once on a thread of its own (logged): its User-Agent is
     // the one links added by hand go with (#668).
     crate::defaultbrowser::start();
     tracing::info!(
-        "Mister Download Manager {} ({}) starting without a window",
+        "Tiya Download Manager {} ({}) starting without a window",
         crate::help::VERSION,
         crate::help::COMMIT
     );
@@ -88,9 +90,9 @@ pub fn main(args: Vec<String>) -> ExitCode {
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         let _ = wake_tx.try_send(());
     });
-    let sink = mdm_ipc::Sink::new(tx.clone(), wake.clone());
+    let sink = tdm_ipc::Sink::new(tx.clone(), wake.clone());
     let to_ipc = wake.clone();
-    if let Err(e) = mdm_ipc::serve(tx, move || to_ipc()) {
+    if let Err(e) = tdm_ipc::serve(tx, move || to_ipc()) {
         eprintln!("The command channel could not open: {e}");
     }
 
@@ -205,11 +207,11 @@ fn tell(app: &mut crate::app::App) -> bool {
         return true;
     };
     match remote.status() {
-        mdm_remote::Status::Off => {
+        tdm_remote::Status::Off => {
             println!("The remote control is off (MDM_REMOTE=off).");
             true
         }
-        mdm_remote::Status::Listening(_) => {
+        tdm_remote::Status::Listening(_) => {
             let mut urls = remote.urls();
             if let Some(public) = crate::remote::public_url() {
                 urls.insert(0, public);
@@ -219,7 +221,7 @@ fn tell(app: &mut crate::app::App) -> bool {
                 println!("Its certificate's SHA-256 fingerprint: {fp}");
             }
             if remote.devices().is_empty() {
-                let answer: Result<mdm_ipc::api::PairAnswer, _> =
+                let answer: Result<tdm_ipc::api::PairAnswer, _> =
                     serde_json::from_str(&app.pair_answer());
                 if let Ok(a) = answer {
                     println!(
@@ -233,17 +235,17 @@ fn tell(app: &mut crate::app::App) -> bool {
             }
             true
         }
-        mdm_remote::Status::NoAddress => {
+        tdm_remote::Status::NoAddress => {
             println!(
                 "The remote control has no local network address to listen on yet; it starts when one comes (--listen chooses one)."
             );
             true
         }
-        mdm_remote::Status::PortInUse(p) => {
+        tdm_remote::Status::PortInUse(p) => {
             println!("The port {p} is used by another program: choose another with --port.");
             true
         }
-        mdm_remote::Status::Failed(e) => {
+        tdm_remote::Status::Failed(e) => {
             println!("The remote control could not start: {e}");
             true
         }

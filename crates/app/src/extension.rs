@@ -1,5 +1,5 @@
 //! The browser extension's offer: at each start, until a browser's extension has reached the
-//! app (the native host notes it: mdm_ipc::extension::seen), a window lists the browsers
+//! app (the native host notes it: tdm_ipc::extension::seen), a window lists the browsers
 //! installed and opens the extension's page in the one picked (addons.mozilla.org for Firefox
 //! and its family, the Chrome Web Store for Chrome, Edge, Brave, Opera and Vivaldi), with the
 //! tutorial that adds it by hand as the fallback. Chrome may ask by itself too: registering the
@@ -38,8 +38,8 @@ pub fn worth_asking(settings: &crate::settings::Settings) -> bool {
     !cfg!(target_os = "android")
         && !settings.extension_never_ask
         && settings.advanced_integration
-        && mdm_ipc::portable_dir().is_none()
-        && !mdm_ipc::extension::seen()
+        && tdm_ipc::portable_dir().is_none()
+        && !tdm_ipc::extension::seen()
 }
 
 pub struct Extension {
@@ -75,7 +75,7 @@ const FIRST_WAIT: Duration = Duration::from_millis(100);
 struct Status {
     /// A browser's extension has reached the app.
     connected: bool,
-    /// The browsers whose extension has (Options' names, mdm_ipc::extension::seen_browsers).
+    /// The browsers whose extension has (Options' names, tdm_ipc::extension::seen_browsers).
     seen: Vec<String>,
     /// The browsers can find the app (the native host is registered).
     registered: bool,
@@ -90,7 +90,7 @@ impl Status {
         let registration = registration();
         let registered = registration == Registration::Ready;
         Status {
-            connected: mdm_ipc::extension::seen(),
+            connected: tdm_ipc::extension::seen(),
             seen: seen_names(),
             registered,
             refused: if registered {
@@ -118,7 +118,7 @@ fn is_seen(seen: &[String], row: &str) -> bool {
 /// A row for a browser of Firefox's family (Firefox, Zen, LibreWolf …): it gets the add-on's
 /// page on addons.mozilla.org, not the Chrome Web Store.
 fn is_gecko(row: &str) -> bool {
-    mdm_ipc::browsers::named(row).is_some_and(|b| b.family == mdm_ipc::browsers::Family::Gecko)
+    tdm_ipc::browsers::named(row).is_some_and(|b| b.family == tdm_ipc::browsers::Family::Gecko)
 }
 
 impl Extension {
@@ -166,7 +166,7 @@ impl Extension {
 
         // The table's order (Chrome first, its button the accent one), others after.
         browsers.sort_by_key(|(n, _)| {
-            mdm_ipc::browsers::BROWSERS
+            tdm_ipc::browsers::BROWSERS
                 .iter()
                 .position(|b| b.name == n.as_str())
                 .unwrap_or(usize::MAX)
@@ -235,7 +235,7 @@ impl Extension {
             ctx,
             "extension",
             // i18n: title of the window that offers the browser extension
-            "Add Mister Download Manager to your browser",
+            "Add Tiya Download Manager to your browser",
             [W, h + extra],
             false,
             winui::BG(),
@@ -378,11 +378,11 @@ impl Extension {
         // One row per browser: its name, and the button that opens the extension's page in it:
         // Firefox's on addons.mozilla.org, the Chrome Web Store's for the others (the tutorial
         // while STORE_ID is a placeholder, as in a build of its own).
-        let store = mdm_ipc::extension::store_page();
+        let store = tdm_ipc::extension::store_page();
         for (k, (name, program)) in self.browsers.iter().enumerate() {
             let y = top + k as f32 * ROW;
             let page = if is_gecko(name) {
-                Some(mdm_ipc::extension::FIREFOX_PAGE.to_owned())
+                Some(tdm_ipc::extension::FIREFOX_PAGE.to_owned())
             } else {
                 store.clone()
             };
@@ -487,7 +487,7 @@ impl Extension {
             } else if add.clicked() {
                 // No store page: the tutorial on the website, in the interface language.
                 let url = page.clone().unwrap_or_else(|| {
-                    crate::help::page_url(mdm_ipc::extension::GUIDE_DOC, crate::i18n::code())
+                    crate::help::page_url(tdm_ipc::extension::GUIDE_DOC, crate::i18n::code())
                 });
                 let url = url.as_str();
                 match program {
@@ -516,7 +516,7 @@ impl Extension {
             let why = match &refused {
                 Some(refused) => format!("{} {}", refused_line(refused), refused_how()),
                 None => crate::i18n::t(
-                    "Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.",
+                    "Browser integration isn't set up on this computer, so no browser can reach Tiya Download Manager yet.",
                 )
                 .to_owned(),
             };
@@ -599,7 +599,7 @@ const PAGE_TOP: f32 = 12.0;
 /// The fallback, when a store can't be used (a managed browser, a store turned off): the link to
 /// the tutorial that adds it by hand, at English `x` and `baseline`.
 fn by_hand(ui: &Ui, p: &egui::Painter, x: f32, baseline: f32) {
-    if mdm_ipc::extension::store_page().is_some()
+    if tdm_ipc::extension::store_page().is_some()
         && winui::link(
             ui,
             p,
@@ -610,7 +610,7 @@ fn by_hand(ui: &Ui, p: &egui::Painter, x: f32, baseline: f32) {
             "by-hand",
         )
     {
-        crate::help::open_page(mdm_ipc::extension::GUIDE_DOC);
+        crate::help::open_page(tdm_ipc::extension::GUIDE_DOC);
     }
 }
 
@@ -758,12 +758,12 @@ const STEPS: [&str; 8] = [
     // i18n: step 7 of turning on the Safari extension; the quoted tab name is what Safari's settings show in this language: use Apple's own word for it, or keep the English name when unsure
     "Switch to the \"Extensions\" tab (the puzzle piece).",
     // i18n: step 8 of turning on the Safari extension
-    "Turn on \"Mister Download Manager\" and allow it on all websites.",
+    "Turn on \"Tiya Download Manager\" and allow it on all websites.",
 ];
 
 /// The browsers whose extension reached the app, by Options' names.
 fn seen_names() -> Vec<String> {
-    mdm_ipc::extension::seen_browsers()
+    tdm_ipc::extension::seen_browsers()
         .into_iter()
         .map(|(b, _)| b)
         .collect()
@@ -790,7 +790,7 @@ pub enum Registration {
     /// WOW6432Node), which the browsers read before the 64-bit one, leads nowhere or elsewhere
     /// than it (what it leads to): the right entry is never read.
     #[cfg_attr(unix, allow(dead_code))]
-    InTheWay(String, mdm_ipc::browsers::Holder),
+    InTheWay(String, tdm_ipc::browsers::Holder),
     /// macOS refused to let MDM read this browser folder ("Operation not permitted", #1218):
     /// its protection of other apps' data. Other systems never say it (their folders don't
     /// refuse that way); an off-screen test copy can, for its screenshots (MDM_TEST_REFUSED).
@@ -852,7 +852,7 @@ impl Refused {
 fn browser_of_folder(path: &str) -> Option<&'static str> {
     const SUPPORT: &str = "Library/Application Support/";
     let under = &path[path.rfind(SUPPORT)? + SUPPORT.len()..];
-    mdm_ipc::browsers::BROWSERS
+    tdm_ipc::browsers::BROWSERS
         .iter()
         .find(|b| {
             b.mac_data.iter().chain(b.mac_hosts.iter()).any(|d| {
@@ -900,11 +900,11 @@ fn refused_now(registration: &Registration) -> Option<Refused> {
 fn refused_line(refused: &Refused) -> String {
     if refused.browser.is_empty() {
         // i18n: a check of Test browser integration, and the browser extension's window (macOS): macOS refused to let MDM read or write a browser's folder (where the browser finds MDM's helper)
-        crate::i18n::t("macOS keeps Mister Download Manager out of a browser's folder.").to_owned()
+        crate::i18n::t("macOS keeps Tiya Download Manager out of a browser's folder.").to_owned()
     } else {
         crate::i18n::fmt(
             // i18n: a check of Test browser integration, and the browser extension's window (macOS): macOS refused to let MDM read or write {browser}'s folder (where the browser finds MDM's helper); {browser} is a browser's name
-            crate::i18n::t("macOS keeps Mister Download Manager out of {browser}'s folder."),
+            crate::i18n::t("macOS keeps Tiya Download Manager out of {browser}'s folder."),
             &[("browser", &refused.browser)],
         )
     }
@@ -917,7 +917,7 @@ fn refused_line(refused: &Refused) -> String {
 fn refused_how() -> &'static str {
     // i18n: under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
     crate::i18n::t(
-        "If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.",
+        "If macOS asks whether it may access data from other apps, allow it. Or turn on Tiya Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.",
     )
 }
 
@@ -990,7 +990,7 @@ pub fn temporary_copy() -> bool {
         let program = image
             .map(PathBuf::from)
             .or_else(|| std::env::current_exe().ok());
-        program.is_some_and(|p| mdm_ipc::browsers::in_temporary_folder(&p))
+        program.is_some_and(|p| tdm_ipc::browsers::in_temporary_folder(&p))
     })
 }
 
@@ -1001,10 +1001,10 @@ pub fn temporary_copy() -> bool {
 /// none yet.
 pub fn repair_at_start() {
     // An off-screen test copy repairs nothing, unless a test registry stands in for the real
-    // one (#1688, `mdm_ipc::browsers::test_registry`: Windows only).
+    // one (#1688, `tdm_ipc::browsers::test_registry`: Windows only).
     let test_copy =
-        crate::offscreen() && !(cfg!(windows) && mdm_ipc::browsers::test_registry().is_some());
-    if mdm_ipc::portable_dir().is_some() || test_copy {
+        crate::offscreen() && !(cfg!(windows) && tdm_ipc::browsers::test_registry().is_some());
+    if tdm_ipc::portable_dir().is_some() || test_copy {
         return;
     }
     if temporary_copy() {
@@ -1049,11 +1049,13 @@ pub fn set_up(ctx: &egui::Context) {
                 &std::env::current_exe()
                     .map_err(|e| e.to_string())
                     .and_then(|exe| {
-                        run_host(
-                            &exe.with_file_name("misterdownloadmanager-nmhost.exe"),
-                            "--register",
-                            SET_UP_LIMIT,
-                        )
+                        let tdm = exe.with_file_name("TiyaDownloadManager-nmhost.exe");
+                        let host = if tdm.is_file() {
+                            tdm
+                        } else {
+                            exe.with_file_name("misterdownloadmanager-nmhost.exe")
+                        };
+                        run_host(&host, "--register", SET_UP_LIMIT)
                     }),
             );
             SETTING_UP.store(false, Ordering::Release);
@@ -1142,7 +1144,7 @@ pub fn checks(advanced: bool) -> Vec<Check> {
             Some("options"),
         ),
         check(
-            mdm_ipc::portable_dir().is_none(),
+            tdm_ipc::portable_dir().is_none(),
             // i18n: a check of Test browser integration: a portable copy can't be connected
             "This is the installed copy, not a portable one",
             Some("not-installed"),
@@ -1161,13 +1163,13 @@ pub fn checks(advanced: bool) -> Vec<Check> {
         Registration::Ready | Registration::Missing => check(
             registration == Registration::Ready,
             // i18n: a check of Test browser integration: the browsers find MDM's helper program
-            "The browsers can find Mister Download Manager",
+            "The browsers can find Tiya Download Manager",
             Some("not-installed"),
         ),
         Registration::NoBrowser => check(
             false,
             // i18n: a check of Test browser integration (Linux, macOS): MDM found no browser it can connect to (one installed as a Flatpak isn't found)
-            "No browser MDM can connect to was found",
+            "No browser TDM can connect to was found",
             Some("not-installed"),
         ),
         Registration::HelperMissing(path) => {
@@ -1193,7 +1195,7 @@ pub fn checks(advanced: bool) -> Vec<Check> {
             }
         }
         Registration::InTheWay(entry, read) => {
-            use mdm_ipc::browsers::Holder;
+            use tdm_ipc::browsers::Holder;
             let (Holder::Alive(leads) | Holder::ManifestGone(leads) | Holder::ProgramGone(leads)) =
                 read;
             Check {
@@ -1205,7 +1207,7 @@ pub fn checks(advanced: bool) -> Vec<Check> {
                 how: Some(
                     // i18n: under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
                     crate::i18n::t(
-                        "The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.",
+                        "The browsers read it before the right one, and it leads to another copy of Tiya Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.",
                     )
                     .to_owned(),
                 ),
@@ -1246,7 +1248,7 @@ pub fn checks(advanced: bool) -> Vec<Check> {
             browser: None,
         });
     }
-    let seen = mdm_ipc::extension::seen_browsers();
+    let seen = tdm_ipc::extension::seen_browsers();
     if seen.is_empty() {
         out.push(check(
             false,
@@ -1325,7 +1327,7 @@ mod tests {
         assert!(is_seen(&[SAFARI.to_owned()], SAFARI));
         assert_eq!(SAFARI, "Apple Safari");
         assert!(
-            mdm_ipc::capture::browser_of(
+            tdm_ipc::capture::browser_of(
                 "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15"
             ) == SAFARI
         );
@@ -1522,11 +1524,11 @@ mod tests {
         println!("{line}\n{unknown}\n{}", refused_how());
         assert_eq!(
             line,
-            "macOS keeps Mister Download Manager out of Google Chrome's folder."
+            "macOS keeps Tiya Download Manager out of Google Chrome's folder."
         );
         assert_eq!(
             unknown,
-            "macOS keeps Mister Download Manager out of a browser's folder."
+            "macOS keeps Tiya Download Manager out of a browser's folder."
         );
         assert!(refused_how().contains("Privacy & Security → Full Disk Access"));
         let check = refused_check(&chrome);

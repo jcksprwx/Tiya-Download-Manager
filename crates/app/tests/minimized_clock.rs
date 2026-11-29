@@ -7,15 +7,15 @@
 //! the Download complete windows open.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test minimized_clock -- --ignored`.
+//! `cargo test -p tdm-app --test minimized_clock -- --ignored`.
 
 use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use mdm_labserver::{Config, LabServer};
+use tdm_labserver::{Config, LabServer};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {

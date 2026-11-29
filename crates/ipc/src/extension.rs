@@ -82,7 +82,7 @@ pub fn mark_seen(browser: &str, version: &str) {
     lines.push(entry);
     let text: String = lines.iter().map(|(b, v)| format!("{b}\t{v}\n")).collect();
     let _ = crate::private_dir(&dir);
-    let _ = std::fs::write(file, text);
+    let _ = crate::private_write(&file, text.as_bytes());
 }
 
 /// The lines of `extension-seen`: (browser, extension version). An older file holds only a

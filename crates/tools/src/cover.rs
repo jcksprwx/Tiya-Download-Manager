@@ -174,7 +174,7 @@ fn ffmetadata(key: &str, value: &str) -> String {
 
 /// The first of `urls` that brings a picture, through `opts` (the download's proxy, DNS and
 /// network adapter): its bytes. Why none did, else.
-pub async fn fetch(urls: &[String], opts: &mdm_engine::Options) -> Result<Vec<u8>, String> {
+pub async fn fetch(urls: &[String], opts: &tdm_engine::Options) -> Result<Vec<u8>, String> {
     let mut why = String::from("the site names no picture of the video");
     for u in urls.iter().take(TRIES) {
         match tokio::time::timeout(FETCH_TIMEOUT, fetch_one(u, opts)).await {
@@ -193,9 +193,9 @@ fn host_of(u: &str) -> String {
         .unwrap_or_default()
 }
 
-async fn fetch_one(u: &str, opts: &mdm_engine::Options) -> Result<Vec<u8>, String> {
+async fn fetch_one(u: &str, opts: &tdm_engine::Options) -> Result<Vec<u8>, String> {
     let url = url::Url::parse(u).map_err(|e| e.to_string())?;
-    let client = mdm_engine::http_client(opts, &url).map_err(|e| e.to_string())?;
+    let client = tdm_engine::http_client(opts, &url).map_err(|e| e.to_string())?;
     let mut resp = client
         .get(url.clone())
         .send()

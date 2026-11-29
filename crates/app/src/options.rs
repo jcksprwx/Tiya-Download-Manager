@@ -99,7 +99,7 @@ enum Sub {
 /// pattern, Options → Connection → Exceptions).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RuleRow {
-    rule: mdm_ipc::siterules::SiteRule,
+    rule: tdm_ipc::siterules::SiteRule,
     connections: Option<u32>,
 }
 
@@ -114,7 +114,7 @@ struct RulesEdit {
 /// The settings' site rules and exceptions as Site rules' rows: each rule with the exception
 /// under its pattern, then the exceptions no rule has, each list in its order.
 fn rule_rows(s: &Settings) -> Vec<RuleRow> {
-    use mdm_ipc::siterules::same_pattern;
+    use tdm_ipc::siterules::same_pattern;
     let mut rows: Vec<RuleRow> = s
         .site_rules
         .iter()
@@ -130,7 +130,7 @@ fn rule_rows(s: &Settings) -> Vec<RuleRow> {
     for (site, n) in &s.conn_exceptions {
         if !rows.iter().any(|r| same_pattern(&r.rule.site, site)) {
             rows.push(RuleRow {
-                rule: mdm_ipc::siterules::SiteRule {
+                rule: tdm_ipc::siterules::SiteRule {
                     site: site.clone(),
                     ..Default::default()
                 },
@@ -220,7 +220,7 @@ impl DnsEdit {
         }
     }
 
-    fn choice(&self) -> Result<mdm_engine::DnsChoice, String> {
+    fn choice(&self) -> Result<tdm_engine::DnsChoice, String> {
         settings::dns_choice(
             self.mode,
             &self.provider,
@@ -266,7 +266,7 @@ fn look_for_tools(s: &Settings) -> std::sync::mpsc::Receiver<Found> {
 
 /// [`cookie_browser_at`] without the disk: the browser chosen, else the first.
 fn cookie_browser_chosen(s: &Settings) -> usize {
-    mdm_tools::proc::cookie_browsers()
+    tdm_tools::proc::cookie_browsers()
         .iter()
         .position(|b| *b == s.video_cookies)
         .unwrap_or(0)
@@ -276,8 +276,8 @@ fn cookie_browser_chosen(s: &Settings) -> usize {
 /// first browser whose extension reached MDM when yt-dlp reads it (MDM doesn't know the
 /// system's default browser), else Firefox, which yt-dlp reads on every system.
 fn cookie_browser_at(s: &Settings) -> usize {
-    let browsers = mdm_tools::proc::cookie_browsers();
-    let seen = mdm_ipc::extension::seen_browsers();
+    let browsers = tdm_tools::proc::cookie_browsers();
+    let seen = tdm_ipc::extension::seen_browsers();
     let by_extension = seen.iter().find_map(|(name, _)| {
         let ytdlp = match name.as_str() {
             "Mozilla Firefox" => "firefox",
@@ -285,6 +285,7 @@ fn cookie_browser_at(s: &Settings) -> usize {
             "Microsoft Edge" => "edge",
             "Brave Browser" => "brave",
             "Opera" => "opera",
+            "Vivaldi" => "vivaldi",
             "Apple Safari" => "safari",
             _ => return None,
         };
@@ -303,7 +304,7 @@ fn dns_names() -> Vec<String> {
         // i18n: Options → Connection → DNS: the operating system's own DNS (the default)
         crate::i18n::t("The system's DNS").to_owned(),
     ];
-    out.extend(mdm_engine::dns::PRESETS.iter().map(|p| p.name.to_owned()));
+    out.extend(tdm_engine::dns::PRESETS.iter().map(|p| p.name.to_owned()));
     // i18n: Options → Connection → DNS: a DNS server the user types in
     out.push(crate::i18n::t("Another DNS...").to_owned());
     out
@@ -313,7 +314,7 @@ fn dns_index(s: &Settings) -> usize {
     if s.dns_mode == 0 {
         return 0;
     }
-    let presets = mdm_engine::dns::PRESETS;
+    let presets = tdm_engine::dns::PRESETS;
     presets
         .iter()
         .position(|p| p.id == s.dns_provider)
@@ -321,7 +322,7 @@ fn dns_index(s: &Settings) -> usize {
 }
 
 fn set_dns_index(s: &mut Settings, i: usize) {
-    let presets = mdm_engine::dns::PRESETS;
+    let presets = tdm_engine::dns::PRESETS;
     if i == 0 {
         s.dns_mode = 0;
         return;
@@ -396,12 +397,12 @@ pub struct OptionsDialog {
     /// The cookies' browser was chosen in the window since it opened.
     cookie_browser_chosen: bool,
     /// Proxy / Socks → Network adapter (#35): the computer's adapters, read again every 2 s.
-    adapters: Option<(std::time::Instant, Vec<mdm_engine::net::Adapter>)>,
+    adapters: Option<(std::time::Instant, Vec<tdm_engine::net::Adapter>)>,
     /// Proxy / Socks → Test (#1558): the answer, shared with its thread (None while it runs).
     proxy_test: Option<TestSlot>,
     /// Remote (#141): the running remote control (its state, paired devices, pairing), the
     /// port as typed, and the paired devices list's scroll and selection.
-    remote: Option<mdm_remote::Remote>,
+    remote: Option<tdm_remote::Remote>,
     port: String,
     /// Archives → Test archives ... up to {gb} GB (#1661): the number as typed.
     test_gb: String,
@@ -409,7 +410,7 @@ pub struct OptionsDialog {
     folder_depth: String,
     device_rows: winui::RowList,
     /// Sites Logins → Cookies for video sites (#229): the browser in the list (an index into
-    /// `mdm_tools::proc::cookie_browsers`), kept while Off is chosen.
+    /// `tdm_tools::proc::cookie_browsers`), kept while Off is chosen.
     cookie_browser: usize,
     /// General → Shortcut to show or hide window (#558): waiting for a key combination.
     recording_hotkey: bool,
@@ -460,7 +461,7 @@ impl OptionsDialog {
     }
 
     /// With the app's remote control (Remote: its state, devices and pairing).
-    pub fn with_remote(mut self, remote: Option<mdm_remote::Remote>) -> Self {
+    pub fn with_remote(mut self, remote: Option<tdm_remote::Remote>) -> Self {
         self.remote = remote;
         self
     }
@@ -477,7 +478,7 @@ impl OptionsDialog {
         self.sub = Some(Sub::Panels(
             self.s.video_panel,
             PanelSize::of(&self.s),
-            mdm_ipc::capture::clean_video_panel_scale(self.s.video_panel_scale),
+            tdm_ipc::capture::clean_video_panel_scale(self.s.video_panel_scale),
             self.s.video_panel_sites.clone(),
             String::new(),
         ));
@@ -663,7 +664,7 @@ impl OptionsDialog {
                 .map_or("General", |(_, l)| *l)
         } else {
             // i18n: window title: the Options window
-            "Mister Download Manager Configuration"
+            "Tiya Download Manager Configuration"
         };
         let outcome = window(ctx, "options", title, client, false, LIGHT_BG(), |ui, o| {
             if listing {
@@ -776,6 +777,18 @@ impl OptionsDialog {
                     .parse()
                     .unwrap_or(8)
                     .clamp(1, s.connection_limit());
+                let max_c = s.connection_limit();
+                for (_, n) in &mut s.conn_exceptions {
+                    *n = (*n).clamp(1, max_c);
+                }
+                let trimmed_port = s.proxy_port.trim();
+                if !trimmed_port.is_empty() {
+                    if let Ok(p) = trimmed_port.parse::<u32>() {
+                        s.proxy_port = p.clamp(1, 65535).to_string();
+                    } else {
+                        s.proxy_port.clear();
+                    }
+                }
                 s.limits_mb = self.mb.parse().unwrap_or(s.limits_mb).max(1);
                 s.capture_min_kb = self.min_kb.parse().unwrap_or(0);
                 s.limits_hours = self.hours.parse().unwrap_or(s.limits_hours).max(1);
@@ -791,7 +804,7 @@ impl OptionsDialog {
                     .trim()
                     .parse()
                     .unwrap_or(s.grabber_depth)
-                    .min(mdm_engine::folder::MAX_DEPTH);
+                    .min(tdm_engine::folder::MAX_DEPTH);
                 s.grabber_types = s.grabber_types.trim().to_owned();
                 Outcome::Done(s)
             }
@@ -835,7 +848,7 @@ impl OptionsDialog {
             }
             return;
         }
-        let portable = mdm_ipc::portable_dir().is_some();
+        let portable = tdm_ipc::portable_dir().is_some();
         let s = &mut self.s;
         if portable {
             s.launch_on_startup = false;
@@ -844,7 +857,7 @@ impl OptionsDialog {
             (
                 94.0,
                 &mut s.launch_on_startup,
-                crate::i18n::mark("Launch Mister Download Manager on startup"),
+                crate::i18n::mark("Launch Tiya Download Manager on startup"),
             ),
             (
                 112.0,
@@ -914,7 +927,7 @@ impl OptionsDialog {
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
                 check.on_hover_text(if crate::can_start_in_tray() {
-                    // i18n: tooltip of "Launch Mister Download Manager on startup": started with the computer, MDM's window stays hidden, its icon in the notification area (system tray)
+                    // i18n: tooltip of "Launch Tiya Download Manager on startup": started with the computer, MDM's window stays hidden, its icon in the notification area (system tray)
                     crate::i18n::t("Started with the computer, it waits in the notification area")
                 } else {
                     // i18n: the same tooltip where no notification area (system tray) shows MDM's icon (some Linux desktops): its window starts minimized instead
@@ -925,17 +938,17 @@ impl OptionsDialog {
             } else if i == 5 && check.hovered() {
                 // i18n: tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
                 check.on_hover_text(crate::i18n::t(
-                    "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved",
+                    "Checked, downloads from a browser's private window are saved in the list and are still there when TDM restarts; unchecked, they are kept in memory only and are gone when TDM closes. Their cookies are never saved",
                 ));
             } else if i == 8 && check.hovered() {
                 // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on MDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
-                    "Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
+                    "Checked, a click on TDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
                 ));
             } else if i == 7 && check.hovered() {
                 // i18n: tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
                 check.on_hover_text(crate::i18n::t(
-                    "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM",
+                    "Checked, closing the window keeps TDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits TDM",
                 ));
             }
         }
@@ -1195,7 +1208,7 @@ impl OptionsDialog {
         let fit_right =
             |label: &str| winui::buttons_to_right(&p, 392.0, 0.0, &[(label, 73.0)], 160.0)[0];
         let keys_at = fit_right("Keys...");
-        let label = crate::i18n::t("Customize keys to prevent or force downloading with MDM");
+        let label = crate::i18n::t("Customize keys to prevent or force downloading with TDM");
         // Inside the browsers' group box: it starts no further out than the group's frame.
         let (rect, cut) = winui::text_right_within(
             &p,
@@ -1219,7 +1232,7 @@ impl OptionsDialog {
         {
             self.sub = Some(Sub::Keys(self.s.capture_opened));
         }
-        let label = crate::i18n::t("Customize MDM menu items in context menu of browsers");
+        let label = crate::i18n::t("Customize TDM menu items in context menu of browsers");
         let (rect, cut) = winui::text_right(&p, o.x + 313.0, o.y + 428.0, label, LIGHT_DISABLED());
         if cut {
             winui::full_on_hover(ui, rect, ("general-right", 419), label);
@@ -1228,7 +1241,7 @@ impl OptionsDialog {
         let menu_edit = off(ui, r(o, 289.0, 415.0, 103.0, 21.0), "Edit...");
         winui::name(&menu_edit, label);
         // The download button over videos in the browsers (our own panel, Sub::Panels).
-        let label = crate::i18n::t("Customize MDM Download panels in browsers");
+        let label = crate::i18n::t("Customize TDM Download panels in browsers");
         let panels_at = fit_right("Edit...");
         let (rect, cut) = winui::text_right(
             &p,
@@ -1253,7 +1266,7 @@ impl OptionsDialog {
             self.sub = Some(Sub::Panels(
                 self.s.video_panel,
                 PanelSize::of(&self.s),
-                mdm_ipc::capture::clean_video_panel_scale(self.s.video_panel_scale),
+                tdm_ipc::capture::clean_video_panel_scale(self.s.video_panel_scale),
                 self.s.video_panel_sites.clone(),
                 String::new(),
             ));
@@ -1619,7 +1632,7 @@ impl OptionsDialog {
             o.x + 30.0,
             o.y + 432.0,
             crate::i18n::t(
-                "Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed.",
+                "Tiya Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed.",
             ),
             LIGHT_TEXT(),
             o.x + 426.0,
@@ -1744,7 +1757,7 @@ impl OptionsDialog {
         if hold.hovered() {
             // i18n: tooltip of "Don't show pop-ups while a full-screen app or presentation is running"
             hold.on_hover_text(crate::i18n::t(
-                "\"Download complete\" and the other windows MDM opens by itself wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when you're back. The windows you open yourself, and links from your browser, always show",
+                "\"Download complete\" and the other windows TDM opens by itself wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when you're back. The windows you open yourself, and links from your browser, always show",
             ));
         }
         // Download complete snoozed (#741): until when, and Resume now, in the note's place
@@ -1850,15 +1863,15 @@ impl OptionsDialog {
         if cut {
             winui::full_on_hover(ui, rect, "opt-user-agent", label);
         }
-        let agent = mdm_engine::agent::automatic();
-        let tip = match mdm_engine::agent::automatic_browser() {
+        let agent = tdm_engine::agent::automatic();
+        let tip = match tdm_engine::agent::automatic_browser() {
             Some(browser) => crate::i18n::fmt(
                 // i18n: tooltip; {browser} is a browser and its version, e.g. "Brave 157"
                 crate::i18n::t("Your default browser's User-Agent: {browser}"),
                 &[("browser", &browser)],
             ),
-            None if mdm_engine::agent::looked_for() => crate::i18n::t(
-                "Your default browser isn't one MDM knows: a current Chrome's User-Agent",
+            None if tdm_engine::agent::looked_for() => crate::i18n::t(
+                "Your default browser isn't one TDM knows: a current Chrome's User-Agent",
             )
             .to_owned(),
             None => crate::i18n::t("Looking for your default browser...").to_owned(),
@@ -1927,7 +1940,7 @@ impl OptionsDialog {
             true,
             "opt-conns",
         );
-        let locked = mdm_engine::download::MAX_CONNECTIONS;
+        let locked = tdm_engine::download::MAX_CONNECTIONS;
         let line = crate::i18n::fmt(
             // i18n: checkbox under the number of connections per download; {n} is 32
             crate::i18n::t("Allow more than {n} connections"),
@@ -2302,7 +2315,7 @@ impl OptionsDialog {
         winui::etched_h(&p, o.x + 21.0, o.y + 187.0, 380.0);
         winui::etched_h(&p, o.x + 21.0, o.y + 242.0, 380.0);
         // The script's address (http, https or file): MDM fetches and runs it (pacfetch.rs,
-        // mdm_engine::pac).
+        // tdm_engine::pac).
         let script = s.proxy_mode == 2;
         // i18n: noun: the web address (URL)
         disabled_label(&p, o.x + 30.0, o.y + 228.0, "Address", script, false);
@@ -2465,10 +2478,10 @@ impl OptionsDialog {
                 .as_ref()
                 .map(|(_, a)| a.clone())
                 .unwrap_or_else(crate::netwatch::adapters);
-            let opts = mdm_engine::Options {
+            let opts = tdm_engine::Options {
                 dns: self.s.dns(),
-                route: mdm_engine::net::route_for(&self.s.net_adapter, &adapters),
-                ..mdm_tools::net(self.s.proxy())
+                route: tdm_engine::net::route_for(&self.s.net_adapter, &adapters),
+                ..tdm_tools::net(self.s.proxy())
             };
             let ctx = ui.ctx().clone();
             std::thread::spawn(move || {
@@ -2514,7 +2527,7 @@ impl OptionsDialog {
     /// and what it is doing now. The list is the computer's adapters, read every 2 s; the one
     /// chosen stays in it while it's gone, "(not connected)".
     fn adapter_row(&mut self, ui: &mut Ui, o: Pos2) {
-        use mdm_engine::Route;
+        use tdm_engine::Route;
         let stale = self
             .adapters
             .as_ref()
@@ -2582,7 +2595,7 @@ impl OptionsDialog {
             self.s.net_adapter = values[i].clone();
         }
         // What it does now.
-        let (line, ok) = match mdm_engine::net::route_for(&self.s.net_adapter, &adapters) {
+        let (line, ok) = match tdm_engine::net::route_for(&self.s.net_adapter, &adapters) {
             Route::Any => (
                 // i18n: Options → Network adapter: what "Any" means
                 crate::i18n::t("Each connection takes the system's route.").to_owned(),
@@ -2809,7 +2822,7 @@ impl OptionsDialog {
             o.y + 358.0,
             // i18n: Options → Accounts: what these accounts are, and the services' rule against sharing
             crate::i18n::t(
-                "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.",
+                "A debrid service downloads a file host's link with your own paid account and gives TDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.",
             ),
             LIGHT_TEXT(),
             o.x + 404.0,
@@ -2943,7 +2956,7 @@ impl OptionsDialog {
         let p = ui.painter().clone();
         // i18n: Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
         group(ui, o, 16.0, 270.0, 392.0, 130.0, "Cookies for video sites");
-        let browsers = mdm_tools::proc::cookie_browsers();
+        let browsers = tdm_tools::proc::cookie_browsers();
         let at = self.cookie_browser.min(browsers.len() - 1);
         let on = !self.s.video_cookies.is_empty();
         // i18n: Options → Sites Logins → Cookies for video sites: the tooltip of its choices
@@ -3083,7 +3096,7 @@ impl OptionsDialog {
         )
         .on_hover_text(crate::i18n::t(
             // i18n: Options → Sites Logins → Use my yt-dlp config file: its tooltip
-            "yt-dlp also reads its own config files (on Windows %APPDATA%\\yt-dlp\\config.txt, on Linux and macOS ~/.config/yt-dlp/config). Most of what MDM chooses, the folder, the name and the quality, still wins, but options there that skip or filter videos apply too.",
+            "yt-dlp also reads its own config files (on Windows %APPDATA%\\yt-dlp\\config.txt, on Linux and macOS ~/.config/yt-dlp/config). Most of what TDM chooses, the folder, the name and the quality, still wins, but options there that skip or filter videos apply too.",
         ));
         // Allowed HTTPS certificates (#1964): sites whose certificate the user chose to trust.
         // i18n: Options → Sites Logins: button: opens the list of allowed HTTPS site certificates
@@ -3436,7 +3449,7 @@ impl OptionsDialog {
             boxes[0],
             &mut self.folder_depth,
             0,
-            u64::from(mdm_engine::folder::MAX_DEPTH),
+            u64::from(tdm_engine::folder::MAX_DEPTH),
             true,
             "opt-folder-depth",
         );
@@ -3722,7 +3735,7 @@ impl OptionsDialog {
             102.0,
             383.0,
             299.0,
-            "Select sounds for Mister Download Manager events",
+            "Select sounds for Tiya Download Manager events",
         );
         let list_on_screen = r(o, 33.0, 112.0, 366.0, 250.0);
         list_frame(&p, list_on_screen);
@@ -3885,7 +3898,7 @@ impl OptionsDialog {
     // ---- entry dialogs --------------------------------------------------------------------
 
     /// The computer's adapters, read again every 2 s (Proxy / Socks' adapter, Remote's address).
-    fn adapters_now(&mut self) -> Vec<mdm_engine::net::Adapter> {
+    fn adapters_now(&mut self) -> Vec<tdm_engine::net::Adapter> {
         let stale = self
             .adapters
             .as_ref()
@@ -3910,7 +3923,7 @@ impl OptionsDialog {
     }
 
     /// The remote control as this draft says (on, address, port).
-    fn remote_config(&self) -> mdm_remote::Config {
+    fn remote_config(&self) -> tdm_remote::Config {
         let mut s = self.s.clone();
         s.remote_port = self.remote_port();
         crate::remote::config(&s)
@@ -3941,7 +3954,7 @@ impl OptionsDialog {
             o + vec2(21.0, 92.0),
             &mut self.s.remote_on,
             // i18n: Options → Remote check box (off by default)
-            "Let phones and computers on the local network control MDM",
+            "Let phones and computers on the local network control TDM",
             true,
         );
         let on = self.s.remote_on;
@@ -3955,7 +3968,7 @@ impl OptionsDialog {
             color,
         );
         let chosen = self.s.remote_listen.trim().to_owned();
-        let mut values = vec![String::new(), mdm_remote::addrs::THIS_COMPUTER.to_owned()];
+        let mut values = vec![String::new(), tdm_remote::addrs::THIS_COMPUTER.to_owned()];
         let mut labels = vec![
             // i18n: Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
             crate::i18n::t("Every local network address").to_owned(),
@@ -4007,7 +4020,7 @@ impl OptionsDialog {
         let running = self.remote.as_ref().map(|r| r.status());
         let urls = self.remote.as_ref().map(|r| r.urls()).unwrap_or_default();
         let changed = self.remote_config() != crate::remote::config(&self.from);
-        use mdm_remote::Status;
+        use tdm_remote::Status;
         let (line, ok) = match &running {
             _ if changed => (
                 // i18n: Options → Remote → Status: the settings were changed; they apply on OK
@@ -4173,18 +4186,25 @@ impl OptionsDialog {
             r.remove(&d.id);
             self.device_rows.selected = None;
         }
+        winui::checkbox_light(
+            ui,
+            o + vec2(16.0, 422.0),
+            &mut self.s.automation_api,
+            crate::i18n::mark("Enable Local Automation API and MCP server"),
+            true,
+        );
         winui::paragraph_until(
             ui,
             &p,
             o.x + 21.0,
-            o.y + 438.0,
+            o.y + 448.0,
             // i18n: Options → Remote, at the bottom of the page
             crate::i18n::t(
-                "Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.",
+                "Only paired devices see or change anything. The first time, the phone's browser warns about TDM's own certificate: its fingerprint is the one above.",
             ),
             LIGHT_TEXT(),
             o.x + 406.0,
-            o.y + 474.0,
+            o.y + 480.0,
             13.0,
         );
     }
@@ -4229,7 +4249,7 @@ impl OptionsDialog {
                         o.y + 30.0,
                         // i18n: Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
                         crate::i18n::t(
-                            "MDM can't be reached on the network now: Options → Remote says why.",
+                            "TDM can't be reached on the network now: Options → Remote says why.",
                         ),
                         crate::theme::colors().error_strong,
                         o.x + 346.0,
@@ -4244,7 +4264,7 @@ impl OptionsDialog {
                 if let Some(name) = &paired {
                     let line = crate::i18n::fmt(
                         // i18n: Options → Remote → Pair a device: done; {device} = the name it was given
-                        crate::i18n::t("{device} is paired. It can control MDM now."),
+                        crate::i18n::t("{device} is paired. It can control TDM now."),
                         &[("device", &crate::i18n::isolate(name))],
                     );
                     winui::paragraph(
@@ -4517,7 +4537,7 @@ impl OptionsDialog {
                 .clicked();
                 if free {
                     if new {
-                        let blank = mdm_ipc::siterules::SiteRule::default();
+                        let blank = tdm_ipc::siterules::SiteRule::default();
                         let fields = crate::requestedit::RequestEdit::rule(&blank, None, default);
                         edit.editing = Some((None, String::new(), fields));
                     }
@@ -4608,7 +4628,7 @@ impl OptionsDialog {
                 Outcome::Done(()) => {
                     let site = site.trim().to_owned();
                     let taken = edit.rows.iter().enumerate().any(|(i, r)| {
-                        Some(i) != row && mdm_ipc::siterules::same_pattern(&r.rule.site, &site)
+                        Some(i) != row && tdm_ipc::siterules::same_pattern(&r.rule.site, &site)
                     });
                     let read = if site.is_empty() || site.contains(char::is_whitespace) {
                         Err(crate::i18n::t(
@@ -4628,7 +4648,7 @@ impl OptionsDialog {
                     match read {
                         Ok(e) => {
                             let rule = RuleRow {
-                                rule: mdm_ipc::siterules::SiteRule {
+                                rule: tdm_ipc::siterules::SiteRule {
                                     site,
                                     user_agent: e.user_agent.unwrap_or_default(),
                                     browser_like: e.browser_like,
@@ -4849,7 +4869,7 @@ impl OptionsDialog {
                         let shade = if on { LIGHT_TEXT() } else { LIGHT_DISABLED() };
                         // i18n: Options → Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
                         let size_label = crate::i18n::t("Button size:");
-                        let scale_items = mdm_ipc::capture::VIDEO_PANEL_SCALES
+                        let scale_items = tdm_ipc::capture::VIDEO_PANEL_SCALES
                             .map(|s| crate::i18n::percent(f64::from(s) / 100.0, 0));
                         let scale_refs: [&str; 3] = [
                             scale_items[0].as_str(),
@@ -4871,7 +4891,7 @@ impl OptionsDialog {
                         if size_cut {
                             winui::full_on_hover(ui, size_rc, "opt-panels-size", size_label);
                         }
-                        let scale_at = mdm_ipc::capture::VIDEO_PANEL_SCALES
+                        let scale_at = tdm_ipc::capture::VIDEO_PANEL_SCALES
                             .iter()
                             .position(|&s| s == scale)
                             .unwrap_or(1);
@@ -4883,7 +4903,7 @@ impl OptionsDialog {
                             on,
                             "opt-panel-scale",
                         ) {
-                            scale = mdm_ipc::capture::VIDEO_PANEL_SCALES[i];
+                            scale = tdm_ipc::capture::VIDEO_PANEL_SCALES[i];
                         }
                         let captions = [
                             // i18n: Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
@@ -4992,7 +5012,7 @@ impl OptionsDialog {
                         if let Some(path) = winui::picked(ui.ctx(), "opt-panels-export") {
                             said = match std::fs::write(
                                 &path,
-                                mdm_ipc::capture::sites_to_text(&sites),
+                                tdm_ipc::capture::sites_to_text(&sites),
                             ) {
                                 Ok(()) => crate::i18n::tn(
                                     sites.split_whitespace().count() as u64,
@@ -5009,7 +5029,7 @@ impl OptionsDialog {
                             said = match read_sites_file(&path) {
                                 Ok(text) => {
                                     let (merged, added) =
-                                        mdm_ipc::capture::merge_sites(&sites, &text);
+                                        tdm_ipc::capture::merge_sites(&sites, &text);
                                     sites = merged;
                                     crate::i18n::tn(
                                         added as u64,
@@ -5118,13 +5138,13 @@ impl OptionsDialog {
                     .map(|c| {
                         let reason = match c.problem {
                             // i18n: Allowed certificates table: short reason label
-                            mdm_engine::CertProblem::Expired => crate::i18n::t("Expired"),
+                            tdm_engine::CertProblem::Expired => crate::i18n::t("Expired"),
                             // i18n: Allowed certificates table: short reason label
-                            mdm_engine::CertProblem::NotYetValid => crate::i18n::t("Not yet valid"),
+                            tdm_engine::CertProblem::NotYetValid => crate::i18n::t("Not yet valid"),
                             // i18n: Allowed certificates table: short reason label
-                            mdm_engine::CertProblem::Untrusted => crate::i18n::t("Not trusted"),
+                            tdm_engine::CertProblem::Untrusted => crate::i18n::t("Not trusted"),
                             // i18n: Allowed certificates table: short reason label
-                            mdm_engine::CertProblem::WrongName => crate::i18n::t("Wrong name"),
+                            tdm_engine::CertProblem::WrongName => crate::i18n::t("Wrong name"),
                             _ => crate::i18n::t("Other"),
                         };
                         vec![
@@ -5233,7 +5253,7 @@ impl OptionsDialog {
                             o.y + 20.0,
                             // i18n: Archive passwords window: how the list is used
                             crate::i18n::t(
-                                "One password per line, tried in this order on an encrypted archive before MDM asks. The one that fits moves to the top.",
+                                "One password per line, tried in this order on an encrypted archive before TDM asks. The one that fits moves to the top.",
                             ),
                             LIGHT_TEXT(),
                             o.x + 406.0,
@@ -5324,7 +5344,7 @@ impl OptionsDialog {
                             o.x + 14.0,
                             o.y + 22.0,
                             crate::i18n::t(
-                                "Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.",
+                                "Hold Alt while clicking a link to let the browser download it instead of Tiya Download Manager.",
                             ),
                             LIGHT_TEXT(),
                             o.x + 386.0,
@@ -5490,12 +5510,12 @@ impl OptionsDialog {
                                 )
                                 .clicked()
                             {
-                                crate::help::open_page(&mdm_ipc::extension::help_doc(why));
+                                crate::help::open_page(&tdm_ipc::extension::help_doc(why));
                             }
                             // Not from a portable copy, nor one in a temporary folder: neither
                             // registers (#818).
                             if c.why == Some("not-installed")
-                                && mdm_ipc::portable_dir().is_none()
+                                && tdm_ipc::portable_dir().is_none()
                                 && !crate::extension::temporary_copy()
                                 && winui::button_light(
                                     ui,
@@ -5576,14 +5596,14 @@ const PROXY_PROBE: &str = "https://one.one.one.one/cdn-cgi/trace";
 
 /// One request through `opts`' proxy, DNS and adapter (#1558): how long it took and the address
 /// the server saw, or why it failed (with the proxy's own words: refused, a login it wants).
-fn proxy_probe(opts: &mdm_engine::Options) -> Result<(std::time::Duration, String), String> {
+fn proxy_probe(opts: &tdm_engine::Options) -> Result<(std::time::Duration, String), String> {
     let url = url::Url::parse(PROXY_PROBE).map_err(|e| e.to_string())?;
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
     rt.block_on(async {
-        let client = mdm_engine::http_client(opts, &url).map_err(|e| e.to_string())?;
+        let client = tdm_engine::http_client(opts, &url).map_err(|e| e.to_string())?;
         let start = std::time::Instant::now();
         let answer = tokio::time::timeout(std::time::Duration::from_secs(20), async {
             client
@@ -5679,7 +5699,7 @@ fn display_dir(dir: &std::path::Path) -> String {
 /// OK / Cancel at (x, y), OK only when `valid`.
 /// Connection → DNS → Settings...: how it's asked, its servers, the fallback, a test.
 fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
-    use mdm_engine::dns::{Mode, Preset};
+    use tdm_engine::dns::{Mode, Preset};
     let p = ui.painter().clone();
     let preset = Preset::by_id(&e.provider);
     // i18n: Options → DNS settings: heading over the ways of asking the DNS
@@ -5826,7 +5846,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
                 .build()
                 .map_err(|e| e.to_string())
                 .and_then(|rt| {
-                    rt.block_on(mdm_engine::dns::test(&c, "github.com", &[], &route))
+                    rt.block_on(tdm_engine::dns::test(&c, "github.com", &[], &route))
                         .map_err(|e| e.to_string())
                 });
             let line = match result {
@@ -5883,7 +5903,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
 /// Accounts → Add...: the service, a token (or user name and password) typed in, and the sign-in
 /// on its thread (#44).
 struct AccountEdit {
-    service: mdm_debrid::ServiceKind,
+    service: tdm_debrid::ServiceKind,
     token: String,
     user: String,
     password: String,
@@ -5895,7 +5915,7 @@ struct AccountEdit {
 impl Default for AccountEdit {
     fn default() -> Self {
         AccountEdit {
-            service: mdm_debrid::ServiceKind::ALL[0],
+            service: tdm_debrid::ServiceKind::ALL[0],
             token: String::new(),
             user: String::new(),
             password: String::new(),
@@ -5923,7 +5943,7 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
         crate::i18n::t("Service:"),
         LIGHT_TEXT(),
     );
-    let all = mdm_debrid::ServiceKind::ALL;
+    let all = tdm_debrid::ServiceKind::ALL;
     let names: Vec<&str> = all.iter().map(|k| k.name()).collect();
     let at = all.iter().position(|k| *k == e.service).unwrap_or(0);
     if let Some(i) = winui::combo_light(
@@ -6025,7 +6045,7 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
             &crate::i18n::fmt(
                 // i18n: Options → Add an account: waiting while the user types the code at the service's page; {page} its address, {time} minutes:seconds left
                 crate::i18n::t(
-                    "Type this code at {page} and allow MDM; waiting for you (the code expires in {time}).",
+                    "Type this code at {page} and allow TDM; waiting for you (the code expires in {time}).",
                 ),
                 &[
                     ("page", &crate::i18n::ltr(page)),
@@ -7010,17 +7030,17 @@ fn kept_text(kept: crate::secrets::Kept) -> Option<&'static str> {
         ),
         // i18n: Options → Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
         Kept::Locked => crate::i18n::mark(
-            "The system keyring is locked and MDM doesn't unlock it, so sign-ins and passwords are kept in MDM's settings, which only you can read.",
+            "The system keyring is locked and TDM doesn't unlock it, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
         #[cfg(windows)]
         // i18n: Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
         Kept::Missing => crate::i18n::mark(
-            "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in MDM's settings, encrypted for your Windows account.",
+            "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in TDM's settings, encrypted for your Windows account.",
         ),
         #[cfg(not(windows))]
         // i18n: Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
         Kept::Missing => crate::i18n::mark(
-            "No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.",
+            "No system keyring answered, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
     })
 }
@@ -7042,7 +7062,7 @@ fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Un
         }
         crate::finish::Until::Restart => {
             // i18n: Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
-            crate::i18n::t("Download complete is snoozed until MDM restarts").to_owned()
+            crate::i18n::t("Download complete is snoozed until TDM restarts").to_owned()
         }
     };
     // i18n: link after "Download complete is snoozed until 14:30": ends the snooze now
@@ -7074,7 +7094,7 @@ mod tests {
     /// order is the list's.
     #[test]
     fn site_rules_rows_keep_rules_and_exceptions_in_step() {
-        use mdm_ipc::siterules::SiteRule;
+        use tdm_ipc::siterules::SiteRule;
         let mut s = Settings {
             conn_exceptions: vec![("slow.example.org".into(), 1), ("*.example.test".into(), 4)],
             site_rules: vec![SiteRule {
@@ -7165,7 +7185,7 @@ mod tests {
             s.proxy_none_chosen,
             "the browser box unticked while it's on"
         );
-        assert_eq!(s.proxy(), mdm_engine::Proxy::Direct);
+        assert_eq!(s.proxy(), tdm_engine::Proxy::Direct);
         s.proxy_mode = 3;
         note_proxy_choice(&mut s, 0, false, false);
         assert!(!s.proxy_none_chosen, "Get System's Manual");
@@ -7223,12 +7243,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("sites.txt");
         let sites = "a.test *.b.test";
-        std::fs::write(&file, mdm_ipc::capture::sites_to_text(sites)).unwrap();
+        std::fs::write(&file, tdm_ipc::capture::sites_to_text(sites)).unwrap();
         let text = read_sites_file(&file).unwrap();
         assert_eq!(text, "a.test\n*.b.test\n");
-        let (back, added) = mdm_ipc::capture::merge_sites("", &text);
+        let (back, added) = tdm_ipc::capture::merge_sites("", &text);
         assert_eq!((back.as_str(), added), (sites, 2));
-        assert_eq!(mdm_ipc::capture::merge_sites(sites, &text).1, 0);
+        assert_eq!(tdm_ipc::capture::merge_sites(sites, &text).1, 0);
     }
 
     /// One frame of `draw` at the origin, with `events` as its input.

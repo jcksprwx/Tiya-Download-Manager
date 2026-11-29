@@ -158,7 +158,7 @@ pub fn to_start(q: &Queue, member: impl Fn(u64) -> Member, now: Instant) -> Vec<
         .iter()
         .filter(|id| member(**id) == Member::Running)
         .count() as u32;
-    let mut free = q.files_at_once.max(1).saturating_sub(running);
+    let mut free = q.files_at_once.clamp(1, 99).saturating_sub(running);
     let mut out = Vec::new();
     for id in &q.items {
         if free == 0 {
@@ -204,6 +204,9 @@ pub fn requeue_failed(q: &mut Queue, id: u64) {
 /// nothing, on the same date or back to an earlier one.
 pub fn crossed(t: (u8, u8, u8), prev: u32, now: u32, day: std::cmp::Ordering) -> bool {
     use std::cmp::Ordering;
+    if t.0 >= 24 || t.1 >= 60 || t.2 >= 60 {
+        return false;
+    }
     let s = t.0 as u32 * 3600 + t.1 as u32 * 60 + t.2 as u32;
     match day {
         Ordering::Less => false,
@@ -309,5 +312,17 @@ mod tests {
             !crossed(eleven_pm, 1_800, 84_600, Less),
             "0:30 back to 23:30 the day before passed nothing"
         );
+    }
+
+    #[test]
+    fn hardening_queue_clamps_concurrency_and_rejects_bad_times() {
+        use std::cmp::Ordering::Greater;
+        let now = Instant::now();
+        let items: Vec<u64> = (1..=120).collect();
+        let qq = q(500, &items);
+        let picked = to_start(&qq, |_| Member::Waiting, now);
+        assert_eq!(picked.len(), 99);
+        assert!(!crossed((25, 0, 0), 86_399, 1, Greater));
+        assert!(!crossed((12, 60, 0), 0, 86_000, std::cmp::Ordering::Equal));
     }
 }

@@ -189,7 +189,7 @@ pub fn installed(dir: &Path) -> Option<Installed> {
 /// afterwards.
 pub async fn install_latest(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
 ) -> Result<Installed, Error> {
     install_with(dir, net, progress, None).await?;
@@ -215,7 +215,7 @@ const NODEJS_ORG: Source<'static> = Source {
 /// once the runs using Node.js end.
 pub(crate) async fn install_with(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
 ) -> Result<crate::autoupdate::Got, Error> {
@@ -225,7 +225,7 @@ pub(crate) async fn install_with(
 /// [`install_with`] from `source`.
 pub(crate) async fn install_from(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
     source: &Source<'_>,
@@ -615,13 +615,13 @@ mod tests {
             ),
         )
         .unwrap();
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(files.path().to_owned()),
             ..Default::default()
         })
         .await
         .unwrap();
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let (index, dist) = (lab.url("/files/index.json"), lab.url("/files/"));
         let source = |signed: fn(&[u8], &[u8]) -> bool| Source {
             index: &index,

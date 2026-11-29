@@ -7,10 +7,10 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mdm_engine::{Destination, Download, Options, Proxy, Request};
-use mdm_labserver::ftp::{FtpConfig, FtpServer};
-use mdm_labserver::socks::{SocksConfig, SocksServer};
-use mdm_labserver::{Config, LabServer, content};
+use tdm_engine::{Destination, Download, Options, Proxy, Request};
+use tdm_labserver::ftp::{FtpConfig, FtpServer};
+use tdm_labserver::socks::{SocksConfig, SocksServer};
+use tdm_labserver::{Config, LabServer, content};
 
 /// The name the sites go by: only the proxy knows it (or `Options::hosts`, for the tests where
 /// this computer looks it up).

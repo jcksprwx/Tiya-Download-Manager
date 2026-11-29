@@ -1,4 +1,4 @@
-//! The torrent session's HTTP clients: MDM's TLS setup (`mdm_engine::tls`) for both, and for
+//! The torrent session's HTTP clients: MDM's TLS setup (`tdm_engine::tls`) for both, and for
 //! the trackers' the rule of `trackers` kept for every address it connects to, not only the one
 //! a torrent names. A tracker's redirect is followed only to a tracker MDM may contact; a name is
 //! looked up and only its addresses on the internet are used; and no request says where it came
@@ -44,7 +44,7 @@ impl Guard {
         let system = probes
             .iter()
             .filter_map(|p| url::Url::parse(p).ok())
-            .filter_map(|u| mdm_engine::net::system_proxy(&u));
+            .filter_map(|u| tdm_engine::net::system_proxy(&u));
         for p in proxy.map(str::to_owned).into_iter().chain(system) {
             if let Some(host) = url::Url::parse(&p)
                 .ok()
@@ -69,7 +69,7 @@ impl Guard {
     /// names checked.
     pub(crate) fn configure(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
         let proxied = self.proxied;
-        mdm_engine::tls::configure(builder)
+        tdm_engine::tls::configure(builder)
             .referer(false)
             .redirect(reqwest::redirect::Policy::custom(move |attempt| {
                 if attempt.previous().len() > MAX_REDIRECTS {
@@ -93,7 +93,7 @@ impl Guard {
 /// TLS, no `Referer`, no proxy (the router is on the local network), no name looked up (a
 /// router's address is never one) and a redirect followed only on the router itself.
 pub(crate) fn configure_upnp(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
-    mdm_engine::tls::configure(builder)
+    tdm_engine::tls::configure(builder)
         .referer(false)
         .no_proxy()
         .redirect(reqwest::redirect::Policy::custom(|attempt| {

@@ -247,7 +247,7 @@ pub fn banner(
     // `r` gives the rect where it is on screen (mirrored in RTL): the logo at the start side.
     p.rect_filled(r(o, 0.0, 0.0, w, h), 0.0, FIELD());
     fill_l(p, o.x, o.y + h, o.x + w - 1.0, o.y + h, FIELD_EDGE());
-    egui::Image::new(egui::include_image!("../assets/icons/app/mdm-48.png"))
+    egui::Image::new(egui::include_image!("../assets/icons/app/tdm-48.png"))
         .paint_at(ui, r(o, 18.0, 18.0, 48.0, 48.0));
     // The headline on one line: cut with "..." at the far edge (a long translation), whole on
     // hover.
@@ -888,25 +888,29 @@ pub fn progress_bar(p: &Painter, rc: Rect, fraction: Option<f32>, time: f64) {
     if era_bar(p, rect(rc), from, to, c.progress_bar, rtl()) {
         return;
     }
-    // Windows 8: a bordered bar, filled.
+    // Windows 8 (radius = 0) or modern rounded bar (radius > 0): bordered track with smooth gradient fill.
     if crate::theme::current().controls.progress == crate::palette::ProgressLook::Bar {
         let border = crate::theme::metrics().border;
-        p.rect_filled(rect(rc), 0.0, c.meter_track);
+        let radius = control_radius().min(rc.height() / 2.0);
+        p.rect_filled(rect(rc), radius, c.meter_track);
         let inner = rc.shrink(border);
         if to > from {
             let w = inner.width();
-            p.rect_filled(
-                rect(Rect::from_min_max(
-                    pos2(inner.left() + from * w, inner.top()),
-                    pos2(inner.left() + to * w, inner.bottom()),
-                )),
-                0.0,
-                c.progress_bar,
-            );
+            let fill_rc = rect(Rect::from_min_max(
+                pos2(inner.left() + from * w, inner.top()),
+                pos2(inner.left() + to * w, inner.bottom()),
+            ));
+            let inner_r = (radius - border).max(0.0);
+            if radius > 0.0 {
+                let top_hi = crate::derive::mix(c.progress_bar, c.accent, 0.35);
+                fill_shaded(p, fill_rc, inner_r, &[(0.0, top_hi), (1.0, c.progress_bar)]);
+            } else {
+                p.rect_filled(fill_rc, 0.0, c.progress_bar);
+            }
         }
         p.rect_stroke(
             rect(rc),
-            0.0,
+            radius,
             Stroke::new(border, c.meter_edge),
             StrokeKind::Inside,
         );
@@ -2507,7 +2511,15 @@ pub fn meter_in(p: &Painter, rc: Rect, fraction: f32, fill: Color32) {
     let w = (fraction.clamp(0.0, 1.0) * inner.width()).floor();
     if w > 0.0 {
         let done = Rect::from_min_size(inner.min, vec2(w, inner.height()));
-        p.rect_filled(done, (radius - border).max(0.0), fill);
+        let inner_r = (radius - border).max(0.0);
+        if crate::theme::current().controls.progress == crate::palette::ProgressLook::Bar
+            && radius > 0.0
+        {
+            let hi = crate::derive::mix(fill, c.accent, 0.35);
+            fill_shaded(p, done, inner_r, &[(0.0, hi), (1.0, fill)]);
+        } else {
+            p.rect_filled(done, inner_r, fill);
+        }
     }
     p.rect_stroke(
         rc,
@@ -4291,7 +4303,7 @@ pub fn number_in(value: &str, min: u64, max: u64) -> u64 {
 }
 
 /// A time typed in a box (a video's part, #1662): `h:mm:ss`, `m:ss` or seconds
-/// ([`mdm_tools::part::parse_time`]), digits and colons only; Up / Down step it by a second,
+/// ([`tdm_tools::part::parse_time`]), digits and colons only; Up / Down step it by a second,
 /// Page Up / Down by ten, within `0..=max` (the video's length, when known). Left, a time it can
 /// read is written as the window shows times (`hours`: `0:01:30` beside a video of an hour or
 /// more) and brought within `max`. `ok`: the caller's word on it (it may be fine alone and wrong
@@ -4325,15 +4337,15 @@ pub fn time_field(
             0
         };
         if step != 0 {
-            let now = i64::from(mdm_tools::part::parse_time(value).unwrap_or(0));
+            let now = i64::from(tdm_tools::part::parse_time(value).unwrap_or(0));
             let next = (now + step).clamp(0, i64::from(max)) as u32;
-            *value = mdm_tools::part::clock(next, hours);
+            *value = tdm_tools::part::clock(next, hours);
         }
     }
     if resp.lost_focus()
-        && let Some(t) = mdm_tools::part::parse_time(value)
+        && let Some(t) = tdm_tools::part::parse_time(value)
     {
-        *value = mdm_tools::part::clock(t.min(max), hours);
+        *value = tdm_tools::part::clock(t.min(max), hours);
     }
     if enabled && !ok {
         error_frame(ui.painter(), rc);
@@ -6252,7 +6264,7 @@ pub fn saved_name(was: &str, picked: &std::path::Path) -> std::path::PathBuf {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let mut name = mdm_engine::naming::sanitize(&typed);
+    let mut name = tdm_engine::naming::sanitize(&typed);
     if ext(&name).is_none()
         && let Some(e) = ext(was)
     {
@@ -8138,7 +8150,7 @@ pub mod caption {
             } else {
                 pos2(rect.left() + 16.0, rect.center().y)
             };
-            egui::Image::new(egui::include_image!("../assets/icons/app/mdm-32.png"))
+            egui::Image::new(egui::include_image!("../assets/icons/app/tdm-32.png"))
                 .paint_at(ui, Rect::from_center_size(icon_c.round(), vec2(16.0, 16.0)));
         }
         let font = if st.era == Some(Shine::Luna) {

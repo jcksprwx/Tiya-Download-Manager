@@ -6,15 +6,15 @@
 //! and that the wake is cancelled once there is no start left to wake for.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test wake_timer -- --ignored --nocapture`.
+//! `cargo test -p tdm-app --test wake_timer -- --ignored --nocapture`.
 
 use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use mdm_labserver::{Config, LabServer};
+use tdm_labserver::{Config, LabServer};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {

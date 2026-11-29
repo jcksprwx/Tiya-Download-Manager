@@ -24,11 +24,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures::future::BoxFuture;
-use mdm_engine::browserlike::{self, Connection};
-use mdm_engine::download::{ConnView, SegmentView, State as DlState};
-use mdm_engine::{Destination, Download, Request, ServiceFault, Unlocked, Unlocker};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
+use tdm_engine::browserlike::{self, Connection};
+use tdm_engine::download::{ConnView, SegmentView, State as DlState};
+use tdm_engine::{Destination, Download, Request, ServiceFault, Unlocked, Unlocker};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
@@ -480,7 +480,7 @@ impl Unlocker for StreamLink {
 #[derive(Clone)]
 pub struct Engine {
     pub handle: tokio::runtime::Handle,
-    pub opts: mdm_engine::Options,
+    pub opts: tdm_engine::Options,
 }
 
 /// The engine's download under way and its speed limit, shared with [`crate::video::VideoJob`]:
@@ -491,7 +491,7 @@ pub struct Current {
     pieces: Mutex<Option<CancellationToken>>,
     limit: Mutex<Option<u64>>,
     /// The pieces' own speed limit (the download's), shared by their connections.
-    limiter: Arc<mdm_engine::limiter::Limiter>,
+    limiter: Arc<tdm_engine::limiter::Limiter>,
     /// An engine download is under way or ending: its resume state isn't saved yet.
     busy: AtomicBool,
 }
@@ -502,7 +502,7 @@ impl Current {
             dl: Mutex::new(None),
             pieces: Mutex::new(None),
             limit: Mutex::new(limit),
-            limiter: Arc::new(mdm_engine::limiter::Limiter::new(limit)),
+            limiter: Arc::new(tdm_engine::limiter::Limiter::new(limit)),
             busy: AtomicBool::new(false),
         }
     }
@@ -540,7 +540,7 @@ impl Current {
     }
 
     /// The download's own speed limit, shared by its pieces' connections.
-    pub fn limiter(&self) -> Arc<mdm_engine::limiter::Limiter> {
+    pub fn limiter(&self) -> Arc<tdm_engine::limiter::Limiter> {
         self.limiter.clone()
     }
 }
@@ -551,7 +551,7 @@ impl Current {
 pub struct View {
     pub segments: Vec<SegmentView>,
     pub connections: Vec<ConnView>,
-    pub server: Option<mdm_engine::Server>,
+    pub server: Option<tdm_engine::Server>,
     /// The address the stream under way comes from, as yt-dlp gave it (#795): the windows'
     /// "Address", the page being the web page it was obtained from.
     pub address: Option<Url>,
@@ -634,7 +634,7 @@ pub fn fetch(
         if report.stopped() {
             return Fetched::Stopped;
         }
-        let state = mdm_engine::state::state_path(&s.path);
+        let state = tdm_engine::state::state_path(&s.path);
         // Whole already (an earlier run's, its merge not done): yt-dlp takes it as it is.
         if !state.exists() && s.path.is_file() {
             known[i] = std::fs::metadata(&s.path).ok().map(|m| m.len());
@@ -695,7 +695,7 @@ pub fn fetch(
                             s.format_id
                         ));
                         let _ = std::fs::remove_file(&state);
-                        let _ = std::fs::remove_file(mdm_engine::naming::part_path(&s.path));
+                        let _ = std::fs::remove_file(tdm_engine::naming::part_path(&s.path));
                         fresh(page, s, opts)
                     }
                 }
@@ -718,7 +718,7 @@ pub fn fetch(
                     s.path.display()
                 ));
             }
-            (DlState::Cancelled, _) | (_, Some(Err(mdm_engine::Error::Cancelled))) => {
+            (DlState::Cancelled, _) | (_, Some(Err(tdm_engine::Error::Cancelled))) => {
                 return Fetched::Stopped;
             }
             (_, Some(Err(e))) => return Fetched::Failed(e.to_string()),
@@ -740,7 +740,7 @@ enum Unlisted {
 /// check refused MDM's own connection; its pieces then start on it).
 async fn list_pieces(
     s: &Stream,
-    opts: &mdm_engine::Options,
+    opts: &tdm_engine::Options,
 ) -> Result<(Vec<crate::pieces::Piece>, Option<Connection>), Unlisted> {
     use crate::pieces::Unlisted as U;
     let (extra, extra_key) = match &s.kind {
@@ -750,7 +750,7 @@ async fn list_pieces(
     };
     let failed = |e: String| Unlisted::Failed(format!("the playlist: {e}"));
     let headers = header_map(&s.headers);
-    let client = mdm_engine::http_client(opts, &s.url).map_err(|e| failed(e.to_string()))?;
+    let client = tdm_engine::http_client(opts, &s.url).map_err(|e| failed(e.to_string()))?;
     let resp = client
         .get(s.url.clone())
         .headers(headers.clone())
@@ -902,7 +902,7 @@ fn fetch_pieces(
     }
 }
 
-fn fresh(page: &Url, s: &Stream, opts: mdm_engine::Options) -> Download {
+fn fresh(page: &Url, s: &Stream, opts: tdm_engine::Options) -> Download {
     Download::start(
         Request {
             url: page.clone(),

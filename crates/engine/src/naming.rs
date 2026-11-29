@@ -651,7 +651,7 @@ const MIN_NAME: usize = 20;
 /// `<stem>.f<id>.<ext>.part`, `.ytdl` and `.part-Frag<N>.part`, its merge's `<stem>.temp.<ext>`,
 /// the subtitles' `<stem>.<lang>.srt` and the engine's `<stem>.f<id>.<ext>.mdm.part`. A longer
 /// format id (rare) ends in yt-dlp's error, which then names the path that was too long
-/// (`mdm_tools::video::too_long`).
+/// (`tdm_tools::video::too_long`).
 pub const HELPER_FILES: usize = 67;
 /// A path's most on Windows with long paths on: the `\\?\` form's 32,767 UTF-16 units, with
 /// room for its prefix.
@@ -1362,7 +1362,7 @@ mod tests {
         assert_eq!(stems.pick("Video 7.mp4"), d.join("Video 7 (2).mp4"));
         // 16 times the names in one folder cost about as much as in 16 folders (a square: 16
         // times as much), on any machine.
-        mdm_labserver::growth::assert_linear(500, |n| (Stems::new(d, []), n), pick_all);
+        tdm_labserver::growth::assert_linear(500, |n| (Stems::new(d, []), n), pick_all);
     }
 
     #[test]

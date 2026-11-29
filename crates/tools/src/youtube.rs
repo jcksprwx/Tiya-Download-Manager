@@ -119,7 +119,7 @@ mod tests {
             assert!(needs_sign_in(&e), "{name}: {e}");
             assert!(!refused_signed_in(&e), "{name}: {e}");
         }
-        // MDM's engine's words for a stream googlevideo.com refused (`mdm_engine::Error`), a
+        // MDM's engine's words for a stream googlevideo.com refused (`tdm_engine::Error`), a
         // piece's (`pieces.rs`), and an address refused again after yt-dlp gave a new one.
         for e in [
             "server answered 403 Forbidden",

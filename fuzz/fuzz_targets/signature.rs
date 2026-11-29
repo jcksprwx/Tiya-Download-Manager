@@ -1,5 +1,5 @@
 //! A release's detached OpenPGP signature, downloaded beside its checksum list before MDM
-//! installs yt-dlp, gallery-dl or its own update (`mdm_tools::signed_by*`, a parser of MDM's own
+//! installs yt-dlp, gallery-dl or its own update (`tdm_tools::signed_by*`, a parser of MDM's own
 //! for the packets): checked against the pinned keys, and with a key from the input too.
 //!
 //! The input: one byte for the key (0 MDM's, 1 yt-dlp's, 2 gallery-dl's, else one from the
@@ -9,7 +9,7 @@
 
 use libfuzzer_sys::fuzz_target;
 
-const SEP: &[u8] = b"\n--mdm-fuzz--\n";
+const SEP: &[u8] = b"\n--tdm-fuzz--\n";
 
 fn split(data: &[u8]) -> (&[u8], &[u8]) {
     match data.windows(SEP.len()).position(|w| w == SEP) {
@@ -26,16 +26,16 @@ fuzz_target!(|data: &[u8]| {
         0..=2 => {
             let (sig, signed) = split(rest);
             let _ = match which {
-                0 => mdm_tools::signed_by_mdm(signed, sig),
-                1 => mdm_tools::signed_by_ytdlp(signed, sig),
-                _ => mdm_tools::gallery::signed_by_gallery_dl(signed, sig),
+                0 => tdm_tools::signed_by_mdm(signed, sig),
+                1 => tdm_tools::signed_by_ytdlp(signed, sig),
+                _ => tdm_tools::gallery::signed_by_gallery_dl(signed, sig),
             };
         }
         _ => {
             let (key, rest) = split(rest);
             let (sig, signed) = split(rest);
             let key = String::from_utf8_lossy(key);
-            let _ = mdm_tools::signed_by(&key, signed, sig);
+            let _ = tdm_tools::signed_by(&key, signed, sig);
         }
     }
 });

@@ -5,9 +5,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use mdm_debrid::{Account, Credential, Debrid, Http, ServiceKind, Services, check, signin};
-use mdm_engine::{Destination, Download, Error, Options, Refusal, Request, ServiceFault};
-use mdm_labserver::{Config, LabServer, content, debrid::seed};
+use tdm_debrid::{Account, Credential, Debrid, Http, ServiceKind, Services, check, signin};
+use tdm_engine::{Destination, Download, Error, Options, Refusal, Request, ServiceFault};
+use tdm_labserver::{Config, LabServer, content, debrid::seed};
 use url::Url;
 
 async fn lab() -> (LabServer, Arc<Http>) {
@@ -36,7 +36,7 @@ async fn account(http: &Arc<Http>, service: ServiceKind, token: &str) -> Debrid 
 async fn download(d: &Debrid, link: &str) -> Result<std::path::PathBuf, Error> {
     let url: Url = link.parse().unwrap();
     let dir = std::env::temp_dir().join(format!(
-        "mdm-debrid-svc-{}-{}",
+        "tdm-debrid-svc-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -199,7 +199,7 @@ async fn premiumize_links_come_through_the_account() {
             }
         )
         .await,
-        Err(mdm_debrid::Fault::Service(ServiceFault::SignIn))
+        Err(tdm_debrid::Fault::Service(ServiceFault::SignIn))
     ));
     // Premiumize signs in by its API key only.
     assert!(signin::start(&http, ServiceKind::Premiumize).await.is_err());
@@ -223,7 +223,7 @@ async fn torbox_links_come_through_the_account_once_it_has_the_file() {
     assert_eq!(free.premium, Some(false));
     assert!(matches!(
         check(&http, ServiceKind::TorBox, key("bad")).await,
-        Err(mdm_debrid::Fault::Service(ServiceFault::SignIn))
+        Err(tdm_debrid::Fault::Service(ServiceFault::SignIn))
     ));
     // Or by its device code: the code shown, TorBox's page, then the key once allowed there.
     let code = signin::start(&http, ServiceKind::TorBox).await.unwrap();
@@ -267,7 +267,7 @@ async fn torbox_links_come_through_the_account_once_it_has_the_file() {
     for _ in 0..300 {
         seen = seen.or(dl.snapshot().at_service);
         tokio::time::sleep(Duration::from_millis(50)).await;
-        if dl.snapshot().state == mdm_engine::download::State::Done {
+        if dl.snapshot().state == tdm_engine::download::State::Done {
             break;
         }
     }
@@ -425,7 +425,7 @@ async fn megadebrid_links_come_through_the_account_by_key_or_password() {
             }
         )
         .await,
-        Err(mdm_debrid::Fault::Service(ServiceFault::SignIn))
+        Err(tdm_debrid::Fault::Service(ServiceFault::SignIn))
     ));
     assert!(matches!(
         check(
@@ -436,7 +436,7 @@ async fn megadebrid_links_come_through_the_account_by_key_or_password() {
             }
         )
         .await,
-        Err(mdm_debrid::Fault::Service(ServiceFault::SignIn))
+        Err(tdm_debrid::Fault::Service(ServiceFault::SignIn))
     ));
     // No torrents through Mega-Debrid yet: they go to an account that takes them.
     assert_eq!(d.torrent_account(), None);

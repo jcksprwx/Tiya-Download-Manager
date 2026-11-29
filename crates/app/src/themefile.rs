@@ -46,7 +46,7 @@ pub struct Loaded {
 /// Where theme files are: the data folder's `themes` (portable copies' next to the program,
 /// `MDM_DATA_DIR`'s in tests). None when there is no data folder (built-ins only).
 pub fn dir() -> Option<PathBuf> {
-    mdm_ipc::data_dir().map(|d| d.join("themes"))
+    tdm_ipc::data_dir().map(|d| d.join("themes"))
 }
 
 /// A theme the user can pick: a built-in, or a file in [`dir`].
@@ -297,7 +297,7 @@ fn load_in(
         } else {
             loaded
                 .warnings
-                .push("icons: no icon MDM knows in the folder".into());
+                .push("icons: no icon TDM knows in the folder".into());
         }
     }
     Ok(loaded)
@@ -337,7 +337,7 @@ fn read_value(path: &Path, text: &str) -> Result<(Value, Vec<String>), String> {
 /// has that name; the same file already there is used as it is. The copy must load (with the
 /// themes it inherits, beside it), or it is taken out again. Returns the theme's id.
 pub fn add(source: &Path) -> Result<String, String> {
-    let folder = dir().ok_or("MDM has no data folder")?;
+    let folder = dir().ok_or("TDM has no data folder")?;
     add_in(&folder, source)
 }
 

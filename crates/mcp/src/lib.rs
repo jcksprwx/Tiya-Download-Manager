@@ -5,33 +5,34 @@
 
 use std::sync::Arc;
 
-use mdm_ipc::Command;
-use mdm_ipc::api::{API_OFF as API_OFF_CODE, ErrorAnswer, ListAnswer};
 use rmcp::handler::server::{router::tool::ToolRouter, wrapper::Parameters};
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
+use tdm_ipc::Command;
+use tdm_ipc::api::{API_OFF as API_OFF_CODE, ErrorAnswer, ListAnswer};
 
-/// How a tool reaches the app: [`mdm_ipc::request`] in the program, a stand-in in tests.
+/// How a tool reaches the app: [`tdm_ipc::request`] in the program, a stand-in in tests.
 pub type Ask = Arc<dyn Fn(&Command) -> Result<String, String> + Send + Sync>;
 
 /// Downloads listed when the assistant doesn't say how many.
 const DEFAULT_LIMIT: usize = 100;
 
-const NOT_RUNNING: &str = "Mister Download Manager isn't running. Ask the user to start it, then \
+const NOT_RUNNING: &str = "Tiya Download Manager isn't running. Ask the user to start it, then \
                            try again.";
-const API_OFF: &str = "Mister Download Manager's automation API is off. Ask the user to turn it \
-                       on once with `misterdownloadmanager-cli api on` (it stays on), then try \
+const API_OFF: &str = "Tiya Download Manager's automation API is off. Ask the user to turn it \
+                       on in Options -> Remote or with `TiyaDownloadManager-cli api on`, then try \
                        again.";
 
-const INSTRUCTIONS: &str = "Controls Mister Download Manager, the download manager running on \
+const INSTRUCTIONS: &str = "Controls Tiya Download Manager (TDM), the download manager running on \
     this computer. list_downloads shows its downloads with their ids (and optional id, status, \
     category, queue, or search filtering); pause_downloads, resume_downloads and \
     remove_downloads act on those ids; add_download adds an address (http, https, ftp, ftps \
     or a magnet link); start_queue starts a download queue (the main queue by default, or \
     by name); stop_queue stops a download queue (the main queue by default, or by name). \
-    Listing and acting on downloads, stopping a queue, and starting a named queue need \
-    the app's automation API, which the user turns on with `misterdownloadmanager-cli api on`. \
+    Listing and acting on downloads, starting/stopping a queue, and API queries require \
+    the app's automation API, which the user turns on in Options -> Remote or with \
+    `TiyaDownloadManager-cli api on`. \
     Sizes, free space and speeds are in bytes and bytes per second.";
 
 #[derive(Deserialize, JsonSchema, Default)]
@@ -272,7 +273,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Starts Mister Download Manager's download queue (starts the main queue \
+        description = "Starts Tiya Download Manager's download queue (starts the main queue \
                        if omitted, or a queue by name).",
         annotations(
             read_only_hint = false,
@@ -282,29 +283,20 @@ impl Server {
     )]
     async fn start_queue(&self, Parameters(args): Parameters<QueueArgs>) -> Result<String, String> {
         let queue = args.queue.filter(|q| !q.trim().is_empty());
-        match queue {
-            Some(ref q) => {
-                self.call(Command {
-                    action: Some("start_queue".into()),
-                    queue: Some(q.clone()),
-                    ..Default::default()
-                })
-                .await?;
-                Ok(format!("Started download queue \"{q}\"."))
-            }
-            None => {
-                self.call(Command {
-                    start_queue: true,
-                    ..Default::default()
-                })
-                .await?;
-                Ok("Started the main download queue.".into())
-            }
-        }
+        self.call(Command {
+            action: Some("start_queue".into()),
+            queue: queue.clone(),
+            ..Default::default()
+        })
+        .await?;
+        Ok(match queue {
+            Some(q) => format!("Started download queue \"{q}\"."),
+            None => "Started the main download queue.".into(),
+        })
     }
 
     #[tool(
-        description = "Stops Mister Download Manager's download queue (stops the main queue \
+        description = "Stops Tiya Download Manager's download queue (stops the main queue \
                        if omitted, or a queue by name).",
         annotations(
             read_only_hint = false,
@@ -336,7 +328,7 @@ impl ServerHandler for Server {
                 .build(),
         )
         .with_server_info(rmcp::model::Implementation::new(
-            "misterdownloadmanager",
+            "tiyadownloadmanager",
             env!("CARGO_PKG_VERSION"),
         ))
         .with_instructions(INSTRUCTIONS)
@@ -387,7 +379,7 @@ fn explain(answer: Result<String, String>) -> Result<String, String> {
     Ok(answer)
 }
 
-/// What the app adds (`mdm_engine::supported`, and magnet links for Add torrent).
+/// What the app adds (`tdm_engine::supported`, and magnet links for Add torrent).
 fn addable(url: &str) -> bool {
     if url
         .get(..7)
@@ -403,7 +395,7 @@ fn addable(url: &str) -> bool {
 fn filter_list(answer: &str, args: &ListArgs) -> Result<String, String> {
     let list: ListAnswer =
         serde_json::from_str(answer).map_err(|e| format!("unreadable answer: {e}"))?;
-    let filter = mdm_ipc::api::ListFilter {
+    let filter = tdm_ipc::api::ListFilter {
         id: args.id,
         status: args.status.as_deref(),
         search: args.search.as_deref(),
@@ -415,6 +407,14 @@ fn filter_list(answer: &str, args: &ListArgs) -> Result<String, String> {
     let matching = filtered.downloads.len();
     let mut downloads = filtered.downloads;
     downloads.truncate(args.limit.unwrap_or(DEFAULT_LIMIT));
+    for d in &mut downloads {
+        if let Ok(mut u) = url::Url::parse(&d.url)
+            && u.password().is_some()
+        {
+            let _ = u.set_password(None);
+            d.url = u.to_string();
+        }
+    }
     let mut obj = serde_json::json!({
         "downloads": downloads,
         "matching": matching,
@@ -549,5 +549,13 @@ mod tests {
         assert!(!addable("file:///etc/passwd"));
         assert!(!addable("javascript:alert(1)"));
         assert!(!addable("example.com/a.zip"));
+    }
+
+    #[test]
+    fn hardening_filter_list_strips_url_passwords() {
+        let input = r#"{"downloads":[{"id":1,"file":"a.zip","url":"https://alice:topsecret@example.com/a.zip","path":"C:\\a.zip","status":"Stopped","size":10,"downloaded":0,"speed":0,"added":"now","category":"General","error":null,"left":null,"finished":null,"exists":null,"redownload":true,"kind":null}],"speed":0,"free":0,"queues":[],"categories":[]}"#;
+        let out = filter_list(input, &ListArgs::default()).unwrap();
+        assert!(!out.contains("topsecret"), "{out}");
+        assert!(out.contains("https://alice@example.com/a.zip"), "{out}");
     }
 }

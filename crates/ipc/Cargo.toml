@@ -1,5 +1,5 @@
 [package]
-name = "mdm-ipc"
+name = "tdm-ipc"
 description = "Command channel between MDM, its command line and the browser host"
 version.workspace = true
 edition.workspace = true

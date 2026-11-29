@@ -1,4 +1,4 @@
-//! Click'n'Load in the app (`mdm_cnl`, #37): the links a page's Click'n'Load button posts while
+//! Click'n'Load in the app (`tdm_cnl`, #37): the links a page's Click'n'Load button posts while
 //! Options → Archives and Link grabber → "Accept Click'n'Load from web pages" is on.
 //!
 //! Any web page can post them, so:
@@ -8,11 +8,11 @@
 //!   its archive password, and is marked as sent by a page: Link grabber doesn't look it up (no
 //!   request leaves for it, with or without the user's site logins or debrid accounts) and
 //!   nothing is downloaded until the user adds it to the queue;
-//! - the listener takes at most `mdm_cnl::POSTS_PER_MINUTE` posts a minute from each site, and
+//! - the listener takes at most `tdm_cnl::POSTS_PER_MINUTE` posts a minute from each site, and
 //!   at most [`WAITING`] wait here for an answer; the window asks one site at a time, and a
 //!   site brings MDM's window up at most once a minute ([`RAISE_EVERY`]);
 //! - the site is the one the browser names; a page it names none for is an unknown site, asked
-//!   about every time, and links to this computer or its network never arrive (`mdm_cnl`).
+//!   about every time, and links to this computer or its network never arrive (`tdm_cnl`).
 //!
 //! The listener runs off the window's thread; what arrives waits in an inbox the window empties
 //! each frame (`App::poll_cnl`).
@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mdm_cnl::{Found, Package};
+use tdm_cnl::{Found, Package};
 
 use crate::dialogs::{Outcome, window};
 use crate::transfer::Imported;
@@ -38,7 +38,7 @@ pub struct Cnl {
     rt: tokio::runtime::Handle,
     ctx: egui::Context,
     inbox: Arc<Mutex<Vec<Found>>>,
-    listener: Option<mdm_cnl::Listener>,
+    listener: Option<tdm_cnl::Listener>,
     waiting: Vec<Found>,
     /// When each site last brought the window up (None: the pages that name no site).
     raised: HashMap<Option<String>, Instant>,
@@ -80,7 +80,7 @@ impl Cnl {
             return Ok(());
         }
         let (inbox, ctx) = (self.inbox.clone(), self.ctx.clone());
-        let on_found: mdm_cnl::OnFound = Arc::new(move |found| {
+        let on_found: tdm_cnl::OnFound = Arc::new(move |found| {
             let mut inbox = inbox.lock().unwrap();
             if inbox.len() >= WAITING {
                 return false;
@@ -89,8 +89,8 @@ impl Cnl {
             ctx.request_repaint();
             true
         });
-        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], mdm_cnl::PORT));
-        match mdm_cnl::Listener::start(&self.rt, addr, on_found) {
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], tdm_cnl::PORT));
+        match tdm_cnl::Listener::start(&self.rt, addr, on_found) {
             Ok(l) => {
                 self.listener = Some(l);
                 Ok(())
@@ -103,7 +103,7 @@ impl Cnl {
                         crate::i18n::t(
                             "Click'n'Load can't start: another program (JDownloader?) is using port {port}. Close it, then turn Click'n'Load off and on again in Options.",
                         ),
-                        &[("port", &mdm_cnl::PORT.to_string())],
+                        &[("port", &tdm_cnl::PORT.to_string())],
                     )
                 } else {
                     crate::i18n::fmt(

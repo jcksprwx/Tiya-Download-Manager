@@ -249,7 +249,7 @@ fn seen(root: &Path) -> u64 {
 /// Mesa's lines: each keeps its own).
 pub(crate) async fn checked_list(
     root: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     source: &Source<'_>,
 ) -> Result<List, ListError> {
     let fetched = async {
@@ -322,7 +322,7 @@ fn own(dir: &Path) -> Option<Installed> {
 /// zip downloaded with MDM's engine (`net`), counted into `progress`.
 pub async fn install_latest(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
 ) -> Result<Installed, Error> {
     // The person's own copy: theirs to update (#51).
@@ -338,7 +338,7 @@ pub async fn install_latest(
 /// once the runs using ffmpeg end.
 pub(crate) async fn install_with(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
 ) -> Result<Got, Error> {
@@ -355,7 +355,7 @@ pub(crate) async fn install_with(
 /// them).
 async fn install_from(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
     source: &Source<'_>,
@@ -665,7 +665,7 @@ mod tests {
         arch: &str,
         signed: &(dyn Fn(&[u8], &[u8]) -> bool + Sync),
     ) -> Result<Got, Error> {
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let source = Source { list, signed };
         install_from(dir, &net, None, None, &source, ("windows", arch)).await
     }
@@ -683,7 +683,7 @@ mod tests {
         let arm = "ffmpeg-n9.0.2-39-g7adfbe40dc-winarm64-lgpl-shared-9.0.zip";
         zip_of(&f.join(x64), "the checked build");
         zip_of(&f.join(arm), "a build nobody checked");
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(f.to_owned()),
             ..Default::default()
         })

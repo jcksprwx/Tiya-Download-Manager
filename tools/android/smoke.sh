@@ -8,7 +8,7 @@
 #
 #   tools/android/smoke.sh <full.apk> <play.apk> <out folder>
 #
-# Needs adb with one emulator, and the lab server (mdm-labserver's `labserver`) listening on the
+# Needs adb with one emulator, and the lab server (tdm-labserver's `labserver`) listening on the
 # host's 127.0.0.1:8090 (the emulator's 10.0.2.2).
 set -euo pipefail
 

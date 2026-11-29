@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2, vec2};
-use mdm_torrent::{Lookup, LookupStatus, Meta, Source};
+use tdm_torrent::{Lookup, LookupStatus, Meta, Source};
 
 use crate::dialogs::{Outcome, window};
 use crate::model::{Category, category_folder};
@@ -347,15 +347,15 @@ impl TorrentDialog {
                         return;
                     }
                 },
-                // At most mdm_torrent::MAX_TORRENT_FILE (#40): a bigger file isn't a torrent.
+                // At most tdm_torrent::MAX_TORRENT_FILE (#40): a bigger file isn't a torrent.
                 (None, None) => match tokio::task::spawn_blocking(move || {
-                    mdm_torrent::read_file(std::path::Path::new(&path))
+                    tdm_torrent::read_file(std::path::Path::new(&path))
                 })
                 .await
                 {
                     Ok(Ok(bytes)) => Source::File(bytes),
                     Ok(Err(e)) if e.kind() == std::io::ErrorKind::InvalidData => {
-                        let e = crate::errors::torrent(&mdm_torrent::TorrentError::NotATorrent);
+                        let e = crate::errors::torrent(&tdm_torrent::TorrentError::NotATorrent);
                         *out.lock().unwrap() = Some(Err(e));
                         ctx.request_repaint();
                         return;
@@ -1230,7 +1230,7 @@ impl Net {
         s.torrent_public_trackers = self.public_trackers;
         // The default list is saved as none given: a later release's default then applies.
         let list = self.public_list.trim();
-        s.torrent_public_trackers_url = if list == mdm_torrent::public_trackers::DEFAULT_LIST {
+        s.torrent_public_trackers_url = if list == tdm_torrent::public_trackers::DEFAULT_LIST {
             String::new()
         } else {
             list.to_owned()
@@ -1455,7 +1455,7 @@ impl TorrentSettings {
                 } else {
                     utp.on_hover_text(crate::i18n::t(
                         // i18n: Torrent settings: the hover text of "Connect over uTP too (UDP)"
-                        "Many peers take only uTP. Without it, MDM can't reach them.",
+                        "Many peers take only uTP. Without it, TDM can't reach them.",
                     ));
                 }
                 winui::checkbox(
@@ -1712,7 +1712,7 @@ impl TorrentSettings {
 }
 
 /// Tracker addresses typed one a line (`http`, `https` or `udp`), deduplicated, checked with
-/// `mdm_torrent::trackers::allowed` (#39, #40, #1959). Blank lines are skipped; empty returns `Ok(vec![])`.
+/// `tdm_torrent::trackers::allowed` (#39, #40, #1959). Blank lines are skipped; empty returns `Ok(vec![])`.
 fn parse_tracker_lines(text: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
@@ -1728,7 +1728,7 @@ fn parse_tracker_lines(text: &str) -> Result<Vec<String>, String> {
         }
         // The rule every torrent's trackers follow (#40), told here rather than dropped
         // out of sight.
-        if !mdm_torrent::trackers::allowed(line, false) {
+        if !tdm_torrent::trackers::allowed(line, false) {
             return Err(crate::i18n::fmt(
                 // i18n: Add trackers: MDM never contacts a tracker on this computer or the local network
                 crate::i18n::t(
@@ -1870,7 +1870,7 @@ impl TrackerBox {
 }
 
 /// Right-click → Torrent → Add trackers… (#39): tracker addresses, one a line, for download `id`.
-/// OK gives them once each is one MDM may contact (`mdm_torrent::trackers::allowed`).
+/// OK gives them once each is one MDM may contact (`tdm_torrent::trackers::allowed`).
 pub struct AddTrackers {
     pub id: u64,
     name: String,
@@ -2044,7 +2044,7 @@ fn visible_rows(tree: &[Node], open: &[bool], show_root: bool) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_torrent::FileEntry;
+    use tdm_torrent::FileEntry;
 
     /// #92: a magnet's wait says what is happening and where the peers came from; after
     /// `HINT_AFTER` without an answer, what may be wrong.
@@ -2213,7 +2213,7 @@ mod tests {
         let mut dialog = TorrentDialog::new(
             Some(String::new()),
             None,
-            Host::new(crate::torrents::state_dir().map(mdm_torrent::Config::new)),
+            Host::new(crate::torrents::state_dir().map(tdm_torrent::Config::new)),
             HashSet::new(),
             std::env::temp_dir(),
             Vec::new(),

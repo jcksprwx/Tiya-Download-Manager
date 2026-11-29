@@ -39,7 +39,7 @@ jobs=$(nproc)
   echo "== cargo build --profile $profile -j $jobs (app, browser host, command line, lab server) -> ~/lab/bin/$label"
 } | tee "$log"
 start=$(cut -d. -f1 /proc/uptime)  # not the wall clock: WSL's jumps when it syncs
-cargo build --profile "$profile" -j "$jobs" -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-labserver 2>&1 | tee -a "$log"
+cargo build --profile "$profile" -j "$jobs" -p tdm-app -p tdm-nmhost -p tdm-cli -p tdm-labserver 2>&1 | tee -a "$log"
 status=${PIPESTATUS[0]}
 if [ "$status" = 0 ]; then
   out=target/$profile; [ "$profile" = dev ] && out=target/debug

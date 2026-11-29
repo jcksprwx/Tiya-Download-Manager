@@ -27,7 +27,7 @@
 //! check, 412) or ignores them leaves the download on one connection, as before
 //! (`download::request`).
 //!
-//! A stream's pieces (mdm-tools' `pieces`, #1289) use it through [`Connection`] once a piece was
+//! A stream's pieces (tdm-tools' `pieces`, #1289) use it through [`Connection`] once a piece was
 //! refused as a program's ([`refuses_programs`]).
 //!
 //! Built with the `browser-connection` feature (on by default; BoringSSL needs CMake, a C

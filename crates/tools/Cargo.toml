@@ -1,5 +1,5 @@
 [package]
-name = "mdm-tools"
+name = "tdm-tools"
 description = "Verified, pinned installs of helper tools (yt-dlp) for Mister Download Manager"
 version.workspace = true
 edition.workspace = true
@@ -15,8 +15,8 @@ bytes.workspace = true
 craft-atomic.workspace = true
 futures.workspace = true
 hex.workspace = true
-mdm-engine.workspace = true
-mdm-ipc.workspace = true
+tdm-engine.workspace = true
+tdm-ipc.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -34,7 +34,7 @@ tar = { version = "0.4.46", default-features = false }
 flate2.workspace = true
 
 [dev-dependencies]
-mdm-labserver.workspace = true
+tdm-labserver.workspace = true
 tempfile.workspace = true
 # The manifest's budget is tested on Tokio's paused clock (src/manifest.rs).
 tokio = { workspace = true, features = ["test-util"] }

@@ -272,7 +272,19 @@ fn replace_file(path: &Path, tmp: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let _ = std::fs::remove_file(tmp);
         return Err(e);
     }
-    std::fs::rename(tmp, path)
+    for n in 0..5 {
+        match std::fs::rename(tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && n < 4 => {
+                std::thread::sleep(std::time::Duration::from_millis(5 * (1 << n)));
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(tmp);
+                return Err(e);
+            }
+        }
+    }
+    unreachable!()
 }
 
 /// librqbit's list of the torrents it saved, in the session folder (its JSON store).
@@ -623,15 +635,15 @@ pub enum Bind {
 }
 
 impl Bind {
-    /// How a session binds to `route` (#35, #143): `Ok(None)` for [`mdm_engine::Route::Any`],
+    /// How a session binds to `route` (#35, #143): `Ok(None)` for [`tdm_engine::Route::Any`],
     /// or `Err(adapter_label)` when the chosen adapter is gone or has no usable address.
-    pub fn for_route(route: &mdm_engine::Route) -> Result<Option<Bind>, String> {
+    pub fn for_route(route: &tdm_engine::Route) -> Result<Option<Bind>, String> {
         match route {
-            mdm_engine::Route::Any => Ok(None),
-            mdm_engine::Route::Down { label } => Err(label.clone()),
-            // Windows: its address (strong host model, see mdm_engine::net); IPv4 when it has one.
+            tdm_engine::Route::Any => Ok(None),
+            tdm_engine::Route::Down { label } => Err(label.clone()),
+            // Windows: its address (strong host model, see tdm_engine::net); IPv4 when it has one.
             #[cfg(windows)]
-            mdm_engine::Route::Bound(b) => {
+            tdm_engine::Route::Bound(b) => {
                 b.v4.map(std::net::IpAddr::V4)
                     .or(b.v6.map(std::net::IpAddr::V6))
                     .map(|ip| Some(Bind::Address(ip)))
@@ -639,7 +651,7 @@ impl Bind {
             }
             // Linux and macOS: its device.
             #[cfg(not(windows))]
-            mdm_engine::Route::Bound(b) => Ok(Some(Bind::Device {
+            tdm_engine::Route::Bound(b) => Ok(Some(Bind::Device {
                 name: b.name.clone(),
                 v4_only: b.v6.is_none(),
             })),
@@ -1092,13 +1104,13 @@ impl Torrents {
             }),
             // Major and minor only: the exact build would help someone aiming at one (#40).
             client_name_and_version: Some(format!(
-                "MisterDownloadManager/{}.{}",
+                "TiyaDownloadManager/{}.{}",
                 env!("CARGO_PKG_VERSION_MAJOR"),
                 env!("CARGO_PKG_VERSION_MINOR")
             )),
             // Its HTTP clients (trackers, UPnP) with MDM's TLS setup: on a system without CA
             // certificates librqbit's own can't be built and the session wouldn't start; with
-            // it, plain HTTP trackers work and HTTPS ones fail saying why (mdm_engine::tls).
+            // it, plain HTTP trackers work and HTTPS ones fail saying why (tdm_engine::tls).
             // A tracker's redirects and the addresses its name leads to are held to the same
             // rule as the trackers a torrent names (`tracker_http`).
             configure_http_client: Some({
@@ -3446,7 +3458,7 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
-        // RUST_LOG=mdm_torrent=warn shows the warning (the PR's log excerpt).
+        // RUST_LOG=tdm_torrent=warn shows the warning (the PR's log excerpt).
         let _ = tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
             .with_test_writer()

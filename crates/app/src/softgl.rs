@@ -3,7 +3,7 @@
 //! processor far busier than llvmpipe does for the same windows. MDM doesn't ship llvmpipe; this
 //! window offers it, with its size, and downloads it only on Download (the owner's rule: nothing
 //! downloads without a click). It comes once at a start that draws with WARP, and from View →
-//! Draw with at any time; it is installed by `mdm_tools::mesa` (checked against MDM's signed
+//! Draw with at any time; it is installed by `tdm_tools::mesa` (checked against MDM's signed
 //! list), and draws from MDM's next start (renderer.rs).
 //!
 //! The start's offer first reads that signed list (two small files, for the download's size), and
@@ -56,8 +56,8 @@ pub fn look_up(rt: &tokio::runtime::Handle, ctx: &egui::Context) -> Lookup {
     let (out, ctx) = (slot.clone(), ctx.clone());
     let net = crate::settings::own_net();
     rt.spawn(async move {
-        let got = match mdm_tools::tools_dir() {
-            Some(dir) => mdm_tools::mesa::offer(&dir, &net)
+        let got = match tdm_tools::tools_dir() {
+            Some(dir) => tdm_tools::mesa::offer(&dir, &net)
                 .await
                 .map(|b| Offered {
                     version: b.version.clone(),
@@ -67,7 +67,7 @@ pub fn look_up(rt: &tokio::runtime::Handle, ctx: &egui::Context) -> Lookup {
                     tracing::info!("Mesa's software renderer isn't offered: {e}");
                     crate::errors::tools(&e)
                 }),
-            None => Err(t("MDM has no data folder").to_owned()),
+            None => Err(t("TDM has no data folder").to_owned()),
         };
         if let Ok(mut s) = out.lock() {
             *s = Some(got);
@@ -83,7 +83,7 @@ enum State {
     Offered(Offered),
     Downloading {
         offered: Offered,
-        progress: Arc<mdm_tools::update::Progress>,
+        progress: Arc<tdm_tools::update::Progress>,
         slot: Slot<Result<(), String>>,
         task: tokio::task::JoinHandle<()>,
     },
@@ -125,7 +125,7 @@ impl Offer {
     }
 
     fn download(&mut self, offered: Offered, ctx: &egui::Context) {
-        let progress = Arc::new(mdm_tools::update::Progress::default());
+        let progress = Arc::new(tdm_tools::update::Progress::default());
         let slot: Slot<Result<(), String>> = Arc::new(Mutex::new(None));
         let (out, counted, ctx2) = (slot.clone(), progress.clone(), ctx.clone());
         let net = crate::settings::own_net();
@@ -135,8 +135,8 @@ impl Offer {
             offered.size
         );
         let task = self.rt.spawn(async move {
-            let got = match mdm_tools::tools_dir() {
-                Some(dir) => mdm_tools::mesa::install(&dir, &net, Some(&*counted))
+            let got = match tdm_tools::tools_dir() {
+                Some(dir) => tdm_tools::mesa::install(&dir, &net, Some(&*counted))
                     .await
                     .map(|i| {
                         tracing::info!("Mesa {} installed: {}", i.version, i.exe.display());
@@ -145,7 +145,7 @@ impl Offer {
                         tracing::warn!("Mesa's software renderer wasn't installed: {e}");
                         crate::errors::tools(&e)
                     }),
-                None => Err(t("MDM has no data folder").to_owned()),
+                None => Err(t("TDM has no data folder").to_owned()),
             };
             if let Ok(mut s) = out.lock() {
                 *s = Some(got);
@@ -199,7 +199,7 @@ impl Offer {
                 fmt(
                     // i18n: the software renderer's window, offered once at a start where Windows' own software renderer (WARP, keep the name) draws MDM because no graphics card has a driver for it; llvmpipe (keep the name) is Mesa's software renderer; {size} = its download's size (e.g. 66.3 MB)
                     t(
-                        "No graphics card here has a driver MDM can draw with, so Windows' software renderer (WARP) draws its windows and keeps the processor busy. Mesa's software renderer (llvmpipe) draws them with far less. Download it once ({size}, from Mesa's builds on GitHub)? MDM draws with it from its next start.",
+                        "No graphics card here has a driver TDM can draw with, so Windows' software renderer (WARP) draws its windows and keeps the processor busy. Mesa's software renderer (llvmpipe) draws them with far less. Download it once ({size}, from Mesa's builds on GitHub)? TDM draws with it from its next start.",
                     ),
                     &[("size", &size(o.size))],
                 ),
@@ -224,7 +224,7 @@ impl Offer {
             }
             State::Done => (
                 // i18n: the software renderer's window, once Mesa's llvmpipe is downloaded and checked
-                t("Mesa's software renderer is installed. MDM draws with it from its next start.")
+                t("Mesa's software renderer is installed. TDM draws with it from its next start.")
                     .to_owned(),
                 None,
             ),

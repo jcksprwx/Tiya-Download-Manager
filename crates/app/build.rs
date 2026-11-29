@@ -29,15 +29,15 @@ fn main() {
     // Linux or macOS); winresource builds on Windows only.
     #[cfg(windows)]
     if windows {
-        println!("cargo:rerun-if-changed=assets/icons/app/mdm.ico");
+        println!("cargo:rerun-if-changed=assets/icons/app/tdm.ico");
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/icons/app/mdm.ico")
-            .set("ProductName", "Mister Download Manager")
-            .set("FileDescription", "Mister Download Manager")
-            .set("CompanyName", "Ahmed Nefzaoui")
+        res.set_icon("assets/icons/app/tdm.ico")
+            .set("ProductName", "Tiya Download Manager")
+            .set("FileDescription", "Tiya Download Manager")
+            .set("CompanyName", "Rituraj")
             .set(
                 "LegalCopyright",
-                "Copyright (C) 2026 Ahmed Nefzaoui. GPL-3.0-or-later.",
+                "Copyright (C) 2026 Rituraj. GPL-3.0-or-later.",
             );
         if let Err(e) = res.compile() {
             // A missing resource compiler must not break the build; the window still sets

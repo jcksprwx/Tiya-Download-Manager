@@ -29,7 +29,7 @@ struct Status {
 
 /// What an error code means for MDM (the documentation's list of codes).
 pub(crate) fn fault_of(code: &str, message: &str) -> Fault {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     Fault::Service(match code {
         "authentication_failed" => F::SignIn,
         "permission_denied" => F::AccountBlocked,
@@ -49,7 +49,7 @@ fn read<T: serde::de::DeserializeOwned>(
     body: &[u8],
     retry: Option<u64>,
 ) -> Result<T, Fault> {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     if status == 429 {
         return Err(Fault::Service(F::TooManyRequests(
             retry.map(std::time::Duration::from_secs),
@@ -164,7 +164,7 @@ pub(crate) async fn create(http: &Http, key: &str, magnet: &str) -> Result<Strin
     match c.id {
         serde_json::Value::String(s) => Ok(s),
         serde_json::Value::Number(n) => Ok(n.to_string()),
-        _ => Err(Fault::Service(mdm_engine::ServiceFault::ServiceDown)),
+        _ => Err(Fault::Service(tdm_engine::ServiceFault::ServiceDown)),
     }
 }
 
@@ -188,7 +188,7 @@ pub(crate) async fn transfer_status(
     let url = http.services.pm.join("transfer/list").expect("relative");
     let l: List = call(http, http.get(&url).bearer_auth(key)).await?;
     let Some(t) = l.transfers.into_iter().find(|t| t.id == id) else {
-        return Ok(Status::Failed(mdm_engine::ServiceFault::FileUnavailable));
+        return Ok(Status::Failed(tdm_engine::ServiceFault::FileUnavailable));
     };
     if let Some(s) = crate::torrents::pm_working(&t) {
         return Ok(s);
@@ -282,7 +282,7 @@ pub(crate) async fn transfer_delete(http: &Http, key: &str, id: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
 
     #[test]
     fn the_documented_answers_read() {

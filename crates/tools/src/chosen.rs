@@ -75,11 +75,9 @@ fn read(dir: &Path) -> Programs {
 }
 
 fn write(dir: &Path, p: &Programs) -> Result<(), Error> {
-    std::fs::create_dir_all(dir)?;
+    tdm_ipc::private_dir(dir)?;
     let text = serde_json::to_vec_pretty(p).map_err(|e| Error::BadRelease(e.to_string()))?;
-    let tmp = dir.join(format!("{FILE}.tmp"));
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, dir.join(FILE))?;
+    tdm_ipc::private_write(&dir.join(FILE), &text)?;
     Ok(())
 }
 
@@ -245,7 +243,7 @@ mod tests {
         assert_eq!(crate::installed(dir.path()), Some(mine.clone()));
         assert_eq!(crate::ffmpeg::installed(dir.path()), Some(mine.clone()));
         assert_eq!(crate::gallery::installed(dir.path()), Some(mine.clone()));
-        let net = mdm_engine::Options::default();
+        let net = tdm_engine::Options::default();
         assert_eq!(
             crate::install_latest(dir.path(), &net, None).await.unwrap(),
             mine

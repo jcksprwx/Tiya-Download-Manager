@@ -41,13 +41,13 @@ Pick what the diff touches:
 
 | The change touches | Run |
 |---|---|
-| the engine, protocols, errors | `cargo run -p mdm-labserver -- --faults "<fault>"` (GET / lists them) and a real download through it: `cargo run -p mdm-app -- --cli get <url> -o <dir>` and the app's window |
+| the engine, protocols, errors | `cargo run -p tdm-labserver -- --faults "<fault>"` (GET / lists them) and a real download through it: `cargo run -p tdm-app -- --cli get <url> -o <dir>` and the app's window |
 | a window, a dialog, a theme | the app with `MDM_DATA_DIR`, the window opened with `/show <window>` (as `tools/shots/make.py` does), in light and dark, a long language (de) and right to left (ar), at more than one interface size; Classic and a theme that draws its own title bar |
 | the browser add-on | `tools/extension/pack.ps1`, then `node tools/extension/e2e.mjs <browsers> --only=<cases>` (real headless browsers, their own profiles, free ports); add a case for the new behaviour. Beside another run: its own `E2E_WORK`, `E2E_HOST_NAME` and `CARGO_TARGET_DIR` |
 | Linux or macOS code, fonts, the desktop | the Linux test machine (`tools/lab/linux-vm/vm.ps1`, its guest scripts `build.sh`, `restart-lab.sh`, `shots.sh`); macOS on GitHub's macOS runners (below) |
 | videos, live streams | a local stream (ffmpeg to HLS, a local http server) through the real yt-dlp and ffmpeg |
 | the website | `python tools/website/build.py --serve`, checked at phone width and desktop |
-| anything the window runs (a frame, a window, a command it handles) | a debug build logs each file call the window thread makes after its first frame (`disk watch: the window thread made a file call`, Windows); `MDM_TEST_SLOW_DISK=1500 MDM_TEST_FRAME_STATS=1` in an off-screen copy makes every file call slow and logs the frames' times; `cargo test -p mdm-app --test disk_beside_window -- --ignored`. Linux: the app under `strace -f -ff -e trace=%file`, the main thread's file after the first frame |
+| anything the window runs (a frame, a window, a command it handles) | a debug build logs each file call the window thread makes after its first frame (`disk watch: the window thread made a file call`, Windows); `MDM_TEST_SLOW_DISK=1500 MDM_TEST_FRAME_STATS=1` in an off-screen copy makes every file call slow and logs the frames' times; `cargo test -p tdm-app --test disk_beside_window -- --ignored`. Linux: the app under `strace -f -ff -e trace=%file`, the main thread's file after the first frame |
 | the website's lightbox or dialogs (`website/vitrine/`) | they are Vitrine: change them upstream ([anefzaoui/vitrine](https://github.com/anefzaoui/vitrine), [anefzaoui/vitrine-modal](https://github.com/anefzaoui/vitrine-modal)), where `node test/e2e.mjs` runs them in Chromium and Firefox; then `python tools/website/vitrine.py fetch --lightbox=<sha> --modal=<sha>` and the built site in both browsers |
 
 Write down what you ran and what you saw: commands, numbers, log lines, before and after.

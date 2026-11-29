@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "Odovzdá sťahovanie z prehliadača do Mister Download Manager."
+    "message": "Odovzdá sťahovanie z prehliadača do Tiya Download Manager."
   },
   "menu": {
-    "message": "Stiahnuť pomocou Mister Download Manager"
+    "message": "Stiahnuť pomocou Tiya Download Manager"
   },
   "video_download": {
     "message": "Stiahnuť video"
@@ -30,19 +30,19 @@
     "message": "Nastavenia tlačidla..."
   },
   "video_sent": {
-    "message": "Odoslané do Mister Download Manager"
+    "message": "Odoslané do Tiya Download Manager"
   },
   "menu_selected": {
-    "message": "Stiahnuť vybrané odkazy pomocou Mister Download Manager"
+    "message": "Stiahnuť vybrané odkazy pomocou Tiya Download Manager"
   },
   "menu_all": {
-    "message": "Stiahnuť všetky odkazy pomocou Mister Download Manager"
+    "message": "Stiahnuť všetky odkazy pomocou Tiya Download Manager"
   },
   "status_connected": {
-    "message": "Pripojené k Mister Download Manager"
+    "message": "Pripojené k Tiya Download Manager"
   },
   "status_connected_version": {
-    "message": "Pripojené k Mister Download Manager $version$",
+    "message": "Pripojené k Tiya Download Manager $version$",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "Pozastavené: sťahovania zostávajú v prehliadači"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager nie je nainštalovaný alebo jeho integrácia prehliadača nie je nastavená"
+    "message": "Tiya Download Manager nie je nainštalovaný alebo jeho integrácia prehliadača nie je nastavená"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager neprijíma túto kópiu rozšírenia"
+    "message": "Tiya Download Manager neprijíma túto kópiu rozšírenia"
   },
   "status_not_running": {
-    "message": "Mister Download Manager sa nespustil včas"
+    "message": "Tiya Download Manager sa nespustil včas"
   },
   "status_host_failed": {
-    "message": "Pripojenie k aplikácii Mister Download Manager zlyhalo"
+    "message": "Pripojenie k aplikácii Tiya Download Manager zlyhalo"
   },
   "status_too_large": {
     "message": "Podrobnosti tohto sťahovania boli príliš veľké na odovzdanie"
   },
   "status_update_app": {
-    "message": "Aktualizujte aplikáciu Mister Download Manager, aby ste mohli používať všetko, čo toto rozšírenie ponúka"
+    "message": "Aktualizujte aplikáciu Tiya Download Manager, aby ste mohli používať všetko, čo toto rozšírenie ponúka"
   },
   "popup_take": {
     "message": "Preberať sťahovania z tohto prehliadača"
@@ -78,10 +78,10 @@
     "message": "Odosielať sťahovania cez proxy alebo rozšírenie VPN tohto prehliadača"
   },
   "popup_proxy_title": {
-    "message": "Aplikácia Mister Download Manager potom sťahuje cez rovnaký server proxy ako tento prehliadač. Prehliadač vás raz požiada o povolenie; vypnutím tejto možnosti sa povolenie odoberie."
+    "message": "Aplikácia Tiya Download Manager potom sťahuje cez rovnaký server proxy ako tento prehliadač. Prehliadač vás raz požiada o povolenie; vypnutím tejto možnosti sa povolenie odoberie."
   },
   "popup_proxy_title_chromium": {
-    "message": "Mister Download Manager potom sťahuje cez rovnaký server proxy ako tento prehliadač. Keď je táto možnosť vypnutá, rozšírenie nečíta server proxy prehliadača."
+    "message": "Tiya Download Manager potom sťahuje cez rovnaký server proxy ako tento prehliadač. Keď je táto možnosť vypnutá, rozšírenie nečíta server proxy prehliadača."
   },
   "popup_exclude_site": {
     "message": "Nikdy nepreberať sťahovania z webu $site$",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Otvoriť Mister Download Manager"
+    "message": "Otvoriť Tiya Download Manager"
   },
   "popup_options": {
     "message": "Možnosti..."
@@ -111,7 +111,7 @@
     "message": "Pomocník"
   },
   "popup_support": {
-    "message": "Podporte MDM"
+    "message": "Podporte TDM"
   },
   "popup_fix": {
     "message": "Ako to opraviť"
@@ -159,7 +159,7 @@
     "message": "Použiť rozšírenú integráciu prehliadača je vypnuté v Možnostiach → Všeobecné."
   },
   "declined_torrents": {
-    "message": "Je to torrent a možnosť Otvoriť magnetické odkazy a súbory .torrent pomocou Mister Download Manager je v nastaveniach torrentov vypnutá."
+    "message": "Je to torrent a možnosť Otvoriť magnetické odkazy a súbory .torrent pomocou Tiya Download Manager je v nastaveniach torrentov vypnutá."
   },
   "declined_site_access": {
     "message": "Rozšírenie nemá povolené čítať túto stránku (prístup prehliadača k stránke)."
@@ -204,16 +204,16 @@
     "message": "Tu nie je žiadne video na stiahnutie"
   },
   "video_playlist": {
-    "message": "Zoznam videí: vyberte ich v Mister Download Manager"
+    "message": "Zoznam videí: vyberte ich v Tiya Download Manager"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager potrebuje pre toto video yt-dlp"
+    "message": "Tiya Download Manager potrebuje pre toto video yt-dlp"
   },
   "video_too_long": {
     "message": "Vyhľadávanie trvalo príliš dlho"
   },
   "video_busy": {
-    "message": "Mister Download Manager je zaneprázdnený inými videami"
+    "message": "Tiya Download Manager je zaneprázdnený inými videami"
   },
   "video_queued": {
     "message": "Pridané do radu"
@@ -237,7 +237,7 @@
     "message": "Tento počítač"
   },
   "popup_send_remote": {
-    "message": "Iný Mister Download Manager (server)"
+    "message": "Iný Tiya Download Manager (server)"
   },
   "popup_remote_code": {
     "message": "Párovací kód"
@@ -364,19 +364,19 @@
     "message": "Stiahnuť najlepšiu kvalitu"
   },
   "video_sending": {
-    "message": "Odosiela sa do MDM..."
+    "message": "Odosiela sa do TDM..."
   },
   "video_added": {
-    "message": "Pridané do MDM"
+    "message": "Pridané do TDM"
   },
   "video_show": {
     "message": "Zobraziť"
   },
   "video_no_answer": {
-    "message": "MDM neodpovedal"
+    "message": "TDM neodpovedal"
   },
   "video_get_mdm": {
-    "message": "Získať MDM"
+    "message": "Získať TDM"
   },
   "video_retry": {
     "message": "Znova"
@@ -394,7 +394,7 @@
     "message": "Stiahnuť časť odtiaľto..."
   },
   "video_failed": {
-    "message": "Mister Download Manager nie je nainštalovaný alebo sa nespustil"
+    "message": "Tiya Download Manager nie je nainštalovaný alebo sa nespustil"
   },
   "video_download_best": {
     "message": "Stiahnuť najlepšiu kvalitu"
@@ -415,7 +415,7 @@
     "message": "Zabudnúť"
   },
   "popup_gear": {
-    "message": "Možnosti v aplikácii Mister Download Manager"
+    "message": "Možnosti v aplikácii Tiya Download Manager"
   },
   "popup_tabs": {
     "message": "Sekcie kontextovej ponuky"
@@ -448,7 +448,7 @@
     "message": "Pozastavené"
   },
   "popup_conn_update": {
-    "message": "Aktualizovať Mister Download Manager"
+    "message": "Aktualizovať Tiya Download Manager"
   },
   "popup_conn_remote": {
     "message": "Odosiela sa na $server$",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "Toto sú sťahovania aplikácie Mister Download Manager na $server$. Otvorte ich súbory tam.",
+    "message": "Toto sú sťahovania aplikácie Tiya Download Manager na $server$. Otvorte ich súbory tam.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "Najnovších $shown$ z $total$. Mister Download Manager ich zobrazuje všetky.",
+    "message": "Najnovších $shown$ z $total$. Tiya Download Manager ich zobrazuje všetky.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "Zatiaľ žiadne sťahovania"
   },
   "popup_dl_none_text": {
-    "message": "To, čo stiahnete pomocou aplikácie Mister Download Manager, sa zobrazí tu."
+    "message": "To, čo stiahnete pomocou aplikácie Tiya Download Manager, sa zobrazí tu."
   },
   "popup_dl_no_match": {
     "message": "Nič sa nezhoduje"
@@ -597,28 +597,28 @@
     "message": "Zobraziť všetky sťahovania"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager nie je spustený"
+    "message": "Tiya Download Manager nie je spustený"
   },
   "popup_list_off_text": {
     "message": "Spustite ho, aby ste tu videli svoje sťahovania."
   },
   "popup_list_start": {
-    "message": "Spustiť Mister Download Manager"
+    "message": "Spustiť Tiya Download Manager"
   },
   "popup_list_old": {
-    "message": "Aktualizovať Mister Download Manager"
+    "message": "Aktualizovať Tiya Download Manager"
   },
   "popup_list_old_text": {
     "message": "Táto verzia zatiaľ nemôže zobraziť svoje sťahovania."
   },
   "popup_list_busy": {
-    "message": "Aplikácia Mister Download Manager je zaneprázdnená. Skúša sa znova..."
+    "message": "Aplikácia Tiya Download Manager je zaneprázdnená. Skúša sa znova..."
   },
   "popup_list_unreached": {
-    "message": "Nedá sa pripojiť k Mister Download Manager"
+    "message": "Nedá sa pripojiť k Tiya Download Manager"
   },
   "popup_list_remote_unreachable": {
-    "message": "Nedá sa pripojiť k aplikácii Mister Download Manager na serveri $server$",
+    "message": "Nedá sa pripojiť k aplikácii Tiya Download Manager na serveri $server$",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "Tento systém to nedokáže."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager nie je spustený."
+    "message": "Tiya Download Manager nie je spustený."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager neodpovedal včas. Skúste to znova."
+    "message": "Tiya Download Manager neodpovedal včas. Skúste to znova."
   },
   "popup_act_failed": {
     "message": "Nepodarilo sa. Skúste to znova."

@@ -722,7 +722,7 @@ pub struct Got {
 /// current version always counts), its download counted into `progress`.
 pub type Install = for<'a> fn(
     &'a Path,
-    &'a mdm_engine::Options,
+    &'a tdm_engine::Options,
     Option<&'a crate::update::Progress>,
     Option<&'a str>,
 ) -> std::pin::Pin<
@@ -744,7 +744,7 @@ fn install_of(tool: Tool) -> Install {
 pub async fn check(
     dir: &Path,
     tool: Tool,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     why: Why,
     now: i64,
 ) -> Result<Checked, Error> {
@@ -755,7 +755,7 @@ pub async fn check(
 pub async fn check_with(
     dir: &Path,
     tool: Tool,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     why: Why,
     now: i64,
     install: Install,
@@ -871,7 +871,7 @@ pub async fn check_with(
 pub async fn install_own(
     dir: &Path,
     tool: Tool,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     now: i64,
 ) -> Result<Installed, Error> {
     install_own_with(dir, tool, net, now, install_of(tool)).await
@@ -881,7 +881,7 @@ pub async fn install_own(
 pub async fn install_own_with(
     dir: &Path,
     tool: Tool,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     now: i64,
     install: Install,
 ) -> Result<Installed, Error> {
@@ -930,7 +930,7 @@ fn deno_to_replace(dir: &Path, tool: Tool) -> Option<Installed> {
 
 /// The automatic checks due at `now`, one tool after the other, and the versions waiting for runs
 /// that ended elsewhere. Nothing is said: each is logged.
-pub async fn run_due(dir: &Path, net: &mdm_engine::Options, now: i64) -> Vec<(Tool, Checked)> {
+pub async fn run_due(dir: &Path, net: &tdm_engine::Options, now: i64) -> Vec<(Tool, Checked)> {
     apply_all_staged(dir);
     // A Deno of MDM's own left by a run that used it as its Node.js came (#1570).
     crate::jsruntime::retire_deno(dir);
@@ -953,7 +953,7 @@ pub async fn heal(
     dir: &Path,
     tool: Tool,
     used: &str,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     now: i64,
 ) -> Result<Option<Installed>, Error> {
     let newer_ready = || ready(dir, tool).filter(|r| newer(&r.version, used));
@@ -1099,7 +1099,7 @@ mod tests {
         std::fs::write(&their_deno, b"theirs").unwrap();
         fn installs_node<'a>(
             d: &'a Path,
-            _: &'a mdm_engine::Options,
+            _: &'a tdm_engine::Options,
             _: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
@@ -1127,7 +1127,7 @@ mod tests {
                 })
             })
         }
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         // With a runtime the person chose: not MDM's to install.
         crate::chosen::choose_runtime(
             d,
@@ -1176,7 +1176,7 @@ mod tests {
         static ASKED: AtomicU64 = AtomicU64::new(0);
         fn counted<'a>(
             _: &'a Path,
-            _: &'a mdm_engine::Options,
+            _: &'a tdm_engine::Options,
             _: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
@@ -1189,7 +1189,7 @@ mod tests {
                 })
             })
         }
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let t0 = 2_000_000_000;
         let run = |now| check_with(d, Tool::YtDlp, &net, Why::Auto, now, counted);
         assert!(matches!(run(t0).await.unwrap(), Checked::UpToDate { .. }));
@@ -1225,14 +1225,14 @@ mod tests {
         fake_current(d, Tool::GalleryDl, "1.30.0");
         fn failing<'a>(
             _: &'a Path,
-            _: &'a mdm_engine::Options,
+            _: &'a tdm_engine::Options,
             _: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
         {
             Box::pin(async { Err(Error::Missing("the release".into())) })
         }
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let t0 = 2_000_000_000;
         assert!(
             check_with(d, Tool::GalleryDl, &net, Why::Auto, t0, failing)
@@ -1255,7 +1255,7 @@ mod tests {
     async fn chosen_programs_are_left_alone() {
         let dir = tempfile::tempdir().unwrap();
         let d = dir.path();
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         assert_eq!(
             check(d, Tool::YtDlp, &net, Why::Asked, 0).await.unwrap(),
             Checked::NotOurs
@@ -1289,7 +1289,7 @@ mod tests {
         let d = dir.path();
         fn installs<'a>(
             d: &'a Path,
-            n: &'a mdm_engine::Options,
+            n: &'a tdm_engine::Options,
             p: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
@@ -1319,7 +1319,7 @@ mod tests {
                 })
             })
         }
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let t0 = 2_000_000_000;
         assert_eq!(own(d, Tool::GalleryDl), None);
         // Nothing of MDM's own: an update check has nothing to update.
@@ -1378,7 +1378,7 @@ mod tests {
         .unwrap();
         fn never<'a>(
             _: &'a Path,
-            _: &'a mdm_engine::Options,
+            _: &'a tdm_engine::Options,
             _: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
@@ -1400,14 +1400,14 @@ mod tests {
         let d = dir.path();
         fn failing<'a>(
             _: &'a Path,
-            _: &'a mdm_engine::Options,
+            _: &'a tdm_engine::Options,
             _: Option<&'a crate::update::Progress>,
             _: Option<&'a str>,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>>
         {
             Box::pin(async { Err(Error::BadSignature) })
         }
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         assert!(matches!(
             install_own_with(d, Tool::YtDlp, &net, 0, failing).await,
             Err(Error::BadSignature)
@@ -1579,7 +1579,7 @@ mod tests {
     /// yt-dlp's install, from the fake GitHub on the lab server ([`LAB`]).
     fn from_lab<'a>(
         dir: &'a Path,
-        net: &'a mdm_engine::Options,
+        net: &'a tdm_engine::Options,
         progress: Option<&'a crate::update::Progress>,
         floor: Option<&'a str>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Got, Error>> + Send + 'a>> {
@@ -1617,14 +1617,14 @@ mod tests {
         }
         let latest = |tag: &str| std::fs::write(repo.join("LATEST"), format!("{tag}\n")).unwrap();
         latest("2026.10.26");
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(files.path().to_owned()),
             ..Default::default()
         })
         .await
         .unwrap();
         LAB.set(lab.url("")).unwrap();
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let tools = tempfile::tempdir().unwrap();
         let d = tools.path();
         let root = Tool::YtDlp.root(d);

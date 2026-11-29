@@ -5,7 +5,7 @@
 //! MDM_TEST_TRAY_VISIBLE decides, or no tray object; and a real icon, the shell asked for real,
 //! hides the window even when the shell gives it no place (an icon behind ^, #545). Windows only
 //! (WM_CLOSE), so it runs on request:
-//! `cargo test -p mdm-app --test close_without_tray -- --ignored`.
+//! `cargo test -p tdm-app --test close_without_tray -- --ignored`.
 
 #![cfg(windows)]
 
@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 /// The main window's title (main.rs MAIN_TITLE).
-const MAIN: &str = concat!("Mister Download Manager ", env!("CARGO_PKG_VERSION"));
+const MAIN: &str = concat!("Tiya Download Manager ", env!("CARGO_PKG_VERSION"));
 
 /// The app, ended and reaped however the test leaves it (a failed assert too).
 struct Process(Child);

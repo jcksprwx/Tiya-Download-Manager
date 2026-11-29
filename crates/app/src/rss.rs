@@ -517,14 +517,36 @@ fn default_minutes() -> u32 {
     DEFAULT_MINUTES
 }
 
-/// `rss.json` written as `json` through a temporary file ([`Store::encode`]).
+fn rss_blocked() -> &'static std::sync::Mutex<std::collections::HashSet<PathBuf>> {
+    static BLOCKED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    BLOCKED.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+}
+
+fn rss_backup_path(path: &Path) -> PathBuf {
+    path.with_extension("json.bak")
+}
+
+/// `rss.json` written durably as `json` through `tdm_ipc::private_write`, keeping a verified `.bak`.
 pub fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+    if rss_blocked()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(path)
+    {
+        return Err(std::io::Error::other(
+            "rss.json could not be read at start; not overwriting it",
+        ));
     }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json)?;
-    std::fs::rename(&tmp, path)
+    if let Some(dir) = path.parent() {
+        tdm_ipc::private_dir(dir)?;
+    }
+    if let Ok(current) = std::fs::read(path)
+        && serde_json::from_slice::<Store>(&current).is_ok()
+    {
+        let _ = tdm_ipc::private_write(&rss_backup_path(path), &current);
+    }
+    tdm_ipc::private_write(path, json)
 }
 
 impl Default for Store {
@@ -541,38 +563,61 @@ impl Default for Store {
 
 impl Store {
     pub fn path() -> Option<PathBuf> {
-        mdm_ipc::data_dir().map(|d| d.join("rss.json"))
+        tdm_ipc::data_dir().map(|d| d.join("rss.json"))
     }
 
-    /// The saved one; a missing or unreadable file is an empty store (a broken one is kept
-    /// aside as `rss.json.bad`, not overwritten).
+    fn normalize_loaded(mut s: Store) -> Store {
+        // A file from before `good`: a fetch that came back (no error) or left seen ids
+        // was a good one, so the feed's next articles are news, not a backlog again.
+        for f in &mut s.feeds {
+            if !f.good && f.fetched.is_some() && (f.error.is_none() || !f.seen.is_empty()) {
+                f.good = true;
+            }
+        }
+        let top = s
+            .feeds
+            .iter()
+            .map(|f| f.id)
+            .chain(s.rules.iter().map(|r| r.id))
+            .max()
+            .unwrap_or(0);
+        s.next_id = s.next_id.max(top + 1);
+        s.minutes = s.minutes.max(5);
+        s
+    }
+
+    /// The saved one; falls back to `rss.json.bak` on damage/unreadable primary, and locks
+    /// writes if primary couldn't be read for an I/O reason other than `NotFound`.
     pub fn load(path: &Path) -> Store {
-        let Ok(text) = std::fs::read_to_string(path) else {
-            return Store::default();
-        };
-        match serde_json::from_str::<Store>(&text) {
-            Ok(mut s) => {
-                // A file from before `good`: a fetch that came back (no error) or left seen ids
-                // was a good one, so the feed's next articles are news, not a backlog again.
-                for f in &mut s.feeds {
-                    if !f.good && f.fetched.is_some() && (f.error.is_none() || !f.seen.is_empty()) {
-                        f.good = true;
-                    }
+        match std::fs::read_to_string(path) {
+            Ok(text) => match serde_json::from_str::<Store>(&text) {
+                Ok(s) => Self::normalize_loaded(s),
+                Err(_) => {
+                    let _ = std::fs::rename(path, path.with_extension("json.bad"));
+                    std::fs::read_to_string(rss_backup_path(path))
+                        .ok()
+                        .and_then(|bak| serde_json::from_str::<Store>(&bak).ok())
+                        .map(Self::normalize_loaded)
+                        .unwrap_or_default()
                 }
-                let top = s
-                    .feeds
-                    .iter()
-                    .map(|f| f.id)
-                    .chain(s.rules.iter().map(|r| r.id))
-                    .max()
-                    .unwrap_or(0);
-                s.next_id = s.next_id.max(top + 1);
-                s.minutes = s.minutes.max(5);
-                s
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::read_to_string(rss_backup_path(path))
+                    .ok()
+                    .and_then(|bak| serde_json::from_str::<Store>(&bak).ok())
+                    .map(Self::normalize_loaded)
+                    .unwrap_or_default()
             }
             Err(_) => {
-                let _ = std::fs::rename(path, path.with_extension("json.bad"));
-                Store::default()
+                rss_blocked()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(path.to_path_buf());
+                std::fs::read_to_string(rss_backup_path(path))
+                    .ok()
+                    .and_then(|bak| serde_json::from_str::<Store>(&bak).ok())
+                    .map(Self::normalize_loaded)
+                    .unwrap_or_default()
             }
         }
     }
@@ -1004,5 +1049,24 @@ mod tests {
             [true, false, false],
             "a fetch that came back was good; a failed first one and a never-fetched one were not"
         );
+    }
+
+    #[test]
+    fn hardening_rss_restores_backup_on_corrupt_primary() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rss.json");
+        let mut s = Store::default();
+        s.add_feed("https://feeds.example.com/rss.xml").unwrap();
+        let bytes = s.encode().unwrap();
+        write(&path, &bytes).unwrap();
+        // Save a second time so .bak gets populated with the valid prior state.
+        s.add_feed("https://feeds.example.com/two.xml").unwrap();
+        write(&path, &s.encode().unwrap()).unwrap();
+        assert!(rss_backup_path(&path).is_file());
+        // Corrupt primary; load must move broken primary aside and restore from .bak.
+        std::fs::write(&path, b"{not valid json").unwrap();
+        let recovered = Store::load(&path);
+        assert_eq!(recovered.feeds.len(), 1);
+        assert!(path.with_extension("json.bad").is_file());
     }
 }

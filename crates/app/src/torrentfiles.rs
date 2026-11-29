@@ -9,7 +9,7 @@ use crate::{
 
 pub struct TorrentFiles {
     pub id: u64,
-    rows: Vec<(usize, mdm_torrent::FileEntry, bool, u64)>,
+    rows: Vec<(usize, tdm_torrent::FileEntry, bool, u64)>,
     base: PathBuf,
     complete: bool,
     pending: Option<(Vec<usize>, bool, u64)>,
@@ -41,9 +41,9 @@ impl TorrentFiles {
             // Out of the session, what its pieces say: a file ticked later is made at its full
             // length at once, so its length on disk says nothing of what came.
             let map = crate::torrents::state_dir()
-                .map(|d| mdm_torrent::piece_map_file(&d.join("session"), &spec.hash));
+                .map(|d| tdm_torrent::piece_map_file(&d.join("session"), &spec.hash));
             (
-                mdm_torrent::files_from_bytes(&bytes).ok()?,
+                tdm_torrent::files_from_bytes(&bytes).ok()?,
                 spec.files.clone(),
                 map_done(&bytes, map.as_deref()),
             )
@@ -73,7 +73,7 @@ impl TorrentFiles {
             .collect();
         let total: u64 = rows
             .iter()
-            .map(|r: &(usize, mdm_torrent::FileEntry, bool, u64)| r.1.size)
+            .map(|r: &(usize, tdm_torrent::FileEntry, bool, u64)| r.1.size)
             .sum();
         let heading = format!(
             "{}  ({}, {})",
@@ -293,10 +293,10 @@ impl TorrentFiles {
     }
 }
 
-/// What each file has, from the torrent's saved piece map at `map` (`mdm_torrent::piece_map_file`):
+/// What each file has, from the torrent's saved piece map at `map` (`tdm_torrent::piece_map_file`):
 /// None without a map, or with one that isn't this torrent's.
 fn map_done(torrent: &[u8], map: Option<&std::path::Path>) -> Option<Vec<u64>> {
-    mdm_torrent::file_done_from_map(torrent, &std::fs::read(map?).ok()?)
+    tdm_torrent::file_done_from_map(torrent, &std::fs::read(map?).ok()?)
 }
 
 #[cfg(test)]

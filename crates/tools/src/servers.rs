@@ -26,7 +26,7 @@ pub fn reachable(host: &str) -> bool {
     let route = crate::proc::route();
     addrs
         .filter(|a| !a.ip().is_unspecified())
-        .any(|a| mdm_engine::net::tcp_connect_blocking(&route, a, CONNECT).is_ok())
+        .any(|a| tdm_engine::net::tcp_connect_blocking(&route, a, CONNECT).is_ok())
 }
 
 /// Every string in `v` (links sit in `formats[].url`, `requested_formats`, fragments…).
@@ -82,7 +82,7 @@ impl Prober {
         // while it's down.
         let route = crate::proc::route();
         let client = rt.block_on(async {
-            mdm_engine::net::client_builder(
+            tdm_engine::net::client_builder(
                 &Default::default(),
                 &route,
                 "https://www.googlevideo.com/",
@@ -416,7 +416,7 @@ mod tests {
 mod live {
     use super::*;
 
-    /// `MDM_LIVE_INFO=<yt-dlp -J output> cargo test -p mdm-tools live_serves -- --ignored
+    /// `MDM_LIVE_INFO=<yt-dlp -J output> cargo test -p tdm-tools live_serves -- --ignored
     /// --nocapture`: each direct stream on its first alternative, one by one.
     #[test]
     #[ignore]

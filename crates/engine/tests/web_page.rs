@@ -1,8 +1,8 @@
 //! #533: a web page (a firewall's "The requested URL was rejected") where the download expects
 //! another kind of file is an error, never saved as the file; real pages and files still are.
 
-use mdm_engine::{Destination, Download, Error, Options, Request};
-use mdm_labserver::{Config, LabServer, content};
+use tdm_engine::{Destination, Download, Error, Options, Request};
+use tdm_labserver::{Config, LabServer, content};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 async fn server() -> LabServer {
@@ -72,7 +72,7 @@ async fn a_page_where_the_browser_had_another_type_is_an_error() {
         expected_type: Some("application/msword".into()),
         ..Options::default()
     };
-    let probed = mdm_engine::probe_kept(url.parse().unwrap(), Default::default(), &opts).await;
+    let probed = tdm_engine::probe_kept(url.parse().unwrap(), Default::default(), &opts).await;
     assert!(matches!(probed, Err(Error::GotWebPage)), "{probed:?}");
     // An address named like a file, added by hand (no browser): the same.
     let (out, _) = get(&s.url("/gen/245/report.pdf?html=1"), None, None).await;
@@ -218,7 +218,7 @@ async fn a_waiting_page_is_never_the_archive() {
             );
         }
         // The file's information window says so, before anything is saved.
-        let probed = mdm_engine::probe_kept(
+        let probed = tdm_engine::probe_kept(
             url.parse().unwrap(),
             Default::default(),
             &Options::default(),
@@ -296,7 +296,7 @@ async fn paused_on_one(s: &LabServer, path: &str) -> (tempfile::TempDir, std::pa
     };
     dl.cancel();
     assert!(matches!(dl.wait().await, Err(Error::Cancelled)));
-    (dir, mdm_engine::state::state_path(&file))
+    (dir, tdm_engine::state::state_path(&file))
 }
 
 /// #701: a link that leads to the site's page once the download is resumed (`html_after`):
@@ -312,8 +312,8 @@ async fn a_resume_that_meets_a_page_keeps_the_data() {
     ] {
         let path = format!("/gen/8M/KtK.zip?seed={seed}&rate=1M&{faults}");
         let (_dir, state) = paused_on_one(&s, &path).await;
-        let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
-        let part = mdm_engine::naming::part_path(&saved.dest);
+        let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
+        let part = tdm_engine::naming::part_path(&saved.dest);
         let before = std::fs::read(&part).unwrap();
         let err = Download::resume(state.clone(), Default::default(), Options::default())
             .unwrap()
@@ -450,7 +450,7 @@ async fn the_look_says_it_is_not_the_file() {
         expected_size: Some(117 << 20),
         ..Options::default()
     };
-    let probed = mdm_engine::probe_kept(url.parse().unwrap(), Default::default(), &opts).await;
+    let probed = tdm_engine::probe_kept(url.parse().unwrap(), Default::default(), &opts).await;
     assert!(
         matches!(probed, Err(Error::NotTheFile { .. })),
         "{:?}",

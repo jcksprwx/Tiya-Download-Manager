@@ -234,7 +234,7 @@ function actionsOf(d, { local = true, share = false } = {}) {
   };
 }
 
-// The popup's word for why a button did nothing (mdm_ipc::api::recent_why, the host's
+// The popup's word for why a button did nothing (tdm_ipc::api::recent_why, the host's
 // appState, the remote control's), or null when it worked.
 function actWhyText(why) {
   const known = {

@@ -10,7 +10,7 @@ paths-ignore:
   # Third-party code kept as it came: the website's chart library, the agent skills' scripts.
   - website/vendor
   - .claude
-  # mdm-labserver, the local test server the tests and the lab run against; not in any download.
+  # tdm-labserver, the local test server the tests and the lab run against; not in any download.
   - crates/labserver
   # The extension's test tooling (unit tests against fake browser APIs, the end-to-end run in
   # real headless browsers, the package check); the extension itself is extension/.

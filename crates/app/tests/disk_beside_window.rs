@@ -12,7 +12,7 @@
 //! Windows only: the watch and the slow disk go through the program's import table, which only
 //! Windows programs have (diskwatch.rs); Linux is checked with strace on the test machine.
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test disk_beside_window -- --ignored`.
+//! `cargo test -p tdm-app --test disk_beside_window -- --ignored`.
 
 #![cfg(windows)]
 
@@ -20,9 +20,9 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use mdm_labserver::{Config, LabServer};
+use tdm_labserver::{Config, LabServer};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// How long each file call waits: past the slow frame the log names (500 ms), well short of a
 /// freeze (8 s), so a call on the window thread shows as a slow frame and the test ends in time.

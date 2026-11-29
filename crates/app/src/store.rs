@@ -45,7 +45,7 @@ pub struct Loaded {
 }
 
 pub fn path() -> Option<PathBuf> {
-    mdm_ipc::data_dir().map(|d| d.join("downloads.json"))
+    tdm_ipc::data_dir().map(|d| d.join("downloads.json"))
 }
 
 /// Load the list; a missing file gives an empty list, a damaged one is kept aside.
@@ -157,7 +157,7 @@ fn load_from(p: &Path, empty: Loaded) -> Loaded {
             settings.list_known_browsers();
             // An earlier version's default File types, untouched, become today's (#208); a list
             // the user edited stays as it is.
-            if let Some(types) = mdm_ipc::capture::upgraded_types(&settings.auto_types) {
+            if let Some(types) = tdm_ipc::capture::upgraded_types(&settings.auto_types) {
                 settings.auto_types = types.into();
             }
             Loaded {
@@ -211,7 +211,7 @@ fn keep_generations(p: &Path) {
     if crate::secrets::prepared(|| parse_bytes(&current)).is_none() {
         return;
     }
-    let _ = std::fs::write(backup_path(p), &current);
+    let _ = tdm_ipc::private_write(&backup_path(p), &current);
     let (g1, g2) = (generation_path(p, 1), generation_path(p, 2));
     let g1_age = std::fs::metadata(&g1)
         .and_then(|m| m.modified())
@@ -222,10 +222,10 @@ fn keep_generations(p: &Path) {
         Some(age) => age >= GENERATION_EVERY && std::fs::read(&g1).ok().as_ref() != Some(&current),
     };
     if due {
-        if g1.exists() {
-            let _ = std::fs::rename(&g1, &g2);
+        if let Ok(prev_g1) = std::fs::read(&g1) {
+            let _ = tdm_ipc::private_write(&g2, &prev_g1);
         }
-        let _ = std::fs::write(&g1, &current);
+        let _ = tdm_ipc::private_write(&g1, &current);
     }
 }
 
@@ -296,11 +296,11 @@ fn encode(
 /// flushed to the disk: slow while a big download writes, hence [`Saver`]).
 fn write(p: &Path, json: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = p.parent() {
-        mdm_ipc::private_dir(dir)?;
+        tdm_ipc::private_dir(dir)?;
     }
     keep_generations(p);
     // The list holds the saved logins: its owner's only (the folder too).
-    mdm_ipc::private_write(p, json)?;
+    tdm_ipc::private_write(p, json)?;
     // On the disk now: keychain entries it no longer names can go.
     crate::secrets::vault().after_write();
     Ok(())
@@ -470,7 +470,7 @@ impl Saver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::state::{ResumeState, state_path};
+    use tdm_engine::state::{ResumeState, state_path};
 
     fn empty() -> Loaded {
         Loaded {
@@ -786,10 +786,10 @@ mod tests {
         };
         std::fs::write(&p, list(old)).unwrap();
         let s = load_from(&p, empty()).settings;
-        assert_eq!(s.auto_types, mdm_ipc::capture::DEFAULT_AUTO_TYPES);
+        assert_eq!(s.auto_types, tdm_ipc::capture::DEFAULT_AUTO_TYPES);
         assert!(
-            mdm_ipc::capture::type_listed(&s.auto_types, "MDM-0.3.0.dmg")
-                && mdm_ipc::capture::type_listed(&s.auto_types, "mdm_0.3.0_amd64.deb")
+            tdm_ipc::capture::type_listed(&s.auto_types, "MDM-0.3.0.dmg")
+                && tdm_ipc::capture::type_listed(&s.auto_types, "mdm_0.3.0_amd64.deb")
         );
         let edited = format!("{old} NZB");
         std::fs::write(&p, list(&edited)).unwrap();

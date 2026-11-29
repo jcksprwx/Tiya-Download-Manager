@@ -410,7 +410,7 @@ pub fn available() -> bool {
 /// installed, which it replaces.
 pub async fn install_latest(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
 ) -> Result<Installed, Error> {
     let node = crate::node::install_latest(dir, net, progress).await?;

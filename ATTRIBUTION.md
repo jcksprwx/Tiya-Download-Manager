@@ -1,4 +1,19 @@
-# Third-party assets
+# Attribution & Third-party Assets
+
+## Tiya Download Manager (TDM)
+
+Tiya Download Manager (TDM) is a derivative distribution built on [**Mister Download Manager**](https://github.com/anefzaoui/misterdownloadmanager) by Ahmed Nefzaoui, licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**.
+
+TDM additions and branding assets (licensed under GPL-3.0-or-later):
+- Original TDM dark-navy and electric-blue application icon (`art/Tiya Download Manager.png`, `crates/app/assets/icons/app/tdm-*.png`, `crates/app/assets/icons/app/tdm.ico`) and browser extension icons (`extension/icons/icon-*.png`).
+- Original `tiya` theme (`crates/app/assets/themes/tiya.toml`), dual-tone toolbar/status SVG icon set (`crates/app/assets/themes/tiya/icons/`), and startup splash screen (`crates/app/src/splash.rs`).
+- Windows application branding (`TiyaDownloadManager.exe`, `com.tiya.downloadmanager`, installer configuration, shortcuts, Start Menu entries, documentation, and localization updates).
+
+All upstream copyrights, contributor attributions, and third-party asset notices below are preserved in full.
+
+---
+
+# Third-party assets (Upstream)
 
 | Asset | Author | Licence | Where |
 |---|---|---|---|

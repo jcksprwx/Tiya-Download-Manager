@@ -1,5 +1,5 @@
 [package]
-name = "mdm-filedialog"
+name = "tdm-filedialog"
 description = "The system file and folder dialogs: rfd on desktops, the Android app's pickers on Android"
 version.workspace = true
 edition.workspace = true

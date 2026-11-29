@@ -181,7 +181,7 @@ mod linux_tests {
         assert!(!set(&f, false));
     }
 
-    /// An NTFS folder mounted with ntfs3: `MDM_TEST_NTFS_DIR=/mnt/ntfs cargo test -p mdm-engine
+    /// An NTFS folder mounted with ntfs3: `MDM_TEST_NTFS_DIR=/mnt/ntfs cargo test -p tdm-engine
     /// sparse -- --ignored`.
     #[test]
     #[ignore = "needs an NTFS folder (ntfs3) in MDM_TEST_NTFS_DIR"]

@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "Överför nedladdningar från webbläsaren till Mister Download Manager."
+    "message": "Överför nedladdningar från webbläsaren till Tiya Download Manager."
   },
   "menu": {
-    "message": "Ladda ned med Mister Download Manager"
+    "message": "Ladda ned med Tiya Download Manager"
   },
   "video_download": {
     "message": "Hämta video"
@@ -30,19 +30,19 @@
     "message": "Knappinställningar..."
   },
   "video_sent": {
-    "message": "Skickades till Mister Download Manager"
+    "message": "Skickades till Tiya Download Manager"
   },
   "menu_selected": {
-    "message": "Ladda ner valda länkar med Mister Download Manager"
+    "message": "Ladda ner valda länkar med Tiya Download Manager"
   },
   "menu_all": {
-    "message": "Ladda ner alla länkar med Mister Download Manager"
+    "message": "Ladda ner alla länkar med Tiya Download Manager"
   },
   "status_connected": {
-    "message": "Ansluten till Mister Download Manager"
+    "message": "Ansluten till Tiya Download Manager"
   },
   "status_connected_version": {
-    "message": "Ansluten till Mister Download Manager $version$",
+    "message": "Ansluten till Tiya Download Manager $version$",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "Pausad: nedladdningar stannar i webbläsaren"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager är inte installerad, eller dess webbläsarintegrering är inte inställd"
+    "message": "Tiya Download Manager är inte installerad, eller dess webbläsarintegrering är inte inställd"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager accepterar inte den här kopian av tillägget"
+    "message": "Tiya Download Manager accepterar inte den här kopian av tillägget"
   },
   "status_not_running": {
-    "message": "Mister Download Manager startade inte i tid"
+    "message": "Tiya Download Manager startade inte i tid"
   },
   "status_host_failed": {
-    "message": "Anslutningen till Mister Download Manager misslyckades"
+    "message": "Anslutningen till Tiya Download Manager misslyckades"
   },
   "status_too_large": {
     "message": "Informationen om den här nedladdningen var för stor för att överlämnas"
   },
   "status_update_app": {
-    "message": "Uppdatera Mister Download Manager för att använda allt som det här tillägget erbjuder"
+    "message": "Uppdatera Tiya Download Manager för att använda allt som det här tillägget erbjuder"
   },
   "popup_take": {
     "message": "Ta nedladdningar från den här webbläsaren"
@@ -78,10 +78,10 @@
     "message": "Skicka nedladdningar via den här webbläsarens proxy- eller VPN-tillägg"
   },
   "popup_proxy_title": {
-    "message": "Mister Download Manager laddar sedan ned via samma proxy som den här webbläsaren. Webbläsaren frågar dig en gång om du vill tillåta det. Om du inaktiverar detta tas det tillbaka."
+    "message": "Tiya Download Manager laddar sedan ned via samma proxy som den här webbläsaren. Webbläsaren frågar dig en gång om du vill tillåta det. Om du inaktiverar detta tas det tillbaka."
   },
   "popup_proxy_title_chromium": {
-    "message": "Mister Download Manager hämtar sedan via samma proxy som den här webbläsaren. När detta är inaktiverat läser tillägget inte webbläsarens proxy."
+    "message": "Tiya Download Manager hämtar sedan via samma proxy som den här webbläsaren. När detta är inaktiverat läser tillägget inte webbläsarens proxy."
   },
   "popup_exclude_site": {
     "message": "Ta aldrig nedladdningar från $site$",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Öppna Mister Download Manager"
+    "message": "Öppna Tiya Download Manager"
   },
   "popup_options": {
     "message": "Alternativ..."
@@ -111,7 +111,7 @@
     "message": "Hjälp"
   },
   "popup_support": {
-    "message": "Stöd MDM"
+    "message": "Stöd TDM"
   },
   "popup_fix": {
     "message": "Så här åtgärdar du det"
@@ -159,7 +159,7 @@
     "message": "Använd avancerad webbläsarintegrering är avstängd i Alternativ → Allmänt."
   },
   "declined_torrents": {
-    "message": "Det är en torrent, och Öppna magnetlänkar och .torrent-filer med Mister Download Manager är avstängt i Torrentinställningar."
+    "message": "Det är en torrent, och Öppna magnetlänkar och .torrent-filer med Tiya Download Manager är avstängt i Torrentinställningar."
   },
   "declined_site_access": {
     "message": "Tillägget får inte läsa den här webbplatsen (webbläsarens webbplatsåtkomst)."
@@ -204,16 +204,16 @@
     "message": "Ingen video att hämta här"
   },
   "video_playlist": {
-    "message": "En lista med videor: välj dem i Mister Download Manager"
+    "message": "En lista med videor: välj dem i Tiya Download Manager"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager behöver yt-dlp för den här videon"
+    "message": "Tiya Download Manager behöver yt-dlp för den här videon"
   },
   "video_too_long": {
     "message": "Sökningen tog för lång tid"
   },
   "video_busy": {
-    "message": "Mister Download Manager är upptaget med andra videor"
+    "message": "Tiya Download Manager är upptaget med andra videor"
   },
   "video_queued": {
     "message": "Tillagd i kön"
@@ -237,7 +237,7 @@
     "message": "Den här datorn"
   },
   "popup_send_remote": {
-    "message": "En annan Mister Download Manager (en server)"
+    "message": "En annan Tiya Download Manager (en server)"
   },
   "popup_remote_code": {
     "message": "Kopplingskod"
@@ -364,19 +364,19 @@
     "message": "Ladda ned bästa kvalitet"
   },
   "video_sending": {
-    "message": "Skickar till MDM..."
+    "message": "Skickar till TDM..."
   },
   "video_added": {
-    "message": "Tillagd i MDM"
+    "message": "Tillagd i TDM"
   },
   "video_show": {
     "message": "Visa"
   },
   "video_no_answer": {
-    "message": "MDM svarade inte"
+    "message": "TDM svarade inte"
   },
   "video_get_mdm": {
-    "message": "Skaffa MDM"
+    "message": "Skaffa TDM"
   },
   "video_retry": {
     "message": "Försök igen"
@@ -394,7 +394,7 @@
     "message": "Hämta en del härifrån..."
   },
   "video_failed": {
-    "message": "Mister Download Manager är inte installerad eller startade inte"
+    "message": "Tiya Download Manager är inte installerad eller startade inte"
   },
   "video_download_best": {
     "message": "Ladda ned bästa kvalitet"
@@ -415,7 +415,7 @@
     "message": "Glöm"
   },
   "popup_gear": {
-    "message": "Alternativ i Mister Download Manager"
+    "message": "Alternativ i Tiya Download Manager"
   },
   "popup_tabs": {
     "message": "Popup-avsnitt"
@@ -448,7 +448,7 @@
     "message": "Pausad"
   },
   "popup_conn_update": {
-    "message": "Uppdatera Mister Download Manager"
+    "message": "Uppdatera Tiya Download Manager"
   },
   "popup_conn_remote": {
     "message": "Skickar till $server$",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "Det här är hämtningarna från Mister Download Manager på $server$. Öppna filerna där.",
+    "message": "Det här är hämtningarna från Tiya Download Manager på $server$. Öppna filerna där.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "De nyaste $shown$ av $total$. Mister Download Manager listar alla.",
+    "message": "De nyaste $shown$ av $total$. Tiya Download Manager listar alla.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "Inga hämtningar ännu"
   },
   "popup_dl_none_text": {
-    "message": "Vad du hämtar med Mister Download Manager visas här."
+    "message": "Vad du hämtar med Tiya Download Manager visas här."
   },
   "popup_dl_no_match": {
     "message": "Inget matchar"
@@ -597,28 +597,28 @@
     "message": "Visa alla hämtningar"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager körs inte"
+    "message": "Tiya Download Manager körs inte"
   },
   "popup_list_off_text": {
     "message": "Starta den för att se dina hämtningar här."
   },
   "popup_list_start": {
-    "message": "Starta Mister Download Manager"
+    "message": "Starta Tiya Download Manager"
   },
   "popup_list_old": {
-    "message": "Uppdatera Mister Download Manager"
+    "message": "Uppdatera Tiya Download Manager"
   },
   "popup_list_old_text": {
     "message": "Den här versionen kan inte lista sina hämtningar här än."
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager är upptagen. Försöker igen..."
+    "message": "Tiya Download Manager är upptagen. Försöker igen..."
   },
   "popup_list_unreached": {
-    "message": "Kan inte nå Mister Download Manager"
+    "message": "Kan inte nå Tiya Download Manager"
   },
   "popup_list_remote_unreachable": {
-    "message": "Kan inte nå Mister Download Manager på $server$",
+    "message": "Kan inte nå Tiya Download Manager på $server$",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "Det här systemet kan inte göra det."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager körs inte."
+    "message": "Tiya Download Manager körs inte."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager svarade inte i tid. Försök igen."
+    "message": "Tiya Download Manager svarade inte i tid. Försök igen."
   },
   "popup_act_failed": {
     "message": "Det fungerade inte. Försök igen."

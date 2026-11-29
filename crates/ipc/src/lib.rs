@@ -28,7 +28,7 @@ pub struct Command {
     pub dir: Option<String>,
     pub name: Option<String>,
     /// The checksum the finished file must have, as the command line takes it (`sha256:…`, a
-    /// bare hex value, …): `mdm_engine::verify::Hash` reads it.
+    /// bare hex value, …): `tdm_engine::verify::Hash` reads it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checksum: Option<String>,
     /// `/a`: add to the main queue, don't start.
@@ -487,20 +487,66 @@ pub fn data_dir() -> Option<PathBuf> {
     }
     static RESOLVED: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     once(&RESOLVED, || {
-        if let Some(dir) = std::env::var_os("MDM_DATA_DIR") {
+        if let Some(dir) =
+            std::env::var_os("TDM_DATA_DIR").or_else(|| std::env::var_os("MDM_DATA_DIR"))
+        {
             return Some(full(PathBuf::from(dir)));
         }
         if let Some(dir) = portable_dir() {
             return Some(dir);
         }
         let base = dirs::data_dir()?;
-        let dir = base.join("misterdownloadmanager");
-        let legacy = base.join("idmnext");
-        if !dir.exists() && legacy.is_dir() {
-            let _ = std::fs::rename(&legacy, &dir);
+        let dir = base.join("tiyadownloadmanager");
+        // Non-destructive backward-compatible import: if TDM has no data directory yet and an
+        // existing MDM (or legacy idmnext) directory holds downloads.json, copy list, RSS,
+        // tracker cache, blocklist, and saved torrent files/state without touching the old dir.
+        if !dir.exists() {
+            for prior in ["misterdownloadmanager", "idmnext"] {
+                let old_dir = base.join(prior);
+                let old_list = old_dir.join("downloads.json");
+                if old_list.is_file() && std::fs::create_dir_all(&dir).is_ok() {
+                    migrate_legacy_data(&old_dir, &dir);
+                    break;
+                }
+            }
         }
         Some(dir)
     })
+}
+
+fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(src) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(dst);
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            copy_dir_recursive(&from, &to);
+        } else if !to.exists() {
+            let _ = std::fs::copy(&from, &to);
+        }
+    }
+}
+
+fn migrate_legacy_data(src: &std::path::Path, dst: &std::path::Path) {
+    for file in [
+        "downloads.json",
+        "rss.json",
+        "public-trackers.json",
+        "blocklist.p2p",
+    ] {
+        let from = src.join(file);
+        let to = dst.join(file);
+        if from.is_file() && !to.exists() {
+            let _ = std::fs::copy(&from, &to);
+        }
+    }
+    let old_torrents = src.join("torrents");
+    if old_torrents.is_dir() {
+        copy_dir_recursive(&old_torrents, &dst.join("torrents"));
+    }
 }
 
 /// `cell`'s value, worked out by `make` the first time only.
@@ -682,7 +728,7 @@ pub fn serve(tx: Sender<Incoming>, wake: impl Fn() + Send + Sync + 'static) -> s
         private_write(&path, &json)?;
     }
     std::thread::Builder::new()
-        .name("mdm-ipc".into())
+        .name("tdm-ipc".into())
         .spawn(move || accept_loop(listener, token, tx, wake))?;
     Ok(())
 }
@@ -752,7 +798,7 @@ fn accept_loop(
         let (token, wake, tx, slot) = (token.clone(), wake.clone(), tx.clone(), in_flight.clone());
         let delivered = delivered.clone();
         let spawned = std::thread::Builder::new()
-            .name("mdm-ipc-conn".into())
+            .name("tdm-ipc-conn".into())
             .spawn(move || {
                 handle(&conn, &token, &tx, &delivered, &*wake);
                 slot.fetch_sub(1, Ordering::SeqCst);
@@ -1599,6 +1645,28 @@ mod handoff_tests {
 
     /// The browser hand-off mark is off by default (older senders, the command line, MCP), only
     /// written when set, and a command carrying cookies is not marked by them.
+    #[test]
+    fn legacy_data_migration_copies_rss_and_torrents() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("misterdownloadmanager");
+        let dst = tmp.path().join("tiyadownloadmanager");
+        std::fs::create_dir_all(src.join("torrents")).unwrap();
+        std::fs::write(src.join("downloads.json"), "{}").unwrap();
+        std::fs::write(src.join("rss.json"), "{\"feeds\":[]}").unwrap();
+        std::fs::write(src.join("public-trackers.json"), "[]").unwrap();
+        std::fs::write(src.join("blocklist.p2p"), "bad:1.2.3.4-1.2.3.5").unwrap();
+        std::fs::write(src.join("torrents").join("abc.torrent"), b"d4:infode").unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+
+        migrate_legacy_data(&src, &dst);
+
+        assert!(dst.join("downloads.json").is_file());
+        assert!(dst.join("rss.json").is_file());
+        assert!(dst.join("public-trackers.json").is_file());
+        assert!(dst.join("blocklist.p2p").is_file());
+        assert!(dst.join("torrents").join("abc.torrent").is_file());
+    }
+
     #[test]
     fn the_browser_hand_off_is_explicit() {
         let old: Command =

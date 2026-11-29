@@ -88,13 +88,13 @@ pub fn identity(dir: &Path, names: &[String]) -> Result<Identity, String> {
         Some(pair) => pair,
         None => {
             let (cert, key) = make(names)?;
-            mdm_ipc::private_write(&key_path, &key).map_err(|e| e.to_string())?;
-            mdm_ipc::private_write(&cert_path, &cert).map_err(|e| e.to_string())?;
+            tdm_ipc::private_write(&key_path, &key).map_err(|e| e.to_string())?;
+            tdm_ipc::private_write(&cert_path, &cert).map_err(|e| e.to_string())?;
             let made = serde_json::to_vec(&Made {
                 until: today() + VALID_DAYS,
             })
             .map_err(|e| e.to_string())?;
-            mdm_ipc::private_write(&made_path, &made).map_err(|e| e.to_string())?;
+            tdm_ipc::private_write(&made_path, &made).map_err(|e| e.to_string())?;
             (cert, key)
         }
     };
@@ -129,7 +129,7 @@ fn make(names: &[String]) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut params = CertificateParams::new(names.to_vec()).map_err(e)?;
     params
         .distinguished_name
-        .push(DnType::CommonName, "Mister Download Manager");
+        .push(DnType::CommonName, "Tiya Download Manager");
     params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     let (y, m, d) = civil(today() - 1);
     params.not_before = rcgen::date_time_ymd(y, m, d);

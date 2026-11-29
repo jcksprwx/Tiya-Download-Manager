@@ -8,10 +8,10 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use mdm_engine::download::State;
-use mdm_engine::remotezip::{self, Entry, Fetch, Listing, Pick, Problem, TAIL};
-use mdm_engine::{Error, Options};
-use mdm_labserver::{Config, LabServer, zip};
+use tdm_engine::download::State;
+use tdm_engine::remotezip::{self, Entry, Fetch, Listing, Pick, Problem, TAIL};
+use tdm_engine::{Error, Options};
+use tdm_labserver::{Config, LabServer, zip};
 
 fn opts() -> Options {
     Options {

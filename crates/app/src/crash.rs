@@ -1,4 +1,4 @@
-//! Crash and freeze reports, the app's side (mdm-crash has the rest). At start MDM launches its
+//! Crash and freeze reports, the app's side (tdm-crash has the rest). At start MDM launches its
 //! monitor (itself with `--crash-monitor`), which writes a minidump when MDM:
 //! - crashes natively (win32.rs / unix.rs catch it through crash-handler),
 //! - panics (the hook here sends the message, then asks for the dump),
@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use mdm_crash::client::Reporter;
-use mdm_crash::protocol::{AppState, Busy, Freeze, Panic, Session};
+use tdm_crash::client::Reporter;
+use tdm_crash::protocol::{AppState, Busy, Freeze, Panic, Session};
 
 /// A frame running this long is a freeze (Windows calls a window "Not responding" after 5 s).
 pub const FREEZE_AFTER: Duration = Duration::from_secs(8);
@@ -192,7 +192,7 @@ fn hook_panics() {
         };
         tracing::error!("panic: {} at {} ({})", p.message, p.location, p.thread);
         // In the file before the report reads the log's end (the log writes on its own thread).
-        mdm_crash::logs::flush(LOG_FOR_A_REPORT);
+        tdm_crash::logs::flush(LOG_FOR_A_REPORT);
         // wgpu's own panic on a lost graphics card (#2128): a lost card, not a crash. MDM starts
         // again as after any lost card (the second loss soon after moves it to OpenGL), and
         // this copy ends there; any other panic goes on below.
@@ -526,7 +526,7 @@ pub fn clean_exit() {
         r.clean();
     }
     // Some ends exit at once after this: the log's last lines first.
-    mdm_crash::logs::flush(LOG_FOR_A_REPORT);
+    tdm_crash::logs::flush(LOG_FOR_A_REPORT);
 }
 
 /// How long a report (or an exit) waits for the log's last lines to be in the file: the log
@@ -574,9 +574,9 @@ impl After {
     fn since(self) -> &'static str {
         match self {
             After::Wake => "since the computer woke",
-            After::Login => "since MDM started with the session",
+            After::Login => "since TDM started with the session",
             After::Hidden => {
-                "with every window of MDM's hidden or minimized and its thread waiting"
+                "with every window of TDM's hidden or minimized and its thread waiting"
             }
         }
     }
@@ -585,7 +585,7 @@ impl After {
     fn mark(self) -> &'static str {
         match self {
             After::Wake => "the wake",
-            After::Login => "MDM's start",
+            After::Login => "TDM's start",
             After::Hidden => "the stall's start",
         }
     }
@@ -594,7 +594,7 @@ impl After {
     fn had_just(self) -> &'static str {
         match self {
             After::Wake => "the computer had just woken",
-            After::Login => "MDM had just started with the session",
+            After::Login => "TDM had just started with the session",
             After::Hidden => {
                 "every window was hidden or minimized, and the computer kept its thread waiting"
             }
@@ -806,7 +806,7 @@ fn watchdog(at_login: bool) {
         if let Some(b) = busy {
             told(b);
         }
-        mdm_crash::logs::flush(LOG_FOR_A_REPORT);
+        tdm_crash::logs::flush(LOG_FOR_A_REPORT);
         if let Some(r) = REPORTER.get() {
             r.freeze(&Freeze {
                 ui_thread: ui,
@@ -864,7 +864,7 @@ pub fn session(language: &str, dark: bool) -> Session {
     Session {
         version: crate::help::VERSION.to_owned(),
         commit: crate::help::COMMIT.to_owned(),
-        install: mdm_tools::update::Install::detect().label().to_owned(),
+        install: tdm_tools::update::Install::detect().label().to_owned(),
         os: if cfg!(windows) {
             "Windows"
         } else if cfg!(target_os = "macos") {
@@ -1073,7 +1073,7 @@ mod watchdog_tests {
         // A window on screen, or the thread running: a freeze, as before.
         assert_eq!(computers_for(stall, None, false, 0), None);
         assert!(!idle(8_006, 8_006));
-        assert!(!idle(500, 8_006), "6 % is MDM's own work");
+        assert!(!idle(500, 8_006), "6 % is TDM's own work");
         assert!(idle(300, 8_006), "under 5 % is waiting");
         // A window asked for 20 s into the stall (the tray, a second launch, the browser):
         // counted from the ask.
@@ -1120,12 +1120,12 @@ mod watchdog_tests {
     fn the_log_says_whose_time_it_was() {
         assert_eq!(
             Computers::login().after.since(),
-            "since MDM started with the session"
+            "since TDM started with the session"
         );
         assert_eq!(Computers::wake(1).after.since(), "since the computer woke");
         assert_eq!(
             Computers::hidden(1, 0).after.since(),
-            "with every window of MDM's hidden or minimized and its thread waiting"
+            "with every window of TDM's hidden or minimized and its thread waiting"
         );
         for a in [After::Wake, After::Login, After::Hidden] {
             assert_eq!(After::from_u8(a as u8), Some(a));
@@ -1220,18 +1220,18 @@ mod watchdog_tests {
             busy: Some(busy),
             step: "the torrents".to_owned(),
         };
-        let input = mdm_crash::report::Input {
-            kind: Some(mdm_crash::protocol::Kind::Freeze),
-            notes: mdm_crash::protocol::Notes {
+        let input = tdm_crash::report::Input {
+            kind: Some(tdm_crash::protocol::Kind::Freeze),
+            notes: tdm_crash::protocol::Notes {
                 freeze: Some(freeze),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let t = mdm_crash::report::text(&input, None);
+        let t = tdm_crash::report::text(&input, None);
         assert!(t.contains("Its thread ran 0.1 of 8.0 s."), "{t}");
         assert!(
-            t.contains("812 page-ins during the freeze (pages of MDM read from disk"),
+            t.contains("812 page-ins during the freeze (pages of TDM read from disk"),
             "{t}"
         );
         // A reading without them (Windows, Linux) leaves them unknown, not 0.

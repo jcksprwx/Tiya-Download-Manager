@@ -4,8 +4,8 @@
 //! Connection...), and applied to the engine's request.
 
 use egui::{Pos2, Ui, vec2};
-use mdm_ipc::siterules::{self, HeaderError};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use tdm_ipc::siterules::{self, HeaderError};
 
 use crate::model::OwnRequest;
 use crate::winui::{self, LIGHT_DISABLED, LIGHT_TEXT, r};
@@ -37,20 +37,20 @@ pub fn add_headers(headers: &mut HeaderMap, agent: &mut Option<String>, list: &[
 
 /// `agent` chosen by the user (a site rule's, a download's own): sent as it is, never another
 /// in its place (no fallback to MDM's former or own name when a site refuses it).
-pub fn choose_agent(opts: &mut mdm_engine::Options, agent: String) {
+pub fn choose_agent(opts: &mut tdm_engine::Options, agent: String) {
     opts.speak_as(agent);
     opts.agent_fallback = None;
     opts.own_agent = None;
 }
 
 /// A proxy's address as typed, with its scheme (shared with the site rules and the command line).
-pub use mdm_ipc::siterules::proxy_url;
+pub use tdm_ipc::siterules::proxy_url;
 
 /// A download's own settings (`Item::own`) on top of what Options and the site rules gave it.
 pub fn apply_own(
     own: &OwnRequest,
     headers: &mut HeaderMap,
-    opts: &mut mdm_engine::Options,
+    opts: &mut tdm_engine::Options,
     limit: u32,
 ) {
     let mut agent = None;
@@ -63,10 +63,10 @@ pub fn apply_own(
     }
     match own.proxy.as_deref() {
         None => {}
-        Some("") => opts.proxy = mdm_engine::Proxy::None,
+        Some("") => opts.proxy = tdm_engine::Proxy::None,
         Some(typed) => {
             if let Some(url) = proxy_url(typed) {
-                opts.proxy = mdm_engine::Proxy::Manual {
+                opts.proxy = tdm_engine::Proxy::Manual {
                     url,
                     login: None,
                     http: true,
@@ -498,7 +498,7 @@ fn header_error(e: &HeaderError) -> String {
         HeaderError::Reserved(n, name) => {
             return crate::i18n::fmt(
                 // i18n: Site rule / a download's Connection settings: a header MDM sets itself for each request (Range, Host…) can't be typed; {line} is the line's number, {name} the header's name
-                crate::i18n::t("Line {line}: Mister Download Manager sets {name} itself"),
+                crate::i18n::t("Line {line}: Tiya Download Manager sets {name} itself"),
                 &[("line", &n.to_string()), ("name", name)],
             );
         }
@@ -532,7 +532,7 @@ mod tests {
         };
         let mut headers = HeaderMap::new();
         headers.insert("x-own", "rule".parse().unwrap());
-        let mut opts = mdm_engine::Options {
+        let mut opts = tdm_engine::Options {
             agent_fallback: Some("Fallback".into()),
             own_agent: Some("Own name".into()),
             ..Default::default()
@@ -557,7 +557,7 @@ mod tests {
         assert_eq!(opts.max_connections, 32, "never beyond the limit");
         assert_eq!(
             opts.proxy,
-            mdm_engine::Proxy::Manual {
+            tdm_engine::Proxy::Manual {
                 url: "http://127.0.0.1:3128".into(),
                 login: None,
                 http: true,
@@ -569,7 +569,7 @@ mod tests {
             ..OwnRequest::default()
         };
         apply_own(&direct, &mut headers, &mut opts, 32);
-        assert_eq!(opts.proxy, mdm_engine::Proxy::None);
+        assert_eq!(opts.proxy, tdm_engine::Proxy::None);
     }
 
     #[test]
@@ -597,7 +597,7 @@ mod tests {
         let mut bad = edit;
         bad.proxy_addr = "nothing here".into();
         assert!(bad.read(32).is_err());
-        let rule = mdm_ipc::siterules::SiteRule {
+        let rule = tdm_ipc::siterules::SiteRule {
             site: "*.example.test".into(),
             browser_like: true,
             ..Default::default()
@@ -614,7 +614,7 @@ mod tests {
     /// proxy of the rule's own isn't kept.
     #[test]
     fn a_rules_proxy_reads_back_with_its_login() {
-        let rule = mdm_ipc::siterules::SiteRule {
+        let rule = tdm_ipc::siterules::SiteRule {
             site: "*.example.test".into(),
             proxy: Some("socks5://127.0.0.1:1080".into()),
             proxy_user: "ann".into(),

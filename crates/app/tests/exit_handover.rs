@@ -6,13 +6,13 @@
 //! dialog open and the main window minimized, must each be in the list exactly once.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test exit_handover -- --ignored --test-threads=1`.
+//! `cargo test -p tdm-app --test exit_handover -- --ignored --test-threads=1`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {
@@ -188,7 +188,7 @@ fn exit_while_the_channel_is_full() {
             serde_json::from_slice(&std::fs::read(data.join("ipc.json")).unwrap()).unwrap();
         let port = ipc["port"].as_u64().unwrap() as u16;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            // The channel handles 8 at once (mdm_ipc's MAX_IN_FLIGHT).
+            // The channel handles 8 at once (tdm_ipc's MAX_IN_FLIGHT).
             let silent: Vec<_> = (0..8)
                 .map(|_| std::net::TcpStream::connect(("127.0.0.1", port)).unwrap())
                 .collect();

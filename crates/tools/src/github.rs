@@ -96,7 +96,7 @@ pub fn file_at(raw: &str, repo: &str, tag: &str, path: &str) -> String {
 }
 
 /// The latest release's tag of `repo` on GitHub's pages at `web`: where `releases/latest`
-/// redirects. `client` follows no redirect ([`mdm_engine::hop_client`], or a client built with
+/// redirects. `client` follows no redirect ([`tdm_engine::hop_client`], or a client built with
 /// `redirect::Policy::none()`): each hop is read here, up to [`HOPS`], on `web`'s server only, so
 /// the release's page itself is never downloaded. A client that follows them works too (the tag is
 /// then read from where it ended).
@@ -189,7 +189,7 @@ struct ApiAsset {
 /// there shows when it is downloaded). When the pages fail too, the API's refusal is the error
 /// (the pages' failure is logged).
 pub(crate) async fn latest_release(
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     api: &str,
     web: &str,
     repo: &str,
@@ -220,8 +220,8 @@ pub(crate) async fn latest_release(
     tracing::info!("{repo}: looking for its latest release on {page} instead (#1337)");
     let found = async {
         let url = url::Url::parse(&page).map_err(|e| Error::BadRelease(e.to_string()))?;
-        let hops = mdm_engine::hop_client(net, &url).map_err(|error| match error {
-            mdm_engine::Error::Adapter(a) => Error::Adapter(a),
+        let hops = tdm_engine::hop_client(net, &url).map_err(|error| match error {
+            tdm_engine::Error::Adapter(a) => Error::Adapter(a),
             error => Error::Download {
                 host: url.host_str().unwrap_or_default().to_owned(),
                 error,
@@ -374,11 +374,11 @@ mod tests {
     /// A release on the fake GitHub: its repository, its tag, its files as (name, fixture).
     type FakeRelease<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)]);
 
-    /// A lab server whose fake GitHub (`mdm_labserver`'s `github`) has `releases`; its API
+    /// A lab server whose fake GitHub (`tdm_labserver`'s `github`) has `releases`; its API
     /// refuses every request for its rate limit.
     async fn fake_github(
         releases: &[FakeRelease<'_>],
-    ) -> (mdm_labserver::LabServer, tempfile::TempDir) {
+    ) -> (tdm_labserver::LabServer, tempfile::TempDir) {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         let dir = tempfile::tempdir().unwrap();
         for (repo, tag, files) in releases {
@@ -389,7 +389,7 @@ mod tests {
                 std::fs::copy(fixtures.join(fixture), root.join(tag).join(name)).unwrap();
             }
         }
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(dir.path().to_owned()),
             ..Default::default()
         })
@@ -406,11 +406,11 @@ mod tests {
     #[tokio::test]
     async fn a_rate_limited_api_gives_way_to_the_release_pages() {
         let mdm_files: &[(&str, &str)] = &[
-            ("SHA256SUMS.txt", "mdm-SHA256SUMS.txt"),
-            ("SHA256SUMS.txt.sig", "mdm-SHA256SUMS.txt.sig"),
+            ("SHA256SUMS.txt", "tdm-SHA256SUMS.txt"),
+            ("SHA256SUMS.txt.sig", "tdm-SHA256SUMS.txt.sig"),
             (ZIP, ZIP),
             // Not what the signed list says it is.
-            (SETUP, "mdm-SHA256SUMS.txt"),
+            (SETUP, "tdm-SHA256SUMS.txt"),
         ];
         let ytdlp_files: &[(&str, &str)] = &[
             ("SHA2-256SUMS", "SHA2-256SUMS"),
@@ -421,7 +421,7 @@ mod tests {
             ("yt-dlp/yt-dlp", "2026.10.26", ytdlp_files),
         ])
         .await;
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let api = lab.url(&format!("/gh/api/repos/{MDM}/releases/latest"));
         let web = lab.url("/gh/web");
         let names = ["SHA256SUMS.txt", "SHA256SUMS.txt.sig", ZIP, SETUP];
@@ -497,7 +497,7 @@ mod tests {
     #[tokio::test]
     async fn when_the_pages_fail_too_the_rate_limit_is_the_error() {
         let (lab, _dir) = fake_github(&[]).await;
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let api = lab.url("/gh/api/repos/x/y/releases/latest");
         let err = latest_release(&net, &api, &lab.url("/gh/web"), "x/y", &["a"])
             .await
@@ -506,7 +506,7 @@ mod tests {
             err.network(),
             Some((
                 "127.0.0.1".to_owned(),
-                mdm_engine::fault::Fault::Status(403)
+                tdm_engine::fault::Fault::Status(403)
             )),
             "{err:?}"
         );
@@ -522,13 +522,13 @@ mod tests {
             r#"{"tag_name":"v1.0.0","assets":[{"name":"a.zip","browser_download_url":"https://example.invalid/a.zip","digest":"sha256:00ff"},{"name":"b.zip","browser_download_url":"https://example.invalid/b.zip"}]}"#,
         )
         .unwrap();
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(dir.path().to_owned()),
             ..Default::default()
         })
         .await
         .unwrap();
-        let net = crate::net(mdm_engine::Proxy::None);
+        let net = crate::net(tdm_engine::Proxy::None);
         let web = lab.url("/gh/web");
         let found = latest_release(&net, &lab.url("/files/latest.json"), &web, "x/y", &["b"])
             .await

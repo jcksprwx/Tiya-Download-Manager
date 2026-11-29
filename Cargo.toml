@@ -5,28 +5,28 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.5.2"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
-authors = ["Ahmed Nefzaoui"]
+authors = ["Rituraj"]
 publish = false
 
 [workspace.dependencies]
-mdm-cli = { path = "crates/cli" }
-mdm-cnl = { path = "crates/cnl" }
-mdm-crash = { path = "crates/crash", default-features = false }
-mdm-debrid = { path = "crates/debrid" }
+tdm-cli = { path = "crates/cli" }
+tdm-cnl = { path = "crates/cnl" }
+tdm-crash = { path = "crates/crash", default-features = false }
+tdm-debrid = { path = "crates/debrid" }
 # Without its browser-like connection unless asked (the app asks: its `browser-connection`).
-mdm-engine = { path = "crates/engine", default-features = false }
-mdm-extract = { path = "crates/extract" }
-mdm-geo = { path = "crates/geo" }
-mdm-ipc = { path = "crates/ipc" }
-mdm-labserver = { path = "crates/labserver" }
-mdm-mcp = { path = "crates/mcp" }
-mdm-remote = { path = "crates/remote" }
-mdm-tools = { path = "crates/tools" }
-mdm-torrent = { path = "crates/torrent" }
+tdm-engine = { path = "crates/engine", default-features = false }
+tdm-extract = { path = "crates/extract" }
+tdm-geo = { path = "crates/geo" }
+tdm-ipc = { path = "crates/ipc" }
+tdm-labserver = { path = "crates/labserver" }
+tdm-mcp = { path = "crates/mcp" }
+tdm-remote = { path = "crates/remote" }
+tdm-tools = { path = "crates/tools" }
+tdm-torrent = { path = "crates/torrent" }
 
 # storytold craft-libs (D-003), pinned by commit.
 craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "3eb5b528b08211844bc5c95c5a4fd169894d52ff" }

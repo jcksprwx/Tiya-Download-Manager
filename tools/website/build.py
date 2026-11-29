@@ -1323,7 +1323,7 @@ def build_contributors() -> None:
 
 TRENDSHIFT = "https://trendshift.io/repositories/337427"
 SOURCEFORGE = "https://sourceforge.net/projects/mister-download-manager.mirror/files/"
-RELEASE_KEY = f"{REPO}/blob/main/crates/tools/keys/mdm-release.asc"
+RELEASE_KEY = f"{REPO}/blob/main/crates/tools/keys/tdm-release.asc"
 # The figures the home page and /press.html show, read at every build and rounded down: the
 # stores' from tallies.stores() (the Chrome Web Store listing; the add-ons API's
 # average_daily_users and ratings), GitHub's from tallies.downloads() (the releases API, the

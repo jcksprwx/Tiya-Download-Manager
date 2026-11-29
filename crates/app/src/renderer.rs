@@ -41,7 +41,7 @@
 //! Windows without a graphics card's driver (#476: Windows Server, a virtual machine, Remote
 //! Desktop): WARP draws, and costs many times the processor Mesa's software OpenGL (llvmpipe)
 //! does for the same windows. MDM offers to download llvmpipe then (never by itself:
-//! `mdm_tools::mesa`, the offer in `softgl.rs`); once it is in the data folder, it draws before WARP
+//! `tdm_tools::mesa`, the offer in `softgl.rs`); once it is in the data folder, it draws before WARP
 //! ([`Attempt::Llvmpipe`]: Mesa's `opengl32.dll` loaded in place of Windows' own, win32.rs
 //! `load_mesa`), wherever Windows' own OpenGL hasn't started first in that start (it can't be
 //! replaced once loaded). Its starts are watched like the others, and its failure is remembered
@@ -558,9 +558,9 @@ impl Way {
         match self {
             Way::Card => file(STARTING).zip(file(FAILED)),
             Way::Software => file(SOFTWARE_STARTING).zip(file(SOFTWARE_FAILED)),
-            Way::OpenGl => mdm_ipc::data_dir().map(|d| (d.join(GL_STARTING), d.join(GL_FAILED))),
+            Way::OpenGl => tdm_ipc::data_dir().map(|d| (d.join(GL_STARTING), d.join(GL_FAILED))),
             Way::Llvmpipe => {
-                mdm_ipc::data_dir().map(|d| (d.join(LLVMPIPE_STARTING), d.join(LLVMPIPE_FAILED)))
+                tdm_ipc::data_dir().map(|d| (d.join(LLVMPIPE_STARTING), d.join(LLVMPIPE_FAILED)))
             }
         }
     }
@@ -716,29 +716,29 @@ pub fn llvmpipe_failed() -> Option<Why> {
     LLVMPIPE_FAILED_WHY.lock().ok().and_then(|f| *f)
 }
 
-/// Mesa's `opengl32.dll` in the data folder, once downloaded (`mdm_tools::mesa`, #476): None
+/// Mesa's `opengl32.dll` in the data folder, once downloaded (`tdm_tools::mesa`, #476): None
 /// elsewhere than Windows, and before.
 pub fn mesa_dll() -> Option<PathBuf> {
     if !LLVMPIPE_HERE {
         return None;
     }
-    mdm_tools::tools_dir()
-        .and_then(|d| mdm_tools::mesa::installed(&d))
+    tdm_tools::tools_dir()
+        .and_then(|d| tdm_tools::mesa::installed(&d))
         .map(|i| i.exe)
 }
 
 /// The installed Mesa's version, for its failure's "drivers" (another Mesa installed tries it
 /// again, as a driver update does a card's way).
 fn mesa_version() -> Option<String> {
-    let dir = mdm_tools::tools_dir()?;
-    mdm_tools::mesa::installed(&dir).map(|i| format!("Mesa {}", i.version))
+    let dir = tdm_tools::tools_dir()?;
+    tdm_tools::mesa::installed(&dir).map(|i| format!("Mesa {}", i.version))
 }
 
 /// The system's API's file `name` in the data folder (`direct3d-failed.txt`,
 /// `vulkan-starting`…). None where there is no such API.
 fn file(name: &str) -> Option<PathBuf> {
     let key = GPU?.key();
-    mdm_ipc::data_dir().map(|d| d.join(format!("{key}-{name}")))
+    tdm_ipc::data_dir().map(|d| d.join(format!("{key}-{name}")))
 }
 
 /// Is this way passed over this start? It failed here before, and isn't tried again yet
@@ -1761,7 +1761,7 @@ fn losses() -> [Option<u64>; 2] {
     };
     [
         read(file(GPU_LOST)),
-        read(mdm_ipc::data_dir().map(|d| d.join(GL_LOST))),
+        read(tdm_ipc::data_dir().map(|d| d.join(GL_LOST))),
     ]
 }
 
@@ -1820,7 +1820,7 @@ fn gl_paint_failed(main: bool, error: &str, in_a_row: u32, failing_for: std::tim
         failing_for.as_secs()
     );
     let now = unix_now();
-    let file = mdm_ipc::data_dir().map(|d| d.join(GL_LOST));
+    let file = tdm_ipc::data_dir().map(|d| d.join(GL_LOST));
     let last = file
         .as_ref()
         .and_then(|f| std::fs::read_to_string(f).ok())

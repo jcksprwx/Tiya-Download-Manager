@@ -669,7 +669,7 @@ impl TestKey {
         out
     }
 
-    /// The public key, ASCII-armored, as `keys/mdm-release.asc` is.
+    /// The public key, ASCII-armored, as `keys/tdm-release.asc` is.
     pub(crate) fn public_armored(&self) -> String {
         let packets = Self::packet(TAG_PUBLIC_KEY, &self.body);
         let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
@@ -736,10 +736,10 @@ mod tests {
         assert!(!verify(MDM_KEY, data, &sig));
     }
 
-    const MDM_KEY: &[u8] = include_bytes!("../keys/mdm-release.asc");
+    const MDM_KEY: &[u8] = include_bytes!("../keys/tdm-release.asc");
     const YTDLP_KEY: &[u8] = include_bytes!("../keys/yt-dlp.asc");
-    const MDM_SUMS: &[u8] = include_bytes!("../tests/fixtures/mdm-SHA256SUMS.txt");
-    const MDM_SIG: &[u8] = include_bytes!("../tests/fixtures/mdm-SHA256SUMS.txt.sig");
+    const MDM_SUMS: &[u8] = include_bytes!("../tests/fixtures/tdm-SHA256SUMS.txt");
+    const MDM_SIG: &[u8] = include_bytes!("../tests/fixtures/tdm-SHA256SUMS.txt.sig");
     const YTDLP_SUMS: &[u8] = include_bytes!("../tests/fixtures/SHA2-256SUMS");
     const YTDLP_SIG: &[u8] = include_bytes!("../tests/fixtures/SHA2-256SUMS.sig");
     const BOTH: [(&[u8], &[u8], &[u8]); 2] = [

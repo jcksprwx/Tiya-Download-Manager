@@ -15,7 +15,7 @@
 use std::time::Duration;
 
 use egui::{Pos2, Rect, Vec2, ViewportId, pos2, vec2};
-use mdm_tools::video::LiveState;
+use tdm_tools::video::LiveState;
 
 use crate::model::{self, Item, Status};
 use crate::winui::{self, ButtonKind, r};
@@ -274,7 +274,7 @@ fn row(item: &Item) -> Row {
         status: item.status,
         live,
         live_stream: live.is_some()
-            || matches!(item.video_helper(), Some(mdm_tools::streams::Helper::Live)),
+            || matches!(item.video_helper(), Some(tdm_tools::streams::Helper::Live)),
         status_icon: item.status_icon(),
     }
 }

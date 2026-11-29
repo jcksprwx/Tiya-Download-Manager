@@ -17,8 +17,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use mdm_engine::naming::part_path;
-use mdm_engine::state::{ResumeState, state_path};
+use tdm_engine::naming::part_path;
+use tdm_engine::state::{ResumeState, state_path};
 
 /// How files are renamed, copied and deleted, and how much room a folder has: the disk's own
 /// ([`Disk::REAL`]), or a test's (a copy that fails half-way, a drive that is full).
@@ -50,7 +50,7 @@ fn real_remove(p: &Path) -> io::Result<()> {
 }
 
 fn real_free(dir: &Path) -> Option<u64> {
-    mdm_engine::disk::volume_of(dir).map(|v| v.free)
+    tdm_engine::disk::volume_of(dir).map(|v| v.free)
 }
 
 /// A copy, flushed to the disk before it counts: a power cut after the original is deleted
@@ -71,12 +71,12 @@ fn make_folder(to: &Path) -> Result<(), String> {
     }
 }
 
-/// `len` bytes fit in `to`'s folder, with room to spare ([`mdm_engine::disk::MARGIN`], as a new
+/// `len` bytes fit in `to`'s folder, with room to spare ([`tdm_engine::disk::MARGIN`], as a new
 /// download leaves): else why not, before a byte is copied.
 fn fits(to: &Path, len: u64, disk: &Disk) -> Result<(), String> {
     let dir = to.parent().unwrap_or(Path::new("."));
     match (disk.free)(dir) {
-        Some(free) if free < len.saturating_add(mdm_engine::disk::MARGIN) => {
+        Some(free) if free < len.saturating_add(tdm_engine::disk::MARGIN) => {
             Err(crate::i18n::fmt(
                 // i18n: why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
                 crate::i18n::t(
@@ -122,8 +122,8 @@ pub fn move_file(from: &Path, to: &Path, disk: &Disk) -> Result<(), String> {
 /// there yet): its part file and resume state, the state rewritten to name its new place (the
 /// engine resumes only a state that names its own). Either all of it is at `new` (Ok), or all of
 /// it is still at `old` and the error says why. The caller has saved the list with both places
-/// first, holds both names ([`mdm_engine::naming::reserve`]), and has made sure the download no
-/// longer writes there ([`mdm_engine::naming::wait_settled`]). `had_data`: some of it had come in (its row's count);
+/// first, holds both names ([`tdm_engine::naming::reserve`]), and has made sure the download no
+/// longer writes there ([`tdm_engine::naming::wait_settled`]). `had_data`: some of it had come in (its row's count);
 /// one that hasn't started may have no folder yet, and only takes its new place.
 pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> Result<(), String> {
     let (old_part, old_state) = (part_path(old), state_path(old));
@@ -254,8 +254,8 @@ pub fn settle(old: &Path, new: &Path, disk: &Disk) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::planner::SavedSegment;
-    use mdm_engine::state::Validators;
+    use tdm_engine::planner::SavedSegment;
+    use tdm_engine::state::Validators;
 
     const PART: &[u8] = b"0123456789abcdefghij";
 
@@ -407,7 +407,7 @@ mod tests {
         std::fs::write(to.join("file.bin"), b"someone's").unwrap();
         std::fs::write(part_path(&to.join("file (1).bin")), b"another's").unwrap();
         std::fs::write(state_path(&to.join("file (2).bin")), b"{}").unwrap();
-        let place = mdm_engine::naming::destination(&to, "file.bin");
+        let place = tdm_engine::naming::destination(&to, "file.bin");
         assert_eq!(place, to.join("file (3).bin"));
         let old = unfinished(&dir.path().join("a"), "file.bin");
         move_unfinished(&old, &place, true, &Disk::REAL).unwrap();

@@ -2,7 +2,7 @@
 //! every volume is in) is read back whole and checked before its download counts as done,
 //! with Options → Archives → "Test archives when their download completes" (on, up to a size
 //! there, 4 GB at first: a test reads the whole file); right-click → Test archive tests one by
-//! hand, whatever its size. One archive at a time, on a thread of its own (mdm-extract's `check`
+//! hand, whatever its size. One archive at a time, on a thread of its own (tdm-extract's `check`
 //! does the work, through the 7-Zip MDM extracts with, a ZIP in process without it); the row says
 //! "Checking 45%" meanwhile, its queue takes it as still running, and its Download complete, its
 //! sound and its extraction wait for the outcome.
@@ -10,14 +10,14 @@
 //! A damaged archive says so in its row ("Damaged") and its log, and a small window offers to
 //! download it again (Redownload). A ZIP in one file whose damaged entries MDM's reader places
 //! (`check::Damage::ranges`) has those bytes downloaded again instead, from the resume state its
-//! download just kept (`mdm_engine::repair`: the same validators, so never another version of
+//! download just kept (`tdm_engine::repair`: the same validators, so never another version of
 //! the file), and is tested once more; still damaged then, it is offered for Redownload. 7z and
 //! RAR (solid blocks, which 7-Zip's output doesn't place) and split archives are tested and told
 //! only.
 //!
 //! A split archive (`x.zip.001`, `x.z01`, `x.7z.001`, `x.part1.rar`, `x.r00`) is tested once,
 //! from its first volume, when the last of its volumes to finish is in: every volume on disk, the
-//! last saying it is the last (`mdm_extract::on_disk`), and none still a download running,
+//! last saying it is the last (`tdm_extract::on_disk`), and none still a download running,
 //! queued or stopped in the list. Its volumes often finish one after another (a queue taking one
 //! at a time, a host's wait between them), and the ones in so far read as an archive cut short:
 //! never damage. 7-Zip's own "missing volume" and "unexpected end" on a split archive say the
@@ -29,8 +29,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-use mdm_engine::state::ResumeState;
-use mdm_extract::{Error, Verdict, volume_key};
+use tdm_engine::state::ResumeState;
+use tdm_extract::{Error, Verdict, volume_key};
 
 use crate::dialogs::{Outcome, window};
 use crate::model::{Item, Status};
@@ -42,7 +42,7 @@ use crate::winui::{self, ButtonKind, LIGHT_BG, LIGHT_TEXT};
 pub fn tested_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     volume_key(&lower).is_some()
-        || mdm_extract::spanned_part(&lower)
+        || tdm_extract::spanned_part(&lower)
         || [".zip", ".7z", ".rar"]
             .iter()
             .any(|e| lower.ends_with(e) && lower.len() > e.len())
@@ -94,7 +94,7 @@ pub enum Done {
     /// Download `id` counts as done now: its finishing goes on (Download complete, its sound, its
     /// extraction).
     Release(u64),
-    /// Download `ranges` of `id`'s file again from `state` (`mdm_engine::repair::reopen`), then
+    /// Download `ranges` of `id`'s file again from `state` (`tdm_engine::repair::reopen`), then
     /// test it once more. `modified`: the file as tested.
     Refetch {
         id: u64,
@@ -523,7 +523,7 @@ impl Tests {
             }
             // Its bytes are no ZIP, 7z or RAR, as its name says: it is damaged (a web page
             // saved in its place, cut short), nowhere to place it.
-            Err(Error::Unsupported) => mdm_extract::Damage {
+            Err(Error::Unsupported) => tdm_extract::Damage {
                 said: "not a ZIP, 7z or RAR archive".into(),
                 ..Default::default()
             },
@@ -622,10 +622,10 @@ struct Look {
     rx: std::sync::mpsc::Receiver<Looked>,
 }
 
-/// What the disk says of an archive: whether every volume is there ([`mdm_extract::on_disk`])
+/// What the disk says of an archive: whether every volume is there ([`tdm_extract::on_disk`])
 /// and, when it is, each volume's size (None where it didn't say).
 struct Looked {
-    disk: std::io::Result<mdm_extract::OnDisk>,
+    disk: std::io::Result<tdm_extract::OnDisk>,
     sizes: Vec<Option<u64>>,
 }
 
@@ -643,9 +643,9 @@ impl Looked {
 
 /// Look at the archive at `dest` (it opens the file: its end record, a split one's volumes).
 fn look_at(dest: &Path) -> Looked {
-    let disk = mdm_extract::on_disk(dest);
+    let disk = tdm_extract::on_disk(dest);
     let sizes = match &disk {
-        Ok(mdm_extract::OnDisk::Complete { files, .. }) => files
+        Ok(tdm_extract::OnDisk::Complete { files, .. }) => files
             .iter()
             .map(|f| std::fs::metadata(f).map(|m| m.len()).ok())
             .collect(),
@@ -674,23 +674,23 @@ enum Ready {
 
 /// Is `item`'s archive complete? The list and the disk both say: no volume of it is a download
 /// still to finish (same folder, a name of the same set), and every volume is on disk, the last
-/// saying it is the last (`mdm_extract::on_disk`). A split archive's volumes finish one after
+/// saying it is the last (`tdm_extract::on_disk`). A split archive's volumes finish one after
 /// another (a queue taking one at a time, a host's wait between them, some added later): the
 /// volumes finished so far are no complete archive, whatever the list holds yet.
 #[cfg(test)]
 fn ready(item: &Item, items: &[Item]) -> Ready {
-    ready_from(item, items, mdm_extract::on_disk(&item.dest))
+    ready_from(item, items, tdm_extract::on_disk(&item.dest))
 }
 
-/// [`ready`], with what the disk says of `item`'s archive (`mdm_extract::on_disk`).
-fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<mdm_extract::OnDisk>) -> Ready {
+/// [`ready`], with what the disk says of `item`'s archive (`tdm_extract::on_disk`).
+fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<tdm_extract::OnDisk>) -> Ready {
     let dir = item.dest.parent();
-    let set: Vec<&Item> = match mdm_extract::set_key(&item.file_name) {
+    let set: Vec<&Item> = match tdm_extract::set_key(&item.file_name) {
         Some(key) => items
             .iter()
             .filter(|i| {
                 i.dest.parent() == dir
-                    && mdm_extract::set_key(&i.file_name).as_deref() == Some(key.as_str())
+                    && tdm_extract::set_key(&i.file_name).as_deref() == Some(key.as_str())
             })
             .collect(),
         None => vec![item],
@@ -705,13 +705,13 @@ fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<mdm_extract::On
     // A ZIP in one file is its own whole set: another download of the same name still to come
     // (the same file again, to be numbered) is none of its volumes.
     let one_zip = volume_key(&item.file_name).is_none()
-        && matches!(&disk, Ok(mdm_extract::OnDisk::Complete { files, .. }) if files.len() == 1);
+        && matches!(&disk, Ok(tdm_extract::OnDisk::Complete { files, .. }) if files.len() == 1);
     if !one_zip && set.iter().any(unfinished) {
         return Ready::Downloading;
     }
     let (archive, files) = match disk {
-        Ok(mdm_extract::OnDisk::Complete { open, files }) => (open, files),
-        Ok(mdm_extract::OnDisk::Incomplete(n)) => return Ready::Missing(n),
+        Ok(tdm_extract::OnDisk::Complete { open, files }) => (open, files),
+        Ok(tdm_extract::OnDisk::Incomplete(n)) => return Ready::Missing(n),
         Err(e) => return Ready::Unreadable(e),
     };
     // The downloads of its files, in volume order (a volume downloaded another way has none).
@@ -823,9 +823,9 @@ fn start(job: Job, progress: Arc<AtomicU32>, ctx: &egui::Context) -> Running {
             let modified = std::fs::metadata(&archive).and_then(|m| m.modified()).ok();
             let tool = crate::extractq::seven_zip();
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                mdm_extract::check::test(
+                tdm_extract::check::test(
                     &archive,
-                    &mdm_extract::check::Test {
+                    &tdm_extract::check::Test {
                         tool: tool.as_deref(),
                         cancel: Some(&stop),
                         progress: Some(&progress),
@@ -1243,8 +1243,8 @@ mod tests {
             1000,
             Default::default(),
         );
-        let mut snap = mdm_engine::Snapshot {
-            state: mdm_engine::download::State::Done,
+        let mut snap = tdm_engine::Snapshot {
+            state: tdm_engine::download::State::Done,
             url: item.url.clone(),
             file: Some(item.dest.clone()),
             size: Some(1000),
@@ -1266,7 +1266,7 @@ mod tests {
     }
 
     fn damaged(entries: &[&str], ranges: Option<Vec<(u64, u64)>>) -> Result<Verdict, Error> {
-        Ok(Verdict::Damaged(mdm_extract::Damage {
+        Ok(Verdict::Damaged(tdm_extract::Damage {
             entries: entries.iter().map(|s| s.to_string()).collect(),
             ranges,
             said: "ERROR: CRC Failed".into(),

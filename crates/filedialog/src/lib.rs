@@ -1,4 +1,4 @@
-//! The system's file and folder dialogs, which `mdm-app` uses under the name `rfd` (its
+//! The system's file and folder dialogs, which `tdm-app` uses under the name `rfd` (its
 //! Cargo.toml): [rfd](https://crates.io/crates/rfd) itself on Windows, Linux and macOS. rfd has
 //! no Android dialogs, so there a stand-in with the methods MDM calls asks the picker the Android
 //! app gives ([`set_picker`]: the Storage Access Framework's; a file to save goes in a folder

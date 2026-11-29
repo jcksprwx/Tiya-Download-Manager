@@ -25,7 +25,7 @@ pub type Identity = [u64; 5];
 
 /// Which object each handed-over file is, for the files whose filesystem tells.
 pub fn identities(
-    files: &[mdm_torrent::authorized_storage::PreparedFile],
+    files: &[tdm_torrent::authorized_storage::PreparedFile],
 ) -> Vec<(usize, Identity)> {
     files
         .iter()
@@ -35,7 +35,7 @@ pub fn identities(
 
 /// [`identities`] of everything handed over, the files handed over closed (`later`) too.
 pub fn identities_of(
-    prepared: &mdm_torrent::authorized_storage::Prepared,
+    prepared: &tdm_torrent::authorized_storage::Prepared,
 ) -> Vec<(usize, Identity)> {
     let mut all = identities(&prepared.files);
     all.extend(prepared.later.iter().map(|f| (f.index, f.identity)));
@@ -296,8 +296,8 @@ pub fn conflicts_cached(
 
 impl Ownership {
     pub fn validate(&self, bytes: &[u8], hash: &str) -> io::Result<()> {
-        let meta = mdm_torrent::librqbit::torrent_from_bytes(bytes).map_err(io::Error::other)?;
-        let files = mdm_torrent::files_from_bytes(bytes).map_err(io::Error::other)?;
+        let meta = tdm_torrent::librqbit::torrent_from_bytes(bytes).map_err(io::Error::other)?;
+        let files = tdm_torrent::files_from_bytes(bytes).map_err(io::Error::other)?;
         let count = files.iter().filter(|f| !f.padding).count();
         if !meta.info_hash.as_string().eq_ignore_ascii_case(hash)
             || count != self.files.len()
@@ -314,9 +314,9 @@ impl Ownership {
         }
         Ok(())
     }
-    pub fn new(meta: &mdm_torrent::Meta) -> Self {
+    pub fn new(meta: &tdm_torrent::Meta) -> Self {
         Self {
-            token: mdm_ipc::random_token(),
+            token: tdm_ipc::random_token(),
             files: meta
                 .files
                 .iter()
@@ -338,7 +338,7 @@ impl Ownership {
         }
         Ok(Self {
             token: format!("{hash:0<64}").to_lowercase(),
-            files: mdm_torrent::files_from_bytes(bytes)
+            files: tdm_torrent::files_from_bytes(bytes)
                 .map_err(io::Error::other)?
                 .into_iter()
                 .enumerate()
@@ -455,7 +455,7 @@ impl Ownership {
             let regular = path
                 .symlink_metadata()
                 .is_ok_and(|m| m.file_type().is_file());
-            if !regular || mdm_torrent::check_relative_path(&claim.path).is_err() {
+            if !regular || tdm_torrent::check_relative_path(&claim.path).is_err() {
                 continue;
             }
             protected.push(claim.index);
@@ -542,7 +542,7 @@ impl Ownership {
         data: &Path,
         folder: &Path,
         dest: &Path,
-    ) -> io::Result<Vec<mdm_torrent::authorized_storage::PreparedFile>> {
+    ) -> io::Result<Vec<tdm_torrent::authorized_storage::PreparedFile>> {
         self.prepare_consented(data, folder, dest, Vec::new())
     }
 
@@ -554,8 +554,8 @@ impl Ownership {
         data: &Path,
         folder: &Path,
         dest: &Path,
-        fresh: Vec<mdm_torrent::authorized_storage::PreparedFile>,
-    ) -> io::Result<Vec<mdm_torrent::authorized_storage::PreparedFile>> {
+        fresh: Vec<tdm_torrent::authorized_storage::PreparedFile>,
+    ) -> io::Result<Vec<tdm_torrent::authorized_storage::PreparedFile>> {
         self.prepare_for(data, folder, dest, fresh, None)
             .map(|p| p.files)
     }
@@ -569,15 +569,15 @@ impl Ownership {
         data: &Path,
         folder: &Path,
         dest: &Path,
-        fresh: Vec<mdm_torrent::authorized_storage::PreparedFile>,
+        fresh: Vec<tdm_torrent::authorized_storage::PreparedFile>,
         wanted: Option<&[usize]>,
-    ) -> io::Result<mdm_torrent::authorized_storage::Prepared> {
+    ) -> io::Result<tdm_torrent::authorized_storage::Prepared> {
         let ticked = |index: usize| wanted.is_none_or(|w| w.contains(&index));
         let mut parted = Vec::new();
         let lock = self.lock();
         let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
-        use mdm_torrent::authorized_storage::PreparedFile;
         use std::collections::{HashMap, HashSet};
+        use tdm_torrent::authorized_storage::PreparedFile;
         let mut ledger = self.load(data)?;
         let mut opened = Vec::new();
         let mut later = Vec::new();
@@ -587,7 +587,7 @@ impl Ownership {
         // filesystem gives no identity couldn't be checked so, and stays open.
         let mut hand_over = |file: PreparedFile, id: Option<Identity>| match id {
             Some(identity) if opened.len() >= KEEP_OPEN => {
-                later.push(mdm_torrent::authorized_storage::LaterFile {
+                later.push(tdm_torrent::authorized_storage::LaterFile {
                     index: file.index,
                     path: file.path,
                     identity,
@@ -624,7 +624,7 @@ impl Ownership {
             // Validate every path before opening or allocating anything, even unticked and
             // deletion-protected entries. The engine opens every non-padding file.
             for claim in &self.files {
-                mdm_torrent::check_relative_path(&claim.path).map_err(|_| {
+                tdm_torrent::check_relative_path(&claim.path).map_err(|_| {
                     io::Error::other(crate::i18n::t(
                         // i18n: unsafe path found in a saved torrent ownership record
                         "The torrent ownership record contains an unsafe path",
@@ -782,7 +782,7 @@ impl Ownership {
         ledger.protected.extend(new_protected);
         ledger.directories.extend(new_directories);
         self.save(data, &ledger)?;
-        result.map(|()| mdm_torrent::authorized_storage::Prepared {
+        result.map(|()| tdm_torrent::authorized_storage::Prepared {
             files: opened,
             parted,
             later,
@@ -800,7 +800,7 @@ impl Ownership {
         dest: &Path,
         index: usize,
         want: Option<Identity>,
-    ) -> io::Result<mdm_torrent::authorized_storage::PreparedFile> {
+    ) -> io::Result<tdm_torrent::authorized_storage::PreparedFile> {
         let changed = || {
             io::Error::new(
                 io::ErrorKind::NotFound,
@@ -813,7 +813,7 @@ impl Ownership {
             .iter()
             .find(|c| c.index == index)
             .ok_or(io::ErrorKind::InvalidInput)?;
-        mdm_torrent::check_relative_path(&claim.path)
+        tdm_torrent::check_relative_path(&claim.path)
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let multi = self.files.len() != 1;
         let path = if multi {
@@ -833,7 +833,7 @@ impl Ownership {
         if identity(&file).ok() != Some(want) {
             return Err(changed());
         }
-        Ok(mdm_torrent::authorized_storage::PreparedFile { index, path, file })
+        Ok(tdm_torrent::authorized_storage::PreparedFile { index, path, file })
     }
 
     /// Make `path` and what is missing above it. Folders at and below `root` (the torrent's
@@ -987,7 +987,7 @@ impl Ownership {
             if protected_files.contains(&receipt.index) {
                 continue;
             }
-            mdm_torrent::check_relative_path(&receipt.path).map_err(|_| {
+            tdm_torrent::check_relative_path(&receipt.path).map_err(|_| {
                 io::Error::other(crate::i18n::t(
                     // i18n: error when the saved record of a torrent's files holds a path that leaves its folder
                     "The torrent ownership record contains an unsafe path",
@@ -1032,7 +1032,7 @@ impl Ownership {
                 continue;
             }
             if !receipt.path.as_os_str().is_empty()
-                && mdm_torrent::check_relative_path(&receipt.path).is_err()
+                && tdm_torrent::check_relative_path(&receipt.path).is_err()
             {
                 continue;
             }
@@ -1075,7 +1075,7 @@ impl Ownership {
 
 #[derive(Debug)]
 struct ConsentRequired {
-    files: Vec<mdm_torrent::authorized_storage::PreparedFile>,
+    files: Vec<tdm_torrent::authorized_storage::PreparedFile>,
 }
 impl std::fmt::Display for ConsentRequired {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1094,12 +1094,12 @@ impl std::fmt::Display for ConsentRequired {
     }
 }
 impl std::error::Error for ConsentRequired {}
-fn consent_error(files: Vec<mdm_torrent::authorized_storage::PreparedFile>) -> io::Error {
+fn consent_error(files: Vec<tdm_torrent::authorized_storage::PreparedFile>) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, ConsentRequired { files })
 }
 pub fn take_consent(
     error: io::Error,
-) -> Result<Vec<mdm_torrent::authorized_storage::PreparedFile>, io::Error> {
+) -> Result<Vec<tdm_torrent::authorized_storage::PreparedFile>, io::Error> {
     if error.get_ref().is_some_and(|e| e.is::<ConsentRequired>()) {
         Ok(error
             .into_inner()
@@ -1137,13 +1137,13 @@ pub fn delete_single_file(folder: &Path, dest: &Path, protected: &[PathBuf]) -> 
 /// that empty, as deleting a torrent always did. Links, other downloads' files and anything
 /// that is not one of the torrent's stay.
 pub fn delete_outer_folder(bytes: &[u8], folder: &Path, protected: &[PathBuf]) -> io::Result<()> {
-    let files = mdm_torrent::files_from_bytes(bytes).map_err(io::Error::other)?;
+    let files = tdm_torrent::files_from_bytes(bytes).map_err(io::Error::other)?;
     let reserved: BTreeSet<_> = protected.iter().map(|p| key(p)).collect();
     let root = key(folder);
     let mut dirs = BTreeSet::new();
     let mut failure = None;
     for file in files.iter().filter(|f| !f.padding) {
-        if mdm_torrent::check_relative_path(&file.path).is_err() {
+        if tdm_torrent::check_relative_path(&file.path).is_err() {
             continue;
         }
         let path = folder.join(&file.path);
@@ -1194,7 +1194,7 @@ mod tests {
 
     fn owner(paths: &[&str]) -> Ownership {
         Ownership {
-            token: mdm_ipc::random_token(),
+            token: tdm_ipc::random_token(),
             files: paths
                 .iter()
                 .enumerate()
@@ -1591,10 +1591,10 @@ mod tests {
         std::fs::create_dir_all(source.join("nested")).unwrap();
         std::fs::write(source.join("a.bin"), b"ownership a").unwrap();
         std::fs::write(source.join("nested/b.bin"), b"ownership b").unwrap();
-        let spawner = mdm_torrent::librqbit::spawn_utils::BlockingSpawner::new(1);
-        let made = mdm_torrent::librqbit::create_torrent(
+        let spawner = tdm_torrent::librqbit::spawn_utils::BlockingSpawner::new(1);
+        let made = tdm_torrent::librqbit::create_torrent(
             &source,
-            mdm_torrent::librqbit::CreateTorrentOptions {
+            tdm_torrent::librqbit::CreateTorrentOptions {
                 name: Some("ownership-validation"),
                 trackers: Vec::new(),
                 piece_length: Some(16384),
@@ -1604,13 +1604,13 @@ mod tests {
         .await
         .unwrap();
         let bytes = made.as_bytes().unwrap().to_vec();
-        let hash = mdm_torrent::librqbit::torrent_from_bytes(&bytes)
+        let hash = tdm_torrent::librqbit::torrent_from_bytes(&bytes)
             .unwrap()
             .info_hash
             .as_string();
         let mut own = Ownership {
-            token: mdm_ipc::random_token(),
-            files: mdm_torrent::files_from_bytes(&bytes)
+            token: tdm_ipc::random_token(),
+            files: tdm_torrent::files_from_bytes(&bytes)
                 .unwrap()
                 .into_iter()
                 .enumerate()
@@ -1884,10 +1884,10 @@ mod tests {
         std::fs::create_dir_all(source.join("nested")).unwrap();
         std::fs::write(source.join("a.bin"), b"ownership a").unwrap();
         std::fs::write(source.join("nested/b.bin"), b"ownership b").unwrap();
-        let spawner = mdm_torrent::librqbit::spawn_utils::BlockingSpawner::new(1);
-        let made = mdm_torrent::librqbit::create_torrent(
+        let spawner = tdm_torrent::librqbit::spawn_utils::BlockingSpawner::new(1);
+        let made = tdm_torrent::librqbit::create_torrent(
             &source,
-            mdm_torrent::librqbit::CreateTorrentOptions {
+            tdm_torrent::librqbit::CreateTorrentOptions {
                 name: Some("Set"),
                 trackers: Vec::new(),
                 piece_length: Some(16384),

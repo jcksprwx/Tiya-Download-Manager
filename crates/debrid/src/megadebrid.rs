@@ -35,7 +35,7 @@ struct Status {
 /// its answers were seen to carry (2026-11-09); any other is shown in the service's own words
 /// (`response_text`), as the documentation recommends.
 pub(crate) fn fault_of(code: &str, text: &str) -> Fault {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     Fault::Service(match code {
         // "Token error, please log-in": a token a newer sign-in replaced, or a wrong key.
         // "User and password doesn't match".
@@ -50,7 +50,7 @@ fn read<T: serde::de::DeserializeOwned>(
     body: &[u8],
     retry: Option<u64>,
 ) -> Result<T, Fault> {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     match status {
         429 => {
             return Err(Fault::Service(F::TooManyRequests(
@@ -174,7 +174,7 @@ fn number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
 
     #[test]
     fn the_documented_answers_read() {

@@ -10,18 +10,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(arg) = std::env::args().nth(1) {
         match arg.as_str() {
             "--version" | "-V" => {
-                println!("misterdownloadmanager-mcp {}", env!("CARGO_PKG_VERSION"))
+                println!("TiyaDownloadManager-mcp {}", env!("CARGO_PKG_VERSION"))
             }
             _ => println!(
-                "misterdownloadmanager-mcp: Mister Download Manager's MCP server, for AI \
+                "TiyaDownloadManager-mcp: Tiya Download Manager's MCP server, for AI \
                  assistants. The assistant starts it (no arguments) and talks to it on stdin and \
-                 stdout. Setup: \
-                 https://misterdownloadmanager.com/help/ai-assistants.html"
+                 stdout."
             ),
         }
         return Ok(());
     }
-    let server = mdm_mcp::Server::new(std::sync::Arc::new(mdm_ipc::request));
+    let server = tdm_mcp::Server::new(std::sync::Arc::new(tdm_ipc::request));
     server
         .serve(rmcp::transport::stdio())
         .await?

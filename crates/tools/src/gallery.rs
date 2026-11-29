@@ -38,7 +38,7 @@ const RELEASES: &str = "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releas
 /// MDM as sites see it: gallery-dl's own name is refused by some (Wikimedia's servers answer
 /// 429 to unnamed tools); this one says who asks and where to read about it.
 pub const USER_AGENT: &str = concat!(
-    "MisterDownloadManager/",
+    "TiyaDownloadManager/",
     env!("CARGO_PKG_VERSION"),
     " (+https://misterdownloadmanager.com) gallery-dl"
 );
@@ -169,7 +169,7 @@ struct Asset {
 /// #571), which then wins ([`installed`]).
 pub async fn install_latest(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
 ) -> Result<Installed, Error> {
     if let Some(mine) = chosen::chosen(dir, chosen::Helper::GalleryDl) {
@@ -184,7 +184,7 @@ pub async fn install_latest(
 /// the runs using gallery-dl end.
 pub(crate) async fn install_with(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
 ) -> Result<crate::autoupdate::Got, Error> {
@@ -306,7 +306,7 @@ pub fn name_of(page: &url::Url) -> String {
         Some(l) => format!("{host} - {l}"),
         None => host.to_owned(),
     };
-    mdm_engine::naming::sanitize(&name)
+    tdm_engine::naming::sanitize(&name)
 }
 
 /// What a gallery download is asked for.
@@ -565,7 +565,7 @@ impl GalleryJob {
         ask: &Ask,
         browser: &FromBrowser,
         engine: Option<crate::streams::Engine>,
-        saved: Option<mdm_engine::FileHook>,
+        saved: Option<tdm_engine::FileHook>,
     ) -> Result<GalleryJob, ProcError> {
         // gallery-dl runs in a folder of its own (#834) and prints absolute paths: compare and
         // download into the same absolute folder, or nothing it lists counts as inside it.
@@ -828,7 +828,7 @@ fn finish(
     shared: &Mutex<Shared>,
     child: &Mutex<Option<Spawned>>,
     folder: PathBuf,
-    saved: Option<&mdm_engine::FileHook>,
+    saved: Option<&tdm_engine::FileHook>,
 ) {
     // Polled with the lock free in between, so `stop` never waits on it.
     let (code, failure) = loop {
@@ -910,7 +910,7 @@ mod tests {
             }
             text.into_bytes()
         };
-        mdm_labserver::growth::assert_linear(2_000, lines, |text| {
+        tdm_labserver::growth::assert_linear(2_000, lines, |text| {
             let shared = Mutex::new(Shared::default());
             read_text(text, &shared);
             let sh = shared.into_inner().unwrap();

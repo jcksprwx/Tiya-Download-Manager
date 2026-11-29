@@ -49,6 +49,22 @@ pub enum Icon {
     /// right; in a right-to-left interface "panel-left", where the pane is there.
     PreviewPane,
     PreviewPaneLeft,
+    /// Batch download (Lucide "layers").
+    BatchDownload,
+    /// Import URLs / list (Lucide "file-input").
+    Import,
+    /// Search downloads (Lucide "search").
+    Search,
+    /// Link grabber (Lucide "link-2").
+    LinkGrabber,
+    /// Row/action icons: Pause, Cancel, Restart, FolderOpen, Info, Trash, Customize.
+    Pause,
+    Cancel,
+    Restart,
+    FolderOpen,
+    Info,
+    Trash,
+    Customize,
 }
 
 impl Icon {
@@ -189,6 +205,62 @@ impl Icon {
                 r#"<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>"#,
                 r#"<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>"#,
             ),
+            // Lucide "layers"
+            Icon::BatchDownload => concat!(
+                r#"<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>"#,
+                r#"<path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>"#,
+                r#"<path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>"#,
+            ),
+            // Lucide "file-input"
+            Icon::Import => concat!(
+                r#"<path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/>"#,
+                r#"<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M2 15h10"/><path d="m9 18 3-3-3-3"/>"#,
+            ),
+            // Lucide "search"
+            Icon::Search => {
+                concat!(r#"<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>"#,)
+            }
+            // Lucide "link-2"
+            Icon::LinkGrabber => concat!(
+                r#"<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/>"#,
+                r#"<line x1="8" x2="16" y1="12" y2="12"/>"#,
+            ),
+            // Lucide "pause"
+            Icon::Pause => concat!(
+                r#"<rect x="14" y="4" width="4" height="16" rx="1"/>"#,
+                r#"<rect x="6" y="4" width="4" height="16" rx="1"/>"#,
+            ),
+            // Lucide "x-circle"
+            Icon::Cancel => concat!(
+                r#"<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>"#,
+            ),
+            // Lucide "rotate-ccw"
+            Icon::Restart => concat!(
+                r#"<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>"#,
+                r#"<path d="M3 3v5h5"/>"#,
+            ),
+            // Lucide "folder-open"
+            Icon::FolderOpen => {
+                r#"<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>"#
+            }
+            // Lucide "info"
+            Icon::Info => concat!(
+                r#"<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>"#,
+            ),
+            // Lucide "trash-2"
+            Icon::Trash => concat!(
+                r#"<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>"#,
+                r#"<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>"#,
+                r#"<line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>"#,
+            ),
+            // Lucide "sliders-horizontal"
+            Icon::Customize => concat!(
+                r#"<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>"#,
+                r#"<line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>"#,
+                r#"<line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>"#,
+                r#"<line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/>"#,
+                r#"<line x1="16" x2="16" y1="18" y2="22"/>"#,
+            ),
         }
     }
 
@@ -222,6 +294,17 @@ impl Icon {
             Icon::HelperGallery => ("#e6a817", "#df6a9c"),
             // The Options and Scheduler buttons' blues and violets, its neighbours on the band.
             Icon::PreviewPane | Icon::PreviewPaneLeft => ("#93b6f2", "#9b84d0"),
+            Icon::BatchDownload => ("#38bdf8", "#2563eb"),
+            Icon::Import => ("#34d399", "#0ea5e9"),
+            Icon::Search => ("#60a5fa", "#38bdf8"),
+            Icon::LinkGrabber => ("#38bdf8", "#818cf8"),
+            Icon::Pause => ("#93c5fd", "#60a5fa"),
+            Icon::Cancel => ("#fb7185", "#e11d48"),
+            Icon::Restart => ("#38bdf8", "#34d399"),
+            Icon::FolderOpen => ("#fbbf24", "#f59e0b"),
+            Icon::Info => ("#60a5fa", "#38bdf8"),
+            Icon::Trash => ("#f87171", "#dc2626"),
+            Icon::Customize => ("#94a3b8", "#38bdf8"),
         }
     }
 
@@ -257,6 +340,17 @@ impl Icon {
             Icon::HelperGallery => "helper-gallery",
             Icon::PreviewPane => "preview-pane",
             Icon::PreviewPaneLeft => "preview-pane-left",
+            Icon::BatchDownload => "batch-download",
+            Icon::Import => "import",
+            Icon::Search => "search",
+            Icon::LinkGrabber => "link-grabber",
+            Icon::Pause => "pause",
+            Icon::Cancel => "cancel",
+            Icon::Restart => "restart",
+            Icon::FolderOpen => "folder-open",
+            Icon::Info => "info",
+            Icon::Trash => "trash",
+            Icon::Customize => "customize",
         }
     }
 

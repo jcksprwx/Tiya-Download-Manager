@@ -1,5 +1,5 @@
 [package]
-name = "mdm-fuzz"
+name = "tdm-fuzz"
 description = "Fuzz targets for the parsers that read what the network, web pages and downloaded files send (cargo fuzz, libFuzzer)"
 version = "0.0.0"
 edition = "2024"
@@ -16,11 +16,11 @@ members = ["."]
 
 [dependencies]
 libfuzzer-sys = "0.4.12"
-mdm-cnl = { path = "../crates/cnl" }
-mdm-engine = { path = "../crates/engine", default-features = false }
-mdm-extract = { path = "../crates/extract" }
-mdm-tools = { path = "../crates/tools" }
-mdm-torrent = { path = "../crates/torrent" }
+tdm-cnl = { path = "../crates/cnl" }
+tdm-engine = { path = "../crates/engine", default-features = false }
+tdm-extract = { path = "../crates/extract" }
+tdm-tools = { path = "../crates/tools" }
+tdm-torrent = { path = "../crates/torrent" }
 # The Click'n'Load target encrypts its input the way a link site does (the crate's own `aes`).
 aes = "0.9.4"
 base64 = "0.23.1"

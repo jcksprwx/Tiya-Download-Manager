@@ -6,9 +6,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use mdm_debrid::{Account, Credential, Debrid, Fault, Http, ServiceKind, Services, check, signin};
-use mdm_engine::{Destination, Download, Error, Options, Refusal, Request, ServiceFault};
-use mdm_labserver::{Config, LabServer, content, debrid::seed};
+use tdm_debrid::{Account, Credential, Debrid, Fault, Http, ServiceKind, Services, check, signin};
+use tdm_engine::{Destination, Download, Error, Options, Refusal, Request, ServiceFault};
+use tdm_labserver::{Config, LabServer, content, debrid::seed};
 use url::Url;
 
 async fn lab() -> (LabServer, Arc<Http>) {
@@ -55,7 +55,7 @@ async fn download(d: &Debrid, link: &str) -> Result<std::path::PathBuf, Error> {
 
 fn tempfile_dir() -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!(
-        "mdm-debrid-test-{}-{}",
+        "tdm-debrid-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -139,7 +139,7 @@ async fn a_bare_503_is_asked_again_then_taken_as_the_file_gone() {
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while !matches!(
         dl.snapshot().state,
-        mdm_engine::download::State::Done | mdm_engine::download::State::Failed
+        tdm_engine::download::State::Done | tdm_engine::download::State::Failed
     ) {
         assert!(std::time::Instant::now() < deadline, "never ended");
         tokio::time::sleep(Duration::from_millis(20)).await;

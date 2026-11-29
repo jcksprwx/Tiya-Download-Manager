@@ -1,6 +1,6 @@
 //! The crash monitor's process (`--crash-monitor`, started by crash.rs) and its report window.
 //!
-//! The monitor waits without a window. When MDM crashes, panics or freezes, mdm-crash writes the
+//! The monitor waits without a window. When MDM crashes, panics or freezes, tdm-crash writes the
 //! dump and this window opens: what happened, a box for what the user was doing, the whole report
 //! to read, and Send on GitHub (the browser opens the Crash report form filled in; nothing is sent
 //! by itself). Behind it, the report is made readable: the release's symbols are fetched when the
@@ -13,18 +13,18 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use egui::{Pos2, Rect, Ui};
-use mdm_crash::MonitorArgs;
-use mdm_crash::github::{self, Found};
-use mdm_crash::monitor::{self, Event};
-use mdm_crash::protocol::{Kind, Notes};
-use mdm_crash::report::{self, Made};
+use tdm_crash::MonitorArgs;
+use tdm_crash::github::{self, Found};
+use tdm_crash::monitor::{self, Event};
+use tdm_crash::protocol::{Kind, Notes};
+use tdm_crash::report::{self, Made};
 
 use crate::winui::{self, ButtonKind, r};
 
 const CLIENT: [f32; 2] = [620.0, 540.0];
 
 pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
-    mdm_crash::logs::init(&m.data, mdm_crash::logs::MONITOR);
+    tdm_crash::logs::init(&m.data, tdm_crash::logs::MONITOR);
     tracing::info!(
         "crash monitor (process {}) for {}",
         std::process::id(),
@@ -69,7 +69,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
                 if !clean && notes.session.is_some() {
                     // Kept for a later look, without a window (a shutdown can look the same).
                     let made = report::make(None, Kind::Exit, notes, &m.data, &[]);
-                    tracing::warn!("MDM ended unexpectedly: {}", made.path.display());
+                    tracing::warn!("TDM ended unexpectedly: {}", made.path.display());
                 }
                 return Ok(());
             }
@@ -110,7 +110,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     let builder = crate::quiet(
         crate::window_builder()
             .with_title(crate::i18n::os_text(crate::i18n::t(
-                "Mister Download Manager crash report",
+                "Tiya Download Manager crash report",
             )))
             .with_inner_size([CLIENT[0] * zoom, CLIENT[1] * zoom])
             .with_resizable(false)
@@ -140,7 +140,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     plan.watch.clear();
     plan.gl_checked = false;
     let data = m.data.clone();
-    crate::renderer::run("misterdownloadmanager-crash", &plan, options, move |cc| {
+    crate::renderer::run("tiyadownloadmanager-crash", &plan, options, move |cc| {
         crate::scale::start(&cc.egui_ctx, zoom);
         crate::theme::select(&crate::theme::startup_id(&settings.theme), &cc.egui_ctx);
         crate::theme::apply(&cc.egui_ctx);
@@ -257,10 +257,10 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         let from_source = notes
             .session
             .as_ref()
-            .is_some_and(|s| s.install == mdm_tools::update::Install::Source.label());
+            .is_some_and(|s| s.install == tdm_tools::update::Install::Source.label());
         let store = version
             .as_deref()
-            .map(|v| mdm_crash::symbols::store(&data, v));
+            .map(|v| tdm_crash::symbols::store(&data, v));
         let stores: Vec<PathBuf> = store.iter().cloned().collect();
         let made = report::make(dump.as_deref(), kind, notes.clone(), &data, &stores);
         // Once per report: noted again after the symbols, it would count as a second failure
@@ -279,9 +279,9 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             return;
         };
         // The certificates MDM's own connections trust (the system's, Mozilla's where it lacks a
-        // root: mdm_engine::tls, #1546).
-        let Ok(http) = mdm_engine::tls::configure(reqwest::Client::builder())
-            .user_agent(concat!("MisterDownloadManager/", env!("CARGO_PKG_VERSION")))
+        // root: tdm_engine::tls, #1546).
+        let Ok(http) = tdm_engine::tls::configure(reqwest::Client::builder())
+            .user_agent(concat!("TiyaDownloadManager/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(120))
             .build()
         else {
@@ -289,7 +289,7 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         };
         // The release's symbols, when the stacks need them and they aren't here yet.
         if let (Some(v), true, false) = (version.as_deref(), missing, from_source)
-            && !mdm_crash::symbols::have(&data, v)
+            && !tdm_crash::symbols::have(&data, v)
             && dump.is_some()
         {
             set(&shared, &ctx, |s| s.fetching = Some((0, None)));
@@ -297,7 +297,7 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             let progress = move |done: u64, total: Option<u64>| {
                 set(&sh, &cx, |s| s.fetching = Some((done, total)));
             };
-            let fetched = rt.block_on(mdm_crash::symbols::fetch(
+            let fetched = rt.block_on(tdm_crash::symbols::fetch(
                 &data,
                 v,
                 crate::settings::own_net(),
@@ -382,7 +382,7 @@ fn gl_failure(made: &Made, stall: bool, crash: bool) -> Option<GlFailure> {
     if !drew_gl {
         return None;
     }
-    fn modules(t: &mdm_crash::analyze::Thread) -> Vec<Option<&str>> {
+    fn modules(t: &tdm_crash::analyze::Thread) -> Vec<Option<&str>> {
         t.frames.iter().map(|f| f.module.as_deref()).collect()
     }
     if let Some(thread) = made.frozen_window_thread() {
@@ -433,7 +433,7 @@ impl eframe::App for ReportWindow {
         #[cfg(windows)]
         if !self.caption_dwm {
             self.caption_dwm = crate::win32::caption_dark(
-                crate::i18n::t("Mister Download Manager crash report"),
+                crate::i18n::t("Tiya Download Manager crash report"),
                 crate::theme::dark_surface(),
             );
         }
@@ -444,7 +444,7 @@ impl eframe::App for ReportWindow {
         }
         // MDM's state is checked now and then (a frozen one may recover or be ended).
         ui.ctx().request_repaint_after(Duration::from_secs(1));
-        winui::name_window(ui, crate::i18n::t("Mister Download Manager crash report"));
+        winui::name_window(ui, crate::i18n::t("Tiya Download Manager crash report"));
         egui::CentralPanel::no_frame()
             .frame(egui::Frame::new().fill(winui::BG()))
             .show(ui, |ui| {
@@ -462,14 +462,14 @@ impl ReportWindow {
         match self.job.kind {
             // i18n: crash report window heading: the window of MDM stopped answering, then answered again
             Kind::Freeze if self.recovered => {
-                crate::i18n::t("Mister Download Manager stopped responding for a while")
+                crate::i18n::t("Tiya Download Manager stopped responding for a while")
             }
             // i18n: crash report window heading: MDM's window doesn't answer (frozen)
-            Kind::Freeze => crate::i18n::t("Mister Download Manager stopped responding"),
+            Kind::Freeze => crate::i18n::t("Tiya Download Manager stopped responding"),
             // i18n: crash report window heading: an internal error, MDM still running
-            Kind::Panic if alive => crate::i18n::t("Mister Download Manager hit an internal error"),
+            Kind::Panic if alive => crate::i18n::t("Tiya Download Manager hit an internal error"),
             // i18n: crash report window heading: MDM crashed and is gone
-            _ => crate::i18n::t("Mister Download Manager closed unexpectedly"),
+            _ => crate::i18n::t("Tiya Download Manager closed unexpectedly"),
         }
     }
 
@@ -639,10 +639,10 @@ impl ReportWindow {
         let frozen = self.job.kind == Kind::Freeze && alive && !self.recovered;
         let restart_label = if frozen {
             // i18n: crash report window button: end the frozen MDM and start it again
-            "End and restart MDM"
+            "End and restart TDM"
         } else {
             // i18n: crash report window button: start MDM again
-            "Restart MDM"
+            "Restart TDM"
         };
         let [send_at, copy_at, folder_at, restart_at, close_at] = winui::button_row(
             &p,
@@ -818,9 +818,9 @@ fn fields(notes: &Notes, kind: Kind, signature: &str, what: &str) -> github::Fie
 #[cfg(test)]
 mod tests {
     use super::{GlFailure, gl_failure};
-    use mdm_crash::analyze::{Analysis, Frame, Thread};
-    use mdm_crash::protocol::{Freeze, Kind, Notes, Session};
-    use mdm_crash::report::Made;
+    use tdm_crash::analyze::{Analysis, Frame, Thread};
+    use tdm_crash::protocol::{Freeze, Kind, Notes, Session};
+    use tdm_crash::report::Made;
 
     /// A report of `kind` drawn with `renderer`, its thread 7 (the crashed one, and the window
     /// thread of a freeze) on these modules, top first (`?`: a frame of no known module).

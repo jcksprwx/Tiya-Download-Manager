@@ -27,8 +27,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use mdm_engine::limiter::Limiter;
 use reqwest::header::{CONTENT_RANGE, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, RANGE};
+use tdm_engine::limiter::Limiter;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_util::sync::CancellationToken;
@@ -96,7 +96,7 @@ struct Inner {
     token: String,
     addr: SocketAddr,
     client: Mutex<HashMap<String, reqwest::Client>>,
-    opts: mdm_engine::Options,
+    opts: tdm_engine::Options,
     limiter: Arc<Limiter>,
     entries: Mutex<Vec<Entry>>,
     /// An address a playlist listed → its entry.
@@ -142,7 +142,7 @@ impl PartServer {
     /// proxy, adapter, DNS, retries, `global` limit) under `limiter` (the download's own).
     pub fn start(
         handle: &tokio::runtime::Handle,
-        opts: mdm_engine::Options,
+        opts: tdm_engine::Options,
         limiter: Arc<Limiter>,
         sources: Vec<Source>,
         relink: Option<Relink>,
@@ -370,7 +370,7 @@ fn client(inner: &Inner, url: &Url) -> Result<reqwest::Client, String> {
     if let Some(c) = clients.get(&host) {
         return Ok(c.clone());
     }
-    let c = mdm_engine::http_client(&inner.opts, url).map_err(|e| e.to_string())?;
+    let c = tdm_engine::http_client(&inner.opts, url).map_err(|e| e.to_string())?;
     clients.insert(host, c.clone());
     Ok(c)
 }

@@ -5,7 +5,7 @@
 //! the `play` feature. Play's rules shape that one: no downloads from YouTube (its terms of
 //! service, which Play enforces), and no updating itself or its helper programs from outside
 //! Play: its yt-dlp, Python, ffmpeg and QuickJS are the APK's, frozen at build time and updated
-//! only with the app (`mdm_tools::freeze_helpers`). Every other build is the full one.
+//! only with the app (`tdm_tools::freeze_helpers`). Every other build is the full one.
 //!
 //! Code that differs by edition asks here, never `cfg!(feature = "play")` itself, so the next
 //! difference (part 3's self-updater, `full` only) is one more line here.
@@ -62,7 +62,7 @@ pub fn refused(address: &str) -> Option<String> {
     Some(crate::i18n::fmt(
         // i18n: why the Google Play version of MDM doesn't download an address; {site} = the site ("youtube.com")
         crate::i18n::t(
-            "This version of Mister Download Manager, from Google Play, doesn't download from {site}.",
+            "This version of Tiya Download Manager, from Google Play, doesn't download from {site}.",
         ),
         &[("site", &crate::i18n::ltr(&site))],
     ))

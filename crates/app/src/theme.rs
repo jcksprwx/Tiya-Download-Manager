@@ -5,11 +5,56 @@ use egui::{CornerRadius, Stroke, Visuals};
 
 use std::cell::Cell;
 use std::sync::RwLock;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 use crate::palette::{CLASSIC, Metrics, Palette, Theme};
 
 static DARK: AtomicBool = AtomicBool::new(true);
+/// 0 = Compact, 1 = Comfortable
+static DENSITY: AtomicU8 = AtomicU8::new(1);
+
+/// Appearance mode: Light, Dark, or follow System.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppearanceMode {
+    Light,
+    Dark,
+    System,
+}
+
+impl AppearanceMode {
+    pub fn from_settings(dark_mode_support: bool, always_dark: bool) -> Self {
+        if always_dark {
+            AppearanceMode::Dark
+        } else if dark_mode_support {
+            AppearanceMode::System
+        } else {
+            AppearanceMode::Light
+        }
+    }
+
+    pub fn to_flags(self) -> (bool, bool) {
+        match self {
+            AppearanceMode::Light => (false, false),
+            AppearanceMode::Dark => (true, true),
+            AppearanceMode::System => (true, false),
+        }
+    }
+}
+
+pub fn density() -> crate::settings::Density {
+    match DENSITY.load(Ordering::Relaxed) {
+        0 => crate::settings::Density::Compact,
+        _ => crate::settings::Density::Comfortable,
+    }
+}
+
+pub fn set_density(d: crate::settings::Density) {
+    let v = match d {
+        crate::settings::Density::Compact => 0,
+        crate::settings::Density::Comfortable => 1,
+    };
+    DENSITY.store(v, Ordering::Relaxed);
+}
 
 /// Is the UI in dark mode? IDM: dark when "View → Dark Mode support" is on and Windows' app
 /// mode is dark (IDM 6.37); light otherwise. It picks the active theme's dark or light variant
@@ -25,7 +70,9 @@ pub fn dark() -> bool {
 // (one atomic load per read, no lock, no allocation). A theme set from a file is leaked: it
 // lives as long as the program (a few KB per change), so a reference to it never dangles.
 
+static BASE_THEME: RwLock<&'static Theme> = RwLock::new(&CLASSIC);
 static ACTIVE: RwLock<&'static Theme> = RwLock::new(&CLASSIC);
+static ACCENT_OVERRIDE: RwLock<Option<egui::Color32>> = RwLock::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
@@ -62,17 +109,99 @@ pub fn dark_surface() -> bool {
     colors().dark
 }
 
+fn tint_palette(p: &mut Palette, accent: egui::Color32, dark: bool) {
+    use crate::derive::shade;
+    let [r, g, b, _] = accent.to_srgba_unmultiplied();
+    let luma = (0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)) / 255.0;
+    let contrast_text = if luma > 0.56 {
+        egui::Color32::from_rgb(11, 19, 36)
+    } else {
+        egui::Color32::WHITE
+    };
+    let hot = if dark {
+        shade(accent, 0.14)
+    } else {
+        shade(accent, -0.10)
+    };
+    let pressed = shade(accent, -0.18);
+    let soft = egui::Color32::from_rgba_unmultiplied(r, g, b, if dark { 72 } else { 44 });
+    let edge = egui::Color32::from_rgba_unmultiplied(r, g, b, 150);
+
+    p.accent = accent;
+    p.selection = if dark { shade(accent, -0.12) } else { accent };
+    p.selection_text = contrast_text;
+    p.link = if dark {
+        shade(accent, 0.25)
+    } else {
+        shade(accent, -0.14)
+    };
+    p.focus_ring = if dark {
+        shade(accent, 0.18)
+    } else {
+        shade(accent, -0.08)
+    };
+    p.field_bottom = accent;
+    p.button_accent = accent;
+    p.button_accent_hot = hot;
+    p.button_accent_pressed = pressed;
+    p.button_accent_bottom = shade(accent, -0.28);
+    p.button_accent_text = contrast_text;
+    p.button_accent_text_pressed = contrast_text;
+    p.check_on = accent;
+    p.check_on_hot = hot;
+    p.check_on_pressed = pressed;
+    p.progress_bar = accent;
+    p.meter_fill = hot;
+    p.toolbar_hot_edge = accent;
+    p.toolbar_hot_border = edge;
+    p.toolbar_pressed = soft;
+}
+
+fn activate_with_accent(base: &'static Theme) {
+    let custom = *ACCENT_OVERRIDE.read().unwrap_or_else(|e| e.into_inner());
+    let active: &'static Theme = if let Some(accent) = custom {
+        let mut tinted = base.clone();
+        tint_palette(&mut tinted.dark, accent, true);
+        tint_palette(&mut tinted.light, accent, false);
+        Box::leak(Box::new(tinted))
+    } else {
+        base
+    };
+    *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = active;
+    GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+/// Set or clear a custom accent color (`#rrggbb`), re-tinting the current theme live.
+pub fn set_accent_override(hex: Option<&str>) -> bool {
+    let parsed = hex
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(crate::palette::parse_hex)
+        .map(|c| egui::Color32::from_rgb(c.r(), c.g(), c.b()));
+    if hex.is_some_and(|s| !s.trim().is_empty()) && parsed.is_none() {
+        return false;
+    }
+    *ACCENT_OVERRIDE.write().unwrap_or_else(|e| e.into_inner()) = parsed;
+    let base = *BASE_THEME.read().unwrap_or_else(|e| e.into_inner());
+    activate_with_accent(base);
+    true
+}
+
+pub fn accent_override() -> Option<egui::Color32> {
+    *ACCENT_OVERRIDE.read().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Makes `theme` the active one.
 pub fn set(theme: Theme) {
-    let theme: &'static Theme = match crate::palette::builtins()
+    let base: &'static Theme = match crate::palette::builtins()
         .into_iter()
         .find(|b| **b == theme)
     {
         Some(builtin) => builtin,
         None => Box::leak(Box::new(theme)),
     };
-    *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = theme;
-    GENERATION.fetch_add(1, Ordering::AcqRel);
+    *BASE_THEME.write().unwrap_or_else(|e| e.into_inner()) = base;
+    activate_with_accent(base);
 }
 
 /// Makes the theme with this id the active one: a built-in, or a file in the themes folder
@@ -1920,8 +2049,12 @@ pub fn text_size() -> u16 {
 /// Load the fonts again after the interface's font changed (View → Font): the same script fonts
 /// as before, on top of the new one.
 pub fn reload_fonts(ctx: &egui::Context) {
-    let all = LOADED.lock().unwrap().as_ref().is_some_and(|l| l.1);
-    *LOADED.lock().unwrap() = None;
+    let all = LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|l| l.1);
+    *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = None;
     load_fonts(ctx, all);
     ctx.request_repaint();
 }

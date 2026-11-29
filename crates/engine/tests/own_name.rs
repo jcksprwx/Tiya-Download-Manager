@@ -8,12 +8,12 @@
 
 use std::time::{Duration, Instant};
 
-use mdm_engine::agent::OWN_USER_AGENT;
-use mdm_engine::browserlike::AVAILABLE;
-use mdm_engine::download::State;
-use mdm_engine::{Destination, Download, Error, Options, Request};
-use mdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 use reqwest::header::{COOKIE, HeaderMap, REFERER, USER_AGENT};
+use tdm_engine::agent::OWN_USER_AGENT;
+use tdm_engine::browserlike::AVAILABLE;
+use tdm_engine::download::State;
+use tdm_engine::{Destination, Download, Error, Options, Request};
+use tdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 
 const SETTLE: Duration = Duration::from_secs(20);
 const FIREFOX: &str =
@@ -67,7 +67,7 @@ async fn settled_log(s: &LabServer) -> Vec<LogEntry> {
 }
 
 /// A download to its end, with its event log's lines.
-async fn to_the_end(dl: Download) -> (Result<mdm_engine::Outcome, Error>, Vec<String>) {
+async fn to_the_end(dl: Download) -> (Result<tdm_engine::Outcome, Error>, Vec<String>) {
     let deadline = Instant::now() + Duration::from_secs(60);
     let events = loop {
         let snap = dl.snapshot();
@@ -193,7 +193,7 @@ async fn the_site_is_remembered_for_the_next_download() {
     );
     // A look there too.
     s.clear_log();
-    let info = mdm_engine::probe(
+    let info = tdm_engine::probe(
         s.url("/gen/1M/c.zip?seed=4").parse().unwrap(),
         handed_over(),
         &opts(),
@@ -235,12 +235,12 @@ async fn a_resume_goes_on_under_its_own_name() {
     assert!(matches!(dl.wait().await, Err(Error::Cancelled)));
     s.set_faults(Faults::parse(&format!("{SITE}&rate=4M")).unwrap());
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
-    let state = mdm_engine::state::state_path(&file);
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let state = tdm_engine::state::state_path(&file);
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(saved.asked_as_own, "the state says how it got through");
     assert!(!saved.browser_like);
     // As after a restart: the session's memory is gone, the state still knows.
-    mdm_engine::agent::forget_own(&url);
+    tdm_engine::agent::forget_own(&url);
     s.clear_log();
     let (out, events) = to_the_end(Download::resume(state, handed_over(), opts()).unwrap()).await;
     same_content(&out.expect("the resume goes on").path, 7, 3 << 20);
@@ -260,7 +260,7 @@ async fn a_resume_goes_on_under_its_own_name() {
 async fn a_look_and_its_download_go_on_under_its_own_name() {
     let s = server(SITE).await;
     let url: url::Url = s.url("/gen/1M/kept.zip?seed=5").parse().unwrap();
-    let (info, kept) = mdm_engine::probe_kept(url.clone(), handed_over(), &opts())
+    let (info, kept) = tdm_engine::probe_kept(url.clone(), handed_over(), &opts())
         .await
         .expect("the look gets through");
     assert_eq!(info.size, Some(1 << 20));

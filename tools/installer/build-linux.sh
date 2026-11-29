@@ -34,7 +34,7 @@ if [ "${1:-}" != "--no-build" ]; then
   # "cargo/..." for cargo's folder and "mdm/..." for this checkout. Encoded flags (unit separators),
   # as those paths may hold spaces.
   CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"$'\x1f'"--remap-path-prefix=$root=mdm" \
-    cargo build --release -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-mcp
+    cargo build --release -p tdm-app -p tdm-nmhost -p tdm-cli -p tdm-mcp
 fi
 pwsh -NoProfile -File "$root/tools/extension/pack.ps1"
 
@@ -75,13 +75,13 @@ EOF
 cat > "$tree/usr/share/applications/misterdownloadmanager.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Mister Download Manager
+Name=Tiya Download Manager
 Comment=Download manager
 Exec=misterdownloadmanager %U
 Icon=misterdownloadmanager
 Terminal=false
 Categories=Network;FileTransfer;
-StartupWMClass=misterdownloadmanager
+StartupWMClass=com.tiya.downloadmanager
 MimeType=x-scheme-handler/magnet;application/x-bittorrent;
 Keywords=mdm;idm;download manager;
 EOF

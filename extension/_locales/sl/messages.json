@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "Prenose iz brskalnika preda programu Mister Download Manager."
+    "message": "Prenose iz brskalnika preda programu Tiya Download Manager."
   },
   "menu": {
-    "message": "Prenesi z Mister Download Manager"
+    "message": "Prenesi z Tiya Download Manager"
   },
   "video_download": {
     "message": "Prenesi video"
@@ -30,19 +30,19 @@
     "message": "Nastavitve gumba..."
   },
   "video_sent": {
-    "message": "Poslano v Mister Download Manager"
+    "message": "Poslano v Tiya Download Manager"
   },
   "menu_selected": {
-    "message": "Prenesi izbrane povezave z Mister Download Manager"
+    "message": "Prenesi izbrane povezave z Tiya Download Manager"
   },
   "menu_all": {
-    "message": "Prenesi vse povezave z Mister Download Manager"
+    "message": "Prenesi vse povezave z Tiya Download Manager"
   },
   "status_connected": {
-    "message": "Povezano z Mister Download Manager"
+    "message": "Povezano z Tiya Download Manager"
   },
   "status_connected_version": {
-    "message": "Povezano z Mister Download Manager $version$",
+    "message": "Povezano z Tiya Download Manager $version$",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "Začasno ustavljeno: prenosi ostanejo v brskalniku"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager ni nameščen ali njegova integracija brskalnika ni nastavljena"
+    "message": "Tiya Download Manager ni nameščen ali njegova integracija brskalnika ni nastavljena"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager ne sprejema te kopije razširitve"
+    "message": "Tiya Download Manager ne sprejema te kopije razširitve"
   },
   "status_not_running": {
-    "message": "Mister Download Manager se ni zagnal pravočasno"
+    "message": "Tiya Download Manager se ni zagnal pravočasno"
   },
   "status_host_failed": {
-    "message": "Povezava z Mister Download Manager ni uspela"
+    "message": "Povezava z Tiya Download Manager ni uspela"
   },
   "status_too_large": {
     "message": "Podrobnosti tega prenosa so bile prevelike za predajo"
   },
   "status_update_app": {
-    "message": "Posodobite Mister Download Manager, da boste lahko uporabljali vse, kar ponuja ta razširitev"
+    "message": "Posodobite Tiya Download Manager, da boste lahko uporabljali vse, kar ponuja ta razširitev"
   },
   "popup_take": {
     "message": "Prevzemi prenose iz tega brskalnika"
@@ -78,10 +78,10 @@
     "message": "Pošlji prenose prek posrednika ali razširitve VPN tega brskalnika"
   },
   "popup_proxy_title": {
-    "message": "Mister Download Manager nato prenaša prek istega posrednika kot ta brskalnik. Brskalnik vas enkrat vpraša, ali to dovolite; če to izklopite, se dovoljenje prekliče."
+    "message": "Tiya Download Manager nato prenaša prek istega posrednika kot ta brskalnik. Brskalnik vas enkrat vpraša, ali to dovolite; če to izklopite, se dovoljenje prekliče."
   },
   "popup_proxy_title_chromium": {
-    "message": "Mister Download Manager nato prenaša prek istega posrednika kot ta brskalnik. Ko je to izklopljeno, razširitev ne bere brskalnikovega posrednika."
+    "message": "Tiya Download Manager nato prenaša prek istega posrednika kot ta brskalnik. Ko je to izklopljeno, razširitev ne bere brskalnikovega posrednika."
   },
   "popup_exclude_site": {
     "message": "Nikoli ne prevzemi prenosov s spletnega mesta $site$",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Odpri Mister Download Manager"
+    "message": "Odpri Tiya Download Manager"
   },
   "popup_options": {
     "message": "Možnosti..."
@@ -111,7 +111,7 @@
     "message": "Pomoč"
   },
   "popup_support": {
-    "message": "Podprite MDM"
+    "message": "Podprite TDM"
   },
   "popup_fix": {
     "message": "Kako odpraviti težavo"
@@ -159,7 +159,7 @@
     "message": "Uporabi napredno integracijo brskalnika je izklopljeno v Možnosti → Splošno."
   },
   "declined_torrents": {
-    "message": "To je torrent, možnost »Odpri magnetne povezave in datoteke .torrent z Mister Download Manager« pa je v nastavitvah torrentov izklopljena."
+    "message": "To je torrent, možnost »Odpri magnetne povezave in datoteke .torrent z Tiya Download Manager« pa je v nastavitvah torrentov izklopljena."
   },
   "declined_site_access": {
     "message": "Razširitvi ni dovoljeno brati tega spletnega mesta (dostop brskalnika do spletnega mesta)."
@@ -204,16 +204,16 @@
     "message": "Tu ni videa za prenos"
   },
   "video_playlist": {
-    "message": "Seznam videoposnetkov: izberite jih v programu Mister Download Manager"
+    "message": "Seznam videoposnetkov: izberite jih v programu Tiya Download Manager"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager potrebuje yt-dlp za ta videoposnetek"
+    "message": "Tiya Download Manager potrebuje yt-dlp za ta videoposnetek"
   },
   "video_too_long": {
     "message": "Iskanje je trajalo predolgo"
   },
   "video_busy": {
-    "message": "Mister Download Manager je zaseden z drugimi videoposnetki"
+    "message": "Tiya Download Manager je zaseden z drugimi videoposnetki"
   },
   "video_queued": {
     "message": "Dodano v čakalno vrsto"
@@ -237,7 +237,7 @@
     "message": "Ta računalnik"
   },
   "popup_send_remote": {
-    "message": "Drugi Mister Download Manager (strežnik)"
+    "message": "Drugi Tiya Download Manager (strežnik)"
   },
   "popup_remote_code": {
     "message": "Koda za seznanjanje"
@@ -364,19 +364,19 @@
     "message": "Prenesi najboljšo kakovost"
   },
   "video_sending": {
-    "message": "Pošiljanje v MDM..."
+    "message": "Pošiljanje v TDM..."
   },
   "video_added": {
-    "message": "Dodano v MDM"
+    "message": "Dodano v TDM"
   },
   "video_show": {
     "message": "Pokaži"
   },
   "video_no_answer": {
-    "message": "MDM se ni odzval"
+    "message": "TDM se ni odzval"
   },
   "video_get_mdm": {
-    "message": "Pridobi MDM"
+    "message": "Pridobi TDM"
   },
   "video_retry": {
     "message": "Poskusi znova"
@@ -394,7 +394,7 @@
     "message": "Prenesi del od tukaj..."
   },
   "video_failed": {
-    "message": "Mister Download Manager ni nameščen ali se ni zagnal"
+    "message": "Tiya Download Manager ni nameščen ali se ni zagnal"
   },
   "video_download_best": {
     "message": "Prenesi najboljšo kakovost"
@@ -415,7 +415,7 @@
     "message": "Pozabi"
   },
   "popup_gear": {
-    "message": "Možnosti v Mister Download Manager"
+    "message": "Možnosti v Tiya Download Manager"
   },
   "popup_tabs": {
     "message": "Razdelki pojavnega okna"
@@ -448,7 +448,7 @@
     "message": "Začasno ustavljeno"
   },
   "popup_conn_update": {
-    "message": "Posodobi Mister Download Manager"
+    "message": "Posodobi Tiya Download Manager"
   },
   "popup_conn_remote": {
     "message": "Pošiljanje v $server$",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "To so prenosi aplikacije Mister Download Manager na strežniku $server$. Odprite njihove datoteke tam.",
+    "message": "To so prenosi aplikacije Tiya Download Manager na strežniku $server$. Odprite njihove datoteke tam.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "Najnovejših $shown$ od $total$. Mister Download Manager jih vse navaja.",
+    "message": "Najnovejših $shown$ od $total$. Tiya Download Manager jih vse navaja.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "Še ni prenosov"
   },
   "popup_dl_none_text": {
-    "message": "Kar prenesete z Mister Download Manager, se prikaže tukaj."
+    "message": "Kar prenesete z Tiya Download Manager, se prikaže tukaj."
   },
   "popup_dl_no_match": {
     "message": "Nič se ne ujema"
@@ -597,28 +597,28 @@
     "message": "Prikaži vse prenose"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager se ne izvaja"
+    "message": "Tiya Download Manager se ne izvaja"
   },
   "popup_list_off_text": {
     "message": "Zaženite ga, da si ogledate svoje prenose tukaj."
   },
   "popup_list_start": {
-    "message": "Zaženi Mister Download Manager"
+    "message": "Zaženi Tiya Download Manager"
   },
   "popup_list_old": {
-    "message": "Posodobi Mister Download Manager"
+    "message": "Posodobi Tiya Download Manager"
   },
   "popup_list_old_text": {
     "message": "Ta različica še ne more prikazati svojih prenosov tukaj."
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager je zaseden. Ponovni poskus..."
+    "message": "Tiya Download Manager je zaseden. Ponovni poskus..."
   },
   "popup_list_unreached": {
-    "message": "Povezava z aplikacijo Mister Download Manager ni mogoča"
+    "message": "Povezava z aplikacijo Tiya Download Manager ni mogoča"
   },
   "popup_list_remote_unreachable": {
-    "message": "Povezava z aplikacijo Mister Download Manager na strežniku $server$ ni mogoča",
+    "message": "Povezava z aplikacijo Tiya Download Manager na strežniku $server$ ni mogoča",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "Ta sistem tega ne more storiti."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager se ne izvaja."
+    "message": "Tiya Download Manager se ne izvaja."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager ni odgovoril pravočasno. Poskusite znova."
+    "message": "Tiya Download Manager ni odgovoril pravočasno. Poskusite znova."
   },
   "popup_act_failed": {
     "message": "To ni delovalo. Poskusite znova."

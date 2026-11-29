@@ -907,8 +907,8 @@ impl App {
                 let (h, _) = ui.allocate_exact_size(egui::vec2(w, 72.0), egui::Sense::hover());
                 let at = winui::rect(h);
                 egui::Image::from_bytes(
-                    "bytes://mdm-48.png",
-                    include_bytes!("../assets/icons/app/mdm-48.png"),
+                    "bytes://tdm-48.png",
+                    include_bytes!("../assets/icons/app/tdm-48.png"),
                 )
                 .paint_at(
                     ui,
@@ -920,7 +920,7 @@ impl App {
                 lead_text(
                     ui,
                     pos2(at.min.x + PAD + 52.0, at.center().y),
-                    crate::i18n::t("Mister Download Manager"),
+                    crate::i18n::t("Tiya Download Manager"),
                     font_bold(16.0),
                     colors().text,
                 );

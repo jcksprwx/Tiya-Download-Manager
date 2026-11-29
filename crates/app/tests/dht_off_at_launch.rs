@@ -9,7 +9,7 @@
 //! (MDM_TEST_ADAPTER, debug builds), so even the defaults never reach the network.
 //!
 //! It opens windows, which needs OpenGL or Direct3D, so it runs on request:
-//! `cargo test -p mdm-app --test dht_off_at_launch -- --ignored`.
+//! `cargo test -p tdm-app --test dht_off_at_launch -- --ignored`.
 //!
 //! Windows only: the test adapter is bound by its address there (Linux binds a device by name,
 //! which a made-up adapter doesn't have).
@@ -19,7 +19,7 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// The app's log so far (every file of `logs/`).
 fn log(data: &Path) -> String {

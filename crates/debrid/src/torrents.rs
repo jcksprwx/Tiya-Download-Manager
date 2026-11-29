@@ -21,9 +21,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mdm_engine::download::{SegmentView, State};
-use mdm_engine::{Destination, Download, ServiceFault, Snapshot};
 use serde::Deserialize;
+use tdm_engine::download::{SegmentView, State};
+use tdm_engine::{Destination, Download, ServiceFault, Snapshot};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
@@ -182,7 +182,7 @@ pub fn safe_path(path: &str) -> Option<PathBuf> {
         if part == ".." {
             return None;
         }
-        let clean = mdm_engine::naming::sanitize(part);
+        let clean = tdm_engine::naming::sanitize(part);
         if clean.is_empty()
             || Path::new(&clean)
                 .components()
@@ -215,7 +215,7 @@ pub struct Order {
     pub files: Option<Vec<String>>,
     /// The downloads' options (connections, proxy, DNS, adapter, speed limit); the unlocker is
     /// set here.
-    pub net: mdm_engine::Options,
+    pub net: tdm_engine::Options,
     /// How often the service is asked while it works.
     pub poll: Duration,
 }
@@ -415,7 +415,7 @@ impl RemoteTorrent {
         let unlocker = match s.account.service {
             ServiceKind::Premiumize | ServiceKind::TorBox => None,
             _ => Some(Arc::new(crate::AccountUnlocker { session: s.clone() })
-                as Arc<dyn mdm_engine::Unlocker>),
+                as Arc<dyn tdm_engine::Unlocker>),
         };
         // As torrent programs do: one file goes into the folder itself, several into a folder
         // named after the torrent (a path that already starts with that name isn't doubled).
@@ -484,7 +484,7 @@ impl RemoteTorrent {
             // downloads beside it, under the engine's next numbered name.
             if !dest.as_os_str().is_empty()
                 && dest.is_file()
-                && !mdm_engine::state::state_path(&dest).exists()
+                && !tdm_engine::state::state_path(&dest).exists()
                 && (f.size == 0 || std::fs::metadata(&dest).is_ok_and(|m| m.len() == f.size))
             {
                 let mut sh = self.shared.lock().unwrap();
@@ -496,11 +496,11 @@ impl RemoteTorrent {
                 }
                 continue;
             }
-            let opts = mdm_engine::Options {
+            let opts = tdm_engine::Options {
                 unlocker: unlocker.clone(),
                 ..order.net.clone()
             };
-            let state = mdm_engine::state::state_path(&dest);
+            let state = tdm_engine::state::state_path(&dest);
             let dl = if !dest.as_os_str().is_empty() && state.exists() {
                 Download::resume(state, Default::default(), opts.clone())
                     .unwrap_or_else(|_| Download::start(request(&link, &dest, &folder), opts))
@@ -541,7 +541,7 @@ impl RemoteTorrent {
                 return Err(cancelled());
             }
             let out = dl.wait().await.map_err(|e| match e {
-                mdm_engine::Error::Refused(mdm_engine::Refusal::Service { fault, .. }) => {
+                tdm_engine::Error::Refused(tdm_engine::Refusal::Service { fault, .. }) => {
                     Fault::Service(fault)
                 }
                 e => Fault::Service(ServiceFault::Other(e.to_string())),
@@ -647,7 +647,7 @@ impl RemoteTorrent {
             .cloned()
             .chain(running)
             .enumerate()
-            .map(|(i, (at, text))| mdm_engine::download::Event {
+            .map(|(i, (at, text))| tdm_engine::download::Event {
                 seq: i as u64 + 1,
                 at,
                 text,
@@ -674,7 +674,7 @@ impl RemoteTorrent {
             error: sh.error.clone(),
             // Said in the interface language by the app, as a link's refusal is.
             failure: sh.failure.clone().map(|fault| {
-                mdm_engine::Error::Refused(mdm_engine::Refusal::Service {
+                tdm_engine::Error::Refused(tdm_engine::Refusal::Service {
                     service: sh.service.to_owned(),
                     fault,
                 })
@@ -726,8 +726,8 @@ pub(crate) fn chosen(
         .collect())
 }
 
-fn request(link: &Url, dest: &Path, folder: &Path) -> mdm_engine::Request {
-    mdm_engine::Request {
+fn request(link: &Url, dest: &Path, folder: &Path) -> tdm_engine::Request {
+    tdm_engine::Request {
         url: link.clone(),
         headers: Default::default(),
         dest: if dest.as_os_str().is_empty() {

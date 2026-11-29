@@ -1,14 +1,14 @@
 {
   "name": {
-    "message": "Mister Download Manager",
+    "message": "Tiya Download Manager",
     "description": "the extension's name in the browser's list of extensions and on its toolbar button; keep the name Mister Download Manager as it is"
   },
   "description": {
-    "message": "Hands downloads from the browser to Mister Download Manager.",
+    "message": "Hands downloads from the browser to Tiya Download Manager.",
     "description": "the extension's description in the browser's list of extensions; keep the name Mister Download Manager as it is"
   },
   "menu": {
-    "message": "Download with Mister Download Manager",
+    "message": "Download with Tiya Download Manager",
     "description": "command in the browser's right-click menu on a link, picture, video or sound; keep the name Mister Download Manager as it is"
   },
   "video_download": {
@@ -38,23 +38,23 @@
     "description": "menu command of the download button over a video: opens its settings in Mister Download Manager"
   },
   "video_sent": {
-    "message": "Sent to Mister Download Manager",
+    "message": "Sent to Tiya Download Manager",
     "description": "shown briefly on the download button after it was clicked; keep the name Mister Download Manager as it is"
   },
   "menu_selected": {
-    "message": "Download selected links with Mister Download Manager",
+    "message": "Download selected links with Tiya Download Manager",
     "description": "command in the browser's right-click menu on selected text: download the links in the selection; keep the name Mister Download Manager as it is"
   },
   "menu_all": {
-    "message": "Download all links with Mister Download Manager",
+    "message": "Download all links with Tiya Download Manager",
     "description": "command in the browser's right-click menu on a page: download the links of the whole page; keep the name Mister Download Manager as it is"
   },
   "status_connected": {
-    "message": "Connected to Mister Download Manager",
+    "message": "Connected to Tiya Download Manager",
     "description": "the toolbar button's status when the browser reaches the app; keep the name Mister Download Manager as it is"
   },
   "status_connected_version": {
-    "message": "Connected to Mister Download Manager $version$",
+    "message": "Connected to Tiya Download Manager $version$",
     "description": "the toolbar button's status when the browser reaches the app, with the app's version number; keep the name Mister Download Manager as it is",
     "placeholders": {
       "version": {
@@ -68,19 +68,19 @@
     "description": "status when the user switched off taking downloads in the toolbar button's popup"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager isn't installed, or its browser integration isn't set up",
+    "message": "Tiya Download Manager isn't installed, or its browser integration isn't set up",
     "description": "status when the browser can't find the app's connection; keep the name Mister Download Manager as it is"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager doesn't accept this copy of the extension",
+    "message": "Tiya Download Manager doesn't accept this copy of the extension",
     "description": "status when the app refuses this copy of the extension (another copy is installed, or it came from another store); keep the name Mister Download Manager as it is"
   },
   "status_not_running": {
-    "message": "Mister Download Manager didn't start in time",
+    "message": "Tiya Download Manager didn't start in time",
     "description": "status when the app was started for a download but didn't answer in time; keep the name Mister Download Manager as it is"
   },
   "status_host_failed": {
-    "message": "The connection to Mister Download Manager failed",
+    "message": "The connection to Tiya Download Manager failed",
     "description": "status when the connection to the app broke off (often security software blocking it); keep the name Mister Download Manager as it is"
   },
   "status_too_large": {
@@ -88,7 +88,7 @@
     "description": "status when a download carried too much data (very large cookies) to give to the app"
   },
   "status_update_app": {
-    "message": "Update Mister Download Manager to use everything this extension offers",
+    "message": "Update Tiya Download Manager to use everything this extension offers",
     "description": "status when the app is older than the extension; keep the name Mister Download Manager as it is"
   },
   "popup_take": {
@@ -100,11 +100,11 @@
     "description": "switch in the toolbar button's popup: on, the app downloads through the same proxy the browser uses (one a VPN or proxy extension sets); the browser then asks once to allow reading it"
   },
   "popup_proxy_title": {
-    "message": "Mister Download Manager then downloads through the same proxy as this browser. The browser asks you once to allow it; turning this off takes that back.",
+    "message": "Tiya Download Manager then downloads through the same proxy as this browser. The browser asks you once to allow it; turning this off takes that back.",
     "description": "tooltip of the switch Send downloads through this browser's proxy or VPN extension; keep the name Mister Download Manager as it is"
   },
   "popup_proxy_title_chromium": {
-    "message": "Mister Download Manager then downloads through the same proxy as this browser. While this is off, the extension doesn't read the browser's proxy.",
+    "message": "Tiya Download Manager then downloads through the same proxy as this browser. While this is off, the extension doesn't read the browser's proxy.",
     "description": "tooltip of the switch Send downloads through this browser's proxy or VPN extension in Chrome, Edge and the other Chromium browsers (they ask for no permission at the switch); keep the name Mister Download Manager as it is"
   },
   "popup_exclude_site": {
@@ -128,7 +128,7 @@
     }
   },
   "popup_open": {
-    "message": "Open Mister Download Manager",
+    "message": "Open Tiya Download Manager",
     "description": "button in the toolbar button's popup; keep the name Mister Download Manager as it is"
   },
   "popup_options": {
@@ -140,7 +140,7 @@
     "description": "link in the toolbar button's popup to the help page"
   },
   "popup_support": {
-    "message": "Support MDM",
+    "message": "Support TDM",
     "description": "link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)"
   },
   "popup_fix": {
@@ -202,7 +202,7 @@
     "description": "why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it"
   },
   "declined_torrents": {
-    "message": "It's a torrent, and Open magnet links and .torrent files with Mister Download Manager is off in Torrent settings.",
+    "message": "It's a torrent, and Open magnet links and .torrent files with Tiya Download Manager is off in Torrent settings.",
     "description": "why a download stayed with the browser: it is a .torrent file and the app's Torrent settings don't open torrents with Mister Download Manager, so the browser keeps it for the user's own torrent program; keep the setting's name as the app shows it"
   },
   "declined_site_access": {
@@ -262,11 +262,11 @@
     "description": "in the menu under the download button over a video: the app found no quality of the video it could download"
   },
   "video_playlist": {
-    "message": "A list of videos: choose them in Mister Download Manager",
+    "message": "A list of videos: choose them in Tiya Download Manager",
     "description": "in the menu under the download button over a video: the page is a list of videos (a playlist), whose videos are chosen in the app's window; keep the name Mister Download Manager as it is"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager needs yt-dlp for this video",
+    "message": "Tiya Download Manager needs yt-dlp for this video",
     "description": "in the menu under the download button over a video: the app needs the yt-dlp tool (a program's name, keep it as it is) to find this video's qualities, and it isn't installed; keep the name Mister Download Manager as it is"
   },
   "video_too_long": {
@@ -274,7 +274,7 @@
     "description": "in the menu under the download button over a video: the app took more than a minute to find the video's qualities, so the menu stopped waiting"
   },
   "video_busy": {
-    "message": "Mister Download Manager is busy with other videos",
+    "message": "Tiya Download Manager is busy with other videos",
     "description": "in the menu under the download button over a video: the app is already looking up other videos and can't look this one up now; keep the name Mister Download Manager as it is"
   },
   "video_queued": {
@@ -306,7 +306,7 @@
     "description": "choice under Send downloads to: the Mister Download Manager on this computer"
   },
   "popup_send_remote": {
-    "message": "Another Mister Download Manager (a server)",
+    "message": "Another Tiya Download Manager (a server)",
     "description": "choice under Send downloads to: an MDM running on another computer of the network, such as a home server; keep the name Mister Download Manager as it is"
   },
   "popup_remote_code": {
@@ -466,11 +466,11 @@
     "description": "first line of the tooltip of the download button over a video while the app is still finding its qualities"
   },
   "video_sending": {
-    "message": "Sending to MDM...",
+    "message": "Sending to TDM...",
     "description": "on the download button over a video right after it was clicked, while the download goes to the app; MDM is Mister Download Manager's short name, keep it as it is; short"
   },
   "video_added": {
-    "message": "Added to MDM",
+    "message": "Added to TDM",
     "description": "on the download button (green) over a video after the app added and started the download; a quality may follow ('· 1080p') and a 'Show' button; MDM is the app's short name, keep it; short"
   },
   "video_show": {
@@ -478,11 +478,11 @@
     "description": "button on the download button over a video after a download was added: shows that download in the app's window; verb; very short"
   },
   "video_no_answer": {
-    "message": "MDM didn't answer",
+    "message": "TDM didn't answer",
     "description": "on the download button (red) over a video when the app isn't installed or didn't start; 'Get MDM' and 'Retry' buttons follow; MDM is the app's short name, keep it; short"
   },
   "video_get_mdm": {
-    "message": "Get MDM",
+    "message": "Get TDM",
     "description": "button on the download button over a video when the app didn't answer: opens the app's download page; MDM is the app's short name, keep it; very short"
   },
   "video_retry": {
@@ -506,7 +506,7 @@
     "description": "command in the menu of the download button over a video: opens the app's Download video window with Part ticked, From set to where the video is playing now, to download only a part of it"
   },
   "video_failed": {
-    "message": "Mister Download Manager isn't installed or didn't start",
+    "message": "Tiya Download Manager isn't installed or didn't start",
     "description": "shown briefly on the download button when the app could not be reached; keep the name Mister Download Manager as it is"
   },
   "video_download_best": {
@@ -534,7 +534,7 @@
     "description": "button: forget / unpair this server"
   },
   "popup_gear": {
-    "message": "Options in Mister Download Manager",
+    "message": "Options in Tiya Download Manager",
     "description": "the gear button at the top of in the toolbar button's popup: opens Mister Download Manager's Options window; keep the name Mister Download Manager as it is"
   },
   "popup_tabs": {
@@ -576,7 +576,7 @@
     "description": "under the extension's name in the toolbar button's popup: taking downloads from this browser is paused; short"
   },
   "popup_conn_update": {
-    "message": "Update Mister Download Manager",
+    "message": "Update Tiya Download Manager",
     "description": "under the extension's name in the toolbar button's popup: the app is older than the extension; keep the name Mister Download Manager as it is; short"
   },
   "popup_conn_remote": {
@@ -640,7 +640,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "These are the downloads of the Mister Download Manager at $server$. Open their files there.",
+    "message": "These are the downloads of the Tiya Download Manager at $server$. Open their files there.",
     "description": "note at the top of the list in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when downloads go to another Mister Download Manager (a server): the buttons that need the file on this computer are not offered; keep the name Mister Download Manager as it is",
     "placeholders": {
       "server": {
@@ -650,7 +650,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "The newest $shown$ of $total$. Mister Download Manager lists them all.",
+    "message": "The newest $shown$ of $total$. Tiya Download Manager lists them all.",
     "description": "under the list in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when there are more downloads than it shows; keep the name Mister Download Manager as it is",
     "placeholders": {
       "shown": {
@@ -734,7 +734,7 @@
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app has no downloads"
   },
   "popup_dl_none_text": {
-    "message": "What you download with Mister Download Manager shows up here.",
+    "message": "What you download with Tiya Download Manager shows up here.",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app has no downloads; keep the name Mister Download Manager as it is"
   },
   "popup_dl_no_match": {
@@ -756,7 +756,7 @@
     "description": "button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): clears the search and the filter"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager isn't running",
+    "message": "Tiya Download Manager isn't running",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app isn't running; keep the name Mister Download Manager as it is"
   },
   "popup_list_off_text": {
@@ -764,11 +764,11 @@
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app isn't running"
   },
   "popup_list_start": {
-    "message": "Start Mister Download Manager",
+    "message": "Start Tiya Download Manager",
     "description": "button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app isn't running; keep the name Mister Download Manager as it is"
   },
   "popup_list_old": {
-    "message": "Update Mister Download Manager",
+    "message": "Update Tiya Download Manager",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app is too old to list its downloads here; keep the name Mister Download Manager as it is"
   },
   "popup_list_old_text": {
@@ -776,15 +776,15 @@
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app is too old to list its downloads here"
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager is busy. Trying again...",
+    "message": "Tiya Download Manager is busy. Trying again...",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app didn't answer in time; keep the name Mister Download Manager as it is"
   },
   "popup_list_unreached": {
-    "message": "Can't reach Mister Download Manager",
+    "message": "Can't reach Tiya Download Manager",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the browser can't reach the app (why is said below it); keep the name Mister Download Manager as it is"
   },
   "popup_list_remote_unreachable": {
-    "message": "Can't reach the Mister Download Manager at $server$",
+    "message": "Can't reach the Tiya Download Manager at $server$",
     "description": "in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the other Mister Download Manager (a server) doesn't answer; keep the name Mister Download Manager as it is",
     "placeholders": {
       "server": {
@@ -1002,11 +1002,11 @@
     "description": "said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it"
   },
   "popup_act_off": {
-    "message": "Mister Download Manager isn't running.",
+    "message": "Tiya Download Manager isn't running.",
     "description": "said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app isn't running; keep the name Mister Download Manager as it is"
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager didn't answer in time. Try again.",
+    "message": "Tiya Download Manager didn't answer in time. Try again.",
     "description": "said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app didn't answer in time; keep the name Mister Download Manager as it is"
   },
   "popup_act_failed": {

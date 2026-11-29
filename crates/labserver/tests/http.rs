@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use mdm_labserver::{Config, Faults, LabServer, LogEntry, content};
+use tdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 
 async fn server(faults: &str) -> LabServer {
     LabServer::start(Config {
@@ -173,7 +173,7 @@ async fn a_refusal_shows_how_far_the_slots_responses_were_sent() {
         "{response:?}, {got} bytes received"
     );
     assert!(
-        r.held.contains(&mdm_labserver::Held::default()),
+        r.held.contains(&tdm_labserver::Held::default()),
         "the test's slot"
     );
     // Other entries have none.
@@ -806,7 +806,7 @@ async fn hls_and_dash_without_their_endings_or_types() {
 /// only sound failed with "Error opening output files: Invalid argument". Ignored: it needs
 /// `MDM_TEST_FFMPEG` (ffmpeg's program).
 ///
-///   MDM_TEST_FFMPEG=…\ffmpeg.exe cargo test -p mdm-labserver --test http -- --ignored hls_tracks
+///   MDM_TEST_FFMPEG=…\ffmpeg.exe cargo test -p tdm-labserver --test http -- --ignored hls_tracks
 #[tokio::test]
 #[ignore]
 async fn hls_tracks_merge_as_yt_dlp_merges_them() {

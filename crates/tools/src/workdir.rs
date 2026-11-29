@@ -76,7 +76,7 @@ pub fn choose(user: &Path, data: Option<&Path>) -> Folders {
     }
     let own = data
         .map(|d| absolute(&d.join("work")))
-        .filter(|w| mdm_ipc::private_dir(w).is_ok() && writable(w));
+        .filter(|w| tdm_ipc::private_dir(w).is_ok() && writable(w));
     Folders {
         replaced: own.as_ref().map(|_| user),
         dir: own,
@@ -88,7 +88,7 @@ pub fn choose(user: &Path, data: Option<&Path>) -> Folders {
 pub fn folders() -> &'static Folders {
     static FOLDERS: std::sync::OnceLock<Folders> = std::sync::OnceLock::new();
     FOLDERS.get_or_init(|| {
-        let chosen = choose(&std::env::temp_dir(), mdm_ipc::data_dir().as_deref());
+        let chosen = choose(&std::env::temp_dir(), tdm_ipc::data_dir().as_deref());
         match (&chosen.dir, &chosen.replaced) {
             (Some(dir), Some(user)) => tracing::warn!(
                 "helpers: the temporary folder {} can't be written; yt-dlp, gallery-dl and \

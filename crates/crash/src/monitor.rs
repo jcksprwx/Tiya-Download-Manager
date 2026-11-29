@@ -34,7 +34,7 @@ pub enum Event {
 
 /// The socket the app and its monitor meet on, unique per app process.
 pub fn socket_path(app_pid: u32) -> PathBuf {
-    std::env::temp_dir().join(format!("mdm-crash-{app_pid}.sock"))
+    std::env::temp_dir().join(format!("tdm-crash-{app_pid}.sock"))
 }
 
 /// The folder reports are kept in.

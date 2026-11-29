@@ -1,4 +1,4 @@
-﻿; Mister Download Manager's installer in Azerbaijani: tools/installer/languages.py
+; Tiya Download Manager's installer in Azerbaijani: tools/installer/languages.py
 ; (machine-translated; a native speaker may correct any line).
 
 [LangOptions]
@@ -291,8 +291,8 @@ ShutdownBlockReasonUninstallingApp=%1 silinir.
 
 [CustomMessages]
 TaskBrowser=Brauzer inteqrasiyasını quraşdırın (&Chrome, Edge, Brave, Firefox)
-TaskTorrents=.&torrent fayllarını və maqnit keçidlərini Mister Download Manager ilə açın
-TaskStartup=&Windows işə düşəndə Mister Download Manager proqramını başladın
+TaskTorrents=.&torrent fayllarını və maqnit keçidlərini Tiya Download Manager ilə açın
+TaskStartup=&Windows işə düşəndə Tiya Download Manager proqramını başladın
 TaskGroupOther=Digər:
-Launch=Mister Download Manager işə salınsın
+Launch=Tiya Download Manager işə salınsın
 KeepData=Yükləmə siyahınızı və parametrlərinizi də silmək istəyirsiniz?%n%nYüklənmiş fayllarınıza hər iki halda toxunulmayacaq.

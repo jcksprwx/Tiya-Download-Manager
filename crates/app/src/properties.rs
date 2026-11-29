@@ -216,7 +216,7 @@ impl Properties {
     /// OK closes the window: the address, when it can be replaced, is one MDM downloads.
     fn address_ok(&self, item: &Item) -> bool {
         !self.address_editable(item)
-            || url::Url::parse(self.address.trim()).is_ok_and(|u| mdm_engine::supported(&u))
+            || url::Url::parse(self.address.trim()).is_ok_and(|u| tdm_engine::supported(&u))
     }
 
     fn body(&mut self, ui: &mut Ui, o: Pos2, icons: &mut ShellIcons, item: &Item) -> Outcome<()> {

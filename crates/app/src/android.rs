@@ -4,7 +4,7 @@
 //! its start ([`set_host`]).
 //!
 //! Built on this system too with the `android-core` feature, so its tests run here:
-//! `cargo test -p mdm-app --features android-core --lib android`.
+//! `cargo test -p tdm-app --features android-core --lib android`.
 //!
 //! [`run`] is the app on Android: the desktop's start-up (lib.rs `app`) without what a phone has
 //! no use for, and eframe's window on the Android app's activity.
@@ -184,7 +184,7 @@ fn host() -> Option<&'static Arc<dyn Host>> {
 }
 
 /// The app on Android, until its activity ends: `crates/android`'s `android_main` calls it once
-/// the data folder is set (`mdm_ipc::set_data_dir`) and the [`Host`] given. As the desktop's
+/// the data folder is set (`tdm_ipc::set_data_dir`) and the [`Host`] given. As the desktop's
 /// start-up (lib.rs `app`), without the crash monitor's process (Android starts no second copy of
 /// the app), the command line, the hand-over to a running copy (one process holds the activity)
 /// and the notification-area icon.
@@ -193,9 +193,9 @@ pub fn run(
     android_app: egui_winit::winit::platform::android::activity::AndroidApp,
 ) -> eframe::Result {
     let no_start = |why: &str| eframe::Error::AppCreation(why.to_owned().into());
-    let data = mdm_ipc::data_dir().ok_or_else(|| no_start("no data folder"))?;
+    let data = tdm_ipc::data_dir().ok_or_else(|| no_start("no data folder"))?;
     std::fs::create_dir_all(&data).map_err(|e| no_start(&e.to_string()))?;
-    let _ = mdm_ipc::private_dir(&data);
+    let _ = tdm_ipc::private_dir(&data);
     // Panics in crash.log, as on the desktop (and on to the default hook: logcat).
     let default_hook = std::panic::take_hook();
     let at = data.clone();
@@ -212,7 +212,7 @@ pub fn run(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     ENDING.store(false, std::sync::atomic::Ordering::SeqCst);
-    let Some(_instance) = mdm_ipc::instance_lock() else {
+    let Some(_instance) = tdm_ipc::instance_lock() else {
         return Err(no_start("the data folder is in use"));
     };
     crate::clock::start();
@@ -225,7 +225,7 @@ pub fn run(
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
     });
-    let sink = mdm_ipc::Sink::new(tx.clone(), wake.clone());
+    let sink = tdm_ipc::Sink::new(tx.clone(), wake.clone());
     // The file and folder pickers ("..." buttons): Android's, through the Host.
     let _ = rfd::set_picker(Box::new(|kind, dir| {
         let kind = match kind {
@@ -243,12 +243,12 @@ pub fn run(
     // An edition that doesn't update its helpers from outside its store (edition.rs): the
     // helpers stay as the APK ships them.
     if !crate::edition::SELF_UPDATE {
-        mdm_tools::freeze_helpers();
+        tdm_tools::freeze_helpers();
     }
     // The notifications, told from a thread of their own: the window draws no frames while the
     // app is in the background (`notices`).
     notices::start(Arc::new(HostTeller));
-    let _ = mdm_ipc::serve(tx, move || wake());
+    let _ = tdm_ipc::serve(tx, move || wake());
     let rt = tokio::runtime::Runtime::new().map_err(|e| no_start(&e.to_string()))?;
     let handle = rt.handle().clone();
     let mut loaded = crate::store::load();
@@ -260,7 +260,7 @@ pub fn run(
         loaded.settings.show_complete = false;
     }
     let z = crate::scale::startup(loaded.settings.interface_size);
-    mdm_crash::logs::init(&data, mdm_crash::logs::APP);
+    tdm_crash::logs::init(&data, tdm_crash::logs::APP);
     tracing::info!(
         "Mister Download Manager {} ({}) starting on Android",
         crate::help::VERSION,
@@ -306,7 +306,7 @@ pub fn run(
     );
     links_channel(None);
     tracing::info!("the activity ended");
-    mdm_crash::logs::flush(std::time::Duration::from_secs(2));
+    tdm_crash::logs::flush(std::time::Duration::from_secs(2));
     result
 }
 
@@ -326,7 +326,7 @@ pub fn note_interrupted(ids: &[u64]) {
     if ids.is_empty() {
         return;
     }
-    let Some(path) = mdm_ipc::data_dir().map(|d| d.join("resume.json")) else {
+    let Some(path) = tdm_ipc::data_dir().map(|d| d.join("resume.json")) else {
         return;
     };
     let mut all = read_interrupted(&path);
@@ -353,7 +353,7 @@ fn read_interrupted(path: &std::path::Path) -> Vec<u64> {
 /// [`note_interrupted`]'s downloads, once: the file goes.
 #[cfg(target_os = "android")]
 fn take_interrupted() -> Vec<u64> {
-    let Some(path) = mdm_ipc::data_dir().map(|d| d.join("resume.json")) else {
+    let Some(path) = tdm_ipc::data_dir().map(|d| d.join("resume.json")) else {
         return Vec::new();
     };
     let ids = read_interrupted(&path);
@@ -406,10 +406,10 @@ pub fn device_zoom(density: f32, font_scale: f32, native: f32) -> f32 {
 /// Where links other apps hand over go ([`links_given`]): the app's command channel and what
 /// wakes it, while the app runs; the links that came while it didn't.
 type LinkChannel = (
-    std::sync::mpsc::Sender<mdm_ipc::Incoming>,
+    std::sync::mpsc::Sender<tdm_ipc::Incoming>,
     Arc<dyn Fn() + Send + Sync>,
 );
-static LINKS: std::sync::Mutex<(Vec<mdm_ipc::Command>, Option<LinkChannel>)> =
+static LINKS: std::sync::Mutex<(Vec<tdm_ipc::Command>, Option<LinkChannel>)> =
     std::sync::Mutex::new((Vec::new(), None));
 
 /// The app's command channel for handed-over links (None when the app ends); the links that
@@ -443,7 +443,7 @@ pub fn file_given(path: &str) {
 /// The emulator's smoke test (android/README.md): `url` downloaded at once, with no Download File
 /// Info, as the desktop's `/n` does. `MainActivity` takes it only in a debug build.
 pub fn test_download(url: &str) {
-    hand(mdm_ipc::Command {
+    hand(tdm_ipc::Command {
         url: Some(url.to_owned()),
         silent: true,
         ..Default::default()
@@ -455,27 +455,27 @@ pub fn test_download(url: &str) {
 /// debug build.
 pub fn test_queue(urls: &str) {
     for url in urls.split_whitespace() {
-        hand(mdm_ipc::Command {
+        hand(tdm_ipc::Command {
             url: Some(url.to_owned()),
             later: true,
             ..Default::default()
         });
     }
-    hand(mdm_ipc::Command {
+    hand(tdm_ipc::Command {
         start_queue: true,
         ..Default::default()
     });
 }
 
 fn hand_link(url: String) {
-    hand(mdm_ipc::Command {
+    hand(tdm_ipc::Command {
         url: Some(url),
         ..Default::default()
     });
 }
 
 /// `cmd` to the app, or kept for it until it runs.
-fn hand(cmd: mdm_ipc::Command) {
+fn hand(cmd: tdm_ipc::Command) {
     // The one gate every link Android hands over passes (Share, a link opened with MDM, a
     // browser's download, a `.torrent`, the test extras): an address this edition doesn't
     // download from (edition.rs) is said and goes no further. The app's own entries (a typed
@@ -491,7 +491,7 @@ fn hand(cmd: mdm_ipc::Command) {
     }
     let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
     let unsent = match links.1.as_ref() {
-        Some((tx, wake)) => match tx.send(mdm_ipc::Incoming { cmd, reply: None }) {
+        Some((tx, wake)) => match tx.send(tdm_ipc::Incoming { cmd, reply: None }) {
             Ok(()) => {
                 wake();
                 None
@@ -877,7 +877,7 @@ pub fn downloads_dir() -> Option<std::path::PathBuf> {
 }
 
 /// The default browser, for the User-Agent of links added by hand: none known here.
-pub fn default_browser() -> Option<mdm_engine::agent::Found> {
+pub fn default_browser() -> Option<tdm_engine::agent::Found> {
     None
 }
 

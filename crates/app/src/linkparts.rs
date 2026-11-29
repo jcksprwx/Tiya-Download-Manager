@@ -1,5 +1,5 @@
-//! A page's links that came from the browser in parts (`mdm_ipc::LinksPart`): the browser's
-//! native host takes at most 1 MB a message (`mdm_ipc::MAX_MESSAGE`), so the extension sends a
+//! A page's links that came from the browser in parts (`tdm_ipc::LinksPart`): the browser's
+//! native host takes at most 1 MB a message (`tdm_ipc::MAX_MESSAGE`), so the extension sends a
 //! longer list (a page of 20,000 links) in parts, each with the page's referrer and cookies. They
 //! are kept here until the last one is in, then go to Link grabber as one list, in their order,
 //! as a short list does. Each part names its own links that are pictures located on the page
@@ -11,7 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use mdm_ipc::{Command, LinksPart};
+use tdm_ipc::{Command, LinksPart};
 
 /// How long a list waits for its next part. The extension sends them one after another, each
 /// in a moment; the first may start MDM, which the host waits for before handing it over.

@@ -1,4 +1,4 @@
-//! Mister Download Manager's app as a library: `main.rs` is the desktop program that runs it.
+//! Tiya Download Manager's app as a library: `main.rs` is the desktop program that runs it.
 
 mod app;
 mod archtest;
@@ -79,6 +79,7 @@ mod setup;
 mod sitewait;
 #[cfg(windows)]
 mod softgl;
+mod splash;
 mod store;
 mod sysprogress;
 mod theme;
@@ -122,7 +123,7 @@ mod zippreview;
 /// `StartupWMClass=` names it (tools/installer/build-linux.sh, in the AppImage and the packages),
 /// so a window pinned to the taskbar or the dock is the launcher's, whatever name an AppImage
 /// manager gave the entry (#940). Also the entry's own name and the program's.
-pub const APP_ID: &str = "misterdownloadmanager";
+pub const APP_ID: &str = "com.tiya.downloadmanager";
 
 /// A new window's builder: every window of ours starts from it, so each carries [`APP_ID`]
 /// (eframe gives the main window its app name, a dialog nothing). Without it a dialog had no
@@ -134,7 +135,7 @@ pub fn window_builder() -> egui::ViewportBuilder {
 }
 
 /// The main window's title (dialogs find their owner by it).
-pub const MAIN_TITLE: &str = concat!("Mister Download Manager ", env!("CARGO_PKG_VERSION"));
+pub const MAIN_TITLE: &str = concat!("Tiya Download Manager ", env!("CARGO_PKG_VERSION"));
 
 /// The app icon (art/, made with ChatGPT; sizes by tools/icon/build_icon.py), for windows that
 /// show one as IDM's do: the 256 px size, which the system scales down for the title bar, the
@@ -157,7 +158,7 @@ pub fn app_icon() -> std::sync::Arc<egui::IconData> {
 pub fn app_picture() -> std::sync::Arc<egui::IconData> {
     static ICON: std::sync::OnceLock<std::sync::Arc<egui::IconData>> = std::sync::OnceLock::new();
     ICON.get_or_init(|| {
-        let png = include_bytes!("../assets/icons/app/mdm-256.png");
+        let png = include_bytes!("../assets/icons/app/tdm-256.png");
         std::sync::Arc::new(eframe::icon_data::from_png_bytes(png).unwrap_or_default())
     })
     .clone()
@@ -350,11 +351,11 @@ pub fn quiet(builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
 pub enum Start {
     /// In front, as a start by the user does.
     Shown,
-    /// Started with the session (the startup entry's [`mdm_ipc::STARTUP`]): hidden, downloads,
+    /// Started with the session (the startup entry's [`tdm_ipc::STARTUP`]): hidden, downloads,
     /// queues and the Scheduler running. It stays in the notification area once MDM's icon is
     /// there, or shows minimized if none comes (app.rs `at_login`, decided there alone).
     Session,
-    /// Started hidden by the browser host or a background caller ([`mdm_ipc::FROM_HOST`], #1333):
+    /// Started hidden by the browser host or a background caller ([`tdm_ipc::FROM_HOST`], #1333):
     /// the main window is hidden, without marking an OS session login.
     Hidden,
     /// Started with the session where a window can't be hidden (Wayland): minimized.
@@ -390,21 +391,23 @@ pub fn can_start_in_tray() -> bool {
 /// The desktop program (`main.rs`).
 pub fn main() -> std::process::ExitCode {
     renderer::mark_start();
+    #[cfg(windows)]
+    win32::set_app_user_model_id(APP_ID);
     // PAC's myIpAddress from the routing table, not a UDP socket (a firewall prompt, #35).
     #[cfg(windows)]
-    mdm_engine::net::set_source_lookup(win32::source_address);
+    tdm_engine::net::set_source_lookup(win32::source_address);
     // Whether paths may pass Windows' MAX_PATH (#1102): names are fitted to it while they may
     // not. Linux and macOS have no such switch, only their own fixed limits (naming::Limits).
     #[cfg(windows)]
-    mdm_engine::naming::set_long_paths(win32::long_paths_enabled());
+    tdm_engine::naming::set_long_paths(win32::long_paths_enabled());
     // misterdownloadmanager-cli's commands (crates/cli): its launcher starts this program for
     // them. Nothing of the app's runs: no window, instance, crash monitor or crash log.
-    if let Some(cli) = mdm_cli::launched(std::env::args_os().collect()) {
+    if let Some(cli) = tdm_cli::launched(std::env::args_os().collect()) {
         // The default browser's User-Agent (#668): a command's download starts at once, so it
         // waits for it a moment (Windows reads it from the registry; Linux and macOS may ask the
         // browser its version). Only `get` and `resume` download with it: the others don't wait.
         let found = defaultbrowser::start();
-        if mdm_cli::downloads(&cli.args) {
+        if tdm_cli::downloads(&cli.args) {
             defaultbrowser::wait(&found, std::time::Duration::from_secs(3));
         }
         // A windowed program has no console: the launcher's, unless the output goes to a file
@@ -413,7 +416,7 @@ pub fn main() -> std::process::ExitCode {
         win32::cli_console(cli.launcher);
         // Downloads go through the debrid accounts of Options → Accounts (#44), and Options'
         // proxy, DNS and network adapter (#1556).
-        return mdm_cli::main_with(cli.args, Some(&debrid::CliAccounts), settings::cli_net());
+        return tdm_cli::main_with(cli.args, Some(&debrid::CliAccounts), settings::cli_net());
     }
     // The Windows uninstaller, when the user chose to remove the data too: MDM's sign-ins leave
     // the system's keychain with it (#44).
@@ -437,7 +440,7 @@ pub fn main() -> std::process::ExitCode {
         }
     };
     // The log's last lines, still on their way to the file (its own thread, #513).
-    mdm_crash::logs::flush(LOG_AT_THE_END);
+    tdm_crash::logs::flush(LOG_AT_THE_END);
     code
 }
 
@@ -448,24 +451,27 @@ fn app() -> eframe::Result {
     // MDM's crash monitor (crash.rs started it): the report window when the app crashes or
     // freezes; it never becomes MDM's instance.
     let all: Vec<String> = std::env::args().collect();
-    if let Some(m) = mdm_crash::MonitorArgs::parse(&all) {
+    if let Some(m) = tdm_crash::MonitorArgs::parse(&all) {
         return crashui::monitor_main(m);
     }
 
     // A windowed app has no console: record panics in %APPDATA%\misterdownloadmanager\crash.log.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if let Some(dir) = mdm_ipc::data_dir() {
-            let _ = std::fs::create_dir_all(&dir);
+        if let Some(dir) = tdm_ipc::data_dir() {
+            let _ = tdm_ipc::private_dir(&dir);
             let bt = std::backtrace::Backtrace::force_capture();
-            let _ = std::fs::write(dir.join("crash.log"), format!("{info}\n\n{bt}"));
+            let _ = tdm_ipc::private_write(
+                &dir.join("crash.log"),
+                format!("{info}\n\n{bt}").as_bytes(),
+            );
         }
         default_hook(info);
     }));
 
     // IDM-style command line; hand it to a running instance if there is one.
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = mdm_ipc::parse_args(&args);
+    let cmd = tdm_ipc::parse_args(&args);
     // Started by an update (update.rs): the old copy may still be closing; this one waits for
     // it rather than handing it anything.
     let after_update = args.iter().any(|a| a.eq_ignore_ascii_case(update::UPDATED));
@@ -473,13 +479,13 @@ fn app() -> eframe::Result {
     // by the user, passes its right to the foreground on (as the browser's native host does), so
     // Windows lets it come forward with no trick (#1645).
     #[cfg(windows)]
-    if !after_update && let Some(pid) = mdm_ipc::app_pid() {
+    if !after_update && let Some(pid) = tdm_ipc::app_pid() {
         win32::allow_foreground(pid);
     }
     // Every attempt to hand the command over carries one id: the running app takes it once,
     // however many attempts reach it (#1651: an attempt whose answer came late was sent again, and
     // the app got a `/d` twice).
-    let handover = mdm_ipc::Handover::new(cmd.clone().unwrap_or_default());
+    let handover = tdm_ipc::Handover::new(cmd.clone().unwrap_or_default());
     let exit = cmd.as_ref().is_some_and(|c| c.exit);
     if !after_update && handover.send().is_ok() {
         return Ok(());
@@ -492,14 +498,14 @@ fn app() -> eframe::Result {
     let lock = if after_update {
         update::lock_after_update()
     } else {
-        mdm_ipc::instance_lock()
+        tdm_ipc::instance_lock()
     };
     let Some(_instance) = lock else {
         let wait = std::time::Duration::from_secs(10);
         let _ = if exit {
             // Until it has it, or has quit (the instance lock free again: an earlier attempt
             // reached it, its answer didn't come back).
-            handover.send_while(wait, || mdm_ipc::instance_lock().is_none())
+            handover.send_while(wait, || tdm_ipc::instance_lock().is_none())
         } else {
             handover.send_waiting(wait)
         };
@@ -528,7 +534,7 @@ fn app() -> eframe::Result {
     // app still works; it just can't receive commands.
     let (tx, commands) = std::sync::mpsc::channel();
     if let Some(cmd) = cmd {
-        let _ = tx.send(mdm_ipc::Incoming { cmd, reply: None });
+        let _ = tx.send(tdm_ipc::Incoming { cmd, reply: None });
     }
     let window: std::sync::Arc<std::sync::OnceLock<egui::Context>> = Default::default();
     let wake = window.clone();
@@ -548,8 +554,8 @@ fn app() -> eframe::Result {
     #[cfg(target_os = "macos")]
     unix::open_events::start(tx.clone(), wake.clone());
     // The remote control (#141) sends its commands down the same channel.
-    let sink = mdm_ipc::Sink::new(tx.clone(), wake.clone());
-    let _ = mdm_ipc::serve(tx, move || wake());
+    let sink = tdm_ipc::Sink::new(tx.clone(), wake.clone());
+    let _ = tdm_ipc::serve(tx, move || wake());
 
     // Downloads run on a Tokio runtime; the UI thread only reads snapshots.
     let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
@@ -563,10 +569,10 @@ fn app() -> eframe::Result {
     // The log (release builds too) and the crash monitor. The interface's font and text size come
     // after it: a saved file that can't be read warns from the `ui-font` thread, and that line
     // must reach a logger that exists (#1489).
-    if let Some(data) = mdm_ipc::data_dir() {
-        mdm_crash::logs::init(&data, mdm_crash::logs::APP);
+    if let Some(data) = tdm_ipc::data_dir() {
+        tdm_crash::logs::init(&data, tdm_crash::logs::APP);
         tracing::info!(
-            "Mister Download Manager {} ({}) starting",
+            "Tiya Download Manager {} ({}) starting",
             help::VERSION,
             help::COMMIT
         );
@@ -587,7 +593,7 @@ fn app() -> eframe::Result {
     // The default browser, looked for once on a thread of its own (logged): its User-Agent is
     // the one links added by hand go with (#668).
     defaultbrowser::start();
-    if let Some(data) = mdm_ipc::data_dir() {
+    if let Some(data) = tdm_ipc::data_dir() {
         crash::start(
             &data,
             crash::session(
@@ -743,7 +749,7 @@ fn app() -> eframe::Result {
                     Some(app) => drop(save_for_session_end(&app, unix::SessionEnd::DisplayLost)),
                     None => crash::clean_exit(),
                 }
-                mdm_crash::logs::flush(LOG_AT_THE_END);
+                tdm_crash::logs::flush(LOG_AT_THE_END);
                 true
             });
         }
@@ -765,7 +771,7 @@ impl eframe::App for Shared {
         #[cfg(target_os = "linux")]
         if let Some(why) = unix::session_ending() {
             drop(save_for_session_end(&self.0, why));
-            mdm_crash::logs::flush(LOG_AT_THE_END);
+            tdm_crash::logs::flush(LOG_AT_THE_END);
             unix::exit_now(0);
         }
         eframe::App::logic(&mut *self.0.borrow_mut(), ctx, frame);
@@ -820,7 +826,7 @@ fn end_session(app: &std::rc::Weak<std::cell::RefCell<app::App>>, why: win32::Se
     {
         app.take_down_tray();
     }
-    mdm_crash::logs::flush(LOG_AT_THE_END);
+    tdm_crash::logs::flush(LOG_AT_THE_END);
     std::process::exit(0);
 }
 

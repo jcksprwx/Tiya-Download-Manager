@@ -44,7 +44,7 @@ log="$HOME/lab/build-$label.log"
   echo "== cargo build --profile $profile -j 6 (app, browser host, command line, lab server) -> ~/lab/bin/$label"
 } | tee "$log"
 start=$(date +%s)
-cargo build --profile "$profile" -j 6 -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-labserver 2>&1 | tee -a "$log"
+cargo build --profile "$profile" -j 6 -p tdm-app -p tdm-nmhost -p tdm-cli -p tdm-labserver 2>&1 | tee -a "$log"
 status=${PIPESTATUS[0]}
 if [ "$status" = 0 ]; then
   out=$CARGO_TARGET_DIR/$profile; [ "$profile" = dev ] && out=$CARGO_TARGET_DIR/debug

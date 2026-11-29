@@ -1,4 +1,4 @@
-﻿; Mister Download Manager's installer in Sinhala: tools/installer/languages.py
+; Tiya Download Manager's installer in Sinhala: tools/installer/languages.py
 ; (machine-translated; a native speaker may correct any line).
 
 [LangOptions]
@@ -291,8 +291,8 @@ ShutdownBlockReasonUninstallingApp=%1 අස්ථාපනය කරමින�
 
 [CustomMessages]
 TaskBrowser=බ්‍රවුසර ඒකාබද්ධතාව (&b) සකසන්න (Chrome, Edge, Brave, Firefox)
-TaskTorrents=Mister Download Manager මඟින් .&torrent ගොනු සහ magnet සබැඳුම් විවෘත කරන්න
-TaskStartup=Windows ආරම්භයේදී Mister Download Manager &ආරම්භ කරන්න
+TaskTorrents=Tiya Download Manager මඟින් .&torrent ගොනු සහ magnet සබැඳුම් විවෘත කරන්න
+TaskStartup=Windows ආරම්භයේදී Tiya Download Manager &ආරම්භ කරන්න
 TaskGroupOther=වෙනත්:
-Launch=Mister Download Manager ආරම්භ කරන්න
+Launch=Tiya Download Manager ආරම්භ කරන්න
 KeepData=ඔබගේ බාගැනීම් ලැයිස්තුව සහ සැකසුම් ද මකා දමන්නද?%n%nඔබ බාගත් ගොනු කිසිදු ආකාරයකින් වෙනස් නොවේ.

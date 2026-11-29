@@ -154,7 +154,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
-      # The host's libraries for the desktop build of mdm-app (its tests, below) and CMake and
+      # The host's libraries for the desktop build of tdm-app (its tests, below) and CMake and
       # libclang for BoringSSL, built from source for Android too.
       - name: Linux libraries
         timeout-minutes: 20
@@ -176,7 +176,7 @@ jobs:
       # notifications' thread with no frames drawn, the links shared to the app, the Play
       # edition's refusals.
       - name: Android core tests
-        run: "cargo test -p mdm-app --features android-core --lib -- android:: edition::"
+        run: "cargo test -p tdm-app --features android-core --lib -- android:: edition::"
 
       # Both editions, for the emulator (x86_64), optimised without the release build's
       # whole-program optimisation (the android-ci profile, Cargo.toml).
@@ -207,7 +207,7 @@ jobs:
 
       - name: Lab server
         run: |
-          cargo build -p mdm-labserver
+          cargo build -p tdm-labserver
           ./target/debug/labserver --bind 127.0.0.1:8090 > "$RUNNER_TEMP/labserver.log" 2>&1 &
           for i in $(seq 30); do curl -fs http://127.0.0.1:8090/ > /dev/null && exit 0; sleep 1; done
           echo "the lab server didn't answer" >&2

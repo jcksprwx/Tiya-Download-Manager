@@ -6,10 +6,10 @@
 //!
 //! Faster than a look-up and a download each running yt-dlp on the page:
 //! - an HLS stream's playlist MDM can read exactly as yt-dlp would is read by MDM itself
-//!   (`mdm_tools::manifest`), and its qualities offered a second and more sooner; yt-dlp looks
+//!   (`tdm_tools::manifest`), and its qualities offered a second and more sooner; yt-dlp looks
 //!   it up at the same time, for the download;
 //! - yt-dlp's look-up is kept as it answered (`InfoSlot`), and the download chosen from it
-//!   starts from it instead of reading the page again (`mdm_tools::video::Preloaded`);
+//!   starts from it instead of reading the page again (`tdm_tools::video::Preloaded`);
 //! - a second click on the same video, with exactly the same browser context, shares the first
 //!   one's look-up while it runs or once it found the video ([`Lookups::share`]).
 //!
@@ -22,9 +22,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use mdm_ipc::api::{VideoChoice, VideoLookupAnswer, VideoNotice, lookup};
-use mdm_tools::resolve::{Choice, Looked, Video};
-use mdm_tools::video::{InfoSlot, LOOKUP_WAIT, Preloaded, Subs};
+use tdm_ipc::api::{VideoChoice, VideoLookupAnswer, VideoNotice, lookup};
+use tdm_tools::resolve::{Choice, Looked, Video};
+use tdm_tools::video::{InfoSlot, LOOKUP_WAIT, Preloaded, Subs};
 
 use crate::videodlg::VideoAdd;
 
@@ -63,7 +63,7 @@ impl Found {
             Ok(Looked::Video(v)) => {
                 let preferred = crate::settings::sound_language();
                 let choices =
-                    mdm_tools::resolve::choices_by_language(&v, merge, preferred.as_deref());
+                    tdm_tools::resolve::choices_by_language(&v, merge, preferred.as_deref());
                 Found::Video(v, choices)
             }
             Ok(Looked::List(_)) => Found::List,
@@ -86,7 +86,7 @@ struct Search {
     address: String,
     /// The browser's request context it came with ([`context_of`]): yt-dlp's, then its
     /// download's.
-    context: mdm_ipc::Command,
+    context: tdm_ipc::Command,
     /// The browser's cookie store it came from.
     store_id: Option<String>,
     created: Instant,
@@ -106,7 +106,7 @@ struct Key {
     private: bool,
     store_id: Option<String>,
     cookies: Option<String>,
-    jar: Vec<mdm_ipc::BrowserCookie>,
+    jar: Vec<tdm_ipc::BrowserCookie>,
     referer: Option<String>,
     origin: Option<String>,
     user_agent: Option<String>,
@@ -114,7 +114,7 @@ struct Key {
 }
 
 impl Key {
-    fn of(context: &mdm_ipc::Command, store_id: &Option<String>, merge: bool) -> Key {
+    fn of(context: &tdm_ipc::Command, store_id: &Option<String>, merge: bool) -> Key {
         Key {
             address: context.video_page.clone().unwrap_or_default(),
             private: context.private,
@@ -153,7 +153,7 @@ pub struct Job {
     pub token: String,
     pub address: String,
     /// yt-dlp's view of the look-up's browser context.
-    pub browser: mdm_tools::proc::FromBrowser,
+    pub browser: tdm_tools::proc::FromBrowser,
     pub found: Shared,
     pub info: InfoSlot,
     /// The qualities that need merging are offered (ffmpeg is there).
@@ -165,7 +165,7 @@ pub struct Job {
 #[derive(Debug)]
 pub struct Picked {
     pub address: String,
-    pub context: mdm_ipc::Command,
+    pub context: tdm_ipc::Command,
     pub video: Video,
     pub choice: Choice,
     /// yt-dlp's look-up, for the download (its `Debug` shows nothing of it).
@@ -188,16 +188,16 @@ impl Lookups {
     /// already).
     pub fn start(
         &mut self,
-        ask: &mdm_ipc::VideoLookup,
-        cmd: &mdm_ipc::Command,
+        ask: &tdm_ipc::VideoLookup,
+        cmd: &tdm_ipc::Command,
         exe: PathBuf,
         rt: tokio::runtime::Handle,
         now: Instant,
     ) -> VideoLookupAnswer {
         // The qualities that need merging, when ffmpeg is there (as the window offers them).
-        let merge = mdm_tools::tools_dir()
+        let merge = tdm_tools::tools_dir()
             .as_deref()
-            .and_then(mdm_tools::ffmpeg::installed)
+            .and_then(tdm_tools::ffmpeg::installed)
             .is_some();
         if let Some(token) = self.share(ask, cmd, merge, now) {
             return self.poll(&token, now);
@@ -226,8 +226,8 @@ impl Lookups {
     /// never shared: the click looks it up again. None: nothing to share.
     pub fn share(
         &mut self,
-        ask: &mdm_ipc::VideoLookup,
-        cmd: &mdm_ipc::Command,
+        ask: &tdm_ipc::VideoLookup,
+        cmd: &tdm_ipc::Command,
         merge: bool,
         now: Instant,
     ) -> Option<String> {
@@ -246,7 +246,7 @@ impl Lookups {
         })?;
         let (found, info) = (earlier.found.clone(), earlier.info.clone());
         self.make_room();
-        let token = mdm_ipc::random_token();
+        let token = tdm_ipc::random_token();
         self.searches.insert(
             token.clone(),
             Search {
@@ -266,8 +266,8 @@ impl Lookups {
     /// qualities), for the caller to run ([`run`]); none (`busy`) while [`RUNNING`] run already.
     pub fn begin(
         &mut self,
-        ask: &mdm_ipc::VideoLookup,
-        cmd: &mdm_ipc::Command,
+        ask: &tdm_ipc::VideoLookup,
+        cmd: &tdm_ipc::Command,
         merge: bool,
         now: Instant,
     ) -> Option<Job> {
@@ -280,7 +280,7 @@ impl Lookups {
         self.running.fetch_add(1, Ordering::SeqCst);
         let running = Running(self.running.clone());
         self.make_room();
-        let token = mdm_ipc::random_token();
+        let token = tdm_ipc::random_token();
         let context = context_of(ask, cmd);
         let address = context.video_page.clone().unwrap_or_default();
         let store_id = store(&ask.store_id);
@@ -351,7 +351,7 @@ impl Lookups {
     /// same cookie store. Taken once: the look-up is forgotten then.
     pub fn pick(
         &mut self,
-        pick: &mdm_ipc::VideoPick,
+        pick: &tdm_ipc::VideoPick,
         private: bool,
         now: Instant,
     ) -> Option<Picked> {
@@ -405,9 +405,9 @@ fn cut(s: &str, max: usize) -> String {
 /// Download video window keeps the click's): the address looked up (as the window looks it up,
 /// `pages::video_address`), the page's referrer, cookies and User-Agent, whether from a private
 /// window, and the page's title (a video yt-dlp knows only by its address is named by it, #345).
-pub fn context_of(ask: &mdm_ipc::VideoLookup, cmd: &mdm_ipc::Command) -> mdm_ipc::Command {
-    mdm_ipc::Command {
-        video_page: Some(mdm_tools::pages::video_address(&ask.address)),
+pub fn context_of(ask: &tdm_ipc::VideoLookup, cmd: &tdm_ipc::Command) -> tdm_ipc::Command {
+    tdm_ipc::Command {
+        video_page: Some(tdm_tools::pages::video_address(&ask.address)),
         video_title: ask
             .title
             .as_deref()
@@ -430,7 +430,7 @@ pub fn context_of(ask: &mdm_ipc::VideoLookup, cmd: &mdm_ipc::Command) -> mdm_ipc
 /// The title video `v`, looked up at `address` with the browser's `context`, is offered and
 /// saved under, as the Download video window names it: the page's when yt-dlp knows it only by
 /// that address (#345), else yt-dlp's.
-fn title_of<'a>(v: &'a Video, address: &str, context: &'a mdm_ipc::Command) -> &'a str {
+fn title_of<'a>(v: &'a Video, address: &str, context: &'a tdm_ipc::Command) -> &'a str {
     crate::videodlg::page_title(context, v, address).unwrap_or(&v.title)
 }
 
@@ -440,7 +440,7 @@ fn title_of<'a>(v: &'a Video, address: &str, context: &'a mdm_ipc::Command) -> &
 /// marked, when the video's comes in several).
 fn menu_choice(v: &Video, c: &Choice) -> VideoChoice {
     let language = c.language.as_deref().map(|code| {
-        let original = mdm_tools::resolve::sound_languages(v)
+        let original = tdm_tools::resolve::sound_languages(v)
             .iter()
             .any(|l| l.original && l.code == code);
         crate::videodlg::sound_language_name(code, original)
@@ -450,15 +450,15 @@ fn menu_choice(v: &Video, c: &Choice) -> VideoChoice {
         label: crate::videodlg::choice_label(&c.label),
         ext: c.ext.clone(),
         size: c.size,
-        audio: mdm_tools::resolve::is_audio(c),
+        audio: tdm_tools::resolve::is_audio(c),
         height: c.height,
         fps: c.fps,
         kbps: c.kbps,
-        original: mdm_tools::resolve::original_sound(&c.selector),
+        original: tdm_tools::resolve::original_sound(&c.selector),
         codec: c.codec.clone(),
         range: c.range.clone(),
         approx: c.approx && c.size.is_some(),
-        compatible: mdm_tools::resolve::is_compatible(c),
+        compatible: tdm_tools::resolve::is_compatible(c),
     }
 }
 
@@ -521,13 +521,13 @@ pub fn video_add(
         .filter(|u| matches!(u.scheme(), "http" | "https"))?;
     let name = crate::videodlg::file_name(title_of(&p.video, &p.address, &p.context), &p.choice);
     let (category, folder) = match music {
-        Some(m) if mdm_tools::resolve::is_audio(&p.choice) => (crate::model::Category::Music, m),
+        Some(m) if tdm_tools::resolve::is_audio(&p.choice) => (crate::model::Category::Music, m),
         _ => (crate::model::Category::Video, folder),
     };
     Some(VideoAdd {
         page,
         selector: p.choice.selector.clone(),
-        dest: folder.join(mdm_engine::naming::sanitize(name.trim())),
+        dest: folder.join(tdm_engine::naming::sanitize(name.trim())),
         category,
         size: p.choice.size,
         start_now,
@@ -560,7 +560,7 @@ impl Drop for Ended {
         if matches!(*found, Found::Looking) {
             // yt-dlp's words for an end without an answer.
             *found = Found::Failed(
-                mdm_tools::proc::ProcError::Failed {
+                tdm_tools::proc::ProcError::Failed {
                     tool: "yt-dlp".into(),
                     message: "it stopped without saying why".into(),
                 }
@@ -573,7 +573,7 @@ impl Drop for Ended {
 
 /// yt-dlp's look-up as `videodlg::look_up_kept` makes it: what it found, and its answer as it
 /// gave it.
-type Kept = (Result<Looked, String>, Option<mdm_tools::proc::LookedUp>);
+type Kept = (Result<Looked, String>, Option<tdm_tools::proc::LookedUp>);
 
 /// A look-up's two readings at once, the first answer taking the menu: MDM's own of a stream's
 /// playlists (`fast`, on the runtime `rt`, 5 s at most; preferred, and much the quicker), and
@@ -644,11 +644,11 @@ pub fn run(job: Job, exe: PathBuf, rt: tokio::runtime::Handle) -> std::io::Resul
                 if let Some(proxy) = url::Url::parse(&address)
                     .ok()
                     .as_ref()
-                    .and_then(mdm_tools::proc::site_proxy)
+                    .and_then(tdm_tools::proc::site_proxy)
                 {
                     opts.proxy = proxy;
                 }
-                async move { mdm_tools::manifest::fetch(&address, &browser, &opts).await }
+                async move { tdm_tools::manifest::fetch(&address, &browser, &opts).await }
             };
             // yt-dlp's look-up all the same (the click asked for the video): kept for the
             // download, and the menu's answer when MDM can't read the stream.
@@ -663,7 +663,7 @@ pub fn run(job: Job, exe: PathBuf, rt: tokio::runtime::Handle) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_ipc::{Command, VideoLookup, VideoPick};
+    use tdm_ipc::{Command, VideoLookup, VideoPick};
 
     /// A stream's manifest as yt-dlp sees it (named after its address) with two variants and
     /// German subtitles.
@@ -705,7 +705,7 @@ mod tests {
 
     /// The look-up's thread, as yt-dlp answers it.
     fn answered(job: &Job, json: &str) {
-        let v = mdm_tools::resolve::parse_looked(json.as_bytes()).unwrap();
+        let v = tdm_tools::resolve::parse_looked(json.as_bytes()).unwrap();
         *lock(&job.found) = Found::of(Ok(v), false);
     }
 
@@ -898,7 +898,7 @@ mod tests {
         let now = Instant::now();
         let base = || {
             let mut cmd = sent(false, "a=1");
-            cmd.cookie_jar = vec![mdm_ipc::BrowserCookie {
+            cmd.cookie_jar = vec![tdm_ipc::BrowserCookie {
                 name: "sid".into(),
                 value: "1".into(),
                 domain: ".cdn.test".into(),
@@ -1064,7 +1064,7 @@ mod tests {
     fn the_two_readings_run_at_once() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let video = |title: &str| {
-            mdm_tools::resolve::parse(
+            tdm_tools::resolve::parse(
                 STREAM
                     .replace("\"master\"", &format!("{title:?}"))
                     .as_bytes(),
@@ -1074,7 +1074,7 @@ mod tests {
         let ytdlp = |title: &str| -> Kept {
             (
                 Ok(Looked::Video(video(title))),
-                Some(mdm_tools::proc::LookedUp {
+                Some(tdm_tools::proc::LookedUp {
                     json: STREAM.as_bytes().to_vec(),
                     without_cookies: false,
                     warnings: Vec::new(),
@@ -1437,8 +1437,8 @@ mod tests {
             {"format_id": "701", "ext": "mp4", "height": 1080, "fps": 60, "vcodec": "av01.0.09M.10", "acodec": "none", "dynamic_range": "HDR10", "filesize": 9000},
             {"format_id": "299", "ext": "mp4", "height": 1080, "fps": 60, "vcodec": "avc1", "acodec": "none", "dynamic_range": "SDR", "filesize": 8000},
             {"format_id": "136", "ext": "mp4", "height": 720, "fps": 30, "vcodec": "avc1", "acodec": "none", "filesize_approx": 7000}]}"#;
-        let v = mdm_tools::resolve::parse(V.as_bytes()).unwrap();
-        let a: Vec<VideoChoice> = mdm_tools::resolve::choices(&v, true)
+        let v = tdm_tools::resolve::parse(V.as_bytes()).unwrap();
+        let a: Vec<VideoChoice> = tdm_tools::resolve::choices(&v, true)
             .iter()
             .map(|c| menu_choice(&v, c))
             .collect();
@@ -1512,7 +1512,7 @@ mod tests {
         let a = l
             .begin(&look(PAGE, None, None), &sent(false, "a=1"), false, now)
             .unwrap();
-        let mut v = match mdm_tools::resolve::parse_looked(STREAM.as_bytes()).unwrap() {
+        let mut v = match tdm_tools::resolve::parse_looked(STREAM.as_bytes()).unwrap() {
             Looked::Video(v) => v,
             Looked::List(_) => unreachable!(),
         };

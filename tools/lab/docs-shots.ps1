@@ -207,7 +207,7 @@ try {
   Start-Sleep 2
   $main = @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
 
-  # Each window opened by name through the app's own command line (/show, mdm_ipc), so no
+  # Each window opened by name through the app's own command line (/show, tdm_ipc), so no
   # click or key ever goes to the screen. name = /show argument. These are the README's and the
   # site's pictures and the few docs pages not yet in the help's shot list; the help pages'
   # own come from tools/shots/shots.toml (-Show).

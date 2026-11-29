@@ -56,7 +56,7 @@ const YTDLP_KEY: &str = include_str!("../keys/yt-dlp.asc");
 /// Mister Download Manager's release signing key (Ed25519, fingerprint
 /// 5826D399249DE856EA087D802E293C28E8A69D74): release.yml signs each release's SHA256SUMS.txt
 /// with it (the MDM_RELEASE_KEY secret), and MDM updates itself only from a list it signed.
-const MDM_KEY: &str = include_str!("../keys/mdm-release.asc");
+const MDM_KEY: &str = include_str!("../keys/tdm-release.asc");
 /// Where releases come from: GitHub's API, else its pages (`github`, #1337).
 const RELEASES: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
 /// yt-dlp's repository on GitHub.
@@ -92,11 +92,11 @@ pub enum Error {
     #[error("{host}: {error}")]
     Download {
         host: String,
-        error: mdm_engine::Error,
+        error: tdm_engine::Error,
     },
     /// The chosen network adapter is down or can't reach the server (#35).
     #[error(transparent)]
-    Adapter(#[from] mdm_engine::NetError),
+    Adapter(#[from] tdm_engine::NetError),
     /// Another install of the same helper is under way (here or in another copy of MDM).
     #[error("{0} is being installed or updated already")]
     Busy(String),
@@ -130,14 +130,14 @@ pub fn helpers_frozen() -> bool {
 
 impl Error {
     /// The server a network failure was with, and its kind (#816); None for any other error.
-    pub fn network(&self) -> Option<(String, mdm_engine::fault::Fault)> {
+    pub fn network(&self) -> Option<(String, tdm_engine::fault::Fault)> {
         match self {
             Error::Http(e) => {
                 let host = e.url()?.host_str()?.to_owned();
-                Some((host, mdm_engine::fault::of_http(e)))
+                Some((host, tdm_engine::fault::of_http(e)))
             }
             Error::Download { host, error } => {
-                Some((host.clone(), mdm_engine::fault::of_engine(error)?))
+                Some((host.clone(), tdm_engine::fault::of_engine(error)?))
             }
             // ffmpeg's list of checked builds, which couldn't be fetched: that server, and why.
             Error::FfmpegList(ffmpeg::ListError::Unavailable(e))
@@ -150,11 +150,11 @@ impl Error {
 /// A client for MDM's own requests to `url`'s server (a release list, its checksums): through
 /// `net`'s proxy (Options → Proxy / Socks), DNS and network adapter, as the engine's downloads
 /// go (#816: the release list went past the proxy the download itself took).
-pub(crate) fn client(net: &mdm_engine::Options, url: &str) -> Result<reqwest::Client, Error> {
+pub(crate) fn client(net: &tdm_engine::Options, url: &str) -> Result<reqwest::Client, Error> {
     let parsed = url::Url::parse(url).map_err(|e| Error::BadRelease(e.to_string()))?;
     let host = parsed.host_str().unwrap_or_default().to_owned();
-    mdm_engine::http_client(net, &parsed).map_err(|e| match e {
-        mdm_engine::Error::Adapter(a) => Error::Adapter(a),
+    tdm_engine::http_client(net, &parsed).map_err(|e| match e {
+        tdm_engine::Error::Adapter(a) => Error::Adapter(a),
         error => Error::Download { host, error },
     })
 }
@@ -179,7 +179,7 @@ impl Installed {
 
 /// `<data dir>/tools`.
 pub fn tools_dir() -> Option<PathBuf> {
-    mdm_ipc::data_dir().map(|d| d.join("tools"))
+    tdm_ipc::data_dir().map(|d| d.join("tools"))
 }
 
 /// yt-dlp's file name for this system and processor in its releases; None where it publishes
@@ -265,12 +265,12 @@ pub(crate) async fn signed_list(
 }
 
 /// MDM's own name, sent when it fetches its helpers and its updates.
-pub const USER_AGENT: &str = concat!("MisterDownloadManager/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("TiyaDownloadManager/", env!("CARGO_PKG_VERSION"));
 
 /// How MDM downloads its helpers and its updates: through its own engine (several connections,
 /// resumable), as MDM itself, through `proxy` (Options → Proxy / Socks).
-pub fn net(proxy: mdm_engine::Proxy) -> mdm_engine::Options {
-    mdm_engine::Options {
+pub fn net(proxy: tdm_engine::Proxy) -> tdm_engine::Options {
+    tdm_engine::Options {
         user_agent: USER_AGENT.to_owned(),
         automatic_agent: false,
         proxy,
@@ -286,16 +286,26 @@ pub(crate) async fn fetch_verified(
     url: &str,
     path: &Path,
     expected: [u8; 32],
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&update::Progress>,
 ) -> Result<(), Error> {
-    use mdm_engine::verify::{Algo, Hash, Origin};
+    use tdm_engine::verify::{Algo, Hash, Origin};
     if helpers_frozen() {
         return Err(Error::Frozen);
     }
     let url = url::Url::parse(url).map_err(|e| Error::BadRelease(e.to_string()))?;
+    let is_loopback = matches!(
+        url.host_str(),
+        Some("127.0.0.1" | "::1" | "[::1]" | "localhost")
+    );
+    if url.scheme() != "https" && !(is_loopback && url.scheme() == "http") {
+        return Err(Error::BadRelease(format!(
+            "refusing non-HTTPS helper URL scheme: {}",
+            url.scheme()
+        )));
+    }
     let host = url.host_str().unwrap_or_default().to_owned();
-    let opts = mdm_engine::Options {
+    let opts = tdm_engine::Options {
         // The release's signed checksum list's: a file that doesn't match fails.
         checksum: Some(Hash {
             algo: Algo::Sha256,
@@ -304,7 +314,7 @@ pub(crate) async fn fetch_verified(
         }),
         ..net.clone()
     };
-    let got = mdm_engine::fetch(url, path, opts, |done, total| {
+    let got = tdm_engine::fetch(url, path, opts, |done, total| {
         if let Some(p) = progress {
             use std::sync::atomic::Ordering::Relaxed;
             p.got.store(done, Relaxed);
@@ -312,15 +322,15 @@ pub(crate) async fn fetch_verified(
         }
     })
     .await;
-    let state = mdm_engine::state::state_path(path);
+    let state = tdm_engine::state::state_path(path);
     let forget = || {
         let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(mdm_engine::naming::part_path(path));
+        let _ = std::fs::remove_file(tdm_engine::naming::part_path(path));
         let _ = std::fs::remove_file(&state);
     };
     match got {
         Ok(_) if sha256_of(path)? == expected => Ok(()),
-        Ok(_) | Err(mdm_engine::Error::ChecksumMismatch(_)) => {
+        Ok(_) | Err(tdm_engine::Error::ChecksumMismatch(_)) => {
             forget();
             Err(Error::BadChecksum)
         }
@@ -400,7 +410,7 @@ pub fn refreshable(dir: &Path) -> bool {
 /// while a run uses it waits for that run to end (`autoupdate`).
 pub async fn install_latest(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&update::Progress>,
 ) -> Result<Installed, Error> {
     // The person's own copy: theirs to update (#51).
@@ -416,7 +426,7 @@ pub async fn install_latest(
 /// the runs using yt-dlp end.
 pub(crate) async fn install_with(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&update::Progress>,
     floor: Option<&str>,
 ) -> Result<autoupdate::Got, Error> {
@@ -445,7 +455,7 @@ pub(crate) struct Source<'a> {
 /// [`install_with`] from `source`.
 pub(crate) async fn install_from(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&update::Progress>,
     floor: Option<&str>,
     source: &Source<'_>,
@@ -658,8 +668,8 @@ mod tests {
 
     #[test]
     fn mdm_releases_are_checked_against_mdms_own_key() {
-        let sums = include_bytes!("../tests/fixtures/mdm-SHA256SUMS.txt");
-        let sig = include_bytes!("../tests/fixtures/mdm-SHA256SUMS.txt.sig");
+        let sums = include_bytes!("../tests/fixtures/tdm-SHA256SUMS.txt");
+        let sig = include_bytes!("../tests/fixtures/tdm-SHA256SUMS.txt.sig");
         assert!(signed_by_mdm(sums, sig));
         let mut forged = sums.to_vec();
         forged[0] = if forged[0] == b'0' { b'1' } else { b'0' };
@@ -764,5 +774,20 @@ mod tests {
         );
         assert!(!root.join("2026.01.01").exists(), "older ones go");
         assert!(put(dir.path(), "yt-dlp", "../evil", name, b"x", "https://x/").is_err());
+    }
+
+    #[tokio::test]
+    async fn hardening_fetch_verified_rejects_non_https_remote_urls() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = fetch_verified(
+            "http://example.com/helper.zip",
+            &dir.path().join("helper.zip"),
+            [0u8; 32],
+            &tdm_engine::Options::default(),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, Error::BadRelease(_)), "{err:?}");
     }
 }

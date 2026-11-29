@@ -117,11 +117,27 @@ struct Inner {
     size: u64,
 }
 
+fn open_private_append(path: &Path) -> io::Result<fs::File> {
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts.open(path)
+}
+
 impl Rolling {
     pub fn new(dir: PathBuf, name: &'static str) -> io::Result<Rolling> {
         fs::create_dir_all(&dir)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
+        }
         let path = current(&dir, name);
-        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let file = open_private_append(&path)?;
         let size = file.metadata().map(|m| m.len()).unwrap_or(0);
         Rolling::over(
             Inner {
@@ -239,10 +255,7 @@ impl Inner {
 
     /// The current file, to write the next lines to, or None if the disk didn't take it.
     fn open(&self) -> Option<Box<dyn Write + Send>> {
-        OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(current(&self.dir, self.name))
+        open_private_append(&current(&self.dir, self.name))
             .ok()
             .map(|f| Box::new(f) as Box<dyn Write + Send>)
     }
@@ -275,7 +288,7 @@ impl Inner {
             format!("{n} log lines were dropped")
         };
         let line = format!(
-            "{}  WARN {} log mdm_crash::logs: {lines} while the disk didn't answer\n",
+            "{}  WARN {} log tdm_crash::logs: {lines} while the disk didn't answer\n",
             chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.6fZ"),
             self.name,
         );
@@ -353,7 +366,7 @@ pub fn init(data: &Path, name: &'static str) -> bool {
     let filter = std::env::var("MDM_LOG")
         .ok()
         .and_then(|f| EnvFilter::try_new(f).ok())
-        .unwrap_or_else(|| EnvFilter::new("warn,minidump=error,minidump_processor=error,minidump_unwind=error,breakpad_symbols=error,mdm=info,mdm_app=info,misterdownloadmanager=info,mdm_engine=info,mdm_torrent=info,mdm_crash=info,mdm_tools=info,mdm_ipc=info"));
+        .unwrap_or_else(|| EnvFilter::new("warn,minidump=error,minidump_processor=error,minidump_unwind=error,breakpad_symbols=error,mdm=info,tdm_app=info,misterdownloadmanager=info,tdm_engine=info,tdm_torrent=info,tdm_crash=info,tdm_tools=info,tdm_ipc=info"));
     tracing_subscriber::fmt()
         .with_writer(writer)
         .with_ansi(false)
@@ -615,7 +628,7 @@ mod tests {
 
     /// The count of lines in a "… dropped" line of the log's own.
     fn dropped_in(line: &str) -> Option<usize> {
-        let (_, said) = line.split_once("  WARN mdm log mdm_crash::logs: ")?;
+        let (_, said) = line.split_once("  WARN mdm log tdm_crash::logs: ")?;
         if said == "1 log line was dropped while the disk didn't answer" {
             return Some(1);
         }

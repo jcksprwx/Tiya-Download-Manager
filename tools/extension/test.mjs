@@ -4456,7 +4456,7 @@ for (const firefox of [false, true]) {
 }
 ok("#1058: a torrent stays with the browser while the app's Torrent settings leave torrents alone");
 
-// The codes agree end to end: the app's (mdm_ipc::capture::Declined::code), the extension's own
+// The codes agree end to end: the app's (tdm_ipc::capture::Declined::code), the extension's own
 // ("site-access"), and a popup text for each.
 {
   const rust = readText("../../crates/ipc/src/capture.rs");
@@ -6190,7 +6190,7 @@ const MP4 = (() => {
   ok("#1613 a copy loaded by hand says it won't update itself, with its store; the store's, a policy's or a sideloaded one says nothing");
 }
 
-// Another MDM's list cut to the popup's view as the app cuts its own (mdm_ipc RecentAnswer::of,
+// Another MDM's list cut to the popup's view as the app cuts its own (tdm_ipc RecentAnswer::of,
 // its test recent_view_filters_counts_and_limits: the same downloads, the same answers).
 {
   const { api } = fakeApi({ firefox: false });

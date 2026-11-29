@@ -79,7 +79,7 @@ struct Envelope {
 
 /// What an error code means for MDM (the codes the documentation's examples show).
 pub(crate) fn fault_of(code: &str, detail: &str) -> Fault {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     Fault::Service(match code {
         "NO_AUTH" | "BAD_TOKEN" | "AUTH_ERROR" => F::SignIn,
         "UNSUPPORTED_SITE" => return Fault::Unsupported,
@@ -97,7 +97,7 @@ pub(crate) fn fault_of(code: &str, detail: &str) -> Fault {
 
 /// An answer's `data`, or its error.
 fn read(status: u16, body: &[u8], retry: Option<u64>) -> Result<Value, Fault> {
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
     if status == 429 {
         return Err(Fault::Service(F::TooManyRequests(
             retry.map(std::time::Duration::from_secs),
@@ -119,7 +119,7 @@ fn read(status: u16, body: &[u8], retry: Option<u64>) -> Result<Value, Fault> {
 
 fn data<T: serde::de::DeserializeOwned>(v: Value) -> Result<T, Fault> {
     serde_json::from_value(v).map_err(|_| {
-        Fault::Service(mdm_engine::ServiceFault::Other(
+        Fault::Service(tdm_engine::ServiceFault::Other(
             "an answer MDM can't read".into(),
         ))
     })
@@ -191,7 +191,7 @@ pub(crate) async fn device_token(http: &Http, device_code: &str) -> Result<Optio
         .and_then(|e| e.error);
     match code.as_deref() {
         Some("DEVICE_CODE_NOT_USED") => Ok(None),
-        Some("ITEM_NOT_FOUND") => Err(Fault::Service(mdm_engine::ServiceFault::Other(
+        Some("ITEM_NOT_FOUND") => Err(Fault::Service(tdm_engine::ServiceFault::Other(
             "the code expired: sign in again".into(),
         ))),
         _ => data::<Token>(read(status, &body, retry)?).map(|t| Some(t.access_token)),
@@ -234,7 +234,7 @@ pub(crate) async fn create(
     .await?;
     d.get(kind.created_id())
         .and_then(Value::as_u64)
-        .ok_or(Fault::Service(mdm_engine::ServiceFault::ServiceDown))
+        .ok_or(Fault::Service(tdm_engine::ServiceFault::ServiceDown))
 }
 
 /// A `mylist` entry: the same for both kinds.
@@ -285,7 +285,7 @@ pub(crate) async fn item(http: &Http, key: &str, kind: Kind, id: u64) -> Result<
     match d {
         Value::Array(mut a) if !a.is_empty() => data(a.swap_remove(0)),
         Value::Object(_) => data(d),
-        _ => Err(Fault::Service(mdm_engine::ServiceFault::FileUnavailable)),
+        _ => Err(Fault::Service(tdm_engine::ServiceFault::FileUnavailable)),
     }
 }
 
@@ -300,7 +300,7 @@ pub(crate) async fn release(http: &Http, key: &str, link: &Url) -> Result<(), Fa
     let list: Vec<Item> = match call(http, http.get(&u).bearer_auth(key)).await {
         Ok(d) => data(d)?,
         // An empty list: nothing to remove.
-        Err(Fault::Service(mdm_engine::ServiceFault::FileUnavailable)) => return Ok(()),
+        Err(Fault::Service(tdm_engine::ServiceFault::FileUnavailable)) => return Ok(()),
         Err(e) => return Err(e),
     };
     for i in list {
@@ -315,12 +315,12 @@ pub(crate) async fn release(http: &Http, key: &str, link: &Url) -> Result<(), Fa
 pub(crate) fn state(i: &Item) -> Option<Status> {
     let what = i.download_state.to_lowercase();
     if let Some(e) = i.error.as_deref().filter(|e| !e.trim().is_empty()) {
-        return Some(Status::Failed(mdm_engine::ServiceFault::Other(
+        return Some(Status::Failed(tdm_engine::ServiceFault::Other(
             e.to_owned(),
         )));
     }
     if what.contains("fail") || what == "error" {
-        return Some(Status::Failed(mdm_engine::ServiceFault::Other(
+        return Some(Status::Failed(tdm_engine::ServiceFault::Other(
             i.download_state.clone(),
         )));
     }
@@ -353,7 +353,7 @@ pub(crate) async fn link(
         .append_pair("redirect", "false");
     let d = call(http, http.get(&u)).await?;
     d.as_str().and_then(|l| Url::parse(l).ok()).ok_or_else(|| {
-        Fault::Service(mdm_engine::ServiceFault::Other(
+        Fault::Service(tdm_engine::ServiceFault::Other(
             "the service gave a link MDM can't read".into(),
         ))
     })
@@ -396,7 +396,7 @@ pub(crate) async fn delete(http: &Http, key: &str, kind: Kind, id: u64) -> Resul
 /// A torrent's id as the app keeps it (`Order::transfer`): its number.
 pub(crate) fn torrent_id(t: &str) -> Result<u64, Fault> {
     t.parse().map_err(|_| {
-        Fault::Service(mdm_engine::ServiceFault::Other(
+        Fault::Service(tdm_engine::ServiceFault::Other(
             "the service gave an id MDM can't use".into(),
         ))
     })
@@ -405,7 +405,7 @@ pub(crate) fn torrent_id(t: &str) -> Result<u64, Fault> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mdm_engine::ServiceFault as F;
+    use tdm_engine::ServiceFault as F;
 
     #[test]
     fn the_documented_answers_read() {

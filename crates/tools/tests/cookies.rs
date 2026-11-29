@@ -1,4 +1,4 @@
-//! Whose cookies the real yt-dlp sends (#229), run through `mdm_tools` as the app runs it,
+//! Whose cookies the real yt-dlp sends (#229), run through `tdm_tools` as the app runs it,
 //! against the lab server (its log keeps each request's `Cookie` header). Nothing leaves this
 //! computer, and no real browser profile is read: Firefox's cookies come from a throwaway
 //! profile folder made for the test.
@@ -10,14 +10,14 @@
 //! Ignored: it needs yt-dlp's program, and for the browser part a Firefox profile folder whose
 //! `cookies.sqlite` has the cookie `ff=from-firefox` for 127.0.0.1:
 //!
-//!   MDM_TEST_YTDLP=…\yt-dlp.exe [MDM_TEST_FIREFOX_PROFILE=<folder>] cargo test -p mdm-tools --test cookies -- --ignored --nocapture
+//!   MDM_TEST_YTDLP=…\yt-dlp.exe [MDM_TEST_FIREFOX_PROFILE=<folder>] cargo test -p tdm-tools --test cookies -- --ignored --nocapture
 
 use std::time::{Duration, Instant};
 
-use mdm_ipc::BrowserCookie;
-use mdm_labserver::{Config, LabServer};
-use mdm_tools::proc::{BrowserCookies, FromBrowser, set_browser_cookies};
-use mdm_tools::video::{State, Subs, VideoJob};
+use tdm_ipc::BrowserCookie;
+use tdm_labserver::{Config, LabServer};
+use tdm_tools::proc::{BrowserCookies, FromBrowser, set_browser_cookies};
+use tdm_tools::video::{State, Subs, VideoJob};
 
 /// The cookies the lab saw on each request for `path` since `from` (the log's index).
 fn cookies_seen(lab: &LabServer, path: &str, from: usize) -> Vec<String> {
@@ -47,8 +47,8 @@ fn hosts_and_cookies(
     let (theirs, _file) = browser.args(url).unwrap();
     ours.extend(theirs);
     let at = lab.log().len();
-    let cmd = mdm_tools::proc::ytdlp(exe, &extras, &ours, url).unwrap();
-    let out = mdm_tools::proc::output(cmd, "yt-dlp", Duration::from_secs(90));
+    let cmd = tdm_tools::proc::ytdlp(exe, &extras, &ours, url).unwrap();
+    let out = tdm_tools::proc::output(cmd, "yt-dlp", Duration::from_secs(90));
     assert!(out.is_ok(), "{url}: {:?}", out.err());
     lab.log()
         .into_iter()
@@ -67,7 +67,7 @@ fn hosts_and_cookies(
 fn download(exe: &std::path::Path, url: &str, browser: &FromBrowser) -> (State, Vec<String>) {
     let dir = tempfile::tempdir().unwrap();
     let rt = tokio::runtime::Runtime::new().unwrap();
-    let engine = mdm_tools::streams::Engine {
+    let engine = tdm_tools::streams::Engine {
         handle: rt.handle().clone(),
         opts: Default::default(),
     };
@@ -113,7 +113,7 @@ fn whose_cookies_ytdlp_sends() {
     //    (it had none before #229, and a page that wants a sign-in failed there).
     set_browser_cookies(None);
     let at = lab.log().len();
-    mdm_tools::resolve::look_up(&exe, &url, &ext).unwrap();
+    tdm_tools::resolve::look_up(&exe, &url, &ext).unwrap();
     let seen = cookies_seen(&lab, path, at);
     println!("1. look-up, extension's cookies: {seen:?}");
     assert!(!seen.is_empty() && seen.iter().all(|c| c.contains("ext=from-extension")));
@@ -130,7 +130,7 @@ fn whose_cookies_ytdlp_sends() {
 
     // 2. No cookies and the option off: none sent.
     let at = lab.log().len();
-    mdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap();
+    tdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap();
     let seen = cookies_seen(&lab, path, at);
     println!("2. look-up, nothing: {seen:?}");
     assert!(seen.iter().all(String::is_empty));
@@ -208,7 +208,7 @@ fn whose_cookies_ytdlp_sends() {
     //    sent none: a pasted address, the look-up and the download.
     set_browser_cookies(BrowserCookies::new("firefox", &profile));
     let at = lab.log().len();
-    mdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap();
+    tdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap();
     let seen = cookies_seen(&lab, path, at);
     println!("4. look-up, Firefox's: {seen:?}");
     assert!(!seen.is_empty() && seen.iter().all(|c| c.contains("ff=from-firefox")));
@@ -252,7 +252,7 @@ fn whose_cookies_ytdlp_sends() {
         "firefox",
         &empty.path().display().to_string(),
     ));
-    let err = mdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap_err();
+    let err = tdm_tools::resolve::look_up(&exe, &url, &FromBrowser::default()).unwrap_err();
     println!("6. look-up, empty profile: {err}");
     assert!(
         err.to_string()

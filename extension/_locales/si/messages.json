@@ -1,12 +1,12 @@
 {
   "name": {
-    "message": "Mister Download Manager"
+    "message": "Tiya Download Manager"
   },
   "description": {
-    "message": "බ්‍රවුසරයෙන් බාගැනීම් Mister Download Manager වෙත භාර දෙයි."
+    "message": "බ්‍රවුසරයෙන් බාගැනීම් Tiya Download Manager වෙත භාර දෙයි."
   },
   "menu": {
-    "message": "Mister Download Manager මඟින් බාගන්න"
+    "message": "Tiya Download Manager මඟින් බාගන්න"
   },
   "video_download": {
     "message": "වීඩියෝව බාගන්න"
@@ -30,19 +30,19 @@
     "message": "බොත්තම් සැකසුම්..."
   },
   "video_sent": {
-    "message": "Mister Download Manager වෙත යවන ලදී"
+    "message": "Tiya Download Manager වෙත යවන ලදී"
   },
   "menu_selected": {
-    "message": "තෝරාගත් සබැඳි Mister Download Manager මඟින් බාගන්න"
+    "message": "තෝරාගත් සබැඳි Tiya Download Manager මඟින් බාගන්න"
   },
   "menu_all": {
-    "message": "සියලු සබැඳි Mister Download Manager මඟින් බාගන්න"
+    "message": "සියලු සබැඳි Tiya Download Manager මඟින් බාගන්න"
   },
   "status_connected": {
-    "message": "Mister Download Manager සමඟ සම්බන්ධ විය"
+    "message": "Tiya Download Manager සමඟ සම්බන්ධ විය"
   },
   "status_connected_version": {
-    "message": "Mister Download Manager $version$ සමඟ සම්බන්ධ විය",
+    "message": "Tiya Download Manager $version$ සමඟ සම්බන්ධ විය",
     "placeholders": {
       "version": {
         "content": "$1",
@@ -54,22 +54,22 @@
     "message": "විරාම කර ඇත: බාගැනීම් බ්‍රවුසරය සමඟ පවතී"
   },
   "status_not_installed": {
-    "message": "Mister Download Manager ස්ථාපනය කර නැත, නැතහොත් එහි බ්‍රවුසර ඒකාබද්ධතාවය සකසා නැත"
+    "message": "Tiya Download Manager ස්ථාපනය කර නැත, නැතහොත් එහි බ්‍රවුසර ඒකාබද්ධතාවය සකසා නැත"
   },
   "status_forbidden": {
-    "message": "Mister Download Manager මෙම දිගු පිටපත පිළිගන්නේ නැත"
+    "message": "Tiya Download Manager මෙම දිගු පිටපත පිළිගන්නේ නැත"
   },
   "status_not_running": {
-    "message": "Mister Download Manager නියමිත වේලාව තුළ ආරම්භ නොවීය"
+    "message": "Tiya Download Manager නියමිත වේලාව තුළ ආරම්භ නොවීය"
   },
   "status_host_failed": {
-    "message": "Mister Download Manager සමඟ සම්බන්ධතාව අසාර්ථක විය"
+    "message": "Tiya Download Manager සමඟ සම්බන්ධතාව අසාර්ථක විය"
   },
   "status_too_large": {
     "message": "භාර දීමට නොහැකි තරම් මෙම බාගැනීමේ විස්තර විශාල වැඩිය"
   },
   "status_update_app": {
-    "message": "මෙම දිගුව ලබා දෙන සෑම දෙයක්ම භාවිත කිරීමට Mister Download Manager යාවත්කාලීන කරන්න"
+    "message": "මෙම දිගුව ලබා දෙන සෑම දෙයක්ම භාවිත කිරීමට Tiya Download Manager යාවත්කාලීන කරන්න"
   },
   "popup_take": {
     "message": "මෙම බ්‍රවුසරයෙන් බාගැනීම් ලබාගන්න"
@@ -78,10 +78,10 @@
     "message": "මෙම බ්‍රවුසරයේ ප්‍රොක්සිය හෝ VPN දිගුව හරහා බාගැනීම් යවන්න"
   },
   "popup_proxy_title": {
-    "message": "එවිට Mister Download Manager මෙම බ්‍රවුසරය භාවිත කරන ප්‍රොක්සිය හරහාම බාගැනීම් සිදු කරයි. ඊට අවසර දෙන ලෙස බ්‍රවුසරය එක් වරක් ඔබෙන් විමසයි; මෙය අක්‍රිය කිරීමෙන් එම අවසරය ඉවත් වේ."
+    "message": "එවිට Tiya Download Manager මෙම බ්‍රවුසරය භාවිත කරන ප්‍රොක්සිය හරහාම බාගැනීම් සිදු කරයි. ඊට අවසර දෙන ලෙස බ්‍රවුසරය එක් වරක් ඔබෙන් විමසයි; මෙය අක්‍රිය කිරීමෙන් එම අවසරය ඉවත් වේ."
   },
   "popup_proxy_title_chromium": {
-    "message": "එවිට Mister Download Manager මෙම බ්‍රවුසරය භාවිත කරන ප්‍රොක්සිය හරහාම බාගැනීම් සිදු කරයි. මෙය අක්‍රියව පවතින විට, දිගුව මඟින් බ්‍රවුසරයේ ප්‍රොක්සිය කියවන්නේ නැත."
+    "message": "එවිට Tiya Download Manager මෙම බ්‍රවුසරය භාවිත කරන ප්‍රොක්සිය හරහාම බාගැනීම් සිදු කරයි. මෙය අක්‍රියව පවතින විට, දිගුව මඟින් බ්‍රවුසරයේ ප්‍රොක්සිය කියවන්නේ නැත."
   },
   "popup_exclude_site": {
     "message": "$site$ වෙතින් කිසි විටෙක බාගැනීම් ලබා නොගන්න",
@@ -102,7 +102,7 @@
     }
   },
   "popup_open": {
-    "message": "Mister Download Manager විවෘත කරන්න"
+    "message": "Tiya Download Manager විවෘත කරන්න"
   },
   "popup_options": {
     "message": "විකල්ප..."
@@ -111,7 +111,7 @@
     "message": "උදවු"
   },
   "popup_support": {
-    "message": "MDM වෙත සහය වන්න"
+    "message": "TDM වෙත සහය වන්න"
   },
   "popup_fix": {
     "message": "එය විසඳන්නේ කෙසේද"
@@ -159,7 +159,7 @@
     "message": "විකල්ප → සාමාන්‍ය හි \"වැඩිදියුණු කළ බ්‍රවුසර ඒකාබද්ධතාවය භාවිත කරන්න\" අක්‍රිය කර ඇත."
   },
   "declined_torrents": {
-    "message": "එය ටොරන්ට් එකක් වන අතර, ටොරන්ට් සැකසුම් තුළ Mister Download Manager සමඟ චුම්බක සබැඳි සහ .torrent ගොනු විවෘත කිරීම අක්‍රිය කර ඇත."
+    "message": "එය ටොරන්ට් එකක් වන අතර, ටොරන්ට් සැකසුම් තුළ Tiya Download Manager සමඟ චුම්බක සබැඳි සහ .torrent ගොනු විවෘත කිරීම අක්‍රිය කර ඇත."
   },
   "declined_site_access": {
     "message": "මෙම අඩවිය කියවීමට දිගුවට අවසර නැත (බ්‍රවුසරයේ අඩවි ප්‍රවේශය)."
@@ -204,16 +204,16 @@
     "message": "මෙහි බාගැනීමට වීඩියෝවක් නැත"
   },
   "video_playlist": {
-    "message": "වීඩියෝ ලැයිස්තුවක්: Mister Download Manager හි ඒවා තෝරන්න"
+    "message": "වීඩියෝ ලැයිස්තුවක්: Tiya Download Manager හි ඒවා තෝරන්න"
   },
   "video_no_ytdlp": {
-    "message": "Mister Download Manager හට මෙම වීඩියෝව සඳහා yt-dlp අවශ්‍යයි"
+    "message": "Tiya Download Manager හට මෙම වීඩියෝව සඳහා yt-dlp අවශ්‍යයි"
   },
   "video_too_long": {
     "message": "සොයා බැලීමට වැඩි වේලාවක් ගත විය"
   },
   "video_busy": {
-    "message": "Mister Download Manager වෙනත් වීඩියෝ සමඟ කාර්යබහුලයි"
+    "message": "Tiya Download Manager වෙනත් වීඩියෝ සමඟ කාර්යබහුලයි"
   },
   "video_queued": {
     "message": "පෝලිමට එක් කරන ලදී"
@@ -237,7 +237,7 @@
     "message": "මෙම පරිගණකය"
   },
   "popup_send_remote": {
-    "message": "වෙනත් Mister Download Manager එකක් (සේවාදායකයක්)"
+    "message": "වෙනත් Tiya Download Manager එකක් (සේවාදායකයක්)"
   },
   "popup_remote_code": {
     "message": "යුගල කිරීමේ කේතය"
@@ -364,19 +364,19 @@
     "message": "හොඳම ගුණාත්මක භාවය බාගන්න"
   },
   "video_sending": {
-    "message": "MDM වෙත යවමින්..."
+    "message": "TDM වෙත යවමින්..."
   },
   "video_added": {
-    "message": "MDM වෙත එක් කරන ලදී"
+    "message": "TDM වෙත එක් කරන ලදී"
   },
   "video_show": {
     "message": "පෙන්වන්න"
   },
   "video_no_answer": {
-    "message": "MDM පිළිතුරු දුන්නේ නැත"
+    "message": "TDM පිළිතුරු දුන්නේ නැත"
   },
   "video_get_mdm": {
-    "message": "MDM ලබා ගන්න"
+    "message": "TDM ලබා ගන්න"
   },
   "video_retry": {
     "message": "නැවත උත්සාහ කරන්න"
@@ -394,7 +394,7 @@
     "message": "මෙතැන් සිට කොටසක් බාගන්න..."
   },
   "video_failed": {
-    "message": "Mister Download Manager ස්ථාපනය කර නැත හෝ ආරම්භ නොවීය"
+    "message": "Tiya Download Manager ස්ථාපනය කර නැත හෝ ආරම්භ නොවීය"
   },
   "video_download_best": {
     "message": "හොඳම දේ බාගන්න"
@@ -415,7 +415,7 @@
     "message": "අමතක කරන්න"
   },
   "popup_gear": {
-    "message": "Mister Download Manager හි විකල්ප"
+    "message": "Tiya Download Manager හි විකල්ප"
   },
   "popup_tabs": {
     "message": "උත්පතන කොටස්"
@@ -448,7 +448,7 @@
     "message": "විරාම කර ඇත"
   },
   "popup_conn_update": {
-    "message": "Mister Download Manager යාවත්කාලීන කරන්න"
+    "message": "Tiya Download Manager යාවත්කාලීන කරන්න"
   },
   "popup_conn_remote": {
     "message": "$server$ වෙත යවමින්",
@@ -499,7 +499,7 @@
     }
   },
   "popup_dl_remote": {
-    "message": "මේවා $server$ හි Mister Download Manager හි බාගැනීම් වේ. ඒවායේ ගොනු එතැනින් විවෘත කරන්න.",
+    "message": "මේවා $server$ හි Tiya Download Manager හි බාගැනීම් වේ. ඒවායේ ගොනු එතැනින් විවෘත කරන්න.",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -508,7 +508,7 @@
     }
   },
   "popup_dl_more": {
-    "message": "$total$ න් නවතම $shown$. Mister Download Manager ඒවා සියල්ලම ලැයිස්තුගත කරයි.",
+    "message": "$total$ න් නවතම $shown$. Tiya Download Manager ඒවා සියල්ලම ලැයිස්තුගත කරයි.",
     "placeholders": {
       "shown": {
         "content": "$1",
@@ -579,7 +579,7 @@
     "message": "තවම බාගැනීම් නැත"
   },
   "popup_dl_none_text": {
-    "message": "Mister Download Manager සමඟ ඔබ බාගන්නා දේ මෙහි දිස්වේ."
+    "message": "Tiya Download Manager සමඟ ඔබ බාගන්නා දේ මෙහි දිස්වේ."
   },
   "popup_dl_no_match": {
     "message": "කිසිවක් නොගැළපේ"
@@ -597,28 +597,28 @@
     "message": "සියලුම බාගැනීම් පෙන්වන්න"
   },
   "popup_list_off": {
-    "message": "Mister Download Manager ක්‍රියාත්මක නොවේ"
+    "message": "Tiya Download Manager ක්‍රියාත්මක නොවේ"
   },
   "popup_list_off_text": {
     "message": "ඔබේ බාගැනීම් මෙහි බැලීමට එය ආරම්භ කරන්න."
   },
   "popup_list_start": {
-    "message": "Mister Download Manager අරඹන්න"
+    "message": "Tiya Download Manager අරඹන්න"
   },
   "popup_list_old": {
-    "message": "Mister Download Manager යාවත්කාලීන කරන්න"
+    "message": "Tiya Download Manager යාවත්කාලීන කරන්න"
   },
   "popup_list_old_text": {
     "message": "මෙම අනුවාදයට එහි බාගැනීම් මෙහි ලැයිස්තුගත කළ නොහැක."
   },
   "popup_list_busy": {
-    "message": "Mister Download Manager කාර්යබහුලයි. නැවත උත්සාහ කරමින්..."
+    "message": "Tiya Download Manager කාර්යබහුලයි. නැවත උත්සාහ කරමින්..."
   },
   "popup_list_unreached": {
-    "message": "Mister Download Manager වෙත ළඟා විය නොහැක"
+    "message": "Tiya Download Manager වෙත ළඟා විය නොහැක"
   },
   "popup_list_remote_unreachable": {
-    "message": "$server$ හි Mister Download Manager වෙත ළඟා විය නොහැක",
+    "message": "$server$ හි Tiya Download Manager වෙත ළඟා විය නොහැක",
     "placeholders": {
       "server": {
         "content": "$1",
@@ -801,10 +801,10 @@
     "message": "මෙම පද්ධතියට එය කළ නොහැක."
   },
   "popup_act_off": {
-    "message": "Mister Download Manager ක්‍රියාත්මක නොවේ."
+    "message": "Tiya Download Manager ක්‍රියාත්මක නොවේ."
   },
   "popup_act_busy": {
-    "message": "Mister Download Manager නියමිත වේලාවට පිළිතුරු දුන්නේ නැත. නැවත උත්සාහ කරන්න."
+    "message": "Tiya Download Manager නියමිත වේලාවට පිළිතුරු දුන්නේ නැත. නැවත උත්සාහ කරන්න."
   },
   "popup_act_failed": {
     "message": "එය ක්‍රියාත්මක වූයේ නැත. නැවත උත්සාහ කරන්න."

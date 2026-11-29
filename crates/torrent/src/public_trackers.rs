@@ -214,8 +214,8 @@ impl Cache {
 /// Fetch the list at `url` with MDM's engine (`opts`: the proxy, DNS and network adapter the
 /// caller uses for its own downloads), into memory, through a temporary file in `dir` that is
 /// removed after (with its resume state). Stopped, and an error, past [`MAX_LIST_BYTES`].
-pub async fn download(url: &str, dir: &Path, opts: mdm_engine::Options) -> Result<Vec<u8>, String> {
-    use mdm_engine::download::State;
+pub async fn download(url: &str, dir: &Path, opts: tdm_engine::Options) -> Result<Vec<u8>, String> {
+    use tdm_engine::download::State;
     let url = url::Url::parse(url.trim()).map_err(|e| e.to_string())?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(format!("{url}: not a web address"));
@@ -227,11 +227,11 @@ pub async fn download(url: &str, dir: &Path, opts: mdm_engine::Options) -> Resul
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos())
     ));
-    let dl = mdm_engine::Download::start(
-        mdm_engine::Request {
+    let dl = tdm_engine::Download::start(
+        tdm_engine::Request {
             url,
             headers: Default::default(),
-            dest: mdm_engine::Destination::File(path.clone()),
+            dest: tdm_engine::Destination::File(path.clone()),
         },
         opts,
     );
@@ -256,8 +256,8 @@ pub async fn download(url: &str, dir: &Path, opts: mdm_engine::Options) -> Resul
         }
     };
     let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(mdm_engine::state::state_path(&path));
-    let _ = std::fs::remove_file(mdm_engine::naming::part_path(&path));
+    let _ = std::fs::remove_file(tdm_engine::state::state_path(&path));
+    let _ = std::fs::remove_file(tdm_engine::naming::part_path(&path));
     body.and_then(|b| {
         if b.len() as u64 > MAX_LIST_BYTES {
             Err(format!("larger than {MAX_LIST_BYTES} bytes: not a list"))

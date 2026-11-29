@@ -149,7 +149,7 @@ pub struct Imported {
     pub within: Vec<String>,
     /// The digest its site publishes for it (#1772: Hugging Face's SHA-256 of a large file,
     /// GitHub's of a release file): the finished file is checked against it.
-    pub checksum: Option<mdm_engine::verify::Hash>,
+    pub checksum: Option<tdm_engine::verify::Hash>,
     /// Comes unticked (#1772: a package's files, of which only those wanted are ticked).
     pub unticked: bool,
     /// A picture located on the browser's page (#1781: shown in it, not a link to it), sent by
@@ -224,7 +224,7 @@ fn ef2_blocks(text: &str) -> Vec<Imported> {
                         "referer" => d.referer = Some(v),
                         "cookie" => d.cookies = Some(v),
                         "user-agent" => d.user_agent = Some(v),
-                        "filename" => d.name = mdm_engine::naming::single_file_name(&v),
+                        "filename" => d.name = tdm_engine::naming::single_file_name(&v),
                         _ => {}
                     }
                 }
@@ -235,7 +235,7 @@ fn ef2_blocks(text: &str) -> Vec<Imported> {
 }
 
 fn downloadable(url: &str) -> bool {
-    url::Url::parse(url).is_ok_and(|u| mdm_engine::supported(&u))
+    url::Url::parse(url).is_ok_and(|u| tdm_engine::supported(&u))
 }
 
 /// Every download address in free text (a page saved as text, a list, a mail, a forum post):
@@ -367,14 +367,14 @@ fn web_address(cand: &str) -> Option<String> {
     let cand = cand.replace("&amp;", "&");
     url::Url::parse(&cand)
         .ok()
-        .filter(|u| mdm_engine::supported(u) && u.host_str().is_some_and(|h| !h.is_empty()))
+        .filter(|u| tdm_engine::supported(u) && u.host_str().is_some_and(|h| !h.is_empty()))
         .map(String::from)
 }
 
 /// A magnet link to a torrent (one with its BitTorrent hash, `xt=urn:btih:` or `urn:btmh:`).
 fn magnet_link(cand: &str) -> Option<String> {
     let cand = cand.replace("&amp;", "&");
-    (mdm_torrent::Source::magnet(&cand).is_some() && magnet_hash(&cand).is_some()).then_some(cand)
+    (tdm_torrent::Source::magnet(&cand).is_some() && magnet_hash(&cand).is_some()).then_some(cand)
 }
 
 /// What [`unwrapped`] made of a link.
@@ -870,6 +870,6 @@ mod tests {
             text
         };
         assert_eq!(import(&list(1_000)).len(), 1_000);
-        mdm_labserver::growth::assert_linear(2_500, list, |text| import(&text));
+        tdm_labserver::growth::assert_linear(2_500, list, |text| import(&text));
     }
 }

@@ -12,13 +12,21 @@ use crate::theme::themed;
 // first column at the right in a right-to-left interface).
 use crate::winui::{self, fill_l as fill, text_font};
 
-/// The column headers' height (the theme's size; 24 in the classic look).
+/// The column headers' height (density-aware over the theme's baseline).
 pub fn header_h() -> f32 {
-    crate::theme::metrics().list_header
+    let base = crate::theme::metrics().list_header;
+    match crate::theme::density() {
+        crate::settings::Density::Compact => base,
+        crate::settings::Density::Comfortable => base.max(28.0),
+    }
 }
-/// A row's height (the theme's size; 17 in the classic look).
+/// A row's height (density-aware over the theme's baseline).
 pub fn row_h() -> f32 {
-    crate::theme::metrics().list_row
+    let base = crate::theme::metrics().list_row;
+    match crate::theme::density() {
+        crate::settings::Density::Compact => base.max(20.0),
+        crate::settings::Density::Comfortable => base.max(28.0),
+    }
 }
 
 // The active theme's colours (crate::palette, #45).
@@ -50,7 +58,7 @@ themed! {
 /// it sends) and "Save To" (#1827: the folder it's saved in) are the last slots: a saved layout
 /// is indexed by slot, so a new column must not take a slot an older build already meant
 /// something else by.
-pub const COLS: usize = 14;
+pub const COLS: usize = 17;
 pub const TITLES: [&str; COLS] = [
     "File Name",
     // i18n: column title: one letter for Queue (the column is narrow)
@@ -76,6 +84,12 @@ pub const TITLES: [&str; COLS] = [
     "Upload speed",
     // i18n: column title: the folder the download is saved in
     "Save To",
+    // i18n: column title: the file type or format label
+    "File type",
+    // i18n: column title: bytes downloaded so far
+    "Downloaded",
+    // i18n: column title: visual download progress bar and percentage
+    "Progress",
 ];
 /// The "Status" column's data slot.
 pub const STATUS: usize = 3;
@@ -134,22 +148,23 @@ pub const UPLOAD: usize = 12;
 /// The "Save To" column's data slot: the folder the download is saved in. Last slot, shown by
 /// default after Description.
 pub const SAVE_TO: usize = 13;
+/// The "File type" column's data slot.
+pub const FILE_TYPE: usize = 14;
+/// The "Downloaded" column's data slot.
+pub const DOWNLOADED: usize = 15;
+/// The "Progress" column's data slot (animated progress bar + percentage).
+pub const PROGRESS: usize = 16;
 
-/// IDM's default column widths (and ours for Added, room for a 12-hour clock's
-/// `Oct 28 9:05:01 AM 2026`, Source, Peers, Share ratio and Upload speed). Status is wider than
-/// IDM's 65 px (#736): one word and a percentage while a file is checked or a video joined
-/// ("Checking 45%", German's "Zusammenführen 100 %") after its status icon (#2008). 148 px is
-/// the least it has (132 before the icon): while nobody
-/// resized it, it grows to what the list's font needs in the interface language
-/// ([`status_width`]). Linux draws with fontconfig's interface font, often DejaVu Sans, wider
-/// than Windows' Segoe UI.
+/// IDM's default column widths plus TDM's columns.
 pub const DEFAULT_WIDTHS: [f32; COLS] = [
-    150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0,
+    150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0, 92.0,
+    88.0, 128.0,
 ];
-/// Default display order: Source first, then IDM's, a torrent's three columns after its rate, and
-/// Added after Last Try Date.
+/// Default display order: Source, File Name, File type, Size, Downloaded, Progress, Speed, Time
+/// left, Status, Save To, Queue, Torrent metrics, Dates, Description.
 const DEFAULT_ORDER: [usize; COLS] = [
-    SOURCE, 0, 1, 2, 3, 4, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO,
+    SOURCE, 0, FILE_TYPE, 2, DOWNLOADED, PROGRESS, 5, 4, 3, SAVE_TO, 1, UPLOAD, PEERS, RATIO, 6,
+    ADDED, 7,
 ];
 
 const MIN_WIDTH: f32 = 16.0;
@@ -189,9 +204,17 @@ fn row_value(row: &Row, col: usize) -> &str {
     }
 }
 
-/// Does the row pass every column filter? A hidden column's filter is kept but doesn't filter
-/// (nothing on screen would say why rows are missing).
+/// Does the row pass every column filter and the live search bar query?
 pub fn matches(st: &ListState, row: &Row) -> bool {
+    let q = st.search_query.trim().to_lowercase();
+    if !q.is_empty() {
+        let hit = [0, FILE_TYPE, 3, 7, SAVE_TO, SOURCE]
+            .into_iter()
+            .any(|c| row.cells[c].to_lowercase().contains(&q));
+        if !hit {
+            return false;
+        }
+    }
     st.filters.iter().enumerate().all(|(c, f)| match f {
         _ if !st.visible[c] => true,
         None => true,
@@ -237,6 +260,8 @@ pub struct ListState {
     pub scroll_to: Option<usize>,
     /// Column filters, by data slot (kept for the session).
     pub filters: Vec<Option<Filter>>,
+    /// Live toolbar search query (filters across name, file type, status, description, folder).
+    pub search_query: String,
     /// The open filter box: column and its top-left.
     filter_open: Option<(usize, Pos2)>,
     /// The sideways scroll when it opened (it closes when the list moves).
@@ -271,6 +296,7 @@ impl Default for ListState {
             focused: true,
             scroll_to: None,
             filters: vec![None; COLS],
+            search_query: String::new(),
             filter_open: None,
             filter_hscroll: 0.0,
             marquee: None,
@@ -375,6 +401,31 @@ impl ListState {
         if !l.order.contains(&SAVE_TO) {
             l.order.push(SAVE_TO);
         }
+        // TDM columns: File type right after File Name; Downloaded & Progress right after Size.
+        if !l.order.contains(&FILE_TYPE) {
+            let at = l
+                .order
+                .iter()
+                .position(|c| *c == 0)
+                .map_or(l.order.len(), |p| p + 1);
+            l.order.insert(at, FILE_TYPE);
+        }
+        if !l.order.contains(&DOWNLOADED) {
+            let at = l
+                .order
+                .iter()
+                .position(|c| *c == 2)
+                .map_or(l.order.len(), |p| p + 1);
+            l.order.insert(at, DOWNLOADED);
+        }
+        if !l.order.contains(&PROGRESS) {
+            let at = l
+                .order
+                .iter()
+                .position(|c| *c == DOWNLOADED)
+                .map_or(l.order.len(), |p| p + 1);
+            l.order.insert(at, PROGRESS);
+        }
         let mut seen = l.order.clone();
         seen.sort_unstable();
         if seen != (0..COLS).collect::<Vec<_>>() {
@@ -422,6 +473,12 @@ impl ListState {
 }
 
 pub struct Row {
+    /// Stable download id for smooth progress bar animations.
+    pub id: u64,
+    /// Quick-action capability flags for hovered rows.
+    pub can_pause: bool,
+    pub can_resume: bool,
+    pub can_open_folder: bool,
     /// What the Status filter sees: Downloading, Stopped, Waiting, Complete or Error.
     pub status_group: &'static str,
     /// The icon before the Status text (#2008): the theme's own, or MDM's.
@@ -447,6 +504,15 @@ pub struct Row {
     pub private: Option<String>,
 }
 
+/// An inline quick-action clicked on a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowAction {
+    Pause(usize),
+    Resume(usize),
+    OpenFolder(usize),
+    Properties(usize),
+}
+
 #[derive(Default)]
 pub struct ListResponse {
     /// The rows' area (under the header, inside the scroll bars), English: where an empty
@@ -463,6 +529,8 @@ pub struct ListResponse {
     pub enter: Option<usize>,
     /// Alt+Enter: the focused row's Properties.
     pub properties: Option<usize>,
+    /// Inline quick-action icon clicked on a row.
+    pub row_action: Option<RowAction>,
     /// Right-click: the row (None = blank space) and where its menu opens.
     pub context: Option<(Option<usize>, Pos2)>,
     /// The header was right-clicked here (column chooser).
@@ -896,7 +964,14 @@ pub fn show(
             *x0..=*x1,
             ct..=ct + header_h(),
         )));
-        text_font(&clip, font.clone(), x0 + 6.0, ct + 15.0, &label, TEXT());
+        text_font(
+            &clip,
+            font.clone(),
+            x0 + 6.0,
+            ct + (header_h() / 2.0 + 4.0).round(),
+            &label,
+            TEXT(),
+        );
     }
 
     // ---- body ------------------------------------------------------------------------------
@@ -1052,6 +1127,15 @@ pub fn show(
         }
     };
     expose_out_of_view(reach.start..reach.end.min(first));
+    let hover_eng = resp
+        .hover_pos()
+        .map(english)
+        .filter(|q| body.contains(*q) && q.x <= last_right && st.drag.is_none());
+    let hovered_row = hover_eng.and_then(|q| {
+        let i = ((q.y - body_top + shown_scroll) / row_h()).floor() as usize;
+        (i < rows.len()).then_some(i)
+    });
+    let mut hovered_actions: Vec<(Rect, RowAction, &'static str)> = Vec::new();
     for k in 0..visible {
         let idx = first + k;
         let top = body_top + k as f32 * row_h() - offset;
@@ -1073,6 +1157,18 @@ pub fn show(
             // The focused row's dotted outline only once the keyboard is in use, as every
             // control's focus (winui::keyboard_in_use).
             let has_focus = focus == Some(idx) && st.focused && keys_in_use;
+            if hovered_row == Some(idx) && !(picked && st.focused) {
+                let hover_bg = winui::subtle_fill(winui::State::Hot, crate::theme::colors())
+                    .unwrap_or_else(|| crate::theme::colors().toolbar_hot);
+                fill(
+                    &bp,
+                    cl,
+                    top,
+                    last_right - 1.0,
+                    top + row_h() - 2.0,
+                    hover_bg,
+                );
+            }
             if sel || has_focus {
                 // The row above its grid line; the focused row has a dotted outline (every other
                 // pixel), in the fill's inverse on a selected row. Both modes alike.
@@ -1101,10 +1197,53 @@ pub fn show(
                     winui::SELECTED_INACTIVE(),
                 );
             }
+            let mut quick_rects: Vec<(Rect, RowAction, crate::icons::Icon, &'static str)> =
+                Vec::new();
+            if hovered_row == Some(idx) {
+                for (c, x0, x1) in &cols {
+                    if *c == 0 && *x1 - *x0 >= 120.0 {
+                        let mut defs: Vec<(RowAction, crate::icons::Icon, &'static str)> =
+                            Vec::new();
+                        if row.can_pause {
+                            defs.push((RowAction::Pause(idx), crate::icons::Icon::Pause, "Pause"));
+                        } else if row.can_resume {
+                            defs.push((
+                                RowAction::Resume(idx),
+                                crate::icons::Icon::Resume,
+                                "Resume",
+                            ));
+                        }
+                        if row.can_open_folder {
+                            defs.push((
+                                RowAction::OpenFolder(idx),
+                                crate::icons::Icon::FolderOpen,
+                                "Open containing folder",
+                            ));
+                        }
+                        defs.push((
+                            RowAction::Properties(idx),
+                            crate::icons::Icon::Info,
+                            "Properties",
+                        ));
+                        let btn_sz = (row_h() - 6.0).clamp(16.0, 20.0);
+                        let by = top + ((row_h() - btn_sz) / 2.0).floor();
+                        let mut rx = *x1 - 4.0 - btn_sz;
+                        for (act, ico, tip) in defs.into_iter().rev() {
+                            let rc = Rect::from_min_size(pos2(rx, by), egui::vec2(btn_sz, btn_sz));
+                            quick_rects.push((rc, act, ico, tip));
+                            hovered_actions.push((rc, act, tip));
+                            rx -= btn_sz + 3.0;
+                        }
+                        break;
+                    }
+                }
+            }
+            let icon_y = top + ((row_h() - 16.0) / 2.0).floor().max(0.0);
+            let text_base = top + (row_h() / 2.0 + 4.0).round();
             for (c, x0, x1) in &cols {
                 // The file-type icon sits in the File Name column, wherever it is.
                 let tx = if *c == 0 {
-                    icons.paint_in(ui, &bp, row.icon.clone(), pos2(x0 + 4.0, top));
+                    icons.paint_in(ui, &bp, row.icon.clone(), pos2(x0 + 4.0, icon_y));
                     x0 + 22.0
                 } else if *c == STATUS {
                     let cell = Rect::from_min_max(pos2(*x0, top), pos2(*x1 - 1.0, top + row_h()));
@@ -1118,16 +1257,22 @@ pub fn show(
                             ui,
                             &clip,
                             crate::icons::private_mark(ink),
-                            screen(Rect::from_min_size(pos2(x, top), egui::vec2(16.0, 16.0))),
+                            screen(Rect::from_min_size(pos2(x, icon_y), egui::vec2(16.0, 16.0))),
                         );
                         x += 18.0;
                     }
                     // Its status icon before the text (#2008), in every theme; a warning's
                     // mark where it completed with one (#2064).
                     if row.warned {
-                        winui::status_mark(ui, &clip, crate::icons::Mark::Warn, pos2(x, top), sel);
+                        winui::status_mark(
+                            ui,
+                            &clip,
+                            crate::icons::Mark::Warn,
+                            pos2(x, icon_y),
+                            sel,
+                        );
                     } else {
-                        winui::status_icon(ui, &clip, row.status_icon, pos2(x, top), sel);
+                        winui::status_icon(ui, &clip, row.status_icon, pos2(x, icon_y), sel);
                     }
                     x + 18.0
                 } else {
@@ -1138,7 +1283,7 @@ pub fn show(
                         ui,
                         &bp,
                         IconKey::Silk("page_white_stack"),
-                        pos2(x0 + 2.0, top),
+                        pos2(x0 + 2.0, icon_y),
                     );
                 }
                 let cell = Rect::from_min_max(pos2(*x0, top), pos2(*x1 - 1.0, top + row_h()));
@@ -1159,8 +1304,92 @@ pub fn show(
                     }
                     continue;
                 }
+                if *c == PROGRESS {
+                    let clip = bp.with_clip_rect(screen(cell.intersect(body)));
+                    let target = row.progress.unwrap_or(if row.status_group == "Complete" {
+                        1.0
+                    } else {
+                        0.0
+                    }) as f32;
+                    let anim = ui.ctx().animate_value_with_time(
+                        egui::Id::unique(("tdm-list-prog", row.id)),
+                        target.clamp(0.0, 1.0),
+                        0.16,
+                    );
+                    let c_theme = crate::theme::colors();
+                    let pct_text = if row.cells[*c].is_empty() {
+                        crate::i18n::percent(f64::from(target), 0)
+                    } else {
+                        row.cells[*c].clone()
+                    };
+                    let pct_w = 36.0;
+                    let bar_w = (*x1 - *x0 - 12.0 - pct_w).max(20.0);
+                    let bar_h = (row_h() - 12.0).clamp(6.0, 9.0);
+                    let bar_top = top + ((row_h() - bar_h) / 2.0).floor();
+                    let bar_rc =
+                        Rect::from_min_size(pos2(*x0 + 6.0, bar_top), egui::vec2(bar_w, bar_h));
+                    let bar_screen = screen(bar_rc);
+                    clip.rect_filled(bar_screen, bar_h / 2.0, c_theme.progress_track);
+                    if anim > 0.005 {
+                        let fill_color = match row.status_group {
+                            "Complete" => c_theme.success,
+                            "Error" => c_theme.error,
+                            _ => c_theme.progress_bar,
+                        };
+                        let fill_end = match row.status_group {
+                            "Complete" | "Error" => fill_color,
+                            _ => c_theme.meter_fill,
+                        };
+                        let fw = (bar_w * anim).max(bar_h).min(bar_w);
+                        let fill_rc =
+                            screen(Rect::from_min_size(bar_rc.min, egui::vec2(fw, bar_h)));
+                        let mut mesh = egui::Mesh::default();
+                        let r = bar_h / 2.0;
+                        clip.rect_filled(fill_rc, r, fill_color);
+                        if fill_end != fill_color && fw > r * 2.0 {
+                            let right_half = Rect::from_min_max(
+                                pos2(fill_rc.center().x, fill_rc.top()),
+                                fill_rc.right_bottom(),
+                            );
+                            let _ = &mut mesh;
+                            clip.rect_filled(right_half, r.min(2.0), fill_end);
+                        }
+                        if row.status_group == "Downloading" && anim < 0.999 {
+                            let t = ui.input(|i| i.time);
+                            let phase = (t * 0.9).fract() as f32;
+                            let sw = (fw * 0.35).clamp(10.0, 28.0);
+                            let sx = fill_rc.left() + (fw - sw).max(0.0) * phase;
+                            let shimmer = Rect::from_min_size(
+                                pos2(sx, fill_rc.top()),
+                                egui::vec2(sw.min(fill_rc.width()), bar_h),
+                            );
+                            clip.rect_filled(
+                                shimmer,
+                                r,
+                                Color32::from_rgba_unmultiplied(255, 255, 255, 58),
+                            );
+                            ui.ctx()
+                                .request_repaint_after(std::time::Duration::from_millis(40));
+                        }
+                    }
+                    let ink = if sel { winui::SELECTION_TEXT() } else { TEXT() };
+                    text_font(
+                        &clip,
+                        font.clone(),
+                        bar_rc.right() + 6.0,
+                        text_base,
+                        &pct_text,
+                        ink,
+                    );
+                    continue;
+                }
+                let max_x1 = if *c == 0 && !quick_rects.is_empty() {
+                    quick_rects.last().map_or(*x1, |(rc, ..)| rc.left() - 4.0)
+                } else {
+                    *x1
+                };
                 let value = cell_text(*c, &row.cells[*c]);
-                let s = winui::ellipsize(&bp, &font, &value, x1 - tx - 3.0);
+                let s = winui::ellipsize(&bp, &font, &value, (max_x1 - tx - 3.0).max(0.0));
                 // A cut cell shows its whole text on hover (Windows' list label tip); the
                 // Status cell shows the download's recent events.
                 if resp
@@ -1168,7 +1397,12 @@ pub fn show(
                     .map(english)
                     .is_some_and(|h| cell.contains(h))
                 {
-                    let tip = if *c == STATUS {
+                    let tip = if let Some((_, _, _, qtip)) = quick_rects
+                        .iter()
+                        .find(|(rc, ..)| rc.contains(english(resp.hover_pos().unwrap_or_default())))
+                    {
+                        crate::i18n::t(qtip).to_owned()
+                    } else if *c == STATUS {
                         // Private window's mark first (#1581), the whole status, the events.
                         let events = status_tip(idx);
                         row.private
@@ -1200,7 +1434,34 @@ pub fn show(
                 } else {
                     TEXT()
                 };
-                text_font(&clip, font.clone(), tx, top + 12.0, &s, ink);
+                text_font(&clip, font.clone(), tx, text_base, &s, ink);
+                if *c == 0 && !quick_rects.is_empty() {
+                    let c_theme = crate::theme::colors();
+                    for (rc, _, ico, _) in &quick_rects {
+                        let s_rc = screen(*rc);
+                        let is_hot = hover_eng.is_some_and(|h| rc.contains(h));
+                        let bg = if is_hot {
+                            c_theme.toolbar_pressed
+                        } else {
+                            c_theme.header
+                        };
+                        clip.rect_filled(s_rc, 4.0, bg);
+                        clip.rect_stroke(
+                            s_rc,
+                            4.0,
+                            egui::Stroke::new(
+                                1.0,
+                                if is_hot {
+                                    c_theme.accent
+                                } else {
+                                    c_theme.list_frame
+                                },
+                            ),
+                            egui::StrokeKind::Inside,
+                        );
+                        ico.image(true).paint_at(ui, s_rc.shrink(2.0));
+                    }
+                }
             }
         }
         // The grid line is the item's own last row (top + 16), so icons are not clipped; in
@@ -1324,6 +1585,9 @@ pub fn show(
         && body.contains(pos)
     {
         if resp.clicked() {
+            if let Some((_, act, _)) = hovered_actions.iter().find(|(rc, ..)| rc.contains(pos)) {
+                out.row_action = Some(*act);
+            }
             // Windows: Ctrl+click puts a row in or out, Shift+click selects from the anchor,
             // Ctrl+Shift+click adds that range; a click on blank space clears (not with Ctrl).
             out.pick = match (row_at(pos), mods.command, mods.shift) {
@@ -1556,16 +1820,15 @@ fn chip(
     // Room: the pill starts 5 px in, pads its text 6 px each side, and ends 3 px before the cell.
     let label = &winui::ellipsize(p, font, full, (x1 - x0 - 5.0 - 12.0 - 3.0).max(0.0));
     let w = winui::text_width_font(p, font.clone(), label).round();
-    let pill = Rect::from_min_size(
-        pos2(x0 + 5.0, top + 2.0),
-        egui::vec2(w + 12.0, row_h() - 4.0),
-    );
-    p.rect_filled(winui::rect(pill), (row_h() - 4.0) / 2.0, fill);
+    let pill_h = (row_h() - 6.0).clamp(13.0, 19.0);
+    let pill_top = top + ((row_h() - pill_h) / 2.0).floor();
+    let pill = Rect::from_min_size(pos2(x0 + 5.0, pill_top), egui::vec2(w + 12.0, pill_h));
+    p.rect_filled(winui::rect(pill), pill_h / 2.0, fill);
     text_font(
         p,
         font.clone(),
         pill.left() + 6.0,
-        top + 12.0,
+        top + (row_h() / 2.0 + 4.0).round(),
         label,
         crate::theme::colors().chip_text,
     );
@@ -1975,13 +2238,13 @@ mod tests {
     fn moving_a_column_right_and_left() {
         let mut st = ListState::default();
         let cols = spans(&st);
-        // Drop "File Name" (slot 0) at the boundary after "Size" (x = 62 + 150 + 20 + 75 = 307).
-        move_column(&mut st, &cols, 0, 308.0);
-        assert_eq!(st.order[..5], [SOURCE, 1, 2, 0, 3]);
+        // Drop "File Name" (slot 0) at the boundary after "Size" (62 + 150 + 92 + 75 = 379).
+        move_column(&mut st, &cols, 0, 380.0);
+        assert_eq!(st.order[..5], [SOURCE, FILE_TYPE, 2, 0, DOWNLOADED]);
         let cols = spans(&st);
         // And to the very left.
         move_column(&mut st, &cols, 0, 1.0);
-        assert_eq!(st.order[..3], [0, SOURCE, 1]);
+        assert_eq!(st.order[..3], [0, SOURCE, FILE_TYPE]);
     }
 
     fn row(source: &str, status: &'static str, name: &str, queued: bool) -> Row {
@@ -1989,6 +2252,10 @@ mod tests {
         cells[0] = name.into();
         cells[SOURCE] = source.into();
         Row {
+            id: 1,
+            can_pause: false,
+            can_resume: false,
+            can_open_folder: false,
             status_group: status,
             status_icon: crate::icons::StatusIcon::Complete,
             warned: false,
@@ -2037,6 +2304,9 @@ mod tests {
         assert_eq!(TITLES[SAVE_TO], "Save To");
         assert_eq!(TITLES[PEERS], "Peers");
         assert_eq!(TITLES[RATIO], "Share ratio");
+        assert_eq!(TITLES[FILE_TYPE], "File type");
+        assert_eq!(TITLES[DOWNLOADED], "Downloaded");
+        assert_eq!(TITLES[PROGRESS], "Progress");
     }
 
     #[test]
@@ -2068,16 +2338,22 @@ mod tests {
     #[test]
     fn a_layout_saved_before_save_to_gets_it_last_and_shown() {
         let mut st = ListState::default();
+        let old_13 = [SOURCE, 0, 1, 2, 3, 4, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7];
         st.apply(Layout {
-            order: DEFAULT_ORDER[..COLS - 1].to_vec(),
-            widths: DEFAULT_WIDTHS[..COLS - 1].to_vec(),
-            visible: vec![true; COLS - 1],
+            order: old_13.to_vec(),
+            widths: DEFAULT_WIDTHS[..13].to_vec(),
+            visible: vec![true; 13],
             sort: None,
             status_fits: None,
         });
         assert_eq!(st.order.last(), Some(&SAVE_TO));
         assert!(st.visible[SAVE_TO]);
         assert_eq!(st.widths[SAVE_TO], DEFAULT_WIDTHS[SAVE_TO]);
+        assert!(
+            st.order.contains(&FILE_TYPE)
+                && st.order.contains(&DOWNLOADED)
+                && st.order.contains(&PROGRESS)
+        );
     }
 
     #[test]
@@ -2091,11 +2367,11 @@ mod tests {
         };
         let mut st = ListState::default();
         st.apply(old);
-        // Source first, the three torrent columns after Transfer rate, Added after Last Try Date.
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 2, 1, 3, 4, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, FILE_TYPE, 2, DOWNLOADED, PROGRESS, 1, 3, 4, 5, UPLOAD, PEERS, RATIO, 6,
+                ADDED, 7, SAVE_TO
             ]
         );
         assert_eq!(st.widths[0], 200.0, "the saved widths stay");
@@ -2201,7 +2477,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 1, 2, 3, 4, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, FILE_TYPE, 1, 2, DOWNLOADED, PROGRESS, 3, 4, 5, UPLOAD, PEERS, RATIO, 6,
+                ADDED, 7, SAVE_TO
             ]
         );
         assert!(st.widths[UPLOAD] > 0.0 && st.widths[PEERS] > 0.0 && st.widths[RATIO] > 0.0);
@@ -2239,7 +2516,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                SOURCE, 0, 1, 2, 3, 4, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO
+                SOURCE, 0, FILE_TYPE, 1, 2, DOWNLOADED, PROGRESS, 3, 4, 5, UPLOAD, PEERS, RATIO, 6,
+                ADDED, 7, SAVE_TO
             ]
         );
         assert_eq!(
@@ -2274,6 +2552,10 @@ mod tests {
         ctx.enable_accesskit();
         let rows: Vec<Row> = (0..3)
             .map(|i| Row {
+                id: i as u64 + 1,
+                can_pause: false,
+                can_resume: false,
+                can_open_folder: false,
                 status_group: "Complete",
                 status_icon: crate::icons::StatusIcon::Complete,
                 warned: false,

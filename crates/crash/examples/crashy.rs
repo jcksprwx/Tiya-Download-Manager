@@ -13,10 +13,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use mdm_crash::client::Reporter;
-use mdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
-use mdm_crash::monitor::{self, Event};
-use mdm_crash::protocol::{Freeze, Panic, Session};
+use tdm_crash::client::Reporter;
+use tdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
+use tdm_crash::monitor::{self, Event};
+use tdm_crash::protocol::{Freeze, Panic, Session};
 
 fn main() {
     // What the connection and the monitor say goes to stderr, which the test leaves to the
@@ -24,7 +24,7 @@ fn main() {
     // reports are off for this session (…)"). MDM_LOG chooses more.
     // (Reading the dump, minidump's crates warn of what a report can do without.)
     let filter = std::env::var("MDM_LOG").unwrap_or_else(|_| {
-        "warn,minidump=off,minidump_processor=off,minidump_unwind=off,mdm_crash=info".into()
+        "warn,minidump=off,minidump_processor=off,minidump_unwind=off,tdm_crash=info".into()
     });
     let _ = tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
@@ -33,7 +33,7 @@ fn main() {
         .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
         .try_init();
     let args: Vec<String> = std::env::args().collect();
-    if let Some(m) = mdm_crash::MonitorArgs::parse(&args) {
+    if let Some(m) = tdm_crash::MonitorArgs::parse(&args) {
         run_monitor(m);
         return;
     }
@@ -175,7 +175,7 @@ fn os_thread_id() -> u32 {
 /// does (a cold disk, a virus scan of a new program, a busy CI runner).
 const MONITOR_LATE: &str = "CRASHY_MONITOR_LATE_MS";
 
-fn run_monitor(m: mdm_crash::MonitorArgs) {
+fn run_monitor(m: tdm_crash::MonitorArgs) {
     if let Some(ms) = std::env::var(MONITOR_LATE)
         .ok()
         .and_then(|v| v.parse().ok())
@@ -213,7 +213,7 @@ fn run_monitor(m: mdm_crash::MonitorArgs) {
         match e {
             Event::Dump { path, kind, notes } => {
                 // The example's own debug info is beside it (no .sym store needed).
-                mdm_crash::report::make(Some(&path), kind, notes, &m.data, &[]);
+                tdm_crash::report::make(Some(&path), kind, notes, &m.data, &[]);
             }
             Event::DumpFailed { error, .. } => eprintln!("monitor: dump failed: {error}"),
             Event::Recovered => {}
@@ -233,7 +233,7 @@ fn run_monitor(m: mdm_crash::MonitorArgs) {
 // a copy of this module, from this line to the end mark, that crates/crash/tests/in_frame.rs
 // checks is the same.
 /// crash-handler's signal handler, kept inside the signal's frame where the kernel's is smaller
-/// than the context it copies (no XSAVE: mdm_crash::frame says how). Linux only: crash-handler
+/// than the context it copies (no XSAVE: tdm_crash::frame says how). Linux only: crash-handler
 /// takes Mach exceptions on macOS, with no signal frame.
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
@@ -328,14 +328,14 @@ pub mod in_frame {
         let on_alt_stack = unsafe { libc::sigaltstack(std::ptr::null(), &mut ss) } == 0
             && ss.ss_flags & libc::SS_ONSTACK != 0;
         let stack = on_alt_stack.then(|| ss.ss_sp as usize..ss.ss_sp as usize + ss.ss_size);
-        let len = mdm_crash::frame::context_len();
-        let readable = mdm_crash::frame::readable(uc as usize, len, stack);
+        let len = tdm_crash::frame::context_len();
+        let readable = tdm_crash::frame::readable(uc as usize, len, stack);
         if readable == len {
             // SAFETY: crash-handler's handler with the kernel's own arguments, as without this.
             unsafe { theirs(sig, info, uc) };
             return;
         }
-        mdm_crash::frame::with_copy(|copy| {
+        tdm_crash::frame::with_copy(|copy| {
             // SAFETY: the first `readable` bytes at `uc` are the kernel's frame, inside the
             // alternate stack; `copy` is a zeroed context of the type crash-handler reads, `len`
             // bytes, more than `readable`.

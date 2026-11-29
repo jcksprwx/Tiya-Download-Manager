@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use mdm_engine::download::State;
+use tdm_engine::download::State;
 
 /// What the thread reads of a running download (a [`crate::model::Job`]; a test's stand-in).
 pub trait Probe: Send + Sync {

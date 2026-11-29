@@ -1,6 +1,6 @@
 [package]
-name = "mdm-app"
-description = "Mister Download Manager, desktop app (egui)"
+name = "tdm-app"
+description = "Tiya Download Manager (TDM), desktop app (egui)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ authors.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "misterdownloadmanager"
+name = "TiyaDownloadManager"
 path = "src/main.rs"
 
 [features]
@@ -17,14 +17,14 @@ default = ["browser-connection"]
 # The engine's browser-like connection (#668), for sites that refuse MDM's own as a program's.
 # Built from BoringSSL's C sources: tools/dev/check-cross.ps1, which can't cross-compile those,
 # checks the workspace without it.
-browser-connection = ["mdm-engine/browser-connection"]
-# Update now's end-to-end tests only, never in a release (see mdm-tools): a test key for a fake
+browser-connection = ["tdm-engine/browser-connection"]
+# Update now's end-to-end tests only, never in a release (see tdm-tools): a test key for a fake
 # release (MDM_TEST_UPDATE_KEY), `/show update-now` (Update now in the window `/show updates`
 # opens), and MDM_TEST_UPDATE_HOLD (seconds the update waits before it's put in place, to see and
 # close the window meanwhile). tools/lab/update runs them.
-test-update = ["mdm-tools/test-update"]
+test-update = ["tdm-tools/test-update"]
 # The Android platform calls (src/android.rs) on this system too, for their tests:
-# `cargo test -p mdm-app --features android-core --lib android`.
+# `cargo test -p tdm-app --features android-core --lib android`.
 android-core = []
 # The Android app's Google Play edition (edition.rs): no YouTube, no yt-dlp, no self-updating.
 # Its Gradle build turns it on for the `play` flavor; every other build is the full edition.
@@ -43,15 +43,15 @@ skrifa.workspace = true
 image.workspace = true
 craft-i18n.workspace = true
 # misterdownloadmanager-cli's commands: its launcher runs this program for them (main.rs).
-mdm-cli.workspace = true
-mdm-engine.workspace = true
-mdm-extract.workspace = true
-mdm-geo.workspace = true
-mdm-ipc.workspace = true
+tdm-cli.workspace = true
+tdm-engine.workspace = true
+tdm-extract.workspace = true
+tdm-geo.workspace = true
+tdm-ipc.workspace = true
 # The remote control (#141): a paired phone adds and controls downloads over the local network.
-mdm-remote.workspace = true
-mdm-tools.workspace = true
-mdm-torrent.workspace = true
+tdm-remote.workspace = true
+tdm-tools.workspace = true
+tdm-torrent.workspace = true
 open.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -61,7 +61,7 @@ tokio.workspace = true
 url.workspace = true
 percent-encoding.workspace = true
 # rfd on desktops; on Android the Android app's pickers (crates/filedialog).
-rfd = { package = "mdm-filedialog", path = "../filedialog" }
+rfd = { package = "tdm-filedialog", path = "../filedialog" }
 # Options → Remote → Pair a device's QR code of the address (#141; Nayuki's, no dependencies).
 qrcodegen = "1.8.0"
 # Line breaks between characters keep a letter and its marks together (Thai, Khmer, Indic).
@@ -69,9 +69,9 @@ unicode-segmentation = "1.13.3"
 # The text MDM hands to the system: isolates made into marks by each letter's direction (#919).
 unicode-bidi = "0.3.18"
 # Crash and freeze reports: the monitor, minidumps, symbolicated stacks, release logs.
-mdm-cnl.workspace = true
-mdm-crash.workspace = true
-mdm-debrid.workspace = true
+tdm-cnl.workspace = true
+tdm-crash.workspace = true
+tdm-debrid.workspace = true
 tracing.workspace = true
 # Unpacks the translation catalogs (i18n.rs, packed by build.rs); already in the tree through
 # reqwest's brotli support.
@@ -178,7 +178,7 @@ tempfile.workspace = true
 # secrets.rs's test that no secret reaches the log.
 tracing-subscriber.workspace = true
 # The command line's tests (tests/cli_*.rs) download from it.
-mdm-labserver.workspace = true
+tdm-labserver.workspace = true
 
 [lints]
 workspace = true

@@ -356,7 +356,7 @@ pub fn exit_now(code: i32) -> ! {
 #[cfg(target_os = "linux")]
 fn end_now() -> ! {
     // yt-dlp and gallery-dl end with it (#1301).
-    mdm_tools::proc::end_all();
+    tdm_tools::proc::end_all();
     crate::crash::clean_exit();
     std::process::exit(1);
 }
@@ -469,7 +469,7 @@ unsafe extern "C" fn xlib_lost_display(_display: *mut std::ffi::c_void) -> libc:
         // An older Xlib ends the program once this returns: before it, as it is.
         tracing::warn!("in the middle of a frame: nothing more is saved");
         crate::crash::clean_exit();
-        mdm_crash::logs::flush(std::time::Duration::from_secs(1));
+        tdm_crash::logs::flush(std::time::Duration::from_secs(1));
         // SAFETY: ends the process, as Xlib's own handler would (with exit).
         unsafe { libc::_exit(1) }
     }
@@ -574,7 +574,7 @@ fn startup_state(
     let this = resolve(&exe.to_string_lossy()).unwrap_or_else(|| exe.to_path_buf());
     if found != this {
         StartupState::Other
-    } else if text.contains(mdm_ipc::STARTUP) {
+    } else if text.contains(tdm_ipc::STARTUP) {
         StartupState::Ours
     } else {
         StartupState::Outdated
@@ -632,7 +632,7 @@ fn resolve_program(program: &str) -> Option<PathBuf> {
 /// Linux.
 fn startup_entry(exe: &Path, macos: bool) -> String {
     let exe = exe.display().to_string();
-    let arg = mdm_ipc::STARTUP;
+    let arg = tdm_ipc::STARTUP;
     if macos {
         let exe = exe
             .replace('&', "&amp;")
@@ -659,7 +659,7 @@ fn startup_entry(exe: &Path, macos: bool) -> String {
             })
             .collect();
         format!(
-            "[Desktop Entry]\nType=Application\nName=Mister Download Manager\n\
+            "[Desktop Entry]\nType=Application\nName=Tiya Download Manager\n\
              Exec=\"{quoted}\" {arg}\nIcon=misterdownloadmanager\nTerminal=false\n\
              X-GNOME-Autostart-enabled=true\n"
         )
@@ -739,7 +739,8 @@ pub fn update_run_at_startup() {
     }
 }
 /// The browsers' helper program (crates/nmhost), beside this one.
-const HOST: &str = "misterdownloadmanager-nmhost";
+const HOST: &str = "TiyaDownloadManager-nmhost";
+const LEGACY_HOST: &str = "misterdownloadmanager-nmhost";
 /// The manifest it writes in each browser's folder.
 const MANIFEST: &str = "com.misterdownloadmanager.host.json";
 /// How long the helper's `--repair` has at a start (it writes a few small files).
@@ -780,7 +781,11 @@ pub fn register_browsers_now(limit: std::time::Duration, arg: &str) {
 /// (made or repaired first).
 fn host_program() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("this program's path: {e}"))?;
-    let host = exe.with_file_name(HOST);
+    let host = [HOST, LEGACY_HOST]
+        .into_iter()
+        .map(|name| exe.with_file_name(name))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| exe.with_file_name(HOST));
     let Some(image) = std::env::var_os("APPIMAGE").filter(|i| !i.is_empty()) else {
         return if host.is_file() {
             Ok(host)
@@ -788,7 +793,7 @@ fn host_program() -> Result<PathBuf, String> {
             Err(format!("{}: not found", host.display()))
         };
     };
-    let data = mdm_ipc::data_dir().ok_or("no data folder to copy the helper to")?;
+    let data = tdm_ipc::data_dir().ok_or("no data folder to copy the helper to")?;
     install_host_copy(&host, &data.join("browser-host"), Path::new(&image))
 }
 
@@ -846,7 +851,7 @@ fn runs(path: &Path) -> bool {
 }
 
 /// Where browser integration stands (Options → General → Test browser integration): the
-/// manifests in the folders the browsers here read (mdm_ipc::browsers), for this user, or for
+/// manifests in the folders the browsers here read (tdm_ipc::browsers), for this user, or for
 /// everyone when no browser is there for this user, and the helper each names. A browser that
 /// reads the package's manifest for everyone naming this helper (#266) needs none of its own.
 pub fn host_registration() -> crate::extension::Registration {
@@ -857,10 +862,10 @@ pub fn host_registration() -> crate::extension::Registration {
         .unwrap_or_else(|| home.join(".config"));
     let mac = cfg!(target_os = "macos");
     let host = registered_host();
-    let user = mdm_ipc::browsers::host_dirs(&home, &config, mac, false, host.as_deref());
+    let user = tdm_ipc::browsers::host_dirs(&home, &config, mac, false, host.as_deref());
     if user.is_empty() {
         registration_in(
-            mdm_ipc::browsers::host_dirs(&home, &config, mac, true, None),
+            tdm_ipc::browsers::host_dirs(&home, &config, mac, true, None),
             true,
         )
     } else {
@@ -872,14 +877,14 @@ pub fn host_registration() -> crate::extension::Registration {
 /// from an AppImage its copy in the data folder.
 fn registered_host() -> Option<PathBuf> {
     if std::env::var_os("APPIMAGE").is_some_and(|i| !i.is_empty()) {
-        return mdm_ipc::data_dir().map(|d| d.join("browser-host").join(HOST));
+        return tdm_ipc::data_dir().map(|d| d.join("browser-host").join(HOST));
     }
     std::env::current_exe().ok().map(|e| e.with_file_name(HOST))
 }
 
 /// `host_registration` for the host folders `dirs`, everyone's (`all_users`) or one user's.
 fn registration_in(
-    dirs: Vec<(PathBuf, mdm_ipc::browsers::Family)>,
+    dirs: Vec<(PathBuf, tdm_ipc::browsers::Family)>,
     all_users: bool,
 ) -> crate::extension::Registration {
     registration_with(dirs, all_users, &|dir| {
@@ -901,7 +906,7 @@ fn refused(dir: &Path) -> bool {
 /// `registration_in`, with `refuses` telling a folder whose manifest is missing because the
 /// system refused it.
 fn registration_with(
-    dirs: Vec<(PathBuf, mdm_ipc::browsers::Family)>,
+    dirs: Vec<(PathBuf, tdm_ipc::browsers::Family)>,
     all_users: bool,
     refuses: &dyn Fn(&Path) -> bool,
 ) -> crate::extension::Registration {
@@ -913,10 +918,10 @@ fn registration_with(
     // that runs. Everyone's folders: one that works is enough.
     let (mut ready, mut missing, mut broken, mut refused) = (0, 0, None, None);
     for (dir, _) in dirs {
-        match mdm_ipc::browsers::Holder::of(&dir.join(MANIFEST)) {
-            mdm_ipc::browsers::Holder::Alive(_) => ready += 1,
-            mdm_ipc::browsers::Holder::ProgramGone(p) => broken = broken.or(Some(p)),
-            mdm_ipc::browsers::Holder::ManifestGone(_) => {
+        match tdm_ipc::browsers::Holder::of(&dir.join(MANIFEST)) {
+            tdm_ipc::browsers::Holder::Alive(_) => ready += 1,
+            tdm_ipc::browsers::Holder::ProgramGone(p) => broken = broken.or(Some(p)),
+            tdm_ipc::browsers::Holder::ManifestGone(_) => {
                 missing += 1;
                 if refused.is_none() && refuses(&dir) {
                     refused = Some(dir);
@@ -990,10 +995,10 @@ fn printed_within(cmd: &mut Command, secs: u64) -> Option<String> {
 /// `application.ini` beside it, else its `--version`, on this thread, bounded in time). None when
 /// it isn't a browser MDM knows (MDM then speaks as Chrome).
 #[cfg(target_os = "linux")]
-pub fn default_browser() -> Option<mdm_engine::agent::Found> {
+pub fn default_browser() -> Option<tdm_engine::agent::Found> {
     use crate::defaultbrowser::{exec_program, mimeapps_https, version_in};
     use crate::xdgicons::{Dirs, ini_value};
-    use mdm_engine::agent::{Browser, Found};
+    use tdm_engine::agent::{Browser, Found};
     let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
     let home = var("HOME");
     let desktop = printed_within(
@@ -1102,8 +1107,8 @@ fn firefox_install(program: &str, plain: bool) -> Option<PathBuf> {
 /// none set is Safari), and its version (its Info.plist's). None when it isn't a browser MDM
 /// knows (MDM then speaks as Chrome).
 #[cfg(target_os = "macos")]
-pub fn default_browser() -> Option<mdm_engine::agent::Found> {
-    use mdm_engine::agent::{Browser, Found};
+pub fn default_browser() -> Option<tdm_engine::agent::Found> {
+    use tdm_engine::agent::{Browser, Found};
     let handlers = printed_within(
         Command::new("defaults").args([
             "read",
@@ -1230,7 +1235,7 @@ pub fn set_torrent_handlers(on: bool) {
     #[cfg(not(target_os = "macos"))]
     spawn(Command::new("xdg-mime").args([
         "default",
-        "misterdownloadmanager.desktop",
+        "com.tiya.downloadmanager.desktop",
         "x-scheme-handler/magnet",
         "application/x-bittorrent",
     ]));
@@ -1249,7 +1254,12 @@ pub fn torrent_handler_is_ours() -> bool {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "misterdownloadmanager.desktop")
+        .is_ok_and(|o| {
+            matches!(
+                String::from_utf8_lossy(&o.stdout).trim(),
+                "com.tiya.downloadmanager.desktop" | "misterdownloadmanager.desktop"
+            )
+        })
 }
 
 /// `win32::assistive_technology_listening`: Linux's AT-SPI adapter answers a screen reader with
@@ -3343,9 +3353,9 @@ fn video_frame(path: &Path, px: u32) -> Option<crate::preview::Picture> {
     ) {
         return None;
     }
-    let ffmpeg = mdm_tools::tools_dir()
+    let ffmpeg = tdm_tools::tools_dir()
         .as_deref()
-        .and_then(mdm_tools::ffmpeg::installed)?;
+        .and_then(tdm_tools::ffmpeg::installed)?;
     let scale = format!("scale={px}:{px}:force_original_aspect_ratio=decrease");
     ["3", "0"].iter().find_map(|at| {
         let mut cmd = Command::new(&ffmpeg.exe);
@@ -3387,7 +3397,7 @@ fn rgba_picture(img: image::RgbaImage) -> Option<crate::preview::Picture> {
 /// MDM's icon in the Dock, a magnet link clicked in a browser) as Apple events, not on its
 /// command line, also to an MDM already running (#698). These receive them and send each one
 /// down the command channel, as a .torrent or magnet link on Windows' or Linux's command line
-/// goes (`mdm_ipc::parse_args`): Add torrent opens for it. The app's Info.plist
+/// goes (`tdm_ipc::parse_args`): Add torrent opens for it. The app's Info.plist
 /// (tools/installer/build-macos.sh) tells macOS that MDM opens them.
 ///
 /// The same goes for MDM opened again while it runs (#1125): a click on its icon in the Dock,
@@ -3423,7 +3433,7 @@ pub mod open_events {
     static REOPENS: AtomicBool = AtomicBool::new(false);
 
     pub struct Ivars {
-        tx: Sender<mdm_ipc::Incoming>,
+        tx: Sender<tdm_ipc::Incoming>,
         wake: Arc<dyn Fn() + Send + Sync>,
     }
 
@@ -3484,8 +3494,8 @@ pub mod open_events {
             #[unsafe(method(reopen:withReplyEvent:))]
             fn reopen(&self, _event: &NSAppleEventDescriptor, _reply: &NSAppleEventDescriptor) {
                 tracing::info!("opened again from the system (the Dock): the window comes back");
-                let _ = self.ivars().tx.send(mdm_ipc::Incoming {
-                    cmd: mdm_ipc::Command::default(),
+                let _ = self.ivars().tx.send(tdm_ipc::Incoming {
+                    cmd: tdm_ipc::Command::default(),
                     reply: None,
                 });
                 (self.ivars().wake)();
@@ -3503,10 +3513,10 @@ pub mod open_events {
     impl OpenEvents {
         /// A .torrent's path or a magnet link to the app, as its command line would.
         fn hand(&self, item: String) {
-            match mdm_ipc::parse_args(std::slice::from_ref(&item)) {
+            match tdm_ipc::parse_args(std::slice::from_ref(&item)) {
                 Some(cmd) => {
                     tracing::info!("opened from the system: {item}");
-                    let _ = self.ivars().tx.send(mdm_ipc::Incoming { cmd, reply: None });
+                    let _ = self.ivars().tx.send(tdm_ipc::Incoming { cmd, reply: None });
                     (self.ivars().wake)();
                 }
                 None => tracing::info!("opened from the system, not a torrent: {item}"),
@@ -3516,7 +3526,7 @@ pub mod open_events {
 
     /// Receive the open-documents and get-URL events from now on (`app` calls it on the main
     /// thread, before the window's event loop starts).
-    pub fn start(tx: Sender<mdm_ipc::Incoming>, wake: Arc<dyn Fn() + Send + Sync>) {
+    pub fn start(tx: Sender<tdm_ipc::Incoming>, wake: Arc<dyn Fn() + Send + Sync>) {
         let Some(mtm) = MainThreadMarker::new() else {
             return;
         };
@@ -3652,31 +3662,31 @@ pub mod open_events {
                     "/tmp/a b/u\u{308}.torrent"
                 ]
             );
-            let cmd = mdm_ipc::parse_args(&paths[..1]).unwrap();
+            let cmd = tdm_ipc::parse_args(&paths[..1]).unwrap();
             assert_eq!(cmd.url.as_deref(), Some(files[0]));
 
             let magnet = "magnet:?xt=urn:btih:7acf8fb590b2060dd9c3146ef770169d593433b0&dn=x";
             let d = NSAppleEventDescriptor::descriptorWithString(&NSString::from_str(magnet));
             let got = link(&d).unwrap();
             assert_eq!(got, magnet);
-            let cmd = mdm_ipc::parse_args(&[got]).unwrap();
+            let cmd = tdm_ipc::parse_args(&[got]).unwrap();
             assert_eq!(cmd.url.as_deref(), Some(magnet));
             assert!(file_paths(&NSAppleEventDescriptor::listDescriptor()).is_empty());
         }
     }
 }
 
-// ---- Crash reports (crash.rs, mdm-crash) -------------------------------------------------------
+// ---- Crash reports (crash.rs, tdm-crash) -------------------------------------------------------
 
-static CRASH_HANDLER: std::sync::OnceLock<mdm_crash::crash_handler::CrashHandler> =
+static CRASH_HANDLER: std::sync::OnceLock<tdm_crash::crash_handler::CrashHandler> =
     std::sync::OnceLock::new();
 
 /// Catch native crashes (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT on Linux; Mach exceptions on
 /// macOS) and have `reporter`'s monitor dump this process when one comes. On Linux only the
 /// monitor may read this process (ptrace).
 #[allow(unsafe_code)]
-pub fn attach_crash_handler(reporter: std::sync::Arc<mdm_crash::client::Reporter>) -> bool {
-    use mdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
+pub fn attach_crash_handler(reporter: std::sync::Arc<tdm_crash::client::Reporter>) -> bool {
+    use tdm_crash::crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
     #[cfg(target_os = "linux")]
     let monitor = reporter.monitor_pid();
     // SAFETY: the closure runs in the signal / exception handler; it only sends the dump request
@@ -3707,7 +3717,7 @@ pub fn attach_crash_handler(reporter: std::sync::Arc<mdm_crash::client::Reporter
 // a copy of this module, from this line to the end mark, that crates/crash/tests/in_frame.rs
 // checks is the same.
 /// crash-handler's signal handler, kept inside the signal's frame where the kernel's is smaller
-/// than the context it copies (no XSAVE: mdm_crash::frame says how). Linux only: crash-handler
+/// than the context it copies (no XSAVE: tdm_crash::frame says how). Linux only: crash-handler
 /// takes Mach exceptions on macOS, with no signal frame.
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
@@ -3802,14 +3812,14 @@ pub mod in_frame {
         let on_alt_stack = unsafe { libc::sigaltstack(std::ptr::null(), &mut ss) } == 0
             && ss.ss_flags & libc::SS_ONSTACK != 0;
         let stack = on_alt_stack.then(|| ss.ss_sp as usize..ss.ss_sp as usize + ss.ss_size);
-        let len = mdm_crash::frame::context_len();
-        let readable = mdm_crash::frame::readable(uc as usize, len, stack);
+        let len = tdm_crash::frame::context_len();
+        let readable = tdm_crash::frame::readable(uc as usize, len, stack);
         if readable == len {
             // SAFETY: crash-handler's handler with the kernel's own arguments, as without this.
             unsafe { theirs(sig, info, uc) };
             return;
         }
-        mdm_crash::frame::with_copy(|copy| {
+        tdm_crash::frame::with_copy(|copy| {
             // SAFETY: the first `readable` bytes at `uc` are the kernel's frame, inside the
             // alternate stack; `copy` is a zeroed context of the type crash-handler reads, `len`
             // bytes, more than `readable`.
@@ -3825,7 +3835,7 @@ pub mod in_frame {
 /// Have the monitor dump this process now (a panic, a freeze): every thread, this one asking.
 /// The process goes on.
 pub fn dump_now() -> bool {
-    use mdm_crash::crash_handler::CrashEventResult;
+    use tdm_crash::crash_handler::CrashEventResult;
     CRASH_HANDLER.get().is_some_and(|h| {
         #[cfg(target_os = "linux")]
         return matches!(
@@ -4229,13 +4239,13 @@ pub fn browsers() -> Vec<(String, PathBuf)> {
     // which can't read MDM's data folder (~/.local/share is hidden from Snaps) and so started a
     // second, sandboxed MDM. The Snap Firefox is listed: it starts the host through the desktop
     // portal, outside its sandbox.
-    mdm_ipc::browsers::BROWSERS
+    tdm_ipc::browsers::BROWSERS
         .iter()
         .filter_map(|b| {
             let names = if mac { b.mac_apps } else { b.linux_cmds };
             found(names, &dirs).map(|p| (b, p))
         })
-        .filter(|(b, p)| mac || b.family == mdm_ipc::browsers::Family::Gecko || !is_snap(p))
+        .filter(|(b, p)| mac || b.family == tdm_ipc::browsers::Family::Gecko || !is_snap(p))
         .map(|(b, p)| (b.name.to_owned(), p))
         .collect()
 }
@@ -5680,8 +5690,8 @@ mod session_end_tests {
 mod host_copy_tests {
     use super::{HOST, MANIFEST, install_host_copy, registration_in, registration_with, runs};
     use crate::extension::Registration;
-    use mdm_ipc::browsers::Family;
     use std::path::Path;
+    use tdm_ipc::browsers::Family;
 
     fn program(dir: &Path, name: &str, body: &str) -> std::path::PathBuf {
         use std::os::unix::fs::PermissionsExt;
@@ -6541,7 +6551,7 @@ fn rtc_offset() -> i64 {
 pub fn wake_at(at: Option<i64>) -> Result<(), String> {
     // The alarm MDM set (in the chip's time), to tell it from another program's: kept in the
     // data folder, so an alarm left by an MDM that was killed (or signed out of) is still ours.
-    let file = mdm_ipc::data_dir().map(|d| d.join("wake-alarm"));
+    let file = tdm_ipc::data_dir().map(|d| d.join("wake-alarm"));
     let mut ours = file
         .as_ref()
         .and_then(|f| std::fs::read_to_string(f).ok())

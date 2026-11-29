@@ -248,7 +248,7 @@ editions.forEach { (name, edition) ->
         // libmdm.so needs libc++_shared.so (BoringSSL is C++): copied beside it.
         val args = mutableListOf("cargo", "ndk", "--platform", "26", "--link-libcxx-shared")
         abis.forEach { args += listOf("-t", it) }
-        args += listOf("-o", out.path, "build", "-p", "mdm-android")
+        args += listOf("-o", out.path, "build", "-p", "tdm-android")
         if (edition.cargoFeatures.isNotEmpty()) args += listOf("--features", edition.cargoFeatures.joinToString(","))
         if (cargoProfile == "release") args += "--release" else args += listOf("--profile", cargoProfile)
         // Windows: cargo-ndk names the NDK's compilers without their .exe (CC_<target>, enough
@@ -311,7 +311,7 @@ val unpackHelpers by tasks.registering(Sync::class) {
 // The Google Play edition's yt-dlp: the release's zipapp (Python code, run by the bundled
 // Python), pinned by the SHA-256 its release's SHA2-256SUMS gives, carried as libytdlp.zip.so in
 // each ABI's libraries so that the system installs it read-only with them. MDM never updates it
-// (mdm_tools::freeze_helpers): a new version comes with an app update, by changing these two.
+// (tdm_tools::freeze_helpers): a new version comes with an app update, by changing these two.
 val ytDlpVersion = "2026.10.26"
 val ytDlpSha256 = "e51e69e89489f199530f13d32a4342da3ddb2cf34842f364603a066db05afbf3"
 val bundleYtDlp by tasks.registering {

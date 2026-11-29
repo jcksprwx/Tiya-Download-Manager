@@ -4,7 +4,7 @@
 //! takes the files picked out by fetching only their own bytes: each one's local header and data
 //! ([`Fetch`]). Stored and Deflate files are unpacked here,
 //! their bytes counted and checked against the CRC-32 the table gives, and handed to the caller,
-//! which writes them (the app: `mdm_extract::put_file`, the extraction's own writer). Anything
+//! which writes them (the app: `tdm_extract::put_file`, the extraction's own writer). Anything
 //! else is refused with its reason ([`Problem`]): another compression method, an encrypted file,
 //! an archive split over several disks, a server that sends no parts.
 //!
@@ -35,7 +35,7 @@ use crate::limiter::Limiter;
 
 /// The largest table of contents read from a server.
 pub const MAX_DIRECTORY: u64 = 32 << 20;
-/// The most entries a table may hold (the extraction's own limit, `mdm_extract::Limits`).
+/// The most entries a table may hold (the extraction's own limit, `tdm_extract::Limits`).
 pub const MAX_ENTRIES: u64 = 100_000;
 /// The longest name an entry may have, in bytes.
 pub const MAX_NAME: usize = 4096;

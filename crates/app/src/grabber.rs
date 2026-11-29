@@ -121,7 +121,7 @@ impl Origin {
     /// Where the link `url` named `name` (found on page `referer`) belongs.
     pub fn of(url: &Url, name: &str, referer: Option<&str>) -> Origin {
         let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-        if let Some(v) = mdm_extract::volume_key(name) {
+        if let Some(v) = tdm_extract::volume_key(name) {
             return Origin::Volumes { host, base: v.base };
         }
         if let Some(page) = referer.and_then(|r| Url::parse(r).ok())
@@ -267,7 +267,7 @@ fn magnet_name(url: &Url) -> String {
         .unwrap_or_else(|| url.to_string())
 }
 
-type Check = Arc<Mutex<Option<Result<mdm_engine::ProbeInfo, LinkState>>>>;
+type Check = Arc<Mutex<Option<Result<tdm_engine::ProbeInfo, LinkState>>>>;
 
 /// A page's links (a folder's, a package's files) as they were read.
 #[derive(Debug, Default)]
@@ -287,7 +287,7 @@ pub type Read = Arc<Mutex<Option<Listed>>>;
 /// An address Link grabber reads for its files rather than downloads: an FTP folder (#1774), a
 /// Hugging Face repository or a GitHub release (#1772), a Google Drive folder (#2032).
 pub fn is_listing(url: &Url) -> bool {
-    mdm_engine::folder::is_ftp_folder(url) || mdm_engine::hub::Source::of(url).is_some()
+    tdm_engine::folder::is_ftp_folder(url) || tdm_engine::hub::Source::of(url).is_some()
 }
 
 /// A package's ticked links, as the window hands them over.
@@ -347,6 +347,8 @@ pub struct Grabber {
     /// Each package's place in `packages`, by its origin's key: a long list's links found theirs
     /// by going over every package (#1063).
     origins: std::collections::HashMap<Origin, usize>,
+    /// URLs already present in the main download list (for Ctrl+V paste duplicate detection).
+    known_urls: std::collections::HashSet<String>,
     /// `model::categories_changed` when the links' categories were worked out.
     categories: u64,
 }
@@ -372,8 +374,14 @@ impl Grabber {
             current: 0,
             editing: false,
             origins: Default::default(),
+            known_urls: Default::default(),
             categories: crate::model::categories_changed(),
         }
+    }
+
+    /// Replace the known-URL set from the main download list (for Ctrl+V duplicate checks).
+    pub fn set_known(&mut self, known: std::collections::HashSet<String>) {
+        self.known_urls = known;
     }
 
     /// Options → Save to → one folder for every download (#1973), as it is when links come:
@@ -428,12 +436,12 @@ impl Grabber {
             let given_name = d
                 .name
                 .as_deref()
-                .and_then(mdm_engine::naming::single_file_name);
+                .and_then(tdm_engine::naming::single_file_name);
             let name = given_name.unwrap_or_else(|| {
-                mdm_engine::naming::sanitize(&if magnet {
+                tdm_engine::naming::sanitize(&if magnet {
                     magnet_name(&url)
                 } else {
-                    mdm_engine::naming::file_name(None, &url)
+                    tdm_engine::naming::file_name(None, &url)
                 })
             });
             let known = known(&url);
@@ -562,7 +570,7 @@ impl Grabber {
             Origin::Folder { folder, .. } => {
                 let base = crate::model::default_downloads(&self.downloads, &self.dirs);
                 let dir = folder.iter().fold(base.into_owned(), |dir, name| {
-                    dir.join(mdm_engine::naming::sanitize(name))
+                    dir.join(tdm_engine::naming::sanitize(name))
                 });
                 Some(dir.display().to_string())
             }
@@ -817,7 +825,7 @@ impl Grabber {
                     l.state = LinkState::Online;
                     l.page = info.web_page;
                     l.size = info.size;
-                    let named = mdm_engine::naming::sanitize(&info.file_name);
+                    let named = tdm_engine::naming::sanitize(&info.file_name);
                     if l.found.name.is_none() && !named.is_empty() && named != l.name {
                         l.category = category_of(l.magnet, &named);
                         l.name = named;
@@ -857,7 +865,7 @@ impl Grabber {
         }
     }
 
-    fn picked(&self) -> Vec<Picked> {
+    pub(crate) fn picked(&self) -> Vec<Picked> {
         // Each package's ticked links, in one pass over the links.
         let mut by_package: Vec<Vec<(Imported, String, Option<u64>)>> =
             std::iter::repeat_with(Vec::new)
@@ -920,7 +928,8 @@ impl Grabber {
             let found = crate::transfer::import(&t);
             // i18n: Link grabber: where links came from: the clipboard (pasted with Ctrl+V)
             let from = crate::i18n::t("Pasted").to_owned();
-            self.add(found, from, |_| false);
+            let known = self.known_urls.clone();
+            self.add(found, from, |u| known.contains(u.as_str()));
         }
         let line = crate::i18n::fmt(
             // i18n: Link grabber: {source} is where the links came from ("Links from the browser", a file's name, "Pasted")
@@ -1589,31 +1598,31 @@ const REMEDIES: [&str; 7] = [
 ];
 
 /// A look-up's failure as a link's status.
-pub fn state_of(e: &mdm_engine::Error) -> LinkState {
+pub fn state_of(e: &tdm_engine::Error) -> LinkState {
     match e {
-        mdm_engine::Error::Status(s) => match s.as_u16() {
+        tdm_engine::Error::Status(s) => match s.as_u16() {
             404 | 410 => LinkState::Offline(s.as_u16()),
             401 | 403 => LinkState::NeedsLogin,
             429 | 503 => LinkState::Busy,
             _ => failed(e, None),
         },
-        mdm_engine::Error::Throttled(..) => LinkState::Busy,
+        tdm_engine::Error::Throttled(..) => LinkState::Busy,
         // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through. The sentence, with the same advice, is the cell's hover tip
-        mdm_engine::Error::BotCheck => failed(e, Some(crate::i18n::t("Alt+click the link"))),
-        mdm_engine::Error::Refused(mdm_engine::Refusal::NeedsBrowser { .. }) => {
+        tdm_engine::Error::BotCheck => failed(e, Some(crate::i18n::t("Alt+click the link"))),
+        tdm_engine::Error::Refused(tdm_engine::Refusal::NeedsBrowser { .. }) => {
             // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a site link that is a web page, not the file (and a server that sent a web page instead of it). The sentence is the cell's hover tip
             failed(e, Some(crate::i18n::t("Open in browser")))
         }
         // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a server that sent a web page instead of the file. The sentence is the cell's hover tip
-        mdm_engine::Error::GotWebPage => failed(e, Some(crate::i18n::t("Open in browser"))),
+        tdm_engine::Error::GotWebPage => failed(e, Some(crate::i18n::t("Open in browser"))),
         // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
-        mdm_engine::Error::LinkExpired => failed(e, Some(crate::i18n::t("Refresh the address"))),
-        mdm_engine::Error::ChecksumMismatch(_) => {
+        tdm_engine::Error::LinkExpired => failed(e, Some(crate::i18n::t("Refresh the address"))),
+        tdm_engine::Error::ChecksumMismatch(_) => {
             // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a file whose checksum didn't match. The sentence is the cell's hover tip
             failed(e, Some(crate::i18n::t("Download it again")))
         }
         // i18n: Link grabber, a link's status: a server that can't send parts of a file, so the download can't resume; there is nothing to do here. The sentence is the cell's hover tip
-        mdm_engine::Error::NoRanges => failed(e, Some(crate::i18n::t("Can't resume"))),
+        tdm_engine::Error::NoRanges => failed(e, Some(crate::i18n::t("Can't resume"))),
         _ => failed(e, None),
     }
 }
@@ -1626,7 +1635,7 @@ pub fn state_of(e: &mdm_engine::Error) -> LinkState {
 /// browser's sign-in when it came with one (`from`'s cookies). The Source line says what was
 /// left out, and that a gated repository needs an access token when there is none (`token`).
 pub fn package_read(
-    listed: Result<mdm_engine::hub::Package, mdm_engine::hub::HubError>,
+    listed: Result<tdm_engine::hub::Package, tdm_engine::hub::HubError>,
     from: &Imported,
     token: bool,
 ) -> Listed {
@@ -1647,7 +1656,7 @@ pub fn package_read(
         if p.capped { ", listed in part" } else { "" },
         if p.refused > 0 { ", some left out" } else { "" },
     );
-    let drive = p.site == mdm_engine::hub::Site::GoogleDrive;
+    let drive = p.site == tdm_engine::hub::Site::GoogleDrive;
     let mut notes = Vec::new();
     if p.capped && drive {
         notes.push(crate::i18n::fmt(
@@ -1659,7 +1668,7 @@ pub fn package_read(
                 ("folder", &p.name),
                 (
                     "n",
-                    &crate::i18n::integer(mdm_engine::sites::gdrive::FOLDER_PAGE as u64),
+                    &crate::i18n::integer(tdm_engine::sites::gdrive::FOLDER_PAGE as u64),
                 ),
             ],
         ));
@@ -1738,9 +1747,9 @@ pub fn package_read(
 
 /// Why a package (#1772) couldn't be listed, as its row's status: the words the row shows and the
 /// whole sentence, a rate limit's with how long to wait.
-pub fn hub_state(e: &mdm_engine::hub::HubError) -> LinkState {
-    use mdm_engine::hub::{HubError, Site};
-    let site = |s: mdm_engine::hub::Site| s.name();
+pub fn hub_state(e: &tdm_engine::hub::HubError) -> LinkState {
+    use tdm_engine::hub::{HubError, Site};
+    let site = |s: tdm_engine::hub::Site| s.name();
     match e {
         // Google Drive answers 429 to anyone, signed in or not.
         HubError::Limited {
@@ -1825,7 +1834,7 @@ pub fn hub_state(e: &mdm_engine::hub::HubError) -> LinkState {
             short: crate::i18n::t("Needs a sign-in").to_owned(),
             // i18n: Link grabber, the hover tip of a Google Drive folder's status: the folder isn't shared with everyone; how to send it with the browser's sign-in (the browser's right-click command, keep its name as the browser extension shows it)
             full: crate::i18n::t(
-                "This Google Drive folder needs you to sign in: sign in to Google in your browser, then right-click the folder's link there and choose Download with Mister Download Manager.",
+                "This Google Drive folder needs you to sign in: sign in to Google in your browser, then right-click the folder's link there and choose Download with Tiya Download Manager.",
             )
             .to_owned(),
         },
@@ -1835,7 +1844,7 @@ pub fn hub_state(e: &mdm_engine::hub::HubError) -> LinkState {
 
 /// A failure as a link's status: the words the row shows (`short` when the sentence's remedy
 /// fits a narrow column, else the sentence), and the whole sentence for the cell's hover tip.
-fn failed(e: &mdm_engine::Error, short: Option<&str>) -> LinkState {
+fn failed(e: &tdm_engine::Error, short: Option<&str>) -> LinkState {
     let full = crate::errors::describe(e);
     LinkState::Failed {
         short: short.map_or_else(|| full.clone(), str::to_owned),
@@ -1925,7 +1934,7 @@ mod tests {
         };
         // Each link compared once: a list 16 times as long costs about as much as 16 short
         // lists (a square: 16 times as much), on any machine.
-        mdm_labserver::growth::assert_linear(1_000, &lists, &add);
+        tdm_labserver::growth::assert_linear(1_000, &lists, &add);
         let g = add(lists(20_000));
         assert_eq!(g.links.len(), 20_000);
         // Settled as before: one package of archives, to extract.
@@ -2038,7 +2047,7 @@ mod tests {
         assert_eq!(g.links[2].name, "fallback.bin");
 
         // Link checks update size/state without overwriting the explicit `.ef2` filename.
-        let slot = Arc::new(Mutex::new(Some(Ok(mdm_engine::ProbeInfo {
+        let slot = Arc::new(Mutex::new(Some(Ok(tdm_engine::ProbeInfo {
             final_url: "https://cdn.example.org/1225296974-1-30112.m4s"
                 .parse()
                 .unwrap(),
@@ -2091,7 +2100,7 @@ mod tests {
         );
         assert!(g.to_check().is_empty());
         let slot: Check = Default::default();
-        *slot.lock().unwrap() = Some(Ok(mdm_engine::ProbeInfo {
+        *slot.lock().unwrap() = Some(Ok(tdm_engine::ProbeInfo {
             final_url: g.links[0].url.clone(),
             size: None,
             file_name: "epanet.html".into(),
@@ -2124,7 +2133,7 @@ mod tests {
         // The look-ups: the address is a web page, and so is the link found on a page.
         for (i, url, _) in g.to_check() {
             let slot: Check = Default::default();
-            *slot.lock().unwrap() = Some(Ok(mdm_engine::ProbeInfo {
+            *slot.lock().unwrap() = Some(Ok(tdm_engine::ProbeInfo {
                 final_url: url.clone(),
                 size: None,
                 file_name: "epanet.html".into(),
@@ -2285,7 +2294,7 @@ mod tests {
     /// their folders and digests. A listing that failed shows as the address's row, with why.
     #[test]
     fn a_packages_files_keep_their_folders_unticked() {
-        use mdm_engine::hub::{File, HubError, Package, Site};
+        use tdm_engine::hub::{File, HubError, Package, Site};
         let mut g = grabber();
         let repo = "https://huggingface.co/org/tiny";
         g.add(vec![link(repo, None)], "Pasted".into(), |_| false);
@@ -2295,7 +2304,7 @@ mod tests {
         assert!(!g.shows(&g.links[0]), "hidden as a page is");
         let slot: Read = Default::default();
         g.reading(reads[0].0, slot.clone());
-        let digest = mdm_engine::verify::Hash::parse(&format!("sha256:{}", "ab".repeat(32)));
+        let digest = tdm_engine::verify::Hash::parse(&format!("sha256:{}", "ab".repeat(32)));
         let file = |path: &str, folders: &[&str], size: u64, digest: Option<_>| File {
             url: Url::parse(&format!(
                 "https://huggingface.co/org/tiny/resolve/{}/{path}",
@@ -2393,7 +2402,7 @@ mod tests {
     /// that isn't shared with everyone says how to send it with the sign-in.
     #[test]
     fn a_drive_folders_files_come_ticked_with_their_names() {
-        use mdm_engine::hub::{File, HubError, Package, Site};
+        use tdm_engine::hub::{File, HubError, Package, Site};
         let id = "1KpLl_1tcK0eeehzN980zbG-3M2nhbVks";
         let folder = format!("https://drive.google.com/drive/folders/{id}?usp=sharing");
         let sent = Imported {
@@ -2481,7 +2490,7 @@ mod tests {
             LinkState::Failed { short, full } => {
                 assert_eq!(short, "Needs a sign-in");
                 assert!(
-                    full.contains("Download with Mister Download Manager"),
+                    full.contains("Download with Tiya Download Manager"),
                     "{full}"
                 );
             }
@@ -2689,7 +2698,7 @@ mod tests {
     /// as long.
     #[test]
     fn a_big_pages_links_are_added_and_listed_in_linear_time() {
-        mdm_labserver::growth::assert_linear(
+        tdm_labserver::growth::assert_linear(
             1_000,
             |n| (grabber(), big_page(n)),
             |(mut g, found)| {
@@ -2740,7 +2749,7 @@ mod tests {
         assert_eq!(g.packages[0].folder, video.display().to_string());
         // A look-up names one a zip: the package has two kinds, so no folder of its own.
         let slot: Check = Default::default();
-        *slot.lock().unwrap() = Some(Ok(mdm_engine::ProbeInfo {
+        *slot.lock().unwrap() = Some(Ok(tdm_engine::ProbeInfo {
             final_url: g.links[1].url.clone(),
             size: Some(5),
             file_name: "b.zip".into(),
@@ -2780,7 +2789,7 @@ mod tests {
         text
     }
 
-    /// The timings in #1063's pull request (`cargo test -p mdm-app --release --bin
+    /// The timings in #1063's pull request (`cargo test -p tdm-app --release --bin
     /// misterdownloadmanager grabber::tests::timings_1063 -- --ignored --nocapture`): adding the
     /// links (a paste: its text read too), one frame's eight answers that renamed a link, and
     /// a frame of the window, for a big page's links and for the report's pasted list.
@@ -2814,7 +2823,7 @@ mod tests {
             // One frame's answers: eight look-ups that renamed their link.
             for i in (0..g.links.len()).step_by(997).take(CHECKS) {
                 let slot: Check = Default::default();
-                *slot.lock().unwrap() = Some(Ok(mdm_engine::ProbeInfo {
+                *slot.lock().unwrap() = Some(Ok(tdm_engine::ProbeInfo {
                     final_url: g.links[i].url.clone(),
                     size: Some(1),
                     file_name: format!("renamed-{i}.mkv"),
@@ -2858,20 +2867,20 @@ mod tests {
     #[test]
     fn a_failure_says_its_remedy_and_keeps_its_sentence() {
         let cases = [
-            (mdm_engine::Error::BotCheck, "Alt+click the link"),
+            (tdm_engine::Error::BotCheck, "Alt+click the link"),
             (
-                mdm_engine::Error::Refused(mdm_engine::Refusal::NeedsBrowser {
+                tdm_engine::Error::Refused(tdm_engine::Refusal::NeedsBrowser {
                     site: "gofile".into(),
                 }),
                 "Open in browser",
             ),
-            (mdm_engine::Error::GotWebPage, "Open in browser"),
-            (mdm_engine::Error::LinkExpired, "Refresh the address"),
+            (tdm_engine::Error::GotWebPage, "Open in browser"),
+            (tdm_engine::Error::LinkExpired, "Refresh the address"),
             (
-                mdm_engine::Error::ChecksumMismatch("SHA-256"),
+                tdm_engine::Error::ChecksumMismatch("SHA-256"),
                 "Download it again",
             ),
-            (mdm_engine::Error::NoRanges, "Can't resume"),
+            (tdm_engine::Error::NoRanges, "Can't resume"),
         ];
         for (e, remedy) in cases {
             let LinkState::Failed { short, full } = state_of(&e) else {
@@ -2882,7 +2891,7 @@ mod tests {
             assert!(short.len() < full.len(), "{e:?}: {short} / {full}");
         }
         // A failure that offers no remedy keeps the sentence it had, cut as before.
-        let LinkState::Failed { short, full } = state_of(&mdm_engine::Error::ShortBody) else {
+        let LinkState::Failed { short, full } = state_of(&tdm_engine::Error::ShortBody) else {
             panic!("ShortBody is not a failure");
         };
         assert_eq!(short, full);
@@ -2893,14 +2902,14 @@ mod tests {
     #[test]
     fn the_column_is_sized_for_every_remedy_it_shows() {
         let cases = [
-            mdm_engine::Error::BotCheck,
-            mdm_engine::Error::Refused(mdm_engine::Refusal::NeedsBrowser {
+            tdm_engine::Error::BotCheck,
+            tdm_engine::Error::Refused(tdm_engine::Refusal::NeedsBrowser {
                 site: "gofile".into(),
             }),
-            mdm_engine::Error::GotWebPage,
-            mdm_engine::Error::LinkExpired,
-            mdm_engine::Error::ChecksumMismatch("SHA-256"),
-            mdm_engine::Error::NoRanges,
+            tdm_engine::Error::GotWebPage,
+            tdm_engine::Error::LinkExpired,
+            tdm_engine::Error::ChecksumMismatch("SHA-256"),
+            tdm_engine::Error::NoRanges,
         ];
         let mut shown: Vec<String> = cases
             .iter()
@@ -2913,7 +2922,7 @@ mod tests {
             .iter()
             .map(|source| crate::i18n::t(source).to_owned())
             .collect();
-        use mdm_engine::hub::{HubError, Site};
+        use tdm_engine::hub::{HubError, Site};
         for e in [
             HubError::Limited {
                 site: Site::GitHub,

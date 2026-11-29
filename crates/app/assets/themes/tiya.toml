@@ -1,0 +1,175 @@
+# Tiya: Tiya Download Manager's signature dark navy and electric blue theme.
+# Clean typography, consistent geometric icons, modern rounded controls, and
+# vibrant electric blue progress indicators with WCAG 2.1 AA contrast in both variants.
+
+name = "Tiya"
+icon-set = "tiya"
+icons = "color"
+
+[controls]
+field-focus = "ring"
+check = "fluent"
+button = "fluent"
+progress = "bar"
+scroll = "overlay"
+caption = "metro"
+focus = "ring"
+
+[sizes]
+radius = 6
+"radius.button" = 6
+"radius.part" = 4
+"radius.check" = 4
+"radius.flyout" = 10
+"radius.menu-item" = 6
+"radius.egui" = 6
+"radius.popup" = 8
+border = 1
+"focus-line" = 2
+"list.row" = 19
+"list.header" = 26
+
+[seeds.dark]
+background = "#0b1324"
+surface = "#101b33"
+header = "#080f1e"
+text = "#f1f5f9"
+accent = "#38bdf8"
+selection = "#1868e0"
+error = "#ff7b8a"
+warning = "#fbbf24"
+success = "#34d399"
+
+[seeds.light]
+background = "#f4f7fc"
+surface = "#ffffff"
+header = "#eaf0fa"
+text = "#0f172a"
+accent = "#0066e6"
+selection = "#1464dc"
+error = "#c42b1c"
+warning = "#925400"
+success = "#0e7a55"
+
+[dark]
+window = "#0b1324"
+"tab.page" = "#101b33"
+tab = "#0d172c"
+"tab.hot" = "#162647"
+list = "#0d1629"
+"list.frame" = "#1e325c"
+"list.grid" = "#14223d"
+grid = "#152340"
+header = "#080f1e"
+"header.sorted" = "#0f1d38"
+"header.line" = "#1b2e54"
+"header.sep" = "#1e325c"
+"table.line" = "#17284a"
+"text.muted" = "#94a3b8"
+link = "#60c5ff"
+field = "#0c1528"
+"field.border" = "#1e335c"
+"field.bottom" = "#2589ff"
+"field.disabled" = "#0f192e"
+"field.readonly" = "#0f192e"
+button = "#152340"
+"button.hot" = "#1b2e54"
+"button.pressed" = "#111d36"
+"button.border" = "#243b69"
+"button.bottom" = "#1b2d52"
+"button.accent" = "#1868e0"
+"button.accent.hot" = "#2278f5"
+"button.accent.pressed" = "#1356bd"
+"button.accent.bottom" = "#0f479e"
+"button.accent.text" = "#ffffff"
+"button.accent.text.pressed" = "#e6f0ff"
+"check.on" = "#2589ff"
+"check.on.hot" = "#389bff"
+"check.on.pressed" = "#1a75e6"
+"check.mark" = "#ffffff"
+"progress.bar" = "#2589ff"
+"progress.track" = "#162442"
+"meter.track" = "#14223d"
+"meter.edge" = "#233a66"
+"meter.fill" = "#00a8ff"
+"progress.status" = "#38bdf8"
+menubar = "#080f1e"
+"menubar.bottom" = "#080f1e"
+"menubar.line" = "#14223d"
+"menubar.hot" = "#152545"
+"menubar.open" = "#192c52"
+menu = "#101b33"
+"menu.item" = "#101b33"
+"menu.hot" = "#192d54"
+"menu.border" = "#233a66"
+"menu.sep" = "#1c3057"
+"toolbar.line" = "#162544"
+"toolbar.line.light" = "#0e1930"
+"toolbar.hot" = "#152647"
+"toolbar.hot.faint" = "#111f3b"
+"toolbar.pressed" = "#1b315c"
+"toolbar.hot.edge" = "#2589ff"
+"toolbar.hot.border" = "#2589ff44"
+tree = "#0a1120"
+"tree.lines" = "#1f3561"
+caption = "#080f1e"
+"caption.text" = "#f1f5f9"
+"caption.text.inactive" = "#64748b"
+"caption.hot" = "#2589ff33"
+"caption.pressed" = "#2589ff55"
+"focus.ring" = "#38bdf8"
+selection = "#1868e0"
+"selection.text" = "#ffffff"
+"selection.inactive" = "#1a2b4d"
+"chip.web" = "#0d3559"
+"chip.torrent" = "#251c4d"
+"chip.text" = "#e2e8f0"
+"segments.border" = "#254173"
+"segments.corner" = "#3b65ad"
+"segments.missing" = [
+    "#0f1c36", "#101d38", "#101f3b", "#11203d", "#112240", "#0e1b33",
+    "#0e1b33", "#0f1d36", "#101f39", "#10203c", "#11223f", "#122442", "#132645"
+]
+"segments.done" = [
+    "#7dd3fc", "#56c2ff", "#38b2ff", "#2598ff", "#1a7fff", "#0066eb",
+    "#006ef5", "#087cff", "#148dff", "#229eff", "#33b1ff", "#4cc3ff", "#6ad4ff"
+]
+"segments.start" = [
+    "#ff8fa3", "#ff758f", "#ff5c7a", "#ff4769", "#f43f5e", "#e11d48",
+    "#e11d48", "#f43f5e", "#fb4f6d", "#ff627d", "#ff758c", "#ff889c", "#ff99aa"
+]
+
+[light]
+caption = "#0b162e"
+"caption.text" = "#f8fafc"
+"caption.text.inactive" = "#94a3b8"
+"caption.hot" = "#38bdf833"
+"caption.pressed" = "#38bdf855"
+"progress.bar" = "#1868e0"
+"progress.track" = "#dce6f7"
+"meter.track" = "#e2eaf7"
+"meter.edge" = "#b8cae8"
+"meter.fill" = "#0078e8"
+"focus.ring" = "#0a58cc"
+"button.accent" = "#1464dc"
+"button.accent.hot" = "#1d74f5"
+"button.accent.pressed" = "#0f52b8"
+"button.accent.text" = "#ffffff"
+"selection" = "#1464dc"
+"selection.text" = "#ffffff"
+"tree.lines" = "#cbd5e1"
+"chip.web" = "#dbeafe"
+"chip.torrent" = "#ede9fe"
+"chip.text" = "#0f172a"
+"segments.missing" = [
+    "#f4f7fc", "#f0f4fa", "#ecf1f9", "#e7eef8", "#e2eaf6", "#dce5f4",
+    "#dde6f5", "#dfe7f5", "#e2eaf7", "#e5ecf8", "#e8eff9", "#ebf1fa", "#eef4fc"
+]
+"segments.done" = [
+    "#93c5fd", "#7bb6fc", "#60a5fa", "#4694f7", "#2b82f6", "#1464dc",
+    "#166ee8", "#1c7cf5", "#2589ff", "#3499ff", "#47aaff", "#5ebcff", "#78ceff"
+]
+"segments.start" = [
+    "#fca5a5", "#f87171", "#ef4444", "#dc2626", "#c81e1e", "#b91c1c",
+    "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fb7185", "#fda4af", "#fecdd3"
+]

@@ -702,14 +702,14 @@ fn ties_are_harmless(formats: &[Format]) -> bool {
 /// its page as the Referer, its User-Agent, its Cookie header) through `opts` (Options' proxy,
 /// DNS and network adapter, as MDM's own requests). None whenever the stream isn't one this
 /// reads exactly as yt-dlp does, or anything goes wrong: within [`BUDGET`] for both requests.
-pub async fn fetch(url: &str, from: &FromBrowser, opts: &mdm_engine::Options) -> Option<Video> {
+pub async fn fetch(url: &str, from: &FromBrowser, opts: &tdm_engine::Options) -> Option<Video> {
     fetch_within(url, from, opts, BUDGET).await
 }
 
 async fn fetch_within(
     url: &str,
     from: &FromBrowser,
-    opts: &mdm_engine::Options,
+    opts: &tdm_engine::Options,
     budget: Duration,
 ) -> Option<Video> {
     tokio::time::timeout(budget, read(url, from, opts))
@@ -718,7 +718,7 @@ async fn fetch_within(
         .flatten()
 }
 
-async fn read(url: &str, from: &FromBrowser, opts: &mdm_engine::Options) -> Option<Video> {
+async fn read(url: &str, from: &FromBrowser, opts: &tdm_engine::Options) -> Option<Video> {
     // An address yt-dlp and MDM can only read alike: a playlist's on the web, as written.
     let start = Url::parse(url).ok()?;
     if !matches!(start.scheme(), "http" | "https")
@@ -752,7 +752,7 @@ struct Hops<'a> {
     /// origin. Once one wasn't, never again, for this request or the next.
     credentials: bool,
     from: &'a FromBrowser,
-    opts: &'a mdm_engine::Options,
+    opts: &'a tdm_engine::Options,
 }
 
 impl Hops<'_> {
@@ -773,7 +773,7 @@ impl Hops<'_> {
                 self.credentials = false;
             }
             // A client for this hop's server: its proxy and network adapter are this server's.
-            let client = mdm_engine::hop_client(self.opts, &url).ok()?;
+            let client = tdm_engine::hop_client(self.opts, &url).ok()?;
             let mut req = client.get(url.clone());
             if self.credentials {
                 // The Cookie header the browser sent for this address: never a cookie jar
@@ -1130,8 +1130,8 @@ mod tests {
                 format!("#EXT-X-KEY:METHOD=AES-128,{}", "B".repeat(n)),
             ]
         };
-        let small = (MAX_ATTRIBUTE_LINE - 40) / mdm_labserver::growth::SCALE;
-        mdm_labserver::growth::assert_linear(small, crafted, |lines| {
+        let small = (MAX_ATTRIBUTE_LINE - 40) / tdm_labserver::growth::SCALE;
+        tdm_labserver::growth::assert_linear(small, crafted, |lines| {
             for _ in 0..20 {
                 for line in &lines {
                     std::hint::black_box(attributes(line));
@@ -1416,7 +1416,7 @@ mod tests {
             origin: Some("https://videos.test".into()),
             user_agent: Some("UA/1".into()),
             cookies: Some("sid=secret".into()),
-            jar: vec![mdm_ipc::BrowserCookie {
+            jar: vec![tdm_ipc::BrowserCookie {
                 name: "jar".into(),
                 value: "never".into(),
                 domain: "127.0.0.1".into(),
@@ -1427,7 +1427,7 @@ mod tests {
 
     fn fetch_now(url: &str, budget: Duration) -> Option<Video> {
         let rt = tokio::runtime::Runtime::new().unwrap();
-        let opts = crate::net(mdm_engine::Proxy::None);
+        let opts = crate::net(tdm_engine::Proxy::None);
         rt.block_on(fetch_within(url, &browser(), &opts, budget))
     }
 
@@ -1602,7 +1602,7 @@ mod tests {
             .start_paused(true)
             .build()
             .unwrap();
-        let opts = crate::net(mdm_engine::Proxy::None);
+        let opts = crate::net(tdm_engine::Proxy::None);
         let url = s.url("/master.m3u8");
         rt.block_on(async {
             let start = tokio::time::Instant::now();

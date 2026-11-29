@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mdm_ipc::api::DownloadInfo;
+use tdm_ipc::api::DownloadInfo;
 
 use crate::fileicons::{Kind, What};
 use crate::model::{Item, Status};

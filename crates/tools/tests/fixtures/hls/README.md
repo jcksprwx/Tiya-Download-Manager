@@ -31,12 +31,12 @@ yt-dlp **2026.10.26** (the Windows `yt-dlp.exe` MDM installs), on 2026-11-09. Ea
 | `order` | `http://127.0.0.1:8094/order.m3u8` | `/a/en.m3u8` |
 | `redirect` | `http://127.0.0.1:8093/redirect?to=http%3A%2F%2F127.0.0.1%3A8094%2Frepeated.m3u8` | `/v/v720.m3u8` |
 
-Port 8093 is `mdm-labserver`; 8094 served the streams `capture.py` lists (`STREAMS`), then with
+Port 8093 is `tdm-labserver`; 8094 served the streams `capture.py` lists (`STREAMS`), then with
 Python's `http.server`, as `application/vnd.apple.mpegurl`.
 
 To make the corpus again (it rewrites these folders; nothing is asked of any other host):
 
-    cargo run -p mdm-labserver -- --bind 127.0.0.1:8093
+    cargo run -p tdm-labserver -- --bind 127.0.0.1:8093
     python -I crates/tools/tests/fixtures/hls/capture.py --ytdlp <yt-dlp 2026.10.26> [--out DIR]
 
 With yt-dlp 2026.10.26 it writes these files byte for byte. A newer yt-dlp may answer otherwise:

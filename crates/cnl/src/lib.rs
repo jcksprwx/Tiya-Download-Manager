@@ -101,9 +101,19 @@ pub fn decrypt(crypted: &str, jk: &str) -> Option<Vec<String>> {
     Some(crypto::lines(&String::from_utf8_lossy(&plain)))
 }
 
-/// At most `max` characters of `s`, trimmed.
+/// At most `max` characters of `s`, trimmed and stripped of control/bidi-override chars.
 fn short(s: &str, max: usize) -> String {
-    s.trim().chars().take(max).collect()
+    s.trim()
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(
+                    *c,
+                    '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+                )
+        })
+        .take(max)
+        .collect()
 }
 
 /// The passwords a form sent: one a line (or a single one), at most [`MAX_PASSWORDS`].
@@ -667,5 +677,11 @@ mod tests {
             send(big).await.unwrap().status(),
             StatusCode::PAYLOAD_TOO_LARGE
         );
+    }
+
+    #[test]
+    fn hardening_short_strips_control_and_bidi_chars() {
+        let s = short("  pack\r\n\u{202E}exe\tname\0  ", 50);
+        assert_eq!(s, "packexename");
     }
 }

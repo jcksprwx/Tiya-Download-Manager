@@ -9,7 +9,7 @@ downloads run, how many and how fast in all (the tray icon's tip says the same).
 is empty it says why: nothing in this category or queue, or the column filters hide everything
 (with **Clear all filters**).
 
-MDM opens where you left it: the window's place and size, the Categories pane, its open
+TDM opens where you left it: the window's place and size, the Categories pane, its open
 branches and the category or queue you were looking at.
 
 ## Columns
@@ -20,7 +20,7 @@ branches and the category or queue you were looking at.
 | Column | What it shows |
 |---|---|
 | **Source** | **Web** (a web server) or **Torrent**. |
-| **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or MDM's where the system has none. |
+| **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or TDM's where the system has none. |
 | **Q** | A queue icon when the download is in a queue. |
 | **Size** | The file's size, when the server told it. |
 | **Status** | How far it is, or **Complete**, **Error** and so on. |
@@ -46,7 +46,7 @@ branches and the category or queue you were looking at.
   **Down**, **Home**, **End** or typing a name picks a column, **Space** shows or hides it,
   **Alt+Up** and **Alt+Down** move it, **Enter** is **OK**. **File Name** always shows.
 
-MDM remembers the columns, their widths and the sort order. A list from an earlier version gets
+TDM remembers the columns, their widths and the sort order. A list from an earlier version gets
 **Save To** at its end; untick it there if you don't want it.
 
 ## Filters
@@ -56,7 +56,7 @@ Each column title has a faint funnel. Click it to filter the list by that column
 - **Source**, **Q** and **Status** offer a few values to tick, such as only **Error** under **Status**, or only **Not in a queue** under **Q**.
 - The other columns take text: type a word, and only rows whose cell contains it stay.
 
-A filtered column's funnel turns blue. To remove every filter, right-click a column title and choose **Clear all filters**. Filters last until you close MDM.
+A filtered column's funnel turns blue. To remove every filter, right-click a column title and choose **Clear all filters**. Filters last until you close TDM.
 
 ## Categories
 
@@ -77,7 +77,7 @@ Right-click a category for:
 - **Browse** — open its folder in Explorer.
 - **Properties** — change its name, its file types and its folder. General and Torrents only change their folder. A renamed category keeps its folder; a built-in one keeps its name in your language until you rename it.
 - **Add category** — make your own, for example **Books** for `EPUB MOBI` (they then go to Books, not Documents). Give it a name, the file types (separated by spaces, `*` allowed) and a folder.
-- **Delete** — remove a category, your own or a built-in one (not General or Torrents). MDM asks what happens to its downloads: **Move its downloads to General**, or **Remove its downloads from the list** (a download that is running moves to General instead). Their files stay where they are either way. From then on, files of its types go to another category that has them, or to General.
+- **Delete** — remove a category, your own or a built-in one (not General or Torrents). TDM asks what happens to its downloads: **Move its downloads to General**, or **Remove its downloads from the list** (a download that is running moves to General instead). Their files stay where they are either way. From then on, files of its types go to another category that has them, or to General.
 
 ![A category's properties: its name, file types and folder](images/help/category-properties.webp)
 *Right-click a category → Properties: its name, file types and folder.*
@@ -93,11 +93,11 @@ the whole window.
 pane beside the list (on its left in right-to-left languages) with the selected download:
 
 - its picture: the one your file manager shows (Windows' thumbnail of a photo, a video, a PDF or
-  a document, a program's own icon; on Linux your desktop's thumbnail, or one MDM makes of a
+  a document, a program's own icon; on Linux your desktop's thumbnail, or one TDM makes of a
   photo or a video's frame), else its file type's large icon. Only a finished file has one;
 - its name and type, its size (how much has come while it downloads, with its progress bar) and
   its status;
-- **File:** whether the finished file is **still there**, or was **moved or deleted** (MDM looks
+- **File:** whether the finished file is **still there**, or was **moved or deleted** (TDM looks
   again every few seconds while it is shown), or its folder can't be reached now (a drive that
   isn't plugged in);
 - where it was saved, its address and the web page it came from (right-click one to copy it),
@@ -105,16 +105,16 @@ pane beside the list (on its left in right-to-left languages) with the selected 
 
 With several downloads selected it says how many, how many are finished and their total size.
 Drag the pane's edge to make it wider or narrower; its **x**, the button or Alt+P again hide it.
-MDM remembers it shown or hidden, and its width. In a language whose menu bar has P for a
+TDM remembers it shown or hidden, and its width. In a language whose menu bar has P for a
 menu's letter (Polish, Croatian...), Alt+P opens that menu instead, as Windows' menus do.
 
 ## Progress on the taskbar and the dock
 
-While downloads run, MDM's button on the Windows taskbar fills with their progress, all of them
+While downloads run, TDM's button on the Windows taskbar fills with their progress, all of them
 as one bar: how much has come of every running download whose size is known. A download's
-progress window shows its own on its taskbar button. On Linux the same bar is drawn on MDM's
+progress window shows its own on its taskbar button. On Linux the same bar is drawn on TDM's
 icon in docks that show apps' progress (Ubuntu Dock, Dash to Dock, KDE Plasma's task manager and
-others), and on macOS along the bottom of MDM's icon in the Dock. It goes away when nothing is
+others), and on macOS along the bottom of TDM's icon in the Dock. It goes away when nothing is
 downloading; paused and failed downloads aren't counted. Where the dock can't show progress,
 nothing changes.
 
@@ -152,7 +152,7 @@ The right-click menu has everything you can do with a download: **Open**, **Open
 
 - **Move** — move a finished file to another folder, or choose another folder for a download that hasn't started.
 - **Address** — for an unfinished download, you can paste a new address here. See [Resume a broken download](guide-resume-broken-download.md).
-- **Connection...** — for a stopped download: its own User-Agent, request headers, proxy and number of connections, for when it goes on. MDM still checks it is the same file before it writes anything. See [One download's settings](connections-and-speed.md#one-downloads-settings).
+- **Connection...** — for a stopped download: its own User-Agent, request headers, proxy and number of connections, for when it goes on. TDM still checks it is the same file before it writes anything. See [One download's settings](connections-and-speed.md#one-downloads-settings).
 - **Open** — open the file.
 
 ![File Properties: the file's name, address, folder, size, status and description](images/help/properties.webp)
@@ -160,15 +160,15 @@ The right-click menu has everything you can do with a download: **Open**, **Open
 
 **Move/Rename** (**Ctrl+M**) moves or renames the file of a finished download, or of one that hasn't started yet. With several downloads selected it asks for a folder and moves them all there, each under its own name.
 
-**Redownload** downloads a file again from the start, one download at a time. A finished file stays as it is while the new copy comes in, and the new copy takes its place, under the same name, only once it is complete: if the new download fails or you stop it, you still have your file. If another program has the file open at that moment (on Windows), MDM keeps both, saves the new copy beside it with a number (`name (1).ext`) and tells you. Torrents, videos and image galleries don't have it: a torrent's **Recheck files** finds and fetches its damaged pieces, and a finished gallery's **Resume Download** fetches the files it is missing.
+**Redownload** downloads a file again from the start, one download at a time. A finished file stays as it is while the new copy comes in, and the new copy takes its place, under the same name, only once it is complete: if the new download fails or you stop it, you still have your file. If another program has the file open at that moment (on Windows), TDM keeps both, saves the new copy beside it with a number (`name (1).ext`) and tells you. Torrents, videos and image galleries don't have it: a torrent's **Recheck files** finds and fetches its damaged pieces, and a finished gallery's **Resume Download** fetches the files it is missing.
 
 ## Verify checksum
 
-Many sites publish a checksum next to the download. Right-click the download, choose **Verify checksum...** and paste it. MDM reads MD5, SHA-1, SHA-256, SHA-512 and CRC32. A finished file is checked at once; an unfinished one is checked when its download ends. MDM then says **The file matches** or **The file does NOT match**.
+Many sites publish a checksum next to the download. Right-click the download, choose **Verify checksum...** and paste it. TDM reads MD5, SHA-1, SHA-256, SHA-512 and CRC32. A finished file is checked at once; an unfinished one is checked when its download ends. TDM then says **The file matches** or **The file does NOT match**.
 
-A checksum you give this way (or with the command line's `--checksum`), or one the site publishes and MDM reads itself (Hugging Face's and GitHub's, in [Link grabber](link-grabber.md)), must match: a file that doesn't stays unfinished, says **the file's SHA-256 checksum doesn't match**, and **Redownload** fetches it again.
+A checksum you give this way (or with the command line's `--checksum`), or one the site publishes and TDM reads itself (Hugging Face's and GitHub's, in [Link grabber](link-grabber.md)), must match: a file that doesn't stays unfinished, says **the file's SHA-256 checksum doesn't match**, and **Redownload** fetches it again.
 
-Without one, MDM checks the file against the checksum its server sends with it, if any (`Content-MD5`, `Digest`, `Repr-Digest`, Google Cloud Storage's `x-goog-hash`). Servers sometimes send the checksum of the file as they store it rather than of what they send, so a file that doesn't match is still kept: its status says **Checksum warning**, and its tip, its log, **Properties** and **Download complete** say *Downloaded, but the server's MD5 checksum didn't match; the file may still be fine*. If it matters, check it with **Verify checksum...** and the checksum its site publishes: when it matches, the warning goes. A server's checksum isn't used at all when the server says it changed the file on the way (a compressed answer, or a file stored encoded, as PikPak's are).
+Without one, TDM checks the file against the checksum its server sends with it, if any (`Content-MD5`, `Digest`, `Repr-Digest`, Google Cloud Storage's `x-goog-hash`). Servers sometimes send the checksum of the file as they store it rather than of what they send, so a file that doesn't match is still kept: its status says **Checksum warning**, and its tip, its log, **Properties** and **Download complete** say *Downloaded, but the server's MD5 checksum didn't match; the file may still be fine*. If it matters, check it with **Verify checksum...** and the checksum its site publishes: when it matches, the warning goes. A server's checksum isn't used at all when the server says it changed the file on the way (a compressed answer, or a file stored encoded, as PikPak's are).
 
 ## Selecting several downloads
 
@@ -191,14 +191,14 @@ Typing the start of a name while the list has the focus jumps to the first downl
 
 ## Deleting downloads
 
-Select one or more downloads and press **Delete**, click **Delete** on the toolbar, or choose **File → Remove**. MDM asks first:
+Select one or more downloads and press **Delete**, click **Delete** on the toolbar, or choose **File → Remove**. TDM asks first:
 
 - **Also delete the file from disk** — unticked every time the question opens. Tick it to delete the files too. For an unfinished download, this deletes the part downloaded so far. When finished downloads are among the ones you delete, the question says how many finished files go with them. Leave it unticked to take the downloads off the list and keep the files.
-- **Don't show this dialog again** — MDM stops asking: **Delete** then only takes downloads off the list and keeps their files. To be asked again, tick **Options → General → Confirm before deleting downloads**.
+- **Don't show this dialog again** — TDM stops asking: **Delete** then only takes downloads off the list and keeps their files. To be asked again, tick **Options → General → Confirm before deleting downloads**.
 
 Click **Yes** to delete, or **No** to keep everything.
 
-**Shift+Delete** (or **Remove with files**) opens the same question with **Also delete the file from disk** already ticked, for that time only. It always asks, even after **Don't show this dialog again**: MDM never deletes a file from the disk without asking. The box is never remembered: the next **Delete** starts unticked again.
+**Shift+Delete** (or **Remove with files**) opens the same question with **Also delete the file from disk** already ticked, for that time only. It always asks, even after **Don't show this dialog again**: TDM never deletes a file from the disk without asking. The box is never remembered: the next **Delete** starts unticked again.
 
 After deleting, the next download in the list is selected, so you can press **Delete** again.
 
