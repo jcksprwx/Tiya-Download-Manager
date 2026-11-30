@@ -9,7 +9,7 @@ torrents. You control it with the [remote control's page](remote-control.md) (fr
 computer on your network), the browser extension pointed at it, or its command line.
 
 > **New:** the server mode is new in this version. Please
-> [tell us how it goes](https://github.com/anefzaoui/misterdownloadmanager/issues).
+> [tell us how it goes](https://github.com/jcksprwx/Tiya-Download-Manager/issues).
 
 ## With Docker
 
@@ -17,15 +17,15 @@ From version 0.6.0, pull the published image from GitHub Container Registry (x86
 only for now):
 
 ```sh
-docker pull ghcr.io/anefzaoui/misterdownloadmanager:<version>
+docker pull ghcr.io/jcksprwx/tiya-download-manager:<version>
 # or the latest release:
-docker pull ghcr.io/anefzaoui/misterdownloadmanager:latest
+docker pull ghcr.io/jcksprwx/tiya-download-manager:latest
 ```
 
 Or build the image yourself from TDM's source:
 
 ```sh
-git clone https://github.com/anefzaoui/misterdownloadmanager
+git clone https://github.com/jcksprwx/Tiya-Download-Manager
 cd misterdownloadmanager
 docker build -t misterdownloadmanager .
 ```
@@ -45,10 +45,10 @@ docker run -d --name mdm --restart unless-stopped \
   -v /srv/mdm-config:/config \
   -v /srv/downloads:/downloads \
   --user "$(id -u):$(id -g)" \
-  ghcr.io/anefzaoui/misterdownloadmanager:<version>
+  ghcr.io/jcksprwx/tiya-download-manager:<version>
 ```
 
-(Replace `ghcr.io/anefzaoui/misterdownloadmanager:<version>` with `misterdownloadmanager` if
+(Replace `ghcr.io/jcksprwx/tiya-download-manager:<version>` with `misterdownloadmanager` if
 you built the image yourself.)
 
 - `/config` keeps the list, the settings, the certificate and the paired devices.

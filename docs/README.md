@@ -1,6 +1,6 @@
 # Tiya Download Manager (TDM) — documentation
 
-Tiya Download Manager (TDM) is a free, open-source (GPL-3.0) download manager for Windows (built on [Tiya Download Manager](https://github.com/anefzaoui/misterdownloadmanager) by Ahmed Nefzaoui). It features a dark navy and electric blue Windows desktop interface, a toolbar, categories on the left, one list of downloads, and browser extensions that hand downloads to it.
+Tiya Download Manager (TDM) is a free, open-source (GPL-3.0) download manager for Windows by [Rituraj](https://github.com/jcksprwx/Tiya-Download-Manager). It features a dark navy and electric blue Windows desktop interface, a toolbar, categories on the left, one list of downloads, and browser extensions that hand downloads to it.
 
 These pages explain each part of the program. The tutorials walk through the things people do most, one task each.
 
@@ -62,9 +62,9 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Crash reports](crash-reports.md)** — what the crash report window shows when TDM closes unexpectedly or stops responding, what a report contains, and how to send it.
 - **[Troubleshooting](troubleshooting.md)** — what to check when a download fails, the browser doesn't hand over a download, or a schedule doesn't start.
 - **[The browser and TDM aren't connected](browser-help.md)** — what the extension's red **!** means, reason by reason, and how to fix each.
-- **[Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)** — download the latest version.
-- **[Rate TDM](https://misterdownloadmanager.com/#rate)** — one to five stars on the website's home or download page; pick again to change your rating, or remove it.
-- **[Report a problem](https://github.com/anefzaoui/misterdownloadmanager/issues/new/choose)** — or use **Help → Report a problem** in TDM, which fills in your version, system and how TDM was installed for you.
+- **[Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases)** — download the latest version.
+- **[Rate TDM](https://jcksprwx.github.io/Tiya-Download-Manager/#rate)** — one to five stars on the website's home or download page; pick again to change your rating, or remove it.
+- **[Report a problem](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new/choose)** — or use **Help → Report a problem** in TDM, which fills in your version, system and how TDM was installed for you.
 
 ---
 

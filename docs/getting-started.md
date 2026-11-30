@@ -123,7 +123,7 @@ find ~/.mozilla ~/.librewolf ~/.config -name com.misterdownloadmanager.host.json
 
 The macOS builds are fresh and still experimental: we haven't tried them on a Mac ourselves yet,
 so you'd be among the first. Please
-[tell us how it went](https://github.com/anefzaoui/misterdownloadmanager/issues/new/choose), good or bad.
+[tell us how it went](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new/choose), good or bad.
 
 | File | What it is |
 |---|---|

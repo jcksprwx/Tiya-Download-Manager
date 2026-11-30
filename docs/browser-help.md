@@ -10,7 +10,7 @@ To check TDM's side, open **Options → General** in TDM and click **Test browse
 
 The browser can't find the small helper program it talks to. It is registered when TDM is installed.
 
-1. Install TDM with the setup from [the download page](https://misterdownloadmanager.com/download.html), and keep **Set up browser integration** ticked.
+1. Install TDM with the setup from [the download page](https://jcksprwx.github.io/Tiya-Download-Manager/download.html), and keep **Set up browser integration** ticked.
 2. Already installed? Open TDM, then **Options → General → Test browser integration**, and click **Set it up** if it offers to.
 3. The portable copy can't be connected: it writes nothing outside its own folder. Use the installed copy for browser integration. See [Portable mode](portable.md).
 4. **Started TDM from inside a zip?** WinRAR, 7-Zip and Windows itself run a program from inside a zip by unpacking it to a temporary folder, which they delete afterwards. A copy run that way can't be connected (**Test browser integration** says **This copy runs from a temporary folder that will be deleted**): unzip it to a folder of its own first. Older versions of TDM did set browser integration up from there, and left the browsers looking for a copy that was gone (**The browsers are set up for a copy that is gone**). Start your installed TDM, up to date, once: it takes browser integration back by itself.

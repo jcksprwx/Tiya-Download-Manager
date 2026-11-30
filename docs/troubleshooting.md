@@ -83,7 +83,7 @@ Where only the letters are too small, the sizes under **View → Font** draw the
 
 A window larger than the screen at that size (Options at 200 % on a 1366 × 768 screen) opens as large as the screen allows, and the rest scrolls: with the scroll bars, the mouse wheel, or **Tab** to the next control.
 
-TDM tells Windows it draws for each monitor's own scale, so Windows never stretches its windows into blur, and it draws Windows' fonts grid-fitted to whole pixels. If the text still looks blurred, tell us your screen's resolution and Windows' display scale when you [report it](https://github.com/anefzaoui/misterdownloadmanager/issues).
+TDM tells Windows it draws for each monitor's own scale, so Windows never stretches its windows into blur, and it draws Windows' fonts grid-fitted to whole pixels. If the text still looks blurred, tell us your screen's resolution and Windows' display scale when you [report it](https://github.com/jcksprwx/Tiya-Download-Manager/issues).
 
 ## The window freezes or draws wrongly
 
@@ -105,7 +105,7 @@ On Windows, TDM draws its windows with Direct3D 12; on Linux and macOS, with Ope
 
 ## The setup or TDM won't start
 
-- If Windows says **Windows protected your PC**, click **More info**, check that the file is `MisterDownloadManager-<version>-setup.exe` from the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases) page, then click **Run anyway**.
+- If Windows says **Windows protected your PC**, click **More info**, check that the file is `TiyaDownloadManager-<version>-setup.exe` from the [Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases) page, then click **Run anyway**.
 - TDM runs only once. Starting it again brings the running copy's window to the front. If nothing appears, look for TDM's icon in the notification area.
 - **Linux, from the AppImage or the tar.gz:** if the system lacks a library TDM's window needs (such as `libxkbcommon-x11`), TDM names it on the terminal and in a message box, with the command that installs it (`sudo apt install libxkbcommon-x11-0`, or your distribution's). The .deb and .rpm bring these libraries themselves. In a Wayland session TDM opens its window on Wayland instead.
 - **Linux, the first start is slow:** TDM looks up the system's fonts for every script once, all together, while it starts (fontconfig); a first start on a busy computer can take a few seconds more. Install your distribution's Noto fonts if some scripts or symbols show as boxes.
@@ -116,19 +116,19 @@ It is most likely a false alarm. Some antivirus programs judge a program they do
 
 **Check that your copy is ours:**
 
-1. Download TDM only from [misterdownloadmanager.com](https://misterdownloadmanager.com/download.html) or [GitHub Releases](https://github.com/anefzaoui/misterdownloadmanager/releases).
+1. Download TDM only from [jcksprwx.github.io/Tiya-Download-Manager](https://jcksprwx.github.io/Tiya-Download-Manager/download.html) or [GitHub Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases).
 2. Get your file's SHA-256 checksum, with the downloaded file's name in place of `<file>`: on Windows, in PowerShell, `Get-FileHash <file>`; on Linux, `sha256sum <file>`; on macOS, `shasum -a 256 <file>`.
-3. Compare it with the same file's line in that release's `SHA256SUMS.txt` (capital or small letters don't matter). To be sure the list itself is ours, check its signature, `SHA256SUMS.txt.sig`, with TDM's release key: see [Check your download](https://misterdownloadmanager.com/download.html#check-your-download).
+3. Compare it with the same file's line in that release's `SHA256SUMS.txt` (capital or small letters don't matter). To be sure the list itself is ours, check its signature, `SHA256SUMS.txt.sig`, with TDM's release key: see [Check your download](https://jcksprwx.github.io/Tiya-Download-Manager/download.html#check-your-download).
 
-If they match, it is the file we published. TDM is open source and built in public: every release is built from the [public source code](https://github.com/anefzaoui/misterdownloadmanager) by GitHub Actions, on GitHub's servers, with [every build's log](https://github.com/anefzaoui/misterdownloadmanager/actions) there to see, so anyone can read what went into it and build it again.
+If they match, it is the file we published. TDM is open source and built in public: every release is built from the [public source code](https://github.com/jcksprwx/Tiya-Download-Manager) by GitHub Actions, on GitHub's servers, with [every build's log](https://github.com/jcksprwx/Tiya-Download-Manager/actions) there to see, so anyone can read what went into it and build it again.
 
 **Then:**
 
 - Report the file to your antivirus as a false positive: [Microsoft Defender](https://www.microsoft.com/en-us/wdsi/filesubmission), [Malwarebytes](https://help.malwarebytes.com/hc/en-us/articles/31589211404571-Report-a-false-positive-to-Malwarebytes-Support), [Avast](https://www.avast.com/report-false-positive), [AVG](https://www.avg.com/en-ww/report-false-positive), [Bitdefender](https://www.bitdefender.com/consumer/support/answer/29358/), [Kaspersky](https://support.kaspersky.com/1870), [ESET](https://support.eset.com/en/kb141).
-- [Tell us on GitHub](https://github.com/anefzaoui/misterdownloadmanager/issues) which antivirus it was, the detection's name and the file, so we can report it too.
+- [Tell us on GitHub](https://github.com/jcksprwx/Tiya-Download-Manager/issues) which antivirus it was, the detection's name and the file, so we can report it too.
 - If your antivirus quarantined TDM, restore it and add an exception for its folder.
 
-If the checksum doesn't match, or the copy came from anywhere else, don't run it: delete it and [tell us](https://github.com/anefzaoui/misterdownloadmanager/issues).
+If the checksum doesn't match, or the copy came from anywhere else, don't run it: delete it and [tell us](https://github.com/jcksprwx/Tiya-Download-Manager/issues).
 
 ## HTTPS downloads fail with "no certificates" (Linux)
 
@@ -164,7 +164,7 @@ When there is one, **Update now** downloads it, checks it, puts it in place and 
 | Linux, the .deb or .rpm | Opens the checked package in your system's package installer, which asks for your password. |
 | Linux, another package manager's package (pacman, ...) | Nothing: the window says so, and your system's updates bring the new version. |
 
-TDM installs an update only when the release's list of checksums is signed by TDM's release key and the file matches it; anything else is refused, and **Download** opens the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases) page instead. Updating this way starts with version 0.2.1: earlier versions open the Releases page.
+TDM installs an update only when the release's list of checksums is signed by TDM's release key and the file matches it; anything else is refused, and **Download** opens the [Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases) page instead. Updating this way starts with version 0.2.1: earlier versions open the Releases page.
 
 TDM asks GitHub's API for the newest version (of TDM, and of yt-dlp). GitHub answers 60 such questions an hour for each internet address, so on a network many people share (a mobile or home internet provider that puts many customers behind one address, a campus, an office) others can use them up. TDM then reads GitHub's ordinary release pages instead, with the same checks of what it downloads. If GitHub refuses those too, the window says **api.github.com refused the request (403 Forbidden): too many requests from your network for now**: try again in an hour, or from another network.
 
@@ -179,7 +179,7 @@ The AppImage can also be updated by AppImage tools (AppImageLauncher, Gear Lever
 
 Choose **Help → Report a problem**. It opens the bug report form on GitHub with your TDM version, your system and its version, how TDM was installed and its interface language already filled in. Describe what happened, what you expected and the steps that make it happen. For a download, include the address if you can share it, and the reason shown under **Status**.
 
-You can also [open the form yourself](https://github.com/anefzaoui/misterdownloadmanager/issues/new?template=bug.yml); it asks for the same details.
+You can also [open the form yourself](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new?template=bug.yml); it asks for the same details.
 
 ## Next steps
 
