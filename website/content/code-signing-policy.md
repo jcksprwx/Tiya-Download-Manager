@@ -11,7 +11,7 @@ priority: 0.3
 
 ## What is signed
 
-A code signature lets Windows show who published a program and check that it wasn't changed after it was built. When a release of Tiya Download Manager ("MDM") is signed, its signature covers the Windows files that come from this project:
+A code signature lets Windows show who published a program and check that it wasn't changed after it was built. When a release of Tiya Download Manager ("TDM") is signed, its signature covers the Windows files that come from this project:
 
 - the programs: `misterdownloadmanager.exe`, `misterdownloadmanager-nmhost.exe` (the browser helper), `misterdownloadmanager-cli.exe` and `misterdownloadmanager-mcp.exe`;
 - the installers, `TiyaDownloadManager-<version>-setup.exe` and its ARM64 and 32-bit versions, and the uninstaller they put on your computer;
@@ -28,11 +28,11 @@ Whatever the signature, you can still check every download against the release's
 
 ## Privacy
 
-MDM has no telemetry, no analytics and no ads, and it sends nothing about you to us. It connects to other systems only for these:
+TDM has no telemetry, no analytics and no ads, and it sends nothing about you to us. It connects to other systems only for these:
 
 - **What you ask for:** the servers you download from, torrent peers and trackers, and the services you turn on yourself, such as a proxy, a DNS or a debrid account.
-- **Updates:** when it starts, and once a day while it stays open, MDM asks GitHub for its latest version. You can turn this off in **Help → Check for updates** (**Check for updates at every start**).
+- **Updates:** when it starts, and once a day while it stays open, TDM asks GitHub for its latest version. You can turn this off in **Help → Check for updates** (**Check for updates at every start**).
 - **Helpers you install:** yt-dlp and ffmpeg (and gallery-dl) come from their official releases when you choose to install them, and yt-dlp is kept up to date when you download videos.
-- **Crash reports:** after a crash, the report window may fetch that version's debugging symbols from MDM's GitHub release and ask GitHub whether the same problem was reported already. The report itself opens in your browser, on GitHub, only if you choose to send it.
+- **Crash reports:** after a crash, the report window may fetch that version's debugging symbols from TDM's GitHub release and ask GitHub whether the same problem was reported already. The report itself opens in your browser, on GitHub, only if you choose to send it.
 
 Everything the app, its browser extension and this website do with your data is in the [privacy policy](/privacy.html).

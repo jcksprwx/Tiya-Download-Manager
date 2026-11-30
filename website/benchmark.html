@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Benchmark: Tiya Download Manager vs IDM, timed to the millisecond</title>
-  <meta name="description" content="Seven downloads, each run at least seven times by IDM 6.42 and Tiya Download Manager from a local test server (loopback): MDM was 5.4× faster on 1 GiB and 106× on small files. Charts, raw data and the method.">
+  <meta name="description" content="Seven downloads, each run at least seven times by IDM 6.42 and Tiya Download Manager from a local test server (loopback): TDM was 5.4× faster on 1 GiB and 106× on small files. Charts, raw data and the method.">
   <meta name="theme-color" content="#1f63d6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c1a33" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
@@ -39,7 +39,7 @@
     <section class="page-head">
       <div class="wrap">
         <ol class="crumbs" aria-label="Breadcrumb"><li><a href="/">Home</a></li><li aria-current="page">Benchmark</li></ol>
-        <h1>IDM vs MDM, timed to the millisecond.</h1>
+        <h1>IDM vs TDM, timed to the millisecond.</h1>
         <p class="lede small">Both apps on the same PC, downloading from a test server on that same PC, in alternating runs. It is a loopback test: it times the programs, not an internet connection. The server's own log says when each request arrived and when the last byte left, so nothing relies on either app's word.</p>
       </div>
     </section>
@@ -76,7 +76,7 @@
       <div class="wrap">
         <div class="sec-center">
           <h2 id="speedup-title">Faster in every scenario.</h2>
-          <p>How many times faster MDM finished, from command to finished file. The whisker is the 95% interval of the ratio; the scale is logarithmic.</p>
+          <p>How many times faster TDM finished, from command to finished file. The whisker is the 95% interval of the ratio; the scale is logarithmic.</p>
         </div>
         <div class="speedup" data-speedup></div>
       </div>
@@ -89,7 +89,7 @@
           <p>A server that allows two connections at a time. Every square is one connection it saw in a typical run.</p>
         </div>
         <div class="conn-race" data-conns>
-          <div class="conn-col"><div class="conn-head"><img src="/assets/logo-64.png" width="22" height="22" alt=""><b>MDM</b><span data-conn-count="mdm">0</span></div><div class="conn-grid" data-conn-grid="mdm"></div><p>Learns the limit from the server's answer, keeps to it, and remembers it for next time. Finished in 12.6 s.</p></div>
+          <div class="conn-col"><div class="conn-head"><img src="/assets/logo-64.png" width="22" height="22" alt=""><b>TDM</b><span data-conn-count="mdm">0</span></div><div class="conn-grid" data-conn-grid="mdm"></div><p>Learns the limit from the server's answer, keeps to it, and remembers it for next time. Finished in 12.6 s.</p></div>
           <div class="conn-col idm"><div class="conn-head"><span class="lane-dot"></span><b>IDM 6.42</b><span data-conn-count="idm">0</span></div><div class="conn-grid" data-conn-grid="idm"></div><p>Retried about 250 times a second against the refusals. Finished in 15.9 s.</p></div>
         </div>
       </div>
@@ -114,7 +114,7 @@
         <div class="bench-wide" data-bench-phases></div>
 
         <h3 class="bench-h">What it costs the computer</h3>
-        <p class="fine">Median CPU time each app used during a run, and its peak memory. MDM draws its window with the GPU, which takes more memory than IDM's classic Windows controls.</p>
+        <p class="fine">Median CPU time each app used during a run, and its peak memory. TDM draws its window with the GPU, which takes more memory than IDM's classic Windows controls.</p>
         <div class="bench-wide short" data-bench-res></div>
 
         <details class="bench-details">
@@ -147,9 +147,9 @@
         <div class="sec-head"><h2 id="method-title">How it was measured</h2></div>
         <ul class="method">
           <li><b>Server.</b> The lab server from this repository, on 127.0.0.1, serving generated content. It throttles, delays, refuses or cuts connections per scenario, and logs every request with millisecond start and end times.</li>
-          <li><b>Clients.</b> IDM and MDM, both at default settings (8 connections), each given the download through the same documented command line: <code>/d URL /p folder /f name /n</code>. Both save to the drive that holds IDM's temporary folder, so neither pays a cross-drive copy.</li>
-          <li><b>Timing.</b> End to end: from issuing the command to the finished file under its final name, polled every millisecond on a monotonic clock. MDM renames its finished file into place; IDM creates the final file early and fills it, so for IDM the moment it reaches full size counts. Transfer: the server's first request to its last byte, read on the same clock through a calibration request before each run.</li>
-          <li><b>Fairness.</b> The apps alternate, IDM first on even runs and MDM first on odd ones, so drift on the machine hits both. One warm-up run each is discarded. Failed runs are counted, not dropped. Before every run the harness waits until the loopback is quiet: against a server that refuses extra connections IDM retries about 250 times a second, leaving thousands of closed sockets for half a minute; without the wait, whichever app ran next was timed on that backlog.</li>
+          <li><b>Clients.</b> IDM and TDM, both at default settings (8 connections), each given the download through the same documented command line: <code>/d URL /p folder /f name /n</code>. Both save to the drive that holds IDM's temporary folder, so neither pays a cross-drive copy.</li>
+          <li><b>Timing.</b> End to end: from issuing the command to the finished file under its final name, polled every millisecond on a monotonic clock. TDM renames its finished file into place; IDM creates the final file early and fills it, so for IDM the moment it reaches full size counts. Transfer: the server's first request to its last byte, read on the same clock through a calibration request before each run.</li>
+          <li><b>Fairness.</b> The apps alternate, IDM first on even runs and TDM first on odd ones, so drift on the machine hits both. One warm-up run each is discarded. Failed runs are counted, not dropped. Before every run the harness waits until the loopback is quiet: against a server that refuses extra connections IDM retries about 250 times a second, leaving thousands of closed sockets for half a minute; without the wait, whichever app ran next was timed on that backlog.</li>
           <li><b>Statistics.</b> Medians with interquartile ranges, bootstrap 95% intervals (10,000 resamples) for each median and for the ratio of medians, and a two-sided Mann–Whitney U test.</li>
           <li><b>Limits.</b> A loopback link has no real distance or packet loss; the faults stand in for them. Results are from one machine. Run it yourself: <code>python tools/bench/bench.py</code>, then <code>python tools/bench/report.py</code>.</li>
         </ul>

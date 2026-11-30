@@ -1,9 +1,9 @@
 ---
 name: Server mode
-title: Run MDM on a home server, NAS, Docker or Unraid
+title: Run TDM on a home server, NAS, Docker or Unraid
 headline: Let the home server do the downloading.
-line: MDM without a window on a NAS, in Docker or on Unraid, fed from your phone or browser.
-lede: Run MDM without a window on a home server or a NAS, and send it downloads from your phone or your browser. The files land in the server's own folders, such as a network share.
+line: TDM without a window on a NAS, in Docker or on Unraid, fed from your phone or browser.
+lede: Run TDM without a window on a home server or a NAS, and send it downloads from your phone or your browser. The files land in the server's own folders, such as a network share.
 description: Run Tiya Download Manager without a window on a home server, NAS, Docker or Unraid, and send it downloads from your phone or your browser.
 group: network
 order: 240
@@ -12,22 +12,22 @@ where: The command line: `misterdownloadmanager --headless`
 help: server.md
 ---
 
-## The same MDM, without a window
+## The same TDM, without a window
 
-`misterdownloadmanager --headless` runs MDM with its list, categories, queues, Scheduler, speed
+`misterdownloadmanager --headless` runs TDM with its list, categories, queues, Scheduler, speed
 limits and torrents, but no window. Its folders and port come from flags or the environment. It
-stops cleanly, saving its list, when the system stops it. It runs on any Linux machine with MDM
+stops cleanly, saving its list, when the system stops it. It runs on any Linux machine with TDM
 installed, and on Windows and macOS the same way.
 
 ## Docker and Unraid
 
-A `Dockerfile` and a Compose file come with MDM's source. For now you build the image yourself; a
+A `Dockerfile` and a Compose file come with TDM's source. For now you build the image yourself; a
 published image comes later. The first build is long, up to an hour on a small server, and the
 image is small, about 175 MB, with no desktop libraries.
 
 Give it a folder for its settings and one for the downloads, where each category gets its own
 folder. Mount a network share there and the files land straight on it. On Unraid, a template
-maps the folders and runs MDM as `nobody:users`, as Unraid's shares expect.
+maps the folders and runs TDM as `nobody:users`, as Unraid's shares expect.
 
 ## Control it from your phone or your browser
 

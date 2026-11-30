@@ -15,13 +15,13 @@ You'll get an answer as soon as possible. A fix is released before the details a
 
 - Every release is built from the public source code by **GitHub Actions**, on GitHub's servers; the build logs are public.
 - Each release lists the **SHA-256** checksum of every file in `SHA256SUMS.txt`. Check your download against it: see [Download](/download.html#check-your-download).
-- Get MDM **only from this site or the project's GitHub releases**. Copies elsewhere may be altered.
+- Get TDM **only from this site or the project's GitHub releases**. Copies elsewhere may be altered.
 - The Windows installer isn't code-signed yet, so Windows SmartScreen may warn before the first start. Code signing will be added: see the [code signing policy](/code-signing-policy.html).
 
 ## What protects you
 
 - **Helpers are verified before they run.** yt-dlp is checked against its developers' signing key, and ffmpeg against its published checksums.
-- **Nothing listens on the network.** The automation API is off by default and, when on, answers only on `127.0.0.1` with a secret token. The browser helper answers only MDM's own extension.
+- **Nothing listens on the network.** The automation API is off by default and, when on, answers only on `127.0.0.1` with a secret token. The browser helper answers only TDM's own extension.
 - **Downloaded file names are cleaned** before they become paths, so a server can't write outside the folder you chose.
 - **Credentials stay with their site.** Logins and cookies are sent only to the host they belong to, even across redirects.
 - **No telemetry**: see the [privacy policy](/privacy.html).

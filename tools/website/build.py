@@ -194,7 +194,7 @@ def repo_stats() -> dict[str, str]:
 
 STATS: dict[str, str] = {}
 
-# The people who made MDM possible (tools/contributors.py), read once per build: everyone, and the
+# The people who made TDM possible (tools/contributors.py), read once per build: everyone, and the
 # releases for each one's own. None when GitHub can't be read: the home page then leaves its
 # section out, /contributors.html says so, and the News page thanks nobody (with a warning).
 CREW: list[dict] | None = None
@@ -1304,7 +1304,7 @@ def store_figure(key: str) -> tuple[str, str, str, str] | None:
 
 def figures() -> list[tuple[str, str, str, str]]:
     return [f for f in (store_figure("chrome"), store_figure("firefox"), downloads_figure()) if f]
-# Where MDM comes from, for /press.html's "Available on": (name, link, what it is). The official
+# Where TDM comes from, for /press.html's "Available on": (name, link, what it is). The official
 # places first; the community's packages are made by volunteers, each checked to install the
 # release's own files (their checksums match SHA256SUMS.txt) when it was added.
 OFFICIAL = [
@@ -1344,9 +1344,9 @@ def figures_fields() -> str:
         for name, href, value, fine in shown) + "</dl>"
 
 
-# Awards given to MDM, shown under the figures (home and /press.html). Only awards actually given:
+# Awards given to TDM, shown under the figures (home and /press.html). Only awards actually given:
 # SourceForge's badge page shows its other badges greyed out until a project earns them; Trendshift's
-# repository page lists the placements MDM reached ("achievements"), each the best it has had, and
+# repository page lists the placements TDM reached ("achievements"), each the best it has had, and
 # when it first did (read them again there before changing them). Each award:
 #   giver, name: who gave it (a name, translate="no") and the award's name; `proper` when that name
 #     is a name too (SourceForge's "Users Love Us"), so it isn't translated;
@@ -1452,7 +1452,7 @@ STAR_WORDS = ["Poor", "Fair", "Good", "Very good", "Excellent"]
 
 
 def rate_sheet() -> str:
-    """Visitors rate MDM from one to five stars (<!--@rate-->): the average, how many, how they
+    """Visitors rate TDM from one to five stars (<!--@rate-->): the average, how many, how they
     rated (5 to 1, as bars) and the visitor's own pick, a radio group rate.js sends to the Worker
     with a Turnstile token; picking again changes the visitor's rating. The numbers are this
     build's (or the last known), so they show without scripts and match the structured data;
@@ -1551,7 +1551,7 @@ def channel_group(name: str, rows: list[tuple[str, str, str]], fine: str = "") -
 
 def build_press() -> None:
     """/press.html: the stores' figures, what independent writers and video makers published about
-    MDM (website/content/press.tsv), the fair criticism with our answer, and where MDM comes from."""
+    TDM (website/content/press.tsv), the fair criticism with our answer, and where TDM comes from."""
     path = "/press.html"
     trail = [("Home", "/"), ("Press and mentions", path)]
     rows = content_tsv("press.tsv")
@@ -1559,8 +1559,8 @@ def build_press() -> None:
     videos = [r for r in rows if r[0] == "video"]
     locker = "https://lockergnome.com/mister-download-manager-one-second-localhost-benchmark/"
     lede = ("What others wrote and filmed about Tiya Download Manager, in their own languages, and the "
-            "places to get it. Independent pieces only: pages that re-host MDM's files are left out.")
-    fine = (f'{checked_on("Every link checked on")}. Wrote about MDM, or found a mistake here? '
+            "places to get it. Independent pieces only: pages that re-host TDM's files are left out.")
+    fine = (f'{checked_on("Every link checked on")}. Wrote about TDM, or found a mistake here? '
             f'<a href="{REPO}/issues/new?template=website.yml&amp;page={urllib.parse.quote(SITE + path)}">Tell us on GitHub</a>.')
     body = f"""{page_head("Press and mentions", lede, trail, fine)}
     <div class="wrap press-page">
@@ -1580,7 +1580,7 @@ def build_press() -> None:
       <section class="page-body prose press-critique" aria-labelledby="criticism">
         <h2 id="criticism">The fair criticism</h2>
         <p class="press-cite"><a href="{locker}"><cite lang="en" translate="no">Tiya Download Manager's one-second gigabyte came from a server on the same PC</cite></a> <span>Chris Pirillo, <span translate="no">Lockergnome</span>, <time datetime="2026-11-12" translate="no">2026-11-12</time></span></p>
-        <p>He is right about the setup. Our "1 GiB in 1 second" comes from a loopback test: both programs downloaded from a test server on the same PC. It compares the two programs under the same load; it doesn't measure an internet connection, and MDM won't make yours faster than it is. We now say so wherever the figure appears.</p>
+        <p>He is right about the setup. Our "1 GiB in 1 second" comes from a loopback test: both programs downloaded from a test server on the same PC. It compares the two programs under the same load; it doesn't measure an internet connection, and TDM won't make yours faster than it is. We now say so wherever the figure appears.</p>
         <p><a href="/benchmark.html">The benchmark report</a> has every run, the method and the raw data, so anyone can check it or run it again.</p>
       </section>
       <section class="sheet sheet-labelled press-sheet" id="available-on" aria-labelledby="available-title">
@@ -1588,7 +1588,7 @@ def build_press() -> None:
         {channel_group("Official", OFFICIAL)}
         {channel_group("Community packages", COMMUNITY, "Made and kept up by volunteers, not by us. Each one installed the release's own files when we looked; check what yours installs against SHA256SUMS.txt.")}
       </section>
-      <p class="crew-join"><a class="btn btn-line" href="/download.html#get-it-safely">How to get MDM safely</a></p>
+      <p class="crew-join"><a class="btn btn-line" href="/download.html#get-it-safely">How to get TDM safely</a></p>
     </div>"""
     write(path, f"Press and mentions — {NAME}",
           f"Articles, reviews and videos about {NAME} in many languages, its figures in the browser stores "
@@ -1618,7 +1618,7 @@ def build_languages() -> None:
       <h2>Every language</h2>
       <ul class="lang-grid" translate="no">{"".join(items)}</ul>
       <h2>Help translate</h2>
-      <p>Most translations were made by machine and are waiting for a native speaker. If MDM speaks your language a little oddly, you can fix it in a few minutes, no programming needed:</p>
+      <p>Most translations were made by machine and are waiting for a native speaker. If TDM speaks your language a little oddly, you can fix it in a few minutes, no programming needed:</p>
       <ol>
         <li>Click your language above: it opens its file on GitHub, one text per row.</li>
         <li>Correct the translation in the third column and delete the row's <code>#, machine</code> line.</li>
@@ -1788,7 +1788,7 @@ def fill(text: str) -> str:
         text = text.replace("<!--@features-->", manifest(feature_list()))
     text = coming_marks(text.replace("<!--@coming-->", coming_banner()))
     text = text.replace("<!--@crew-->", crew_pile()).replace("<!--@signed-->", signed_sheet())
-    text = text.replace("<!--@fields-->", waybill_fields()).replace("<!--@barcode-->", barcode.svg(f"MDM {VERSION}"))
+    text = text.replace("<!--@fields-->", waybill_fields()).replace("<!--@barcode-->", barcode.svg(f"TDM {VERSION}"))
     return (text.replace("{{VERSION}}", VERSION).replace("{{REPO}}", REPO).replace("{{SITE}}", SITE)
             .replace("{{SPONSORS}}", SPONSORS).replace("{{RELEASE_KEY}}", RELEASE_KEY).replace("{{SOURCEFORGE}}", SOURCEFORGE).replace("{{SOFTWARE_LD}}", json.dumps(software_ld, ensure_ascii=False, separators=(",", ":"))))
 
@@ -2057,7 +2057,7 @@ def build_themes() -> None:
                         and (ROOT / "crates" / "app" / "assets" / "themes" / f"{t['id']}.toml").is_file())
     trail = [("Home", "/"), ("Themes", "/themes.html")]
     themes_dir = f"{REPO}/tree/main/crates/app/assets/themes"
-    body = f"""{page_head("The same window, your way", "View → Theme changes how MDM looks at once and keeps everything where it was. Pick one of the built-in looks, each with a light and a dark side, or make your own in a text file.", trail)}
+    body = f"""{page_head("The same window, your way", "View → Theme changes how TDM looks at once and keeps everything where it was. Pick one of the built-in looks, each with a light and a dark side, or make your own in a text file.", trail)}
     <div class="wrap themes">
       {coming_banner()}
       <div class="themes-bar">
@@ -2072,20 +2072,20 @@ def build_themes() -> None:
     </div>
     <div class="wrap narrow page-body prose make-own" id="make-your-own">
       <h2>Make your own theme</h2>
-      <p>A theme is one small text file, in <a href="https://toml.io/">TOML</a> (or JSON). It names only what it changes; everything else comes from the theme it builds on. You don't need to build MDM or know how to program.</p>
+      <p>A theme is one small text file, in <a href="https://toml.io/">TOML</a> (or JSON). It names only what it changes; everything else comes from the theme it builds on. You don't need to build TDM or know how to program.</p>
       <ol class="make-steps">
         <li id="make-it"><h3>Make it</h3>
           <p>Start with a few colours, then add more as you go:</p>
           <pre><code translate="no">{esc(THEME_SAMPLE)}</code></pre>
           <ul>
             <li><code>inherits</code> is the theme yours starts from: <code>classic</code> (the default), {builtin}, or another theme file in the same folder.</li>
-            <li><code>[seeds]</code> are a handful of colours (<code>background</code>, <code>surface</code>, <code>header</code>, <code>text</code>, <code>accent</code>, <code>selection</code>, <code>error</code>, <code>warning</code>, <code>success</code>) that MDM spreads over every control. <code>[seeds.light]</code> and <code>[seeds.dark]</code> give each side its own.</li>
+            <li><code>[seeds]</code> are a handful of colours (<code>background</code>, <code>surface</code>, <code>header</code>, <code>text</code>, <code>accent</code>, <code>selection</code>, <code>error</code>, <code>warning</code>, <code>success</code>) that TDM spreads over every control. <code>[seeds.light]</code> and <code>[seeds.dark]</code> give each side its own.</li>
             <li><code>[colors]</code> sets single colour roles on both sides, <code>[light]</code> and <code>[dark]</code> on one side only: <code>#rrggbb</code>, or <code>#rrggbbaa</code> with transparency.</li>
             <li><code>[sizes]</code> are corner radii, border widths, font sizes and row heights, in pixels. <code>[controls]</code> chooses the shape of text boxes, check boxes, buttons, progress bars, scroll bars, column headers, the focus mark and the title bar, and the menus' font.</li>
             <li><code>icons</code> is <code>color</code>, <code>mono</code> or <code>accent</code>. A theme in a folder of its own (<code>my-theme/theme.toml</code>) can bring its icons in <code>icons/16</code> and <code>icons/24</code>, each named for what it shows (<code>tb-add-url.svg</code>, <code>cat-music.png</code>); <code>-symbolic</code> ones take the theme's text colour.</li>
             <li><code>contrast = "high"</code> strengthens every edge and text colour on top.</li>
           </ul>
-          <p>A key MDM doesn't know, or a value it can't read, is skipped and written to MDM's log (the <code>logs</code> folder beside the themes folder), so a file made for a newer MDM still loads. The built-in themes are written the same way: <a href="{themes_dir}">read them on GitHub</a>.</p>
+          <p>A key TDM doesn't know, or a value it can't read, is skipped and written to TDM's log (the <code>logs</code> folder beside the themes folder), so a file made for a newer TDM still loads. The built-in themes are written the same way: <a href="{themes_dir}">read them on GitHub</a>.</p>
           <details class="keys-ref"><summary>Every colour role ({len(keys["colors"])})</summary>{keys_table(keys["colors"], "What it colours")}</details>
           <details class="keys-ref"><summary>Every size ({len(keys["sizes"])})</summary>{keys_table(keys["sizes"], "What it sets")}</details>
           <details class="keys-ref"><summary>Every control style ({len(keys["controls"])})</summary>{keys_table(keys["controls"], "Its styles")}</details>
@@ -2096,8 +2096,8 @@ def build_themes() -> None:
             <pre id="theme-prompt"><code translate="no">{esc(prompt)}</code></pre>
           </div>
         </li>
-        <li id="try-it"><h3>Try it, without building MDM</h3>
-          <p>Put the file in MDM's themes folder. <b>View → Theme → Open themes folder</b> opens it, and makes it the first time. It is in MDM's data folder:</p>
+        <li id="try-it"><h3>Try it, without building TDM</h3>
+          <p>Put the file in TDM's themes folder. <b>View → Theme → Open themes folder</b> opens it, and makes it the first time. It is in TDM's data folder:</p>
           <dl class="fields os-paths">
             <div><dt>Windows</dt><dd><code translate="no">%APPDATA%\\tiyadownloadmanager\\themes</code></dd></div>
             <div><dt>Linux</dt><dd><code translate="no">~/.local/share/tiyadownloadmanager/themes</code></dd></div>
@@ -2105,16 +2105,16 @@ def build_themes() -> None:
             <div><dt>Portable copy</dt><dd><code translate="no">data\\themes</code> beside the program</dd></div>
           </dl>
           <p>Within two seconds it shows in <b>View → Theme</b>, under the built-in themes, by the <code>name</code> it gives itself. Pick it and the whole window changes at once. After you edit the file, pick it again in <b>View → Theme</b> to see the change. <b>View → Dark Mode support</b> and <b>Always dark</b> switch between its light and dark side.</p>
-          <p><b>View → Theme → Add a theme file…</b> does it for you: pick the file anywhere, and MDM copies it into the themes folder and uses it at once.</p>
+          <p><b>View → Theme → Add a theme file…</b> does it for you: pick the file anywhere, and TDM copies it into the themes folder and uses it at once.</p>
           <h4 id="schemes">Already have a Base16 or pywal scheme?</h4>
-          <p>It's a theme already. A <a href="https://github.com/tinted-theming/schemes">Base16 or Base24 scheme</a> (<code>.yaml</code>) or pywal's <code>colors.json</code>, added the same way, changes MDM's colours and nothing else: the scheme's backgrounds behind the list and the windows, its text kept readable (4.5:1 or more), its blue on the focus, the selection and the progress bar. Once <code>wal</code> has run, <b>View → Theme</b> lists <b>pywal</b>, read from <code>~/.cache/wal/colors.json</code> (<code translate="no">%USERPROFILE%\\.cache\\wal\\colors.json</code> on Windows), and MDM follows each new wallpaper's colours within two seconds. <a href="{REPO}/blob/main/docs/themes.md#base16-and-pywal-colour-schemes">The guide</a> shows which colour goes where.</p>
+          <p>It's a theme already. A <a href="https://github.com/tinted-theming/schemes">Base16 or Base24 scheme</a> (<code>.yaml</code>) or pywal's <code>colors.json</code>, added the same way, changes TDM's colours and nothing else: the scheme's backgrounds behind the list and the windows, its text kept readable (4.5:1 or more), its blue on the focus, the selection and the progress bar. Once <code>wal</code> has run, <b>View → Theme</b> lists <b>pywal</b>, read from <code>~/.cache/wal/colors.json</code> (<code translate="no">%USERPROFILE%\\.cache\\wal\\colors.json</code> on Windows), and TDM follows each new wallpaper's colours within two seconds. <a href="{REPO}/blob/main/docs/themes.md#base16-and-pywal-colour-schemes">The guide</a> shows which colour goes where.</p>
         </li>
         <li id="share-it"><h3>Share it</h3>
           <p>Made something others would like? Open a <a href="{REPO}/pulls">pull request on GitHub</a> that adds it to <a href="{themes_dir}"><code>crates/app/assets/themes</code></a>, with:</p>
           <ul>
             <li>the <code>.toml</code> file, and its folder of icons if it has one;</li>
             <li>screenshots of the main window in its light and its dark side;</li>
-            <li>a <code>SOURCES.txt</code> beside any icons, saying who drew them and under which licence. Icons must be your own or under a licence that lets MDM share them (GPL-3.0), never copied from another program.</li>
+            <li>a <code>SOURCES.txt</code> beside any icons, saying who drew them and under which licence. Icons must be your own or under a licence that lets TDM share them (GPL-3.0), never copied from another program.</li>
           </ul>
           <p>Not sure yet? <a href="{REPO}/discussions">Show it in the discussions</a> first. The <a href="/contributing.html">contributing guide</a> explains how pull requests work here.</p>
         </li>
@@ -2140,7 +2140,7 @@ def copy_feature_images() -> None:
 # ---- For AI assistants and search: llms.txt, llms-full.txt (llmstxt.org) ----------------------
 
 def build_llms() -> None:
-    """llms.txt: website/llms.txt (what MDM is, the main pages) and, made here, every help page
+    """llms.txt: website/llms.txt (what TDM is, the main pages) and, made here, every help page
     (as Markdown) and question. llms-full.txt: all of it in one file. Built from the same
     sources as the pages, so it never drifts from them."""
     head_md = (WEB / "llms.txt").read_text("utf-8").strip()

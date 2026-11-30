@@ -30,7 +30,7 @@ Copyright © 2026 Rituraj and contributors.
 
 | Component | By | Licence |
 |---|---|---|
-| The MDM logo and app icon | Rituraj, made with ChatGPT image generation | Part of MDM |
+| The TDM logo and app icon | Rituraj, made with ChatGPT image generation | Part of TDM |
 | Lucide icons 1.63 (toolbar, dialogs, status icons) | Lucide Icons and contributors | ISC |
 | Tango Icon Theme 0.8.90 (file icons where the system has none) | The Tango Desktop Project | Public domain |
 | flag-icons 7.6 (language flags, and the country flags where a download's server is) | Panayiotis Lipiridis and contributors | MIT |
@@ -46,21 +46,21 @@ Copyright © 2026 Rituraj and contributors.
 
 The full list, with the files each covers, is in [ATTRIBUTION.md]({{REPO}}/blob/main/ATTRIBUTION.md).
 
-## Tools MDM downloads when you ask
+## Tools TDM downloads when you ask
 
 | Tool | Used for | Licence |
 |---|---|---|
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Finding and downloading videos on web pages | Unlicense |
 | [FFmpeg](https://ffmpeg.org) (BtbN's builds) | Merging video and sound | LGPL 2.1 or later |
 
-They aren't included in MDM's downloads. MDM fetches them from their official releases on first use and checks them before they run.
+They aren't included in TDM's downloads. TDM fetches them from their official releases on first use and checks them before they run.
 
 ## This website
 
 The site's charts use [Apache ECharts](https://echarts.apache.org) 5.6 (Apache License 2.0) and its text is set in [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type (SIL Open Font License 1.1), both served from this site. The language flags are the app's own, from [flag-icons](https://github.com/lipis/flag-icons) (MIT). The browser logos are the app's own, from [browser-logos](https://github.com/alrra/browser-logos) (MIT). Screenshots show freely available files, including the Blender Foundation's open movies (CC BY).
 
-## Rust libraries built into MDM
+## Rust libraries built into TDM
 
-MDM is written in Rust and built on the work of hundreds of open-source libraries. These are the ones compiled into the app, the command-line tool and the browser helper, with their licences, all compatible with the GPL. Each library's licence text comes with its source code.
+TDM is written in Rust and built on the work of hundreds of open-source libraries. These are the ones compiled into the app, the command-line tool and the browser helper, with their licences, all compatible with the GPL. Each library's licence text comes with its source code.
 
 {{THIRD_PARTY}}
