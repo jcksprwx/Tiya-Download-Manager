@@ -4,7 +4,7 @@ title: Download manager for Windows and Linux, with macOS builds
 headline: Made for Windows and Linux. On a Mac too.
 line: Stable on Windows 10 and 11, installed or portable, and on Linux; macOS builds to try with every release.
 lede: MDM is built for 64-bit Windows 10 and 11, as an installer, a portable copy or a plain zip, and for Linux, checked on four desktops. Experimental builds for macOS come with every release too.
-description: Mister Download Manager runs on Windows 10 and 11, installed or portable, with Linux (AppImage, .deb, .rpm, .tar.gz) and macOS (.dmg) builds.
+description: Tiya Download Manager runs on Windows 10 and 11, installed or portable, with Linux (AppImage, .deb, .rpm, .tar.gz) and macOS (.dmg) builds.
 group: app
 order: 340
 since: 0.1.0
@@ -52,7 +52,7 @@ stick](guide-usb-stick.md) shows the set-up.
 For Linux on x86-64 (and ARM64 from version 0.6.0): an AppImage for most
 distributions, a `.deb` for Ubuntu, Debian, Mint and Pop!_OS, an `.rpm` for Fedora, openSUSE and
 RHEL, and a `.tar.gz` of the plain programs. For macOS 11 and later, on Apple Silicon or Intel,
-`.dmg` files still marked `-experimental`. Please [tell us how it went](https://github.com/anefzaoui/misterdownloadmanager/issues/new/choose), good
+`.dmg` files still marked `-experimental`. Please [tell us how it went](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new/choose), good
 or bad.
 
 There, MDM connects itself to your browsers at each start, has its tray icon, follows the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds misterdownloadmanager.com into target/site (GitHub Pages publishes it, .github/workflows/
+"""Builds jcksprwx.github.io/Tiya-Download-Manager into target/site (GitHub Pages publishes it, .github/workflows/
 pages.yml). No framework: website/ holds the hand-written home page, styles, scripts and assets;
 website/content/ the pages written as Markdown (FAQ, legal); the rest comes from the repository
 itself so the site never drifts from it: docs/*.md become the help pages, CHANGELOG.md the news
@@ -48,43 +48,26 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "website"
 CONTENT = WEB / "content"
 OUT = ROOT / "target" / "site"
-SITE = "https://misterdownloadmanager.com"
-REPO = "https://github.com/anefzaoui/misterdownloadmanager"
-# The Firefox add-on's listing (crates/ipc/src/extension.rs FIREFOX_PAGE): {{AMO}} in pages, and
-# <!--@amo--> for its Add to Firefox button.
-AMO = "https://addons.mozilla.org/firefox/addon/mister-download-manager/"
-# The extension's listing in the Chrome Web Store (crates/ipc/src/extension.rs STORE_ID), for
-# Chrome, Edge, Brave, Opera and Vivaldi: {{CWS}} in pages; <!--@stores--> is both buttons.
-CWS = "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp"
-# The creator's GitHub Sponsors page: the header, the footer and the home page's Support MDM
-# (the app's Help menu and About, the extension's popup and .github/FUNDING.yml point there too).
-SPONSORS = "https://github.com/sponsors/anefzaoui"
-# Our own star ratings (website/ratings/: a Cloudflare Worker, set up as its README.md says): the
-# Worker's address and the site's Turnstile key, both public. Empty until the Worker is deployed:
-# the site then shows no rating widget and gives no rating in its structured data.
-# MDM_RATINGS_API and MDM_TURNSTILE_SITEKEY stand in for them to try a local Worker (`npm run
-# dev`), whose test ratings are then never written to website/content/ratings.json.
-RATINGS_API_LIVE = "https://ratings.misterdownloadmanager.com/api/ratings"
-TURNSTILE_SITEKEY_LIVE = "0x4AAAAAAGPdSmAxeZS1XKuZ"
+SITE = os.environ.get("TDM_SITE_URL", "https://jcksprwx.github.io/Tiya-Download-Manager").rstrip("/")
+REPO = "https://github.com/jcksprwx/Tiya-Download-Manager"
+AMO = ""
+CWS = ""
+SPONSORS = "https://github.com/jcksprwx/Tiya-Download-Manager"
+RATINGS_API_LIVE = ""
+TURNSTILE_SITEKEY_LIVE = ""
 RATINGS_API = os.environ.get("MDM_RATINGS_API", RATINGS_API_LIVE)
-# The same Worker's live figures for the home page's tallies (website/ratings/src/stats.js: the
-# downloads from GitHub, the add-on's users); MDM_STATS_API stands in for it (a local Worker), "" for none.
-STATS_API_LIVE = "https://ratings.misterdownloadmanager.com/api/stats"
+STATS_API_LIVE = ""
 STATS_API = os.environ.get("MDM_STATS_API", STATS_API_LIVE)
 TURNSTILE_SITEKEY = os.environ.get("MDM_TURNSTILE_SITEKEY", TURNSTILE_SITEKEY_LIVE)
-NAME = "Mister Download Manager"
-# The next release, as the site announces it. What is in the source but not in a download yet
-# says "Coming with version <this>" (coming_banner(): the feature pages, the Themes page, the
-# features' tiles), shown for a feature whose `since` is this version or later. At that release
-# set it to "" and every banner goes at once; a published release at or past it hides them too.
-UPCOMING = "0.6.0"
+NAME = "Tiya Download Manager"
+UPCOMING = ""
 CARGO_VERSION = re.search(r'(?m)^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text("utf-8")).group(1)
 
 
 def github(path: str):
     """GET api.github.com/<path> as JSON, or None (offline, rate-limited)."""
     req = urllib.request.Request(f"https://api.github.com/{path}", headers={
-        "Accept": "application/vnd.github+json", "User-Agent": "misterdownloadmanager-site"})
+        "Accept": "application/vnd.github+json", "User-Agent": "tiyadownloadmanager-site"})
     if os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
     try:
@@ -193,23 +176,7 @@ DOCS_MD: list[tuple[str, str, str, str]] = []
 FAQ_MD: list[tuple[str, str, str]] = []
 
 # The visit counter (privacy.md says what it records). Statcounter's own code, as given.
-STATCOUNTER = """<!-- Default Statcounter code for Mister Download Manager
-https://misterdownloadmanager.com/ -->
-<script type="text/javascript">
-var sc_project=13364153;
-var sc_invisible=1;
-var sc_security="c94415aa";
-</script>
-<script type="text/javascript"
-src="https://www.statcounter.com/counter/counter.js"
-async></script>
-<noscript><div class="statcounter"><a title="Web Analytics"
-href="https://statcounter.com/" target="_blank"><img
-class="statcounter"
-src="https://c.statcounter.com/13364153/0/c94415aa/1/"
-alt="Web Analytics"
-referrerPolicy="no-referrer-when-downgrade"></a></div></noscript>
-<!-- End of Statcounter Code -->"""
+STATCOUNTER = ""
 
 
 def stats_code() -> str:
@@ -455,7 +422,7 @@ def gh_pill(cls: str = "gh-pill") -> str:
     """The GitHub link with its star count (when known): header, hero, open-source card."""
     stars = STATS.get("stars")
     count = f'<span class="gh-count">{stars}</span>' if stars else ""
-    return (f'<a class="{cls}" href="{REPO}" aria-label="Mister Download Manager on GitHub'
+    return (f'<a class="{cls}" href="{REPO}" aria-label="Tiya Download Manager on GitHub'
             f'{f", {stars} stars" if stars else ""}">'
             f'<svg aria-hidden="true"><use href="#i-github"/></svg><span class="gh-label">GitHub</span>{count}</a>')
 
@@ -603,7 +570,7 @@ def header(section: str = "") -> str:
         <button class="icon-btn theme" type="button" aria-label="Switch between light and dark" title="Light / dark">
           <svg class="for-light-i" aria-hidden="true"><use href="#i-moon"/></svg><svg class="for-dark-i" aria-hidden="true"><use href="#i-sun"/></svg>
         </button>
-        <a class="icon-btn top-gh" href="{REPO}" aria-label="Mister Download Manager on GitHub" title="GitHub"><svg aria-hidden="true"><use href="#i-github"/></svg></a>
+        <a class="icon-btn top-gh" href="{REPO}" aria-label="Tiya Download Manager on GitHub" title="GitHub"><svg aria-hidden="true"><use href="#i-github"/></svg></a>
         <a class="icon-btn top-sponsor" href="{SPONSORS}" aria-label="Sponsor the creator on GitHub" title="Sponsor"><svg aria-hidden="true"><use href="#i-heart"/></svg></a>
         <a class="btn btn-go top-dl" href="/download.html">Download</a>
         <details class="menu">
@@ -865,7 +832,7 @@ SOFTWARE_LD = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": NAME,
-    "alternateName": "MDM",
+    "alternateName": "TDM",
     "applicationCategory": "UtilitiesApplication",
     "applicationSubCategory": "Download manager",
     "operatingSystem": "Windows 10, Windows 11, Linux, macOS (experimental)",
@@ -1357,14 +1324,14 @@ def figures() -> list[tuple[str, str, str, str]]:
 # release's own files (their checksums match SHA256SUMS.txt) when it was added.
 OFFICIAL = [
     ("GitHub Releases", f"{REPO}/releases", "Every file of every version, with SHA256SUMS.txt and its signature"),
-    ("misterdownloadmanager.com", "/download.html", "This website: its download links lead to GitHub Releases"),
+    ("jcksprwx.github.io/Tiya-Download-Manager", "/download.html", "This website: its download links lead to GitHub Releases"),
     ("Chrome Web Store", CWS, "The browser extension, for Chrome, Edge, Brave, Opera and Vivaldi"),
     ("Firefox Add-ons", AMO, "The browser extension for Firefox"),
     ("WinGet", "/download.html#winget", "Windows' package manager installs the setup from GitHub Releases"),
     ("SourceForge mirror", SOURCEFORGE, "An automatic, exact copy of the GitHub releases; SourceForge shows ads around its downloads"),
 ]
 COMMUNITY = [
-    ("AUR: misterdownloadmanager-bin", "https://aur.archlinux.org/packages/misterdownloadmanager-bin", "Arch Linux, from the release's .tar.gz"),
+    ("AUR: tiyadownloadmanager-bin", "https://aur.archlinux.org/packages/tiyadownloadmanager-bin", "Arch Linux, from the release's .tar.gz"),
     ("AUR: mister-download-manager-bin", "https://aur.archlinux.org/packages/mister-download-manager-bin", "Arch Linux, from the release's .deb"),
     ("Nix: misterdm-nix", "https://github.com/TamagoMasgend/misterdm-nix", "A Nix flake, for NixOS"),
     ("AM", "https://github.com/ivan-hc/AM", "A package manager for Linux AppImages: installs the release's AppImage"),
@@ -1606,7 +1573,7 @@ def build_press() -> None:
     articles = [r for r in rows if r[0] == "article"]
     videos = [r for r in rows if r[0] == "video"]
     locker = "https://lockergnome.com/mister-download-manager-one-second-localhost-benchmark/"
-    lede = ("What others wrote and filmed about Mister Download Manager, in their own languages, and the "
+    lede = ("What others wrote and filmed about Tiya Download Manager, in their own languages, and the "
             "places to get it. Independent pieces only: pages that re-host MDM's files are left out.")
     fine = (f'{checked_on("Every link checked on")}. Wrote about MDM, or found a mistake here? '
             f'<a href="{REPO}/issues/new?template=website.yml&amp;page={urllib.parse.quote(SITE + path)}">Tell us on GitHub</a>.')
@@ -1627,7 +1594,7 @@ def build_press() -> None:
       </section>
       <section class="page-body prose press-critique" aria-labelledby="criticism">
         <h2 id="criticism">The fair criticism</h2>
-        <p class="press-cite"><a href="{locker}"><cite lang="en" translate="no">Mister Download Manager's one-second gigabyte came from a server on the same PC</cite></a> <span>Chris Pirillo, <span translate="no">Lockergnome</span>, <time datetime="2026-11-12" translate="no">2026-11-12</time></span></p>
+        <p class="press-cite"><a href="{locker}"><cite lang="en" translate="no">Tiya Download Manager's one-second gigabyte came from a server on the same PC</cite></a> <span>Chris Pirillo, <span translate="no">Lockergnome</span>, <time datetime="2026-11-12" translate="no">2026-11-12</time></span></p>
         <p>He is right about the setup. Our "1 GiB in 1 second" comes from a loopback test: both programs downloaded from a test server on the same PC. It compares the two programs under the same load; it doesn't measure an internet connection, and MDM won't make yours faster than it is. We now say so wherever the figure appears.</p>
         <p><a href="/benchmark.html">The benchmark report</a> has every run, the method and the raw data, so anyone can check it or run it again.</p>
       </section>
@@ -1694,7 +1661,7 @@ def build_repo_pages() -> None:
     trail = [("Home", "/"), ("Contributing", path)]
     lede = ("Bug reports, ideas, translation fixes and pull requests are all welcome. "
             f'Everything happens in the open on <a href="{REPO}">GitHub</a>.')
-    body = f"""{page_head("Contribute to Mister Download Manager", lede, trail)}
+    body = f"""{page_head("Contribute to Tiya Download Manager", lede, trail)}
     <div class="wrap narrow prose page-body">
       <div class="contrib-ways">
         <a href="{REPO}/issues/new?template=bug.yml"><b>Report a bug</b><span>Something broken or odd? Tell us what you saw.</span></a>
@@ -1706,7 +1673,7 @@ def build_repo_pages() -> None:
       {page_tools("CONTRIBUTING.md", path, "Contributing")}
     </div>"""
     write(path, f"Contribute — {NAME}",
-          "How to help Mister Download Manager: report bugs, fix translations, build it from source and send pull requests. The checks CI runs and the project's rules.",
+          "How to help Tiya Download Manager: report bugs, fix translations, build it from source and send pull requests. The checks CI runs and the project's rules.",
           body, jsonld=[crumbs_ld(trail)], priority="0.5")
 
 
@@ -1994,7 +1961,7 @@ def feature_label(m: dict) -> str:
         rows.append(f'<div class="wide"><dt>Full guide</dt><dd><a href="{help_href(m["help"])}">Step by step in the help</a></dd></div>')
     return (f'<aside class="waybill feature-label" aria-label="At a glance"><div class="wb-band">'
             f'<img src="/assets/logo-64.png" width="32" height="32" alt=""><span class="wb-from"><b>{esc(m["name"])}</b>'
-            f'<small>Mister Download Manager</small></span></div><dl class="fields">{"".join(rows)}</dl></aside>')
+            f'<small>Tiya Download Manager</small></span></div><dl class="fields">{"".join(rows)}</dl></aside>')
 
 
 def build_features() -> None:
@@ -2148,8 +2115,8 @@ def build_themes() -> None:
           <p>Put the file in MDM's themes folder. <b>View → Theme → Open themes folder</b> opens it, and makes it the first time. It is in MDM's data folder:</p>
           <dl class="fields os-paths">
             <div><dt>Windows</dt><dd><code translate="no">%APPDATA%\\misterdownloadmanager\\themes</code></dd></div>
-            <div><dt>Linux</dt><dd><code translate="no">~/.local/share/misterdownloadmanager/themes</code></dd></div>
-            <div><dt>macOS</dt><dd><code translate="no">~/Library/Application Support/misterdownloadmanager/themes</code></dd></div>
+            <div><dt>Linux</dt><dd><code translate="no">~/.local/share/tiyadownloadmanager/themes</code></dd></div>
+            <div><dt>macOS</dt><dd><code translate="no">~/Library/Application Support/tiyadownloadmanager/themes</code></dd></div>
             <div><dt>Portable copy</dt><dd><code translate="no">data\\themes</code> beside the program</dd></div>
           </dl>
           <p>Within two seconds it shows in <b>View → Theme</b>, under the built-in themes, by the <code>name</code> it gives itself. Pick it and the whole window changes at once. After you edit the file, pick it again in <b>View → Theme</b> to see the change. <b>View → Dark Mode support</b> and <b>Always dark</b> switch between its light and dark side.</p>
@@ -2239,11 +2206,10 @@ def copy_static() -> None:
     schema = ROOT / "docs" / "automation-api.schema.json"
     if schema.is_file():
         shutil.copy2(schema, OUT / "automation-api.schema.json")
-    (OUT / "CNAME").write_text("misterdownloadmanager.com\n", "utf-8")
     (OUT / ".nojekyll").write_text("", "utf-8")
     (OUT / "site.webmanifest").write_text(json.dumps({
-        "name": NAME, "short_name": "MDM", "start_url": "/", "display": "browser",
-        "background_color": "#ffffff", "theme_color": "#0f7b0f",
+        "name": NAME, "short_name": "TDM", "start_url": "/", "display": "browser",
+        "background_color": "#0b1324", "theme_color": "#2589ff",
         "icons": [{"src": "/assets/logo-640.png", "sizes": "640x640", "type": "image/png"},
                   {"src": "/assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}],
     }, indent=2), "utf-8")
@@ -2342,6 +2308,15 @@ def main() -> None:
     # MDM_SITE_PREVIEW=1: the English pages with their language picker, nothing translated (fast).
     available = sitei18n.localize(OUT, SITE, only, translated=os.environ.get("MDM_SITE_PREVIEW") != "1")
     finish(available)
+    base = urllib.parse.urlparse(SITE).path.rstrip("/")
+    if base:
+        prefix_re = re.compile(r'((?:href|src|action|data-src)=["\']|url\(["\']?|"(?:start_url|src)":\s*")/(?!/)')
+        for f in OUT.rglob("*"):
+            if f.is_file() and f.suffix in {".html", ".css", ".webmanifest"}:
+                txt = f.read_text("utf-8")
+                new = prefix_re.sub(rf"\1{base}/", txt)
+                if new != txt:
+                    f.write_text(new, "utf-8")
     langs = len({c for v in available.values() for c in v})
     print(f"{len(PAGES)} pages in {langs} language(s) -> {OUT}")
     if "--serve" in sys.argv:

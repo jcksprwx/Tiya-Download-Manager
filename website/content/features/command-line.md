@@ -4,7 +4,7 @@ title: Download manager command line and automation API
 headline: Scripts welcome. IDM's switches included.
 line: IDM's command-line switches, a terminal downloader with JSON output, and a local API for other programs.
 lede: MDM takes IDM's command-line switches, so scripts written for IDM can hand it their downloads. A separate tool downloads in a terminal, and a local API lets other programs see and control the running app.
-description: Mister Download Manager's command line: IDM's /d /p /f /a /n /s switches, a terminal downloader with --json, and a local automation API.
+description: Tiya Download Manager's command line: IDM's /d /p /f /a /n /s switches, a terminal downloader with --json, and a local automation API.
 group: app
 order: 360
 since: 0.1.0

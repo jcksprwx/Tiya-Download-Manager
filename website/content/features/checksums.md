@@ -4,7 +4,7 @@ title: Verify a download's checksum (MD5, SHA-256)
 headline: Make sure it's the file they published.
 line: Paste the checksum a site publishes, and MDM says plainly whether your file matches it.
 lede: Many sites publish a checksum next to a download. Paste it into MDM and it tells you in plain words whether the file you got is the one they meant.
-description: Check a download against its published MD5, SHA-1, SHA-256, SHA-512 or CRC32 checksum in Mister Download Manager, from the list or the command line.
+description: Check a download against its published MD5, SHA-1, SHA-256, SHA-512 or CRC32 checksum in Tiya Download Manager, from the list or the command line.
 group: organising
 order: 150
 since: 0.1.0

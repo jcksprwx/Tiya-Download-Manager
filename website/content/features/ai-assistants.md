@@ -4,7 +4,7 @@ title: Control your downloads from an AI assistant (MCP server)
 headline: Ask your assistant. MDM does the downloading.
 line: Claude, Cursor, VS Code and other MCP assistants can list, add, pause and resume your downloads.
 lede: MDM comes with an MCP server, so an AI assistant that supports MCP can work with the downloads in your running MDM. You ask in your own words, and it lists, adds, pauses or resumes them.
-description: Mister Download Manager's MCP server lets Claude, Cursor, VS Code and other AI assistants list, add, pause and resume downloads, on this PC only.
+description: Tiya Download Manager's MCP server lets Claude, Cursor, VS Code and other AI assistants list, add, pause and resume downloads, on this PC only.
 group: app
 order: 370
 since: 0.2.0

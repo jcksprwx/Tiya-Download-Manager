@@ -28,65 +28,62 @@
   color-scheme: light;
   --font: "Archivo", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
   --mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, Menlo, monospace;
-  /* The board: the page, in the logo's blue. Text on it is --on-board, or --on-board-2 (both
-     checked AA on the board). */
-  --board: #1f63d6;
-  --board-deep: #1854bb;
-  --board-edge: #3b78e0;
-  --on-board: #ffffff;
-  --on-board-2: #e6eefd;
-  /* Thermal-label stock: what is read. */
-  --paper: #fcfcfb;
-  --paper-2: #f0f3f7;
-  --ink: #111318;
-  --ink-2: #434956;
-  --ink-3: #5f6676;
-  --line: #dde1e8;
-  /* The one action, and delivered. */
-  --go: #57cc5a;
-  --go-hover: #47b94a;
-  --go-ink: #08200b;
-  --link: #0d58c9;
-  --stamp: #1b7a26;
-  --shadow-sheet: 0 1px 0 rgba(6, 22, 60, .14), 0 16px 32px -14px rgba(4, 18, 52, .5);
-  --shadow-lift: 0 2px 0 rgba(6, 22, 60, .16), 0 28px 48px -18px rgba(3, 14, 44, .6);
-  /* The hero card: a contact shadow and a long soft one, cast down and away from the light. */
-  --shadow-card: 0 1px 1px rgba(3, 14, 44, .22), 0 6px 10px -4px rgba(3, 14, 44, .3),
-    18px 34px 50px -16px rgba(3, 14, 44, .55), 40px 70px 90px -40px rgba(3, 14, 44, .45);
+  /* Tiya Download Manager (TDM) palette: deep navy board + electric blue primary actions. */
+  --board: #0f1b33;
+  --board-deep: #0b1324;
+  --board-edge: #1e335c;
+  --on-board: #f5f8ff;
+  --on-board-2: #cbd8f0;
+  /* Crisp light sheets for readable content. */
+  --paper: #fcfdff;
+  --paper-2: #eef3fa;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-3: #64748b;
+  --line: #d6e0ee;
+  /* Electric blue CTA & verified accent. */
+  --go: #2589ff;
+  --go-hover: #1868e0;
+  --go-ink: #ffffff;
+  --link: #1868e0;
+  --stamp: #0284c7;
+  --shadow-sheet: 0 1px 0 rgba(6, 15, 36, .14), 0 16px 32px -14px rgba(4, 14, 38, .48);
+  --shadow-lift: 0 2px 0 rgba(6, 15, 36, .18), 0 28px 48px -18px rgba(3, 11, 30, .58);
+  --shadow-card: 0 1px 1px rgba(3, 11, 30, .24), 0 6px 10px -4px rgba(3, 11, 30, .32),
+    18px 34px 50px -16px rgba(3, 11, 30, .55), 40px 70px 90px -40px rgba(3, 11, 30, .45);
   --radius: 10px;
   --wrap: 1240px;
   --gutter: clamp(16px, 4vw, 40px);
-  /* One rhythm between sections, every page: what comes next starts this far below. */
   --gap-section: clamp(56px, 7vw, 96px);
   /* bench.js reads these. */
   --surface: var(--paper);
-  --bench-idm: #6b7280;
-  --bench-mdm: #2f9a33;
-  --bench-startup: #b7791f;
-  --bench-transfer: #2563c9;
-  --bench-finish: #7d4fc0;
+  --bench-idm: #64748b;
+  --bench-mdm: #2589ff;
+  --bench-startup: #d97706;
+  --bench-transfer: #38bdf8;
+  --bench-finish: #818cf8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --board: #0c1a33; --board-deep: #081226; --board-edge: #1c2e52; --on-board: #f2f5fb; --on-board-2: #c3cde0;
-    --paper: #11151d; --paper-2: #192030; --ink: #eef1f6; --ink-2: #c3cad6; --ink-3: #98a1b1; --line: #2a3242;
-    --link: #86b6ff; --stamp: #6bdb6e;
-    --shadow-sheet: 0 1px 0 rgba(0, 0, 0, .5), 0 18px 36px -16px rgba(0, 0, 0, .8);
+    --board: #0b1324; --board-deep: #070d1a; --board-edge: #1a2947; --on-board: #f5f8ff; --on-board-2: #b9c9e4;
+    --paper: #101b33; --paper-2: #162442; --ink: #eef4ff; --ink-2: #c1cee3; --ink-3: #8ea1bf; --line: #233559;
+    --link: #38bdf8; --stamp: #38bdf8;
+    --shadow-sheet: 0 1px 0 rgba(0, 0, 0, .5), 0 18px 36px -16px rgba(0, 0, 0, .82);
     --shadow-lift: 0 2px 0 rgba(0, 0, 0, .5), 0 30px 50px -18px rgba(0, 0, 0, .9);
     --shadow-card: 0 1px 1px rgba(0, 0, 0, .5), 0 6px 10px -4px rgba(0, 0, 0, .55), 18px 34px 50px -16px rgba(0, 0, 0, .75), 40px 70px 90px -40px rgba(0, 0, 0, .7);
-    --bench-idm: #98a1b1; --bench-mdm: #57cc5a; --bench-startup: #e0a53a; --bench-transfer: #7aa9f5; --bench-finish: #b48cf2;
+    --bench-idm: #94a3b8; --bench-mdm: #38bdf8; --bench-startup: #fbbf24; --bench-transfer: #2589ff; --bench-finish: #a78bfa;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --board: #0c1a33; --board-deep: #081226; --board-edge: #1c2e52; --on-board: #f2f5fb; --on-board-2: #c3cde0;
-  --paper: #11151d; --paper-2: #192030; --ink: #eef1f6; --ink-2: #c3cad6; --ink-3: #98a1b1; --line: #2a3242;
-  --link: #86b6ff; --stamp: #6bdb6e;
-  --shadow-sheet: 0 1px 0 rgba(0, 0, 0, .5), 0 18px 36px -16px rgba(0, 0, 0, .8);
+  --board: #0b1324; --board-deep: #070d1a; --board-edge: #1a2947; --on-board: #f5f8ff; --on-board-2: #b9c9e4;
+  --paper: #101b33; --paper-2: #162442; --ink: #eef4ff; --ink-2: #c1cee3; --ink-3: #8ea1bf; --line: #233559;
+  --link: #38bdf8; --stamp: #38bdf8;
+  --shadow-sheet: 0 1px 0 rgba(0, 0, 0, .5), 0 18px 36px -16px rgba(0, 0, 0, .82);
   --shadow-lift: 0 2px 0 rgba(0, 0, 0, .5), 0 30px 50px -18px rgba(0, 0, 0, .9);
   --shadow-card: 0 1px 1px rgba(0, 0, 0, .5), 0 6px 10px -4px rgba(0, 0, 0, .55), 18px 34px 50px -16px rgba(0, 0, 0, .75), 40px 70px 90px -40px rgba(0, 0, 0, .7);
-  --bench-idm: #98a1b1; --bench-mdm: #57cc5a; --bench-startup: #e0a53a; --bench-transfer: #7aa9f5; --bench-finish: #b48cf2;
+  --bench-idm: #94a3b8; --bench-mdm: #38bdf8; --bench-startup: #fbbf24; --bench-transfer: #2589ff; --bench-finish: #a78bfa;
 }
 
 /* Screenshots and icons come in a day and a night version. */
