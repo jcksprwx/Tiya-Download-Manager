@@ -26,8 +26,8 @@ Or build the image yourself from TDM's source:
 
 ```sh
 git clone https://github.com/jcksprwx/Tiya-Download-Manager
-cd misterdownloadmanager
-docker build -t misterdownloadmanager .
+cd Tiya-Download-Manager
+docker build -t tiyadownloadmanager .
 ```
 
 The first build is long (up to an hour on a small server: the whole program is optimised as
@@ -48,7 +48,7 @@ docker run -d --name mdm --restart unless-stopped \
   ghcr.io/jcksprwx/tiya-download-manager:<version>
 ```
 
-(Replace `ghcr.io/jcksprwx/tiya-download-manager:<version>` with `misterdownloadmanager` if
+(Replace `ghcr.io/jcksprwx/tiya-download-manager:<version>` with `tiyadownloadmanager` if
 you built the image yourself.)
 
 - `/config` keeps the list, the settings, the certificate and the paired devices.
@@ -76,7 +76,7 @@ and the log and the QR code show that one. Then pair as
 time:
 
 ```sh
-docker exec mdm misterdownloadmanager-cli pair
+docker exec mdm TiyaDownloadManager-cli pair
 ```
 
 To open the page by the server's name (`https://nas.local:8463/`), give TDM that name:
@@ -87,18 +87,18 @@ no web page can reach TDM through a name of its own.
 
 [docker/unraid.xml](../docker/unraid.xml) is a template: copy it to
 `/boot/config/plugins/dockerMan/templates-user/` on the flash drive, then **Docker → Add
-Container** and pick **misterdownloadmanager**. It maps `/config` to `appdata`, `/downloads` to a
+Container** and pick **tiyadownloadmanager**. It maps `/config` to `appdata`, `/downloads` to a
 share, the port 8463, and runs as `nobody:users` (99:100), as Unraid's shares expect. The image
 must be built first (above), on the server or pushed to a registry you use. If the container's
 log says a folder belongs to another user, give it to `nobody:users` once:
-`chown -R 99:100 /mnt/user/appdata/misterdownloadmanager`.
+`chown -R 99:100 /mnt/user/appdata/tiyadownloadmanager`.
 
 ## Without Docker
 
 On any Linux machine with TDM installed (the `.deb`, `.rpm`, AppImage or `tar.gz`):
 
 ```sh
-misterdownloadmanager --headless --data ~/mdm-server --downloads /srv/downloads
+TiyaDownloadManager --headless --data ~/mdm-server --downloads /srv/downloads
 ```
 
 | Flag | Or the variable | What it sets |
@@ -115,8 +115,8 @@ its list, when the system stops it (`docker stop`, systemd, Ctrl+C). It works on
 macOS too, the same way.
 
 The command line talks to it as to a desktop TDM, with the same data folder:
-`MDM_DATA_DIR=~/mdm-server misterdownloadmanager-cli status` (once `api on`), `pair`, and adding
-an address: `misterdownloadmanager /d https://example.com/file.zip`.
+`MDM_DATA_DIR=~/mdm-server TiyaDownloadManager-cli status` (once `api on`), `pair`, and adding
+an address: `TiyaDownloadManager /d https://example.com/file.zip`.
 
 ## Send downloads from your browser
 

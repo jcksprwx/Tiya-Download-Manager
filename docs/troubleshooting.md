@@ -142,9 +142,9 @@ If a site still says *not trusted (self-signed or from an unknown issuer)*, its 
 
 ## Where your data is
 
-- Installed or the plain zip: `%APPDATA%\misterdownloadmanager`. The list and settings are in `downloads.json`.
-- Portable: the `data` folder next to `misterdownloadmanager.exe`.
-- Linux: `~/.local/share/misterdownloadmanager`; a Mac: `~/Library/Application Support/misterdownloadmanager`.
+- Installed or the plain zip: `%APPDATA%\tiyadownloadmanager`. The list and settings are in `downloads.json`.
+- Portable: the `data` folder next to `TiyaDownloadManager.exe`.
+- Linux: `~/.local/share/tiyadownloadmanager`; a Mac: `~/Library/Application Support/tiyadownloadmanager`.
 - Passwords (Sites Logins, the proxy, debrid accounts) are in the system's keychain, not in `downloads.json`; see [Options → Sites Logins](options.md#sites-logins).
 
 To back up your list, quit TDM (**Tasks → Exit**) and copy `downloads.json`.

@@ -18,7 +18,7 @@ The browser can't find the small helper program it talks to. It is registered wh
 6. On Linux and macOS, TDM sets browser integration up itself each time it starts: start TDM once. **Test browser integration** says what went wrong if it couldn't, such as **The helper program the browsers start is missing**: **Set it up** puts it back.
 7. Restart the browser after setting it up.
 8. **Zen, Helium, Brave Origin or another browser built on Firefox or Chromium, as your only browser on Linux or macOS?** Older versions of TDM set browser integration up only for the browsers they knew; the current one also knows Brave Origin and the Beta, Dev and Nightly versions of Brave, Chrome and Edge. Update TDM and start it once.
-9. **The AppImage on Linux:** the AppImage's files are gone once it quits, so TDM keeps a copy of its helper program in its data folder (`~/.local/share/misterdownloadmanager/browser-host`) and points the browsers there. Start TDM once after moving or renaming the AppImage, or after an AppImage manager (Gear Lever, AppImageLauncher and the like) moved it, so the helper knows where to start it from.
+9. **The AppImage on Linux:** the AppImage's files are gone once it quits, so TDM keeps a copy of its helper program in its data folder (`~/.local/share/tiyadownloadmanager/browser-host`) and points the browsers there. Start TDM once after moving or renaming the AppImage, or after an AppImage manager (Gear Lever, AppImageLauncher and the like) moved it, so the helper knows where to start it from.
 10. **Zen on Windows:** Zen 1.21.15b and later have a bug of their own that keeps add-ons from reaching their helper program ([zen-browser/desktop#15432](https://github.com/zen-browser/desktop/issues/15432)), with any add-on that uses one. Until Zen fixes it, Zen 1.21.14b works.
 
 ## TDM didn't start in time {#not-running}
@@ -34,7 +34,7 @@ When TDM isn't running, the browser starts it for each download and waits for it
 
 The browser started TDM's helper, but it stopped before answering. Security software is the usual cause.
 
-- Allow `misterdownloadmanager-nmhost.exe` (in TDM's folder) in your antivirus or anti-malware program.
+- Allow `TiyaDownloadManager-nmhost.exe` (in TDM's folder) in your antivirus or anti-malware program.
 - Reinstall TDM to restore its files.
 - On Linux, with Firefox or Chromium installed as a Snap, see [Flatpak and Snap browsers](#linux-sandbox).
 - Uninstalled TDM on Linux? The .deb and .rpm take their browser files with them; the AppImage's and the tar.gz's stay in your home folder: [remove them](getting-started.md#uninstall-linux), and the extension too.
@@ -96,7 +96,7 @@ A copy loaded with **Load unpacked** (Chrome, Edge, Brave, Opera, Vivaldi) or **
 
 ## Firefox forgets the extension after a restart {#firefox-temporary}
 
-An add-on loaded with **Load Temporary Add-on** (from `about:debugging`) is removed when Firefox closes. Remove it and install the add-on from [its page on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/mister-download-manager/) instead: Firefox keeps that one, and updates it.
+An add-on loaded with **Load Temporary Add-on** (from `about:debugging`) is removed when Firefox closes. Remove it and install the add-on from TDM's `extension` folder instead: Firefox keeps that one, and updates it.
 
 ## Linux: Flatpak and Snap browsers {#linux-sandbox}
 

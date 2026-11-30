@@ -16,8 +16,7 @@ help: crash-reports.md
 
 ## A crash or a freeze doesn't go unnoticed
 
-A second copy of TDM watches the first. When TDM crashes, the report window says **Mister
-Download Manager closed unexpectedly**. When its window hasn't answered for 8 seconds, it says
+A second copy of TDM watches the first. When TDM crashes, the report window says **Tiya Download Manager closed unexpectedly**. When its window hasn't answered for 8 seconds, it says
 **Tiya Download Manager stopped responding**, and **End and restart TDM** closes the frozen
 copy and starts a fresh one. If TDM comes back by itself, the window says so.
 

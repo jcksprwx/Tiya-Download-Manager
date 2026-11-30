@@ -8,13 +8,13 @@ description: Run Tiya Download Manager without a window on a home server, NAS, D
 group: network
 order: 240
 since: 0.5
-where: The command line: `misterdownloadmanager --headless`
+where: The command line: `TiyaDownloadManager --headless`
 help: server.md
 ---
 
 ## The same TDM, without a window
 
-`misterdownloadmanager --headless` runs TDM with its list, categories, queues, Scheduler, speed
+`TiyaDownloadManager --headless` runs TDM with its list, categories, queues, Scheduler, speed
 limits and torrents, but no window. Its folders and port come from flags or the environment. It
 stops cleanly, saving its list, when the system stops it. It runs on any Linux machine with TDM
 installed, and on Windows and macOS the same way.
@@ -33,7 +33,7 @@ maps the folders and runs TDM as `nobody:users`, as Unraid's shares expect.
 
 The remote control is on in this mode. The log prints the address to open and a pairing code
 with a QR code: pair your phone as with the [remote control](/features/remote.html), and
-`misterdownloadmanager-cli pair` makes a new code at any time.
+`TiyaDownloadManager-cli pair` makes a new code at any time.
 
 In the browser extension, **Send downloads to → Another Tiya Download Manager (a server)** sends the downloads it catches, and
 **Download with Tiya Download Manager** on a link, to the server instead of your computer. The

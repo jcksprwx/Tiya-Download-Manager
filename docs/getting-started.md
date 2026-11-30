@@ -28,8 +28,8 @@ These three are for 64-bit Windows on an Intel or AMD processor (x64), the usual
 TDM is also in [WinGet](https://learn.microsoft.com/windows/package-manager/winget/), Windows' package manager. In a terminal, the first line installs TDM and the second updates it to the latest version:
 
 ```
-winget install AhmedNefzaoui.MisterDownloadManager
-winget upgrade AhmedNefzaoui.MisterDownloadManager
+winget install Rituraj.TiyaDownloadManager
+winget upgrade Rituraj.TiyaDownloadManager
 ```
 
 WinGet downloads the setup and installs TDM without the setup's questions.
@@ -95,24 +95,24 @@ And on the other desktops it was checked on:
 
 #### Uninstall on Linux {#uninstall-linux}
 
-`sudo apt remove misterdownloadmanager` (or `sudo dnf remove misterdownloadmanager`) removes the
+`sudo apt remove tiyadownloadmanager` (or `sudo dnf remove tiyadownloadmanager`) removes the
 programs, and the small files that tell your browsers where TDM's helper is: the .deb and .rpm
 install those for everyone (in `/etc` and `/usr/lib`), for Chrome, Chromium, Edge, Brave, Vivaldi,
 Helium and Firefox (the Snap too), so TDM doesn't write them in your home folder. For the AppImage
 or the tar.gz, delete the file or the folder.
 
 What TDM keeps in your home folder stays, as with any package: your list and settings
-(`~/.local/share/misterdownloadmanager`), the AppImage's and the tar.gz's browser files, and
+(`~/.local/share/tiyadownloadmanager`), the AppImage's and the tar.gz's browser files, and
 those of the browsers that read them only there (Opera, Helium, Thorium, and Firefox's forks:
 Zen, LibreWolf, Floorp, Waterfox). A package can't remove those: it never touches
 home folders. Without TDM they lead nowhere, so the extension says it can't reach TDM. To remove
 them as well, run this as each user who used TDM, **before** uninstalling:
 
 ```sh
-misterdownloadmanager-nmhost --unregister
+TiyaDownloadManager-nmhost --unregister
 ```
 
-(From the AppImage: `~/.local/share/misterdownloadmanager/browser-host/misterdownloadmanager-nmhost --unregister`.)
+(From the AppImage: `~/.local/share/tiyadownloadmanager/browser-host/TiyaDownloadManager-nmhost --unregister`.)
 Already uninstalled? This removes the same files:
 
 ```sh
@@ -146,7 +146,7 @@ Browser integration is set up by TDM itself at each start (the browsers installe
 
 If TDM is already running, the setup asks it to save and close first. To update, use **Help → Check for updates → Update now**, or run the setup of the new version; your list, settings, and data in `%APPDATA%\tiyadownloadmanager` stay intact.
 
-Browser integration needs one more step in each browser: adding the extension. In Firefox, click **Add to Firefox** on [its page on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/mister-download-manager/) (or load `extension\mdm-firefox.xpi` from the installation folder); in Chrome, Edge, Brave, Opera and Vivaldi, install from [its page in the Chrome Web Store](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp) or load `extension\chromium` unpacked. [Browser integration](browser-integration.md) shows how.
+Browser integration needs one more step in each browser: adding the extension. In Firefox, click **Add to Firefox** by loading `extension\chromium` unpacked in Chrome, Edge, Brave, Opera and Vivaldi, or `extension\tdm-firefox.xpi` in Firefox. [Browser integration](browser-integration.md) shows how.
 
 ### Uninstall
 
@@ -304,7 +304,7 @@ To quit, choose **Tasks → Exit** or **Exit** in the tray menu.
 
 ## Where TDM keeps its data
 
-The download list and settings are in `%APPDATA%\misterdownloadmanager` (`downloads.json`); on Linux in `~/.local/share/misterdownloadmanager`, on a Mac in `~/Library/Application Support/misterdownloadmanager`. A portable copy keeps them in its `data` folder instead. Downloaded files go to your **Downloads** folder, sorted into a folder per category; you can change that in **Options → Save to**.
+The download list and settings are in `%APPDATA%\tiyadownloadmanager` (`downloads.json`); on Linux in `~/.local/share/tiyadownloadmanager`, on a Mac in `~/Library/Application Support/tiyadownloadmanager`. A portable copy keeps them in its `data` folder instead. Downloaded files go to your **Downloads** folder, sorted into a folder per category; you can change that in **Options → Save to**.
 
 ## Next steps
 

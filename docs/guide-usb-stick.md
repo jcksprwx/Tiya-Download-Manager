@@ -8,8 +8,8 @@ The portable copy runs straight from a USB stick and keeps its list and settings
 
 1. Download `TiyaDownloadManager-<version>-portable.zip` from [Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases).
 2. Unzip it onto the stick, for example to `E:\TDM`.
-3. Check that there is a `data` folder next to `misterdownloadmanager.exe`. That folder is what makes TDM portable. Don't delete it.
-4. Run `misterdownloadmanager.exe` and pick your language.
+3. Check that there is a `data` folder next to `TiyaDownloadManager.exe`. That folder is what makes TDM portable. Don't delete it.
+4. Run `TiyaDownloadManager.exe` and pick your language.
 
 ## 2. Save downloads to the stick
 

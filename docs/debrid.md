@@ -137,7 +137,7 @@ starts again. A removed account's entry leaves the keychain with it.
 
 **Uninstalling** on Windows with **remove the download list and settings** removes TDM's
 entries from Credential Manager too. Elsewhere, or to remove them yourself:
-`misterdownloadmanager --forget-sign-ins` (only TDM's own entries).
+`TiyaDownloadManager --forget-sign-ins` (only TDM's own entries).
 
 TDM never writes the token to its event log, crash reports, the automation API or the
 command line's output.

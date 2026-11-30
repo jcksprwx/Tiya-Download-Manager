@@ -33,7 +33,7 @@ Search engines may index it, AI tools may use it to answer questions, and it may
 
 ## TDM's MCP server
 
-Tiya Download Manager comes with an [MCP](https://modelcontextprotocol.io) server, `misterdownloadmanager-mcp`, so an AI assistant (Claude, Cursor, VS Code and others) can list, add, pause, resume and remove downloads in the user's running TDM. It is a **local** server: the assistant starts it on the user's computer, next to the app, and it talks only to the TDM there. There is no MCP server on this website. Its [server card](/.well-known/mcp/server-card.json) describes it, and [AI assistants](/help/ai-assistants.html) says how to set it up.
+Tiya Download Manager comes with an [MCP](https://modelcontextprotocol.io) server, `TiyaDownloadManager-mcp`, so an AI assistant (Claude, Cursor, VS Code and others) can list, add, pause, resume and remove downloads in the user's running TDM. It is a **local** server: the assistant starts it on the user's computer, next to the app, and it talks only to the TDM there. There is no MCP server on this website. Its [server card](/.well-known/mcp/server-card.json) describes it, and [AI assistants](/help/ai-assistants.html) says how to set it up.
 
 ## Star ratings {#ratings}
 

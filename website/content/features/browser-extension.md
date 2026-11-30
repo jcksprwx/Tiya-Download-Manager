@@ -30,8 +30,7 @@ download stays with the browser, so nothing is lost.
 
 ## Right-click, or the button over a video
 
-Right-click a link, a picture, a video or a sound and choose **Download with Mister Download
-Manager**: TDM downloads it whatever its type.
+Right-click a link, a picture, a video or a sound and choose **Download with Tiya Download Manager**: TDM downloads it whatever its type.
 
 ![The Download video button over a YouTube video in Chrome](images/help/video-button.webp)
 *The button over a video. Drag it along the edge; it stays where you put it.*

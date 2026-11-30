@@ -67,12 +67,12 @@ Its downloads leave the way the app's do: through **Options → Proxy / Socks** 
 | `pair` | Show a new code to pair a phone or remote browser with the running app's remote control: its web addresses, pairing code and a QR code. |
 | `api on`, `api off` | Turn the running app's automation API on or off. |
 
-`misterdownloadmanager-cli help <command>` shows every option. A command that fails (the app isn't running, it answers with an error, a download breaks) exits with code 1. For example:
+`TiyaDownloadManager-cli help <command>` shows every option. A command that fails (the app isn't running, it answers with an error, a download breaks) exits with code 1. For example:
 
 ```
-misterdownloadmanager-cli get https://example.com/big.iso -o D:\Downloads -c 16 --checksum sha256:9f86d0…
-misterdownloadmanager-cli video-get "https://www.youtube.com/watch?v=aqz-KE-bpKQ" -q 720
-misterdownloadmanager-cli torrent-get "magnet:?xt=urn:btih:…" --files 0
+TiyaDownloadManager-cli get https://example.com/big.iso -o D:\Downloads -c 16 --checksum sha256:9f86d0…
+TiyaDownloadManager-cli video-get "https://www.youtube.com/watch?v=aqz-KE-bpKQ" -q 720
+TiyaDownloadManager-cli torrent-get "magnet:?xt=urn:btih:…" --files 0
 ```
 
 ### JSON for scripts and programs
@@ -94,7 +94,7 @@ With `--json` (before or after the command), every command prints JSON instead o
 Sizes are in bytes (`null` while unknown), speeds in bytes per second. A failure prints `{"error": "…"}` and exits with code 1; when `video-get` finds no format of the page to download, the error comes with `"choices"` (as `video-info`'s) and `"formats"` (yt-dlp's own: `{"id", "ext", "height", "video", "audio"}`). For example:
 
 ```
-misterdownloadmanager-cli --json get https://example.com/big.iso -o D:\Downloads
+TiyaDownloadManager-cli --json get https://example.com/big.iso -o D:\Downloads
 {"event":"progress","downloaded":4194304,"size":1073741824,"speed":52428800,"connections":8,"segments":8}
 …
 {"event":"done","path":"D:\\Downloads\\big.iso","size":1073741824,"seconds":20.4}
@@ -102,14 +102,14 @@ misterdownloadmanager-cli --json get https://example.com/big.iso -o D:\Downloads
 
 ## The automation API
 
-Other programs can ask the running app what it is downloading, and pause, start, remove or delete downloads. The API is **off by default**; turn it on with `misterdownloadmanager-cli api on` (and off with `api off`).
+Other programs can ask the running app what it is downloading, and pause, start, remove or delete downloads. The API is **off by default**; turn it on with `TiyaDownloadManager-cli api on` (and off with `api off`).
 
 ### How a program talks to TDM
 
 1. While it runs, TDM listens on a port of `127.0.0.1` (this computer only) and writes the port and a secret token to `ipc.json` in its data folder:
-   - Windows: `%APPDATA%\misterdownloadmanager\ipc.json`
-   - macOS: `~/Library/Application Support/misterdownloadmanager/ipc.json`
-   - Linux: `~/.local/share/misterdownloadmanager/ipc.json`
+   - Windows: `%APPDATA%\tiyadownloadmanager\ipc.json`
+   - macOS: `~/Library/Application Support/tiyadownloadmanager/ipc.json`
+   - Linux: `~/.local/share/tiyadownloadmanager/ipc.json`
    - A [portable copy](portable.md): `data\ipc.json` next to the program.
 
    The token changes at every start; only programs that can read your data folder (yours) can use it.
@@ -129,7 +129,7 @@ Other programs can ask the running app what it is downloading, and pause, start,
 
 An unknown question or action is answered `{"error": "…"}`, as is a question while the API is off (then with `"code": "api-off"`, for programs to check: the error text may change). A wrong token is answered `denied`. When TDM is already handling as many requests as it takes at once, it answers `busy`: nothing was done, and the line can be sent again a moment later.
 
-A command (answered `ok`) may carry an `"id"` of your own: letters, digits and `-`, at most 64, different for each command. If its answer doesn't come back (the line closed, or a wait ran out), send the same line again with the same `id`: TDM does it once, however many of those lines reach it, and answers `ok` to each. Without an `id`, each line is a new command. A second launch of the program (`misterdownloadmanager.exe /d …`, `/exit`) does this by itself.
+A command (answered `ok`) may carry an `"id"` of your own: letters, digits and `-`, at most 64, different for each command. If its answer doesn't come back (the line closed, or a wait ran out), send the same line again with the same `id`: TDM does it once, however many of those lines reach it, and answers `ok` to each. Without an `id`, each line is a new command. A second launch of the program (`TiyaDownloadManager.exe /d …`, `/exit`) does this by itself.
 
 Every request and answer is described, field by field, in a JSON Schema: [automation-api.schema.json](automation-api.schema.json) (also at `https://tdm.itsmadhav.in/automation-api.schema.json`). It is made from the code the app answers with, so it stays exact; programs can check what they send and read against it, or generate their types from it.
 
@@ -138,7 +138,7 @@ Every request and answer is described, field by field, in a JSON Schema: [automa
 PowerShell (Windows):
 
 ```powershell
-$ep = Get-Content "$env:APPDATA\misterdownloadmanager\ipc.json" | ConvertFrom-Json
+$ep = Get-Content "$env:APPDATA\tiyadownloadmanager\ipc.json" | ConvertFrom-Json
 $client = New-Object Net.Sockets.TcpClient("127.0.0.1", $ep.port)
 $stream = $client.GetStream()
 $writer = New-Object IO.StreamWriter($stream); $reader = New-Object IO.StreamReader($stream)
@@ -153,7 +153,7 @@ Python:
 ```python
 import json, os, socket
 
-ipc = os.path.join(os.environ["APPDATA"], "misterdownloadmanager", "ipc.json")  # see above elsewhere
+ipc = os.path.join(os.environ["APPDATA"], "tiyadownloadmanager", "ipc.json")  # see above elsewhere
 ep = json.load(open(ipc))
 with socket.create_connection(("127.0.0.1", ep["port"])) as s:
     s.sendall((json.dumps({"token": ep["token"], "query": "list"}) + "\n").encode())

@@ -7,9 +7,9 @@ How Tiya Download Manager's pieces fit together.
 | Path | Crate | Role |
 |---|---|---|
 | `crates/engine` | `tdm-engine` | Downloads one file over HTTP(S) or FTP(S): probe, segment planner, connection workers, resume state, per-host limits, speed limiter, checksums, proxy scripts |
-| `crates/app` | `tdm-app` | The desktop app (`misterdownloadmanager.exe`, egui): list, categories, queues, scheduler, dialogs, tray, settings |
-| `crates/cli` | `tdm-cli` | Headless downloads with progress (`get`, `resume`), videos, torrents and the automation API's commands: a library the app's program runs (`misterdownloadmanager --cli …`), and `misterdownloadmanager-cli`, a small launcher that starts it with the same arguments, terminal and exit code |
-| `crates/mcp` | `tdm-mcp` | The MCP server (`misterdownloadmanager-mcp`): AI assistants list, add and control the running app's downloads through the automation API |
+| `crates/app` | `tdm-app` | The desktop app (`TiyaDownloadManager.exe`, egui): list, categories, queues, scheduler, dialogs, tray, settings |
+| `crates/cli` | `tdm-cli` | Headless downloads with progress (`get`, `resume`), videos, torrents and the automation API's commands: a library the app's program runs (`TiyaDownloadManager --cli …`), and `TiyaDownloadManager-cli`, a small launcher that starts it with the same arguments, terminal and exit code |
+| `crates/mcp` | `tdm-mcp` | The MCP server (`TiyaDownloadManager-mcp`): AI assistants list, add and control the running app's downloads through the automation API |
 | `crates/remote` | `tdm-remote` | The remote control (#141): the HTTPS server a paired phone or computer on the local network uses (its page, pairing codes, device tokens, the self-signed certificate); every request becomes an automation API command the app answers |
 | `crates/nmhost` | `tdm-nmhost` | The browser's native messaging host: takes captured downloads from the extension and hands them to the app |
 | `crates/ipc` | `tdm-ipc` | The single-instance channel (a token-protected local socket), the data folder, the capture rules shared by the app and the host, and the site rules (#1778: a User-Agent, headers, connections, the browser-like connection and, #1960, a proxy by site pattern) shared by the app and the command line |
@@ -219,8 +219,8 @@ changes.
 ### Data
 
 The download list and settings are saved atomically to the data folder (`downloads.json`):
-`%APPDATA%\misterdownloadmanager\` on Windows, `~/.local/share/misterdownloadmanager` on Linux,
-`~/Library/Application Support/misterdownloadmanager` on macOS, a `data` folder beside a portable
+`%APPDATA%\tiyadownloadmanager\` on Windows, `~/.local/share/tiyadownloadmanager` on Linux,
+`~/Library/Application Support/tiyadownloadmanager` on macOS, a `data` folder beside a portable
 copy, or `MDM_DATA_DIR` (`tdm_ipc::data_dir`). The browser host reads the same file for the
 capture rules, so a change in Options applies to the next captured download.
 

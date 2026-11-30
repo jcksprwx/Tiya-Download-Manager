@@ -13,7 +13,7 @@ priority: 0.3
 
 A code signature lets Windows show who published a program and check that it wasn't changed after it was built. When a release of Tiya Download Manager ("TDM") is signed, its signature covers the Windows files that come from this project:
 
-- the programs: `misterdownloadmanager.exe`, `misterdownloadmanager-nmhost.exe` (the browser helper), `misterdownloadmanager-cli.exe` and `misterdownloadmanager-mcp.exe`;
+- the programs: `TiyaDownloadManager.exe`, `TiyaDownloadManager-nmhost.exe` (the browser helper), `TiyaDownloadManager-cli.exe` and `TiyaDownloadManager-mcp.exe`;
 - the installers, `TiyaDownloadManager-<version>-setup.exe` and its ARM64 and 32-bit versions, and the uninstaller they put on your computer;
 - the same programs in the portable and plain zips.
 

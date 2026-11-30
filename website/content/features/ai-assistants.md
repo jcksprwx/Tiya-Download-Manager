@@ -8,7 +8,7 @@ description: Tiya Download Manager's MCP server lets Claude, Cursor, VS Code and
 group: app
 order: 370
 since: 0.2.0
-where: `misterdownloadmanager-mcp`, beside the app
+where: `TiyaDownloadManager-mcp`, beside the app
 help: ai-assistants.md
 ---
 
@@ -35,9 +35,9 @@ has to be running: the server can't start it for you.
 
 ## Set up once
 
-The server, `misterdownloadmanager-mcp`, sits next to the app on Windows, macOS and Linux (on
+The server, `TiyaDownloadManager-mcp`, sits next to the app on Windows, macOS and Linux (on
 Linux use the `.deb`, `.rpm` or `.tar.gz`: the AppImage doesn't expose it). You turn on the
-automation API once with `misterdownloadmanager-cli api on`, then tell your assistant where the
+automation API once with `TiyaDownloadManager-cli api on`, then tell your assistant where the
 server is. The assistant starts it by itself from then on. The [set-up
 guide](ai-assistants.md#set-it-up) has the path for each kind of install and the exact entry for
 Claude Desktop, Claude Code, Cursor and VS Code.
@@ -50,5 +50,5 @@ line](/features/command-line.html) can.
 TDM itself still sends nothing anywhere: the server talks only to the TDM on this computer, over
 a token-protected local channel. But what the assistant reads, it passes on to its own AI
 service. When it lists your downloads, their file names, addresses and folders go to that
-service, under that service's privacy terms. Turn the API off with `misterdownloadmanager-cli
+service, under that service's privacy terms. Turn the API off with `TiyaDownloadManager-cli
 api off`, or remove the server from the assistant, when you don't want that.

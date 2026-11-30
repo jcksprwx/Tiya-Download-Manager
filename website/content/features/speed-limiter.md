@@ -28,8 +28,7 @@ keyboard. After a minute without input, TDM goes back to full speed.
 
 **Maximum download speed for one file** holds each download to the same speed. Set it first,
 since it starts at a very slow 10 KBytes/sec, then choose **Downloads → Speed Limiter → Turn
-on**. **Turn off** gives full speed back, and **Always turn on Speed Limiter on Mister Download
-Manager startup** keeps it on from the start.
+on**. **Turn off** gives full speed back, and **Always turn on Speed Limiter on Tiya Download Manager startup** keeps it on from the start.
 
 To slow down a single download, open its progress window and the **Speed Limiter** tab. The new
 limit applies at once, and the other downloads keep their speed. With **Remember Speed Limiter

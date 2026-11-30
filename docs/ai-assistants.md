@@ -46,9 +46,9 @@ TiyaDownloadManager-cli api on
 | Windows, for you only (the installer's default) | `%LOCALAPPDATA%\Programs\Tiya Download Manager\TiyaDownloadManager-mcp.exe` |
 | Windows, for everyone | `C:\Program Files\Tiya Download Manager\TiyaDownloadManager-mcp.exe` |
 | Windows, a zip or [portable copy](portable.md) | `TiyaDownloadManager-mcp.exe` in its folder |
-| macOS | `/Applications/Tiya Download Manager.app/Contents/MacOS/misterdownloadmanager-mcp` |
-| Linux, the .deb or .rpm | `/usr/bin/misterdownloadmanager-mcp` |
-| Linux, the .tar.gz | `misterdownloadmanager-mcp` in its folder (the AppImage doesn't expose it: use the .tar.gz) |
+| macOS | `/Applications/Tiya Download Manager.app/Contents/MacOS/TiyaDownloadManager-mcp` |
+| Linux, the .deb or .rpm | `/usr/bin/TiyaDownloadManager-mcp` |
+| Linux, the .tar.gz | `TiyaDownloadManager-mcp` in its folder (the AppImage doesn't expose it: use the .tar.gz) |
 
 A portable copy's server finds the portable copy's TDM by itself, from its own folder.
 
@@ -59,8 +59,8 @@ A portable copy's server finds the portable copy's TDM by itself, from its own f
 ```json
 {
   "mcpServers": {
-    "misterdownloadmanager": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tiya Download Manager\\misterdownloadmanager-mcp.exe"
+    "tiyadownloadmanager": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tiya Download Manager\\TiyaDownloadManager-mcp.exe"
     }
   }
 }
@@ -69,7 +69,7 @@ A portable copy's server finds the portable copy's TDM by itself, from its own f
 **Claude Code**:
 
 ```
-claude mcp add misterdownloadmanager -- "C:\Users\you\AppData\Local\Programs\Tiya Download Manager\misterdownloadmanager-mcp.exe"
+claude mcp add TiyaDownloadManager -- "C:\Users\you\AppData\Local\Programs\Tiya Download Manager\TiyaDownloadManager-mcp.exe"
 ```
 
 **Cursor**: the same `mcpServers` entry as Claude Desktop's, in `~/.cursor/mcp.json` (or add it in Cursor's MCP settings).
@@ -79,9 +79,9 @@ claude mcp add misterdownloadmanager -- "C:\Users\you\AppData\Local\Programs\Tiy
 ```json
 {
   "servers": {
-    "misterdownloadmanager": {
+    "tiyadownloadmanager": {
       "type": "stdio",
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tiya Download Manager\\misterdownloadmanager-mcp.exe"
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tiya Download Manager\\TiyaDownloadManager-mcp.exe"
     }
   }
 }
@@ -102,7 +102,7 @@ TDM itself still sends nothing anywhere: the server talks only to the TDM on thi
 | The assistant says | What to do |
 |---|---|
 | Tiya Download Manager isn't running | Start TDM. The server can't start it for you. |
-| The automation API is off | Run `misterdownloadmanager-cli api on` with TDM running. |
+| The automation API is off | Run `TiyaDownloadManager-cli api on` with TDM running. |
 | TDM didn't answer in time | A window in TDM may be waiting for you (a question, **Add torrent**); answer it and ask again. |
 | TDM refused the request | TDM's channel file is from an earlier start; restart TDM. |
-| The tools don't show up at all | Check the path in the assistant's settings, and restart the assistant. Started by hand, `misterdownloadmanager-mcp --help` says what it is. |
+| The tools don't show up at all | Check the path in the assistant's settings, and restart the assistant. Started by hand, `TiyaDownloadManager-mcp --help` says what it is. |

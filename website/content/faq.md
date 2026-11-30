@@ -148,11 +148,11 @@ Very likely: TDM speaks 87 languages, every display language Windows 11 offers, 
 
 ### Can other programs or scripts control TDM? {#automation}
 
-Yes. TDM accepts IDM's familiar command-line switches, comes with `misterdownloadmanager-cli` for downloads from a terminal, and has a local, token-protected automation API that can list, pause, start and remove downloads. The API is off until you turn it on. See [Command line and automation](/help/command-line.html).
+Yes. TDM accepts IDM's familiar command-line switches, comes with `TiyaDownloadManager-cli` for downloads from a terminal, and has a local, token-protected automation API that can list, pause, start and remove downloads. The API is off until you turn it on. See [Command line and automation](/help/command-line.html).
 
 ### Can my AI assistant use TDM? {#ai}
 
-Yes. TDM comes with an MCP server, `misterdownloadmanager-mcp`: add it to Claude Desktop, Claude Code, Cursor, VS Code or another assistant that supports MCP, and you can ask it in your own words to list, add, pause, resume or remove downloads. It works with the TDM on your computer only, and needs the automation API on. See [AI assistants](/help/ai-assistants.html).
+Yes. TDM comes with an MCP server, `TiyaDownloadManager-mcp`: add it to Claude Desktop, Claude Code, Cursor, VS Code or another assistant that supports MCP, and you can ask it in your own words to list, add, pause, resume or remove downloads. It works with the TDM on your computer only, and needs the automation API on. See [AI assistants](/help/ai-assistants.html).
 
 ### How do I report a bug or ask for a feature? {#report-bug}
 
