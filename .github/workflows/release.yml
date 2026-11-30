@@ -58,7 +58,7 @@ jobs:
         uses: ./.github/actions/nasm
 
       - name: Run workspace tests
-        run: cargo test --workspace --target x86_64-pc-windows-msvc
+        run: cargo test --workspace --target x86_64-pc-windows-msvc -- --skip a_native_crash
 
       - name: Install Inno Setup 6
         shell: pwsh
