@@ -1732,7 +1732,7 @@ PROCESSORS = {
 
 def processor_out(file_key: str) -> bool:
     """Whether the latest published release has the file FILES[file_key] links to."""
-    return published(FILES[file_key].rsplit(f"MisterDownloadManager-{VERSION}-", 1)[1])
+    return published(FILES[file_key].rsplit(f"TiyaDownloadManager-{VERSION}-", 1)[1])
 
 
 def processor_rows(system: str) -> str:
@@ -2099,7 +2099,7 @@ def build_themes() -> None:
         <li id="try-it"><h3>Try it, without building MDM</h3>
           <p>Put the file in MDM's themes folder. <b>View → Theme → Open themes folder</b> opens it, and makes it the first time. It is in MDM's data folder:</p>
           <dl class="fields os-paths">
-            <div><dt>Windows</dt><dd><code translate="no">%APPDATA%\\misterdownloadmanager\\themes</code></dd></div>
+            <div><dt>Windows</dt><dd><code translate="no">%APPDATA%\\tiyadownloadmanager\\themes</code></dd></div>
             <div><dt>Linux</dt><dd><code translate="no">~/.local/share/tiyadownloadmanager/themes</code></dd></div>
             <div><dt>macOS</dt><dd><code translate="no">~/Library/Application Support/tiyadownloadmanager/themes</code></dd></div>
             <div><dt>Portable copy</dt><dd><code translate="no">data\\themes</code> beside the program</dd></div>
