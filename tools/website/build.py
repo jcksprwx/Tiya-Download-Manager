@@ -306,7 +306,7 @@ def tallies_board() -> str:
     data = esc(json.dumps(baked, separators=(",", ":")))
     return (f'<div class="tallies-board" data-tallies data-api="{esc(STATS_API)}" data-baked="{data}">'
             f'<dl class="tallies">{"".join(rows)}</dl>'
-            f'<p class="tallies-fine">From GitHub, the Chrome Web Store and Firefox Add-ons. '
+            f'<p class="tallies-fine">From GitHub Releases. '
             f'As of <time datetime="{day}" translate="no" dir="ltr" data-tally-day>{day}</time></p></div>')
 
 
@@ -827,7 +827,7 @@ SOFTWARE_LD = {
     "url": SITE + "/",
     "downloadUrl": SITE + "/download.html",
     "installUrl": FILES["setup"],
-    "screenshot": SITE + "/assets/screens/main-light.webp",
+    "screenshot": SITE + "/assets/screens/main-tdm.png",
     "image": SITE + "/assets/logo-640.png",
     "author": {"@type": "Person", "name": "Rituraj", "url": "https://github.com/jcksprwx"},
     "codeRepository": REPO,

@@ -29,11 +29,11 @@ STORES_FILE = CONTENT / "stores.json"
 RATINGS_FILE = CONTENT / "ratings.json"
 DOWNLOADS_FILE = CONTENT / "downloads.json"
 
-CWS_ID = "ejoleppdfgjdndddcjoehopknmlglojp"
-CWS_PAGE = f"https://chromewebstore.google.com/detail/mister-download-manager/{CWS_ID}?hl=en"
-AMO_API = "https://addons.mozilla.org/api/v5/addons/addon/mister-download-manager/"
-UA = "misterdownloadmanager-site-build"
-RELEASES_API = "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases?per_page=100&page="
+CWS_ID = ""
+CWS_PAGE = ""
+AMO_API = ""
+UA = "tiyadownloadmanager-site-build"
+RELEASES_API = "https://api.github.com/repos/jcksprwx/Tiya-Download-Manager/releases?per_page=100&page="
 
 
 def _today() -> str:
@@ -145,6 +145,9 @@ def parse_amo(data: dict) -> dict | None:
 
 
 def _read_store(name: str) -> dict | None:
+    url = CWS_PAGE if name == "chrome" else AMO_API
+    if not url:
+        return None
     try:
         if name == "chrome":
             return parse_cws(_get(CWS_PAGE, "text/html").decode("utf-8", "replace"))
@@ -215,7 +218,7 @@ def downloads() -> dict:
     known (an answer that isn't the whole list) is not taken."""
     known = _load(DOWNLOADS_FILE)
     new = _read_downloads() if _fetch() else None
-    if new is not None and (new <= 0 or new < known.get("total", 0) // 2):
+    if new is not None and (new < 0 or new < known.get("total", 0) // 2):
         _warn(f"GitHub's releases gave {new} downloads, which doesn't look right; the last known number is used")
         new = None
     if new is None:
