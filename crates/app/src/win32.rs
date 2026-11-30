@@ -6688,11 +6688,11 @@ mod default_apps_tests {
     fn the_settings_page_names_the_registration() {
         assert_eq!(
             default_apps_uri(false),
-            "ms-settings:defaultapps?registeredAppUser=Mister%20Download%20Manager"
+            "ms-settings:defaultapps?registeredAppUser=Tiya%20Download%20Manager"
         );
         assert_eq!(
             default_apps_uri(true),
-            "ms-settings:defaultapps?registeredAppMachine=Mister%20Download%20Manager"
+            "ms-settings:defaultapps?registeredAppMachine=Tiya%20Download%20Manager"
         );
     }
 
