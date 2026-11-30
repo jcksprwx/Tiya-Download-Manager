@@ -55,18 +55,22 @@ fn site_lang(code: &str) -> Option<&'static str> {
 /// code): `doc` is the page's file in docs/ with an optional section (`"video.md"`,
 /// `"README.md#tutorials"`; the guide's contents are README.md), `""` the home page. The mapping
 /// is build.py's: docs/README.md is /help/, docs/<page>.md /help/<page>.html.
-pub fn page_url(doc: &str, lang: &str) -> String {
+pub fn page_url(doc: &str, _lang: &str) -> String {
     let (file, anchor) = match doc.split_once('#') {
         Some((file, anchor)) => (file, format!("#{anchor}")),
         None => (doc, String::new()),
     };
-    let path = match file {
-        "" => "/".to_owned(),
-        "README.md" => "/help/".to_owned(),
-        page => format!("/help/{}.html", page.strip_suffix(".md").unwrap_or(page)),
-    };
-    let folder = site_lang(lang).map(|l| format!("/{l}")).unwrap_or_default();
-    format!("{SITE}{folder}{path}{anchor}")
+    match file {
+        "" => REPO.to_owned(),
+        page => {
+            let md = if page.ends_with(".md") {
+                page.to_owned()
+            } else {
+                format!("{page}.md")
+            };
+            format!("{REPO}/blob/main/docs/{md}{anchor}")
+        }
+    }
 }
 
 /// The website's page that thanks everyone who sent a pull request, opened an issue or joined a
@@ -1759,38 +1763,34 @@ mod tests {
         let at = |doc, lang| page_url(doc, lang);
         assert_eq!(
             at("README.md", "en"),
-            "https://misterdownloadmanager.com/help/"
+            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/README.md"
         );
         assert_eq!(
             at("README.md#tutorials", "en"),
-            "https://misterdownloadmanager.com/help/#tutorials"
+            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/README.md#tutorials"
         );
         assert_eq!(
             at("video.md", "de"),
-            "https://misterdownloadmanager.com/de/help/video.html"
+            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/video.md"
         );
         assert_eq!(
             at("queues-and-scheduler.md#the-scheduler-window", "ar"),
-            "https://misterdownloadmanager.com/ar/help/queues-and-scheduler.html#the-scheduler-window"
+            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/queues-and-scheduler.md#the-scheduler-window"
         );
-        assert_eq!(at("", "fr"), "https://misterdownloadmanager.com/fr/");
-        assert_eq!(at("", "en"), "https://misterdownloadmanager.com/");
-        // The site's folders: its own codes, a region read as its language, else English.
-        for (lang, folder) in [
-            ("pt-br", "/pt-br"),
-            ("pt", "/pt"),
-            ("zh-hans", "/zh-hans"),
-            ("es-mx", "/es"),
-            ("fr-ca", "/fr"),
-            ("zh-hant", ""),
-            ("sv", ""),
-            ("ca-es-valencia", ""),
-            ("he", ""),
-            ("", ""),
+        assert_eq!(
+            at("", "fr"),
+            "https://github.com/jcksprwx/Tiya-Download-Manager"
+        );
+        assert_eq!(
+            at("", "en"),
+            "https://github.com/jcksprwx/Tiya-Download-Manager"
+        );
+        for lang in [
+            "pt-br", "pt", "zh-hans", "es-mx", "fr-ca", "zh-hant", "sv", "",
         ] {
             assert_eq!(
                 at("options.md", lang),
-                format!("https://misterdownloadmanager.com{folder}/help/options.html"),
+                "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/options.md",
                 "{lang}"
             );
         }
@@ -1852,7 +1852,7 @@ mod tests {
         }
         let calls = regex::Regex::new(r#"(?:open_page|HelpPage)\(\s*"([^"]+)""#).unwrap();
         let site =
-            regex::Regex::new(r"https://misterdownloadmanager\.com/help/([\w.-]*)(#[\w-]+)?")
+            regex::Regex::new(r"https://github\.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/([\w.-]*)(#[\w-]+)?")
                 .unwrap();
         let mut files = vec![];
         let mut dirs = vec![root().join("crates"), root().join("extension")];
@@ -1875,7 +1875,12 @@ mod tests {
             for c in site.captures_iter(&text) {
                 let page = match &c[1] {
                     "" => "README.md".to_owned(),
-                    p => format!("{}.md", p.strip_suffix(".html").unwrap_or(p)),
+                    p => format!(
+                        "{}.md",
+                        p.strip_suffix(".html")
+                            .or_else(|| p.strip_suffix(".md"))
+                            .unwrap_or(p)
+                    ),
                 };
                 docs.push(format!("{page}{}", c.get(2).map_or("", |a| a.as_str())));
             }
