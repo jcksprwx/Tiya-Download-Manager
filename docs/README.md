@@ -63,7 +63,7 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Troubleshooting](troubleshooting.md)** — what to check when a download fails, the browser doesn't hand over a download, or a schedule doesn't start.
 - **[The browser and TDM aren't connected](browser-help.md)** — what the extension's red **!** means, reason by reason, and how to fix each.
 - **[Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases)** — download the latest version.
-- **[Rate TDM](https://jcksprwx.github.io/Tiya-Download-Manager/#rate)** — one to five stars on the website's home or download page; pick again to change your rating, or remove it.
+- **[Rate TDM](https://tdm.itsmadhav.in/#rate)** — one to five stars on the website's home or download page; pick again to change your rating, or remove it.
 - **[Report a problem](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new/choose)** — or use **Help → Report a problem** in TDM, which fills in your version, system and how TDM was installed for you.
 
 ---
