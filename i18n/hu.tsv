@@ -3487,7 +3487,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	A(z) Mister Download Manager nem tudja megnyitni az ablakát: a rendszerből hiányoznak a(z) {libraries}.
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	A(z) Tiya Download Manager nem tudja megnyitni az ablakát: a rendszerből hiányoznak a(z) {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3505,16 +3505,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Mister Download Manager letöltés alatt
+	Tiya Download Manager is downloading	Tiya Download Manager letöltés alatt
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Mister Download Manager futtatja a(z) „{queue}” várólistát
+	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager futtatja a(z) „{queue}” várólistát
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Az Mister Download Manager minden ablakot ezen a nyelven jelenít meg. Később a Nézet → Nyelv menüpontban módosíthatja.
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Az Tiya Download Manager minden ablakot ezen a nyelven jelenít meg. Később a Nézet → Nyelv menüpontban módosíthatja.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3538,7 +3538,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	A(z) Mister Download Manager X11-es ablakának szüksége van a(z) {libraries} fájlokra, amelyek hiányoznak a rendszerből: ezért Wayland alatt nyílik meg, ahol a menük nem feltétlenül a címük alatt nyílnak meg.
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	A(z) Tiya Download Manager X11-es ablakának szüksége van a(z) {libraries} fájlokra, amelyek hiányoznak a rendszerből: ezért Wayland alatt nyílik meg, ahol a menük nem feltétlenül a címük alatt nyílnak meg.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4235,11 +4235,11 @@
 	Open in browser	Megnyitás böngészőben
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	Magnet linkek és .torrent fájlok megnyitása a Mister Download Managerrel
+	Open magnet links and .torrent files with Tiya Download Manager	Magnet linkek és .torrent fájlok megnyitása a Tiya Download Managerrel
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	Mister Download Manager megnyitása
+	Open Tiya Download Manager	Tiya Download Manager megnyitása
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7054,7 +7054,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	Üdvözöljük az Mister Download Manager alkalmazásban!
+	Welcome to Tiya Download Manager	Üdvözöljük az Tiya Download Manager alkalmazásban!
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

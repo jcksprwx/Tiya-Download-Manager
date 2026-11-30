@@ -15,7 +15,7 @@
 #   signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $f
 # Inno Setup then signs the programs (in place, so the zip carries them signed too), the
 # installer and its uninstaller.
-param([switch]$NoBuild, [string]$SignCommand = $env:MDM_SIGN_COMMAND,
+param([switch]$NoBuild, [switch]$NoDefaultFeatures, [string]$SignCommand = $env:MDM_SIGN_COMMAND,
   [ValidateSet("x64", "arm64", "x86")][string]$Arch = "x64")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -37,7 +37,10 @@ if (-not $NoBuild) {
   $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
   $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$cargoHome=cargo" + [char]0x1f + "--remap-path-prefix=$root=mdm" + [char]0x1f + "-Ctarget-feature=+crt-static"
   try {
-    & cargo build --release --target $target -p tdm-app -p tdm-nmhost -p tdm-cli -p tdm-mcp
+    $cargoArgs = @("build", "--release", "--target", $target)
+    if ($NoDefaultFeatures) { $cargoArgs += "--no-default-features" }
+    $cargoArgs += @("-p", "tdm-app", "-p", "tdm-nmhost", "-p", "tdm-cli", "-p", "tdm-mcp")
+    & cargo @cargoArgs
     if ($LASTEXITCODE) { throw "cargo build failed" }
   } finally {
     Remove-Item Env:CARGO_ENCODED_RUSTFLAGS

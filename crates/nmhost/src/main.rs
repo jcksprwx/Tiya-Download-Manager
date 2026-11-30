@@ -2065,10 +2065,7 @@ mod tests {
     #[test]
     fn store_and_unpacked_extensions_both_allowed() {
         let manifest = chromium_manifest(&this_program().unwrap());
-        for id in [
-            "ejoleppdfgjdndddcjoehopknmlglojp",
-            "oogbclbbninliongijffeeggalppliok",
-        ] {
+        for id in chromium_ids() {
             let o = format!("chrome-extension://{id}/");
             assert!(
                 manifest["allowed_origins"]

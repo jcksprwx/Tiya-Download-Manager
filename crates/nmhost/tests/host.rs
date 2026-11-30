@@ -304,29 +304,30 @@ fn zen_and_helium_alone_are_registered() {
         serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
     };
     assert!(manifest(&mozilla_hosts)["allowed_extensions"].is_array());
-    // Both copies of the extension connect: the Chrome Web Store's and the app folder's.
+    // The app folder's (unpacked) extension connects, and the store copy if a store ID is set.
     let origins = manifest(&helium_hosts)["allowed_origins"].clone();
-    for id in [
-        "ejoleppdfgjdndddcjoehopknmlglojp",
-        "oogbclbbninliongijffeeggalppliok",
-    ] {
+    for id in tdm_ipc::extension::chromium_ids() {
         let origin = serde_json::json!(format!("chrome-extension://{id}/"));
         assert!(origins.as_array().unwrap().contains(&origin), "{origins}");
     }
-    // #685: Helium offers the store's extension at its next start, from its own folder, through
-    // its own services (its name for the store; Google's answers it "no update").
-    let offer = helium.join("External Extensions/ejoleppdfgjdndddcjoehopknmlglojp.json");
-    let offered: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&offer).unwrap()).unwrap();
-    assert_eq!(
-        offered["external_update_url"],
-        "https://update-url-to-be-replaced.qjz9zk"
-    );
+    // #685: Helium offers the store's extension at its next start only when a store ID is set.
+    let offer = tdm_ipc::extension::store_id()
+        .map(|id| helium.join(format!("External Extensions/{id}.json")));
+    if let Some(offer) = &offer {
+        let offered: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(offer).unwrap()).unwrap();
+        assert_eq!(
+            offered["external_update_url"],
+            "https://update-url-to-be-replaced.qjz9zk"
+        );
+    }
     host("--unregister");
     for dir in [&mozilla_hosts, &helium_hosts] {
         assert!(!dir.join("com.misterdownloadmanager.host.json").exists());
     }
-    assert!(!offer.exists());
+    if let Some(offer) = &offer {
+        assert!(!offer.exists());
+    }
     let _ = std::fs::remove_dir_all(&home);
 }
 

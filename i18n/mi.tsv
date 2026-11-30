@@ -3487,7 +3487,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	Kāore e taea e Mister Download Manager te whakatuwhera i tōna matapihi: kei te ngaro i tēnei pūnaha ngā {libraries}.
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	Kāore e taea e Tiya Download Manager te whakatuwhera i tōna matapihi: kei te ngaro i tēnei pūnaha ngā {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3505,16 +3505,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Kei te tikiake a Mister Download Manager
+	Tiya Download Manager is downloading	Kei te tikiake a Tiya Download Manager
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Kei te whakahaere a Mister Download Manager i te rārangi "{queue}"
+	Tiya Download Manager is running the queue "{queue}"	Kei te whakahaere a Tiya Download Manager i te rārangi "{queue}"
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Ka whakaatu a Mister Download Manager i ōna matapihi katoa ki taua reo. Ka taea te huri ā muri ake mā te Tirohanga → Reo.
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Ka whakaatu a Tiya Download Manager i ōna matapihi katoa ki taua reo. Ka taea te huri ā muri ake mā te Tirohanga → Reo.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3538,7 +3538,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	E hiahia ana te matapihi X11 o Mister Download Manager ki ngā {libraries}, kei te ngaro i tēnei pūnaha: ka tuwhera ki Wayland kē, ka tuwhera pea ōna tahua ki tawhiti atu i ōna taitara.
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	E hiahia ana te matapihi X11 o Tiya Download Manager ki ngā {libraries}, kei te ngaro i tēnei pūnaha: ka tuwhera ki Wayland kē, ka tuwhera pea ōna tahua ki tawhiti atu i ōna taitara.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4235,11 +4235,11 @@
 	Open in browser	Whakatuwhera ki te pūtirotiro
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	Whakatuwheratia ngā hononga autō me ngā kōnae .torrent ki a Mister Download Manager
+	Open magnet links and .torrent files with Tiya Download Manager	Whakatuwheratia ngā hononga autō me ngā kōnae .torrent ki a Tiya Download Manager
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	Whakatuwheratia a Mister Download Manager
+	Open Tiya Download Manager	Whakatuwheratia a Tiya Download Manager
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7059,7 +7059,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	Nau mai ki Mister Download Manager
+	Welcome to Tiya Download Manager	Nau mai ki Tiya Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

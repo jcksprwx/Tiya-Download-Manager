@@ -6401,7 +6401,7 @@ pub fn play_sound(file: &str) {
 /// the same as its Capabilities' ApplicationName (Microsoft: "ApplicationName must always match
 /// the name that is registered under RegisteredApplications"). tools/installer/tdm.iss writes
 /// the same.
-pub const REGISTERED_NAME: &str = "Mister Download Manager";
+pub const REGISTERED_NAME: &str = "Tiya Download Manager";
 /// MDM's Capabilities (Default apps' list of what it can open), under HKCU or HKLM.
 const CAPABILITIES: &str = r"Software\TiyaDownloadManager\Capabilities";
 /// The ProgIDs MDM's Capabilities name: Default apps wants an application-specific one for each

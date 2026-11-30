@@ -3487,7 +3487,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	Mister Download Manager không thể mở cửa sổ: hệ thống này thiếu {libraries}.
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	Tiya Download Manager không thể mở cửa sổ: hệ thống này thiếu {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3505,16 +3505,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Mister Download Manager đang tải xuống
+	Tiya Download Manager is downloading	Tiya Download Manager đang tải xuống
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Mister Download Manager đang chạy hàng đợi "{queue}"
+	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager đang chạy hàng đợi "{queue}"
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Mister Download Manager hiển thị mọi cửa sổ bằng ngôn ngữ này. Bạn có thể thay đổi sau trong Xem → Ngôn ngữ.
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Tiya Download Manager hiển thị mọi cửa sổ bằng ngôn ngữ này. Bạn có thể thay đổi sau trong Xem → Ngôn ngữ.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3538,7 +3538,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Cửa sổ X11 của Mister Download Manager cần {libraries}, nhưng hệ thống này không có các thư viện đó nên cửa sổ sẽ mở trên Wayland, nơi các menu có thể mở lệch khỏi tiêu đề của chúng.
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Cửa sổ X11 của Tiya Download Manager cần {libraries}, nhưng hệ thống này không có các thư viện đó nên cửa sổ sẽ mở trên Wayland, nơi các menu có thể mở lệch khỏi tiêu đề của chúng.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4235,11 +4235,11 @@
 	Open in browser	Mở trong trình duyệt
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	Mở liên kết magnet và tệp .torrent bằng Mister Download Manager
+	Open magnet links and .torrent files with Tiya Download Manager	Mở liên kết magnet và tệp .torrent bằng Tiya Download Manager
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	Mở Mister Download Manager
+	Open Tiya Download Manager	Mở Tiya Download Manager
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7059,7 +7059,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	Chào mừng bạn đến với Mister Download Manager
+	Welcome to Tiya Download Manager	Chào mừng bạn đến với Tiya Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

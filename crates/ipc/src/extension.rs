@@ -7,13 +7,13 @@ pub const UNPACKED_ID: &str = "oogbclbbninliongijffeeggalppliok";
 /// Its ID in the Chrome Web Store, which signs it with the store's own key
 /// (tools/extension/pack.ps1 leaves the manifest's key out of the store's copy). [`store_id`] is
 /// `None` while this is not a valid ID (a placeholder), and then nothing names it.
-pub const STORE_ID: &str = "ejoleppdfgjdndddcjoehopknmlglojp";
+pub const STORE_ID: &str = "STORE_ID_PENDING";
 /// Its IDs in Microsoft Edge Add-ons and Opera add-ons, which give their own; placeholders until
 /// listed there, never served then (`valid_id`).
 pub const OTHER_STORE_IDS: [&str; 2] = ["EDGE_ADDONS_ID_PENDING", "OPERA_ADDONS_ID_PENDING"];
-/// The Firefox add-on's page on addons.mozilla.org (listed: Firefox installs and updates it from
-/// there).
-pub const FIREFOX_PAGE: &str = "https://addons.mozilla.org/firefox/addon/mister-download-manager/";
+/// The Firefox add-on's page on addons.mozilla.org (empty/pending until TDM's own add-on is
+/// published there).
+pub const FIREFOX_PAGE: &str = "";
 /// The Firefox add-on's ID (extension/manifest.firefox.json).
 pub const FIREFOX_ID: &str = "integration@misterdownloadmanager.com";
 /// Chrome's update service: an external-install entry naming it makes Chrome offer the store's
@@ -43,11 +43,15 @@ pub fn chromium_ids() -> Vec<&'static str> {
         .collect()
 }
 
+/// The extension's page on addons.mozilla.org, once TDM is published there.
+pub fn firefox_page() -> Option<String> {
+    (!FIREFOX_PAGE.is_empty()).then(|| FIREFOX_PAGE.to_owned())
+}
+
 /// The extension's page in the Chrome Web Store (Chrome, Edge, Brave, Opera and Vivaldi all
 /// install from it), once it is listed: the listing's own address, its name then its ID.
 pub fn store_page() -> Option<String> {
-    store_id()
-        .map(|id| format!("https://chromewebstore.google.com/detail/mister-download-manager/{id}"))
+    store_id().map(|id| format!("https://chromewebstore.google.com/detail/tiya-download-manager/{id}"))
 }
 
 /// The tutorial that adds the extension: from the stores, and by hand (a build of its own, or
@@ -129,19 +133,12 @@ mod tests {
     /// allowed_origins and the host's own caller check are this list.
     #[test]
     fn store_and_unpacked_both_served() {
-        assert_eq!(STORE_ID, "ejoleppdfgjdndddcjoehopknmlglojp");
+        assert_eq!(STORE_ID, "STORE_ID_PENDING");
         assert_eq!(UNPACKED_ID, "oogbclbbninliongijffeeggalppliok");
         let ids = chromium_ids();
-        assert!(
-            ids.contains(&UNPACKED_ID) && ids.contains(&STORE_ID),
-            "{ids:?}"
-        );
-        assert_eq!(
-            store_page().as_deref(),
-            Some(
-                "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp"
-            )
-        );
+        assert_eq!(ids, vec![UNPACKED_ID], "{ids:?}");
+        assert_eq!(store_page(), None);
+        assert_eq!(firefox_page(), None);
     }
 
     #[test]

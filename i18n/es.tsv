@@ -3487,7 +3487,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	Mister Download Manager no puede abrir su ventana: a este sistema le faltan {libraries}.
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	Tiya Download Manager no puede abrir su ventana: a este sistema le faltan {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3505,16 +3505,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Mister Download Manager está descargando
+	Tiya Download Manager is downloading	Tiya Download Manager está descargando
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Mister Download Manager está ejecutando la cola «{queue}»
+	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager está ejecutando la cola «{queue}»
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Mister Download Manager muestra todas las ventanas en este idioma. Puedes cambiarlo más tarde en Ver → Idioma.
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Tiya Download Manager muestra todas las ventanas en este idioma. Puedes cambiarlo más tarde en Ver → Idioma.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3538,7 +3538,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	La ventana X11 de Mister Download Manager necesita {libraries}, que no están en este sistema: se abre en Wayland en su lugar, donde sus menús pueden abrirse lejos de sus títulos.
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	La ventana X11 de Tiya Download Manager necesita {libraries}, que no están en este sistema: se abre en Wayland en su lugar, donde sus menús pueden abrirse lejos de sus títulos.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4235,11 +4235,11 @@
 	Open in browser	Abrir en el navegador
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	Abrir enlaces magnet y archivos .torrent con Mister Download Manager
+	Open magnet links and .torrent files with Tiya Download Manager	Abrir enlaces magnet y archivos .torrent con Tiya Download Manager
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	Abrir Mister Download Manager
+	Open Tiya Download Manager	Abrir Tiya Download Manager
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7059,7 +7059,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	Te damos la bienvenida a Mister Download Manager
+	Welcome to Tiya Download Manager	Te damos la bienvenida a Tiya Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

@@ -3482,7 +3482,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	Mister Download Manager はウィンドウを開けません: このシステムには {libraries} がありません。
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	Tiya Download Manager はウィンドウを開けません: このシステムには {libraries} がありません。
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3500,16 +3500,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Mister Download Manager がダウンロードしています
+	Tiya Download Manager is downloading	Tiya Download Manager がダウンロードしています
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Mister Download Manager がキュー「{queue}」を実行しています
+	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager がキュー「{queue}」を実行しています
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Mister Download Manager のすべてのウィンドウに表示されます。後で [表示] → [言語] で変更できます。
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Tiya Download Manager のすべてのウィンドウに表示されます。後で [表示] → [言語] で変更できます。
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3533,7 +3533,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Mister Download Manager の X11 ウィンドウには {libraries} が必要ですが、このシステムにはありません。代わりに Wayland で開きます。この場合、メニューがクリックした項目から離れた位置に開くことがあります。
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Tiya Download Manager の X11 ウィンドウには {libraries} が必要ですが、このシステムにはありません。代わりに Wayland で開きます。この場合、メニューがクリックした項目から離れた位置に開くことがあります。
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4230,11 +4230,11 @@
 	Open in browser	ブラウザーで開く
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	マグネット リンクと .torrent ファイルを Mister Download Manager で開く
+	Open magnet links and .torrent files with Tiya Download Manager	マグネット リンクと .torrent ファイルを Tiya Download Manager で開く
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	Mister Download Manager を開く
+	Open Tiya Download Manager	Tiya Download Manager を開く
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7054,7 +7054,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	Mister Download Manager へようこそ
+	Welcome to Tiya Download Manager	Tiya Download Manager へようこそ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

@@ -3,6 +3,13 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.2] - 2026-11-30
+
+### Changed
+
+- Rebranded remaining user-facing strings in the tray downloads panel, tray context menu, first-run setup, torrent association checkbox, sleep-inhibitor reasons, and Default Apps registration from **Mister Download Manager** to **Tiya Download Manager** (plus 87 `i18n/*.tsv` locale catalogs).
+- Disabled automatic Chrome Web Store / addons.mozilla.org MDM extension installation and links; the setup page and extension dialog now guide users to manual installation (`Load unpacked` from `extension\chromium` / `extension\mdm-firefox.xpi`).
+
 ## [Unreleased]
 
 These changes come in version 0.6.0.

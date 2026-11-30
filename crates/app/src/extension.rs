@@ -382,7 +382,7 @@ impl Extension {
         for (k, (name, program)) in self.browsers.iter().enumerate() {
             let y = top + k as f32 * ROW;
             let page = if is_gecko(name) {
-                Some(tdm_ipc::extension::FIREFOX_PAGE.to_owned())
+                tdm_ipc::extension::firefox_page()
             } else {
                 store.clone()
             };

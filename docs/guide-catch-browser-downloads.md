@@ -8,7 +8,7 @@ Set up the extension once, and every download link you click in Firefox, Chrome,
 
 On Windows, TDM must be installed with the setup, with **Set up browser integration (Chrome, Edge, Brave, Firefox)** ticked. It is ticked by default. If you're not sure, run the setup again. A portable copy can't do this. On Linux and macOS, start TDM once: it sets browser integration up itself.
 
-TDM's **Add Tiya Download Manager to your browser** window, which opens at each start until a browser's extension has reached TDM, does the steps below for you: **Add the extension** opens the store's page in that browser.
+TDM's **Add Tiya Download Manager to your browser** window, which opens at each start until a browser's extension has reached TDM, shows **Show me how** for each browser to open this manual installation guide.
 
 Once it is set up, a download link goes like this:
 
@@ -21,23 +21,9 @@ Once it is set up, a download link goes like this:
 3. ![Download complete, with Open, Open with..., Open folder and Close](images/help/catch-complete.webp)
    *Download complete: Open the file, or Open folder.*
 
-## In Firefox
+## In Chrome, Edge, Brave, Opera or Vivaldi (Manual install)
 
-1. Open the add-on's page on addons.mozilla.org, [Tiya Download Manager](https://addons.mozilla.org/firefox/addon/mister-download-manager/), and click **Add to Firefox**. Zen and LibreWolf use the same page.
-2. Firefox asks to confirm: click **Add**. Firefox keeps the add-on up to date.
-3. Go to a web page and click a download link, for example a ZIP or an EXE: TDM opens **Download File Info**. Click **Start Download**.
-
-## In Chrome, Edge, Brave, Opera or Vivaldi
-
-1. Open the extension's page in the Chrome Web Store, [Tiya Download Manager](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp), and click **Add to Chrome**. In Edge the button is **Get**, and Edge first asks to **Allow extensions from other stores**: click **Allow**.
-2. The browser asks to confirm: click **Add extension**. It keeps the extension up to date.
-3. Go to a web page and click a download link, for example a ZIP or an EXE: TDM opens **Download File Info**. Click **Start Download**.
-
-Helium installs it from the same page, as long as Helium may download extensions: see [Helium](browser-integration.md#helium).
-
-## Without the store
-
-When a browser can't use its store (a computer managed by an organization, or a build of your own), add the extension by hand:
+The TDM extension is bundled with your installation and is not yet listed on the Chrome Web Store. Add it by hand:
 
 1. Open your browser's extensions page: type `chrome://extensions`, `edge://extensions` or `brave://extensions` in the address bar.
 2. Turn on **Developer mode**.
@@ -46,6 +32,12 @@ When a browser can't use its store (a computer managed by an organization, or a 
 5. **Tiya Download Manager** appears. Make sure it is turned on.
 6. Go to a web page and click a download link, for example a ZIP or an EXE.
 7. TDM opens **Download File Info** instead of the browser downloading the file. Click **Start Download**.
+
+## In Firefox (Manual install)
+
+1. Open `about:debugging#/runtime/this-firefox` (or `about:addons` → gear icon → **Install Add-on From File...** if signed).
+2. Load `extension\mdm-firefox.xpi` (or `extension\manifest.firefox.json` via **Load Temporary Add-on...**) from TDM's installation folder.
+3. Go to a web page and click a download link, for example a ZIP or an EXE: TDM opens **Download File Info**. Click **Start Download**.
 
 You don't need to start TDM first: if it isn't running, it starts by itself.
 

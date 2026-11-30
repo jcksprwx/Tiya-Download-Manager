@@ -3482,7 +3482,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
 #, machine
-	Mister Download Manager can't open its window: this system lacks {libraries}.	Mister Download Manager ບໍ່ສາມາດເປີດໜ້າຕ່າງຂອງມັນໄດ້: ລະບົບນີ້ຂາດ {libraries}.
+	Tiya Download Manager can't open its window: this system lacks {libraries}.	Tiya Download Manager ບໍ່ສາມາດເປີດໜ້າຕ່າງຂອງມັນໄດ້: ລະບົບນີ້ຂາດ {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
 #, machine
@@ -3500,16 +3500,16 @@
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake (Windows' power requests, Linux's inhibitors)
 #, machine
-	Mister Download Manager is downloading	Mister Download Manager ກຳລັງດາວໂຫຼດ
+	Tiya Download Manager is downloading	Tiya Download Manager ກຳລັງດາວໂຫຼດ
 #. text in wake.rs
 #. why the computer isn't going to sleep, in the system's list of programs that keep it awake; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
-	Mister Download Manager is running the queue "{queue}"	Mister Download Manager ກຳລັງແລ່ນຄິວ “{queue}”
+	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager ກຳລັງແລ່ນຄິວ “{queue}”
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
 #, machine
-	Mister Download Manager shows every window in it. View → Language changes it later.	Mister Download Manager ສະແດງທຸກໜ້າຕ່າງໃນນັ້ນ. ເບິ່ງ → ພາສາ ປ່ຽນມັນພາຍຫຼັງ.
+	Tiya Download Manager shows every window in it. View → Language changes it later.	Tiya Download Manager ສະແດງທຸກໜ້າຕ່າງໃນນັ້ນ. ເບິ່ງ → ພາສາ ປ່ຽນມັນພາຍຫຼັງ.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 #, machine
@@ -3533,7 +3533,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	ໜ້າຕ່າງ X11 ຂອງ Mister Download Manager ຕ້ອງການ {libraries}, ເຊິ່ງລະບົບນີ້ຂາດ: ມັນເປີດໃນ Wayland ແທນ, ບ່ອນທີ່ເມນູຂອງມັນອາດຈະເປີດຫ່າງຈາກຫົວຂໍ້ຂອງມັນ.
+	Tiya Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	ໜ້າຕ່າງ X11 ຂອງ Tiya Download Manager ຕ້ອງການ {libraries}, ເຊິ່ງລະບົບນີ້ຂາດ: ມັນເປີດໃນ Wayland ແທນ, ບ່ອນທີ່ເມນູຂອງມັນອາດຈະເປີດຫ່າງຈາກຫົວຂໍ້ຂອງມັນ.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -4230,11 +4230,11 @@
 	Open in browser	ເປີດໃນບຣາວເຊີ
 #. checkbox in the Add torrent window
 #, machine
-	Open magnet links and .torrent files with Mister Download Manager	ເປີດລິ້ງ magnet ແລະ ໄຟລ໌ .torrent ດ້ວຍ Mister Download Manager
+	Open magnet links and .torrent files with Tiya Download Manager	ເປີດລິ້ງ magnet ແລະ ໄຟລ໌ .torrent ດ້ວຍ Tiya Download Manager
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
-	Open Mister Download Manager	ເປີດ Mister Download Manager
+	Open Tiya Download Manager	ເປີດ Tiya Download Manager
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -7046,7 +7046,7 @@
 #. text in setup.rs
 #. title of the first start's setup window (the language, the video helpers, the browser extension)
 #, machine
-	Welcome to Mister Download Manager	ຍິນດີຕ້ອນຮັບສູ່ Mister Download Manager
+	Welcome to Tiya Download Manager	ຍິນດີຕ້ອນຮັບສູ່ Tiya Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
