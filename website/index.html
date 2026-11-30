@@ -242,37 +242,16 @@
             <h3><svg class="os-ico" aria-hidden="true"><use href="#os-windows"/></svg> Windows <small>10 and 11</small></h3>
             <p class="service-tags"><span class="tag stable">Stable</span><span class="tag">Recommended</span></p>
             <dl class="fields">
-              <div><dt>Installer</dt><dd>setup.exe — connects your browsers</dd></div>
-              <div><dt>Portable</dt><dd>portable.zip — runs from a folder or USB stick</dd></div>
-              <div><dt>Needs</dt><dd>{{WINDOWS_CPUS}} Windows 10 or 11, about 100 MB</dd></div>
+              <div><dt>Installer</dt><dd><a href="{{FILE_SETUP}}">setup.exe</a> — connects your browsers</dd></div>
+              <div><dt>Portable</dt><dd><a href="{{FILE_PORTABLE}}">portable.zip</a> — runs from a folder or USB stick</dd></div>
+              <div><dt>Standalone</dt><dd><a href="{{FILE_ZIP}}">x64.zip</a> — Windows 10 or 11 (64-bit), about 100 MB</dd></div>
             </dl>
             <a class="btn btn-go" href="{{FILE_SETUP}}"><svg class="os-ico" aria-hidden="true"><use href="#os-windows"/></svg> Download the installer</a>
-          </li>
-          <li class="service os-card" data-os="macos" data-href="/download.html#macos" data-label="Download for macOS">
-            <h3><svg class="os-ico" aria-hidden="true"><use href="#os-macos"/></svg> macOS <small>11 and later</small></h3>
-            <p class="service-tags"><span class="tag try">Experimental</span></p>
-            <dl class="fields">
-              <div><dt>Apple Silicon</dt><dd><a href="{{FILE_DMG_ARM64}}">.dmg</a> for M1 and later</dd></div>
-              <div><dt>Intel</dt><dd><a href="{{FILE_DMG_INTEL}}">.dmg</a> for Intel Macs</dd></div>
-              <div><dt>First start</dt><dd>right-click the app → Open (not notarized yet)</dd></div>
-            </dl>
-            <a class="btn btn-line" href="{{FILE_DMG_ARM64}}"><svg class="os-ico" aria-hidden="true"><use href="#os-macos"/></svg> Download for Apple Silicon</a>
-          </li>
-          <li class="service os-card" data-os="linux" data-href="{{FILE_APPIMAGE}}" data-label="Download for Linux">
-            <h3><svg class="os-ico" aria-hidden="true"><use href="#os-linux"/></svg> Linux <small>{{LINUX_CPUS}}</small></h3>
-            <p class="service-tags"><span class="tag stable">Stable</span></p>
-            <dl class="fields">
-              <div><dt>AppImage</dt><dd>any distribution: make it executable, run it</dd></div>
-              <div><dt>Packages</dt><dd><a href="{{FILE_DEB}}">.deb</a> for Debian and Ubuntu, <a href="{{FILE_RPM}}">.rpm</a> for Fedora</dd></div>
-              <div><dt>Or</dt><dd><a href="{{FILE_TAR}}">.tar.gz</a> to unpack anywhere</dd></div>
-            </dl>
-            <a class="btn btn-line" href="{{FILE_APPIMAGE}}"><svg class="os-ico" aria-hidden="true"><use href="#os-linux"/></svg> Download the AppImage</a>
           </li>
         </ul>
         </div>
         <div class="services-ext">
-          <!--@stores-->
-          <p class="services-note">The browser extension, from the browsers' own stores: the Chrome Web Store's is for Edge, Brave, Opera and Vivaldi too. It also comes with the app and as <a href="{{FILE_CHROMIUM}}">its own download</a>, to add by hand. Every file is built from the public source by GitHub Actions and listed with its SHA-256 checksum.</p>
+          <p class="services-note">The browser extension is bundled in the <code>extension</code> folder (load unpacked in Chrome, Edge, Brave, Opera or Vivaldi). Every file is built from the public source by GitHub Actions and listed with its SHA-256 checksum.</p>
         </div>
         <p class="fine" data-mobile-note hidden>It's a desktop app: open this page on your computer to download it.</p>
         <p class="services-links"><a class="text-link" href="/download.html">All files and install steps</a><a class="text-link" href="{{REPO}}/releases">Every release on GitHub</a></p>

@@ -107,41 +107,29 @@ def published_version() -> str:
 def setup_size() -> str:
     """The x64 Windows installer's size as the label shows it ("12.4 MB"), or "" offline."""
     for a in LATEST.get("assets", []):
-        if a.get("name") == f"MisterDownloadManager-{VERSION}-setup.exe":
+        if a.get("name") == f"TiyaDownloadManager-{VERSION}-setup.exe":
             return f"{a['size'] / 1_000_000:.1f} MB"
     return ""
 
 
 def published(tail: str) -> bool:
-    """Whether the latest published release has MisterDownloadManager-<version>-<tail> (the
-    Windows on ARM, 32-bit Windows and Linux on ARM files come from version 0.6.0)."""
-    name = f"MisterDownloadManager-{VERSION}-{tail}"
+    """Whether the latest published release has TiyaDownloadManager-<version>-<tail>."""
+    name = f"TiyaDownloadManager-{VERSION}-{tail}"
     return any(a.get("name") == name for a in LATEST.get("assets", []))
 
 
 def mac_file(arch: str) -> str:
-    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), or the one
-    universal .dmg of a release from before."""
-    universal = f"MisterDownloadManager-{VERSION}-macos-universal-experimental.dmg"
-    if any(a.get("name") == universal for a in LATEST.get("assets", [])):
-        return f"{RELEASE}-macos-universal-experimental.dmg"
     return f"{RELEASE}-macos-{arch}-experimental.dmg"
 
 
 def linux_file(ext: str) -> str:
-    """The Linux file ending in `ext` (.AppImage, .deb, .rpm, .tar.gz): named without
-    "-experimental" from the release after 0.2.4 (tools/installer/build-linux.sh), with it in a
-    release from before."""
-    old = f"MisterDownloadManager-{VERSION}-linux-x86_64-experimental{ext}"
-    if any(a.get("name") == old for a in LATEST.get("assets", [])):
-        return f"{RELEASE}-linux-x86_64-experimental{ext}"
     return f"{RELEASE}-linux-x86_64{ext}"
 
 
 VERSION = published_version()
 SETUP_SIZE = setup_size()
 TODAY = datetime.date.today().isoformat()
-RELEASE = f"{REPO}/releases/download/v{VERSION}/MisterDownloadManager-{VERSION}"
+RELEASE = f"{REPO}/releases/download/v{VERSION}/TiyaDownloadManager-{VERSION}"
 FILES = {
     "setup": f"{RELEASE}-setup.exe",
     "portable": f"{RELEASE}-portable.zip",
@@ -428,14 +416,11 @@ def gh_pill(cls: str = "gh-pill") -> str:
 
 
 def os_menu() -> str:
-    """The split download button's list: every system and file (hero, final call)."""
+    """The split download button's list: Windows installer, portable zip, and x64 zip."""
     rows = [
         ("windows", "Windows installer", "setup.exe · Windows 10 and 11", FILES["setup"]),
         ("windows", "Windows portable", "portable.zip · runs from a folder or USB stick", FILES["portable"]),
-        ("macos", "macOS Apple Silicon", ".dmg · M1 and later · experimental", FILES["dmg_arm64"]),
-        ("macos", "macOS Intel", ".dmg · Macs with an Intel processor · experimental", FILES["dmg_intel"]),
-        ("linux", "Linux AppImage", "any distribution", FILES["appimage"]),
-        ("linux", "Linux .deb / .rpm", "Debian, Ubuntu · Fedora, openSUSE", "/download.html#linux"),
+        ("windows", "Windows x64 zip", "x64.zip · standalone binaries", FILES["zip"]),
     ]
     items = "".join(
         f'<li><a href="{href}"><svg class="os-ico" aria-hidden="true"><use href="#os-{os_}"/></svg>'
@@ -682,7 +667,7 @@ def footer() -> str:
       </div>
       <div class="foot-bottom">
         <p>GPL-3.0 · built in the open on <a href="{REPO}">GitHub</a></p>
-        <p>© {year} Ahmed Nefzaoui and contributors</p>
+        <p>© {year} Rituraj and contributors</p>
       </div>
       <p class="legal">Not affiliated with Tonec Inc.; Internet Download Manager and IDM are trademarks of their owner, named here only to compare.</p>
     </div>
@@ -844,7 +829,7 @@ SOFTWARE_LD = {
     "installUrl": FILES["setup"],
     "screenshot": SITE + "/assets/screens/main-light.webp",
     "image": SITE + "/assets/logo-640.png",
-    "author": {"@type": "Person", "name": "Ahmed Nefzaoui", "url": "https://github.com/anefzaoui"},
+    "author": {"@type": "Person", "name": "Rituraj", "url": "https://github.com/jcksprwx"},
     "codeRepository": REPO,
     "featureList": [
         "Up to 128 connections per download with dynamic re-splitting",
@@ -1089,7 +1074,7 @@ def build_help() -> None:
             ld.append({"@context": "https://schema.org", "@type": "TechArticle", "headline": heading,
                        "description": desc, "inLanguage": "en", "dateModified": TODAY,
                        "about": {"@type": "SoftwareApplication", "name": NAME},
-                       "author": {"@type": "Person", "name": "Ahmed Nefzaoui"}})
+                       "author": {"@type": "Person", "name": "Rituraj"}})
         write(path, title, desc, body, section="help", jsonld=ld, og_type="article",
               priority="0.7" if f.stem.startswith("guide-") or is_index else "0.6",
               extra=f'\n  <link rel="alternate" type="text/markdown" href="{md_path}">')
@@ -1230,7 +1215,7 @@ def build_news() -> None:
   <link href="{SITE}/news.xml" rel="self"/>
   <link href="{SITE}/news.html"/>
   <updated>{TODAY}T00:00:00Z</updated>
-  <author><name>Ahmed Nefzaoui</name></author>
+  <author><name>Rituraj</name></author>
 {chr(10).join(entries)}
 </feed>
 """

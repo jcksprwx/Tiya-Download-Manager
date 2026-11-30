@@ -37,7 +37,7 @@ No. MDM has no accounts, no analytics and no telemetry. It connects to the serve
 
 ### Who makes Tiya Download Manager? {#who-makes-it}
 
-MDM is made by Ahmed Nefzaoui, an independent developer, and is open to contributions from anyone on [GitHub]({{REPO}}). Bug reports, translations and code are all welcome.
+MDM is made by Rituraj, an independent developer, and is open to contributions from anyone on [GitHub]({{REPO}}). Bug reports, translations and code are all welcome.
 
 ## Installing
 

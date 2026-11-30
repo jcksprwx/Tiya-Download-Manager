@@ -14,17 +14,17 @@ priority: 0.3
 A code signature lets Windows show who published a program and check that it wasn't changed after it was built. When a release of Tiya Download Manager ("MDM") is signed, its signature covers the Windows files that come from this project:
 
 - the programs: `misterdownloadmanager.exe`, `misterdownloadmanager-nmhost.exe` (the browser helper), `misterdownloadmanager-cli.exe` and `misterdownloadmanager-mcp.exe`;
-- the installers, `MisterDownloadManager-<version>-setup.exe` and its ARM64 and 32-bit versions, and the uninstaller they put on your computer;
+- the installers, `TiyaDownloadManager-<version>-setup.exe` and its ARM64 and 32-bit versions, and the uninstaller they put on your computer;
 - the same programs in the portable and plain zips.
 
-Every signed file is built from the public source code at [github.com/anefzaoui/misterdownloadmanager]({{REPO}}) by GitHub Actions, on GitHub's servers, never on a personal computer. Each one says it is Tiya Download Manager and which version it is.
+Every signed file is built from the public source code at [github.com/jcksprwx/Tiya-Download-Manager]({{REPO}}) by GitHub Actions, on GitHub's servers, never on a personal computer. Each one says it is Tiya Download Manager and which version it is.
 
 Whatever the signature, you can still check every download against the release's signed checksums: see [Check your download](/download.html#check-your-download).
 
 ## Team roles
 
-- **Committers and reviewers:** <a href="https://github.com/anefzaoui" translate="no">Ahmed Nefzaoui</a> (<span translate="no">@anefzaoui</span>). Contributions from other people are reviewed by Ahmed before they are merged.
-- **Approvers:** <a href="https://github.com/anefzaoui" translate="no">Ahmed Nefzaoui</a> (<span translate="no">@anefzaoui</span>). Every signing request is approved by hand, release by release.
+- **Committers and reviewers:** <a href="https://github.com/jcksprwx" translate="no">Rituraj</a> (<span translate="no">@jcksprwx</span>). Contributions from other people are reviewed by Rituraj before they are merged.
+- **Approvers:** <a href="https://github.com/jcksprwx" translate="no">Rituraj</a> (<span translate="no">@jcksprwx</span>). Every signing request is approved by hand, release by release.
 
 ## Privacy
 
