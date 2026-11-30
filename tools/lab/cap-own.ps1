@@ -1,4 +1,4 @@
-# Screenshots a program's visible top-level windows (main window plus any menu / dialog
+﻿# Screenshots a program's visible top-level windows (main window plus any menu / dialog
 # windows), composited over black. Each window renders itself (PrintWindow), so pixels of other
 # programs never appear — even when a window is covered by the user's editor.
 # -Title: only windows whose title starts with it (one window for a screenshot).
@@ -32,7 +32,7 @@ $wins = New-Object System.Collections.ArrayList
     # less the 1 px window border Windows 11 draws round them, which PrintWindow paints black.
     [CO]::DwmGetWindowAttribute($h, 9, [ref]$v, 16) | Out-Null
     $v.L += 1; $v.T += 1; $v.R -= 1; $v.B -= 1
-    if ($v.R - $v.L -gt 8) { [void]$wins.Add(@($h, $v)) }
+    if (($v.R - $v.L -gt 8) -and ($v.B - $v.T -gt 8)) { [void]$wins.Add(@($h, $v)) }
   }
   return $true }, [IntPtr]::Zero) | Out-Null
 if ($wins.Count -eq 0) { throw "no windows" }
@@ -40,6 +40,10 @@ $L = [int]($wins | ForEach-Object { $_[1].L } | Measure-Object -Minimum).Minimum
 $T = [int]($wins | ForEach-Object { $_[1].T } | Measure-Object -Minimum).Minimum
 $R = [int]($wins | ForEach-Object { $_[1].R } | Measure-Object -Maximum).Maximum
 $B = [int]($wins | ForEach-Object { $_[1].B } | Measure-Object -Maximum).Maximum
+if ((($R - $L) -gt 4000 -or ($B - $T) -gt 4000) -and $wins.Count -gt 1) {
+  $wins = @($wins | Sort-Object { ($_[1].R - $_[1].L) * ($_[1].B - $_[1].T) } -Descending | Select-Object -First 1)
+  $L = [int]$wins[0][1].L; $T = [int]$wins[0][1].T; $R = [int]$wins[0][1].R; $B = [int]$wins[0][1].B
+}
 $bmp = New-Object System.Drawing.Bitmap ($R - $L), ($B - $T)
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::Black)
 # Back to front (EnumWindows is front to back).

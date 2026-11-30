@@ -1,4 +1,4 @@
-# Screenshots for the README and docs/ (raw PNGs; `python tools/shots/make.py docs <run>` makes
+﻿# Screenshots for the README and docs/ (raw PNGs; `python tools/shots/make.py docs <run>` makes
 # docs/images/<name>.webp of them, tools/website/screens.py the site's). The published ones are taken on
 # GitHub's Windows runner (.github/workflows/docs-shots.yml), a stock Windows whose file icons are
 # Windows' own; a run here shows this PC's. At 1x: MDM_ZOOM=2 draws the content
@@ -126,8 +126,12 @@ function Shot([int]$procId, [string]$title, [string]$name, [switch]$All) {
   $file = Join-Path $out "$name.png"
   for ($try = 0; $try -lt 20; $try++) {
     Start-Sleep -Milliseconds 500
-    & "$PSScriptRoot\cap-own.ps1" -ProcessId $procId @by -Out $file | Out-Null
-    if (-not (Blank $file)) { break }
+    try {
+      & "$PSScriptRoot\cap-own.ps1" -ProcessId $procId @by -Out $file | Out-Null
+      if (-not (Blank $file)) { break }
+    } catch {
+      if ($try -eq 19) { throw }
+    }
   }
   if ($Ui) {
     try { & "$PSScriptRoot\ui-rects.ps1" -ProcessId $procId @by -Out (Join-Path $out "$name.ui.json") | Out-Null }
@@ -148,7 +152,7 @@ function Follow {
   Write-Warning "MDM started again (pid $($n.ProcessId)); the shots go on there"
   $script:app = Get-Process -Id $n.ProcessId
   Start-Sleep 4
-  $script:main = @(Titles $script:app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
+  $script:main = @(Titles $script:app.Id | Where-Object { $_ -like "Tiya Download Manager*" })[0]
 }
 $srv = $null; $app = $null
 try {
@@ -183,7 +187,7 @@ try {
   if ($At) { $env:MDM_OFFSCREEN_AT = $At }
   $app = Start-Process -PassThru $Exe
   Start-Sleep 3
-  $main = @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
+  $main = @(Titles $app.Id | Where-Object { $_ -like "Tiya Download Manager*" })[0]
 
   # A list that looks used: finished files, one still coming in (rate-limited: the rate is per
   # connection, so 256K over its 8 connections is about 2 MB/sec).
@@ -201,11 +205,11 @@ try {
   # the main window.
   for ($i = 0; $i -lt 25; $i++) {
     Start-Sleep 1
-    [DS]::Of([uint32]$app.Id) | Where-Object { $_.Value -notlike "Mister Download Manager*" } |
+    [DS]::Of([uint32]$app.Id) | Where-Object { $_.Value -notlike "Tiya Download Manager*" } |
       ForEach-Object { [DS]::PostMessage($_.Key, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
   }
   Start-Sleep 2
-  $main = @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
+  $main = @(Titles $app.Id | Where-Object { $_ -like "Tiya Download Manager*" })[0]
 
   # Each window opened by name through the app's own command line (/show, tdm_ipc), so no
   # click or key ever goes to the screen. name = /show argument. These are the README's and the
@@ -217,14 +221,16 @@ try {
     "language-picker" = "language"; "progress" = "progress"
   }
   if ($Torrent -and (Want "add-torrent")) {
-    $before = @(Titles $app.Id)
-    $copy = Join-Path $work (Split-Path -Leaf $Torrent)
-    Copy-Item (Resolve-Path $Torrent).Path $copy
-    & $Exe $copy
-    $t = New-Window $app.Id $before
-    Start-Sleep -Milliseconds 1500
-    Shot $app.Id $t "add-torrent"
-    Close-Ours $app.Id $t
+    try {
+      $before = @(Titles $app.Id)
+      $copy = Join-Path $work (Split-Path -Leaf $Torrent)
+      Copy-Item (Resolve-Path $Torrent).Path $copy
+      & $Exe $copy
+      $t = New-Window $app.Id $before
+      Start-Sleep -Milliseconds 1500
+      Shot $app.Id $t "add-torrent"
+      Close-Ours $app.Id $t
+    } catch { Write-Warning "add-torrent skipped: $_" }
   }
   foreach ($name in $windows.Keys) {
     if (-not (Want $name)) { continue }
@@ -345,7 +351,7 @@ try {
   $crashShot = if ($dark) { "crash-report-dark" } else { "crash-report" }
   if (Want $crashShot) {
     & $Exe /show "crash-test:freeze" | Out-Null
-    $title = "Mister Download Manager crash report"
+    $title = "Tiya Download Manager crash report"
     $mon = 0
     for ($i = 0; $i -lt 60 -and -not $mon; $i++) {
       Start-Sleep -Milliseconds 500
