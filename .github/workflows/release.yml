@@ -139,6 +139,7 @@ jobs:
         run: |
           $files = (Get-ChildItem dist -File).FullName
           gh release create "${{ github.ref_name }}" `
+            --repo "${{ github.repository }}" `
             --latest `
             --title "Tiya Download Manager ${{ github.ref_name }}" `
             --generate-notes `
