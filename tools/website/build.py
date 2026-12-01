@@ -542,7 +542,7 @@ def header(section: str = "") -> str:
     return f"""<div id="tdm-loader" class="tdm-loader" aria-hidden="true">
     <div class="tdm-loader-box">
       <div class="tdm-loader-ring">
-        <img src="/assets/logo-256.webp?v=2" width="84" height="84" alt="">
+        <img src="/assets/logo-256.webp?v=3" width="84" height="84" alt="">
       </div>
       <span class="tdm-loader-name">{NAME}</span>
       <span class="tdm-loader-bar"><i></i></span>
@@ -560,7 +560,7 @@ def header(section: str = "") -> str:
   <header class="top">
     <div class="wrap top-inner">
       <a class="brand" href="/">
-        <img src="/assets/logo-64.png?v=2" width="34" height="34" alt="">
+        <img src="/assets/logo-64.png?v=3" width="34" height="34" alt="">
         <span>{NAME}</span>
       </a>
       <nav class="nav" aria-label="Main">
@@ -625,7 +625,7 @@ def footer() -> str:
     <div class="wrap">
       <div class="foot-cols">
         <div class="foot-brand">
-          <a class="brand" href="/"><img src="/assets/logo-64.png?v=2" width="34" height="34" alt=""><span>{NAME}</span></a>
+          <a class="brand" href="/"><img src="/assets/logo-64.png?v=3" width="34" height="34" alt=""><span>{NAME}</span></a>
           <p class="foot-tag">The download manager you already know, rebuilt to be faster. Free, open source and written from scratch in Rust.</p>
           <a class="text-link foot-star" href="{REPO}"><svg aria-hidden="true"><use href="#i-star"/></svg> Star it on GitHub</a>
           <a class="text-link foot-star" href="{SPONSORS}"><svg aria-hidden="true"><use href="#i-heart"/></svg> Sponsor the creator</a>
@@ -733,9 +733,9 @@ def head(path: str, title: str, desc: str, *, jsonld: list | None = None, og_typ
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="{NAME}: the download manager you already know, rebuilt to be faster">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48 64x64">
-  <link rel="icon" href="/assets/favicon-32.png?v=2" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/assets/favicon-32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="alternate" type="application/atom+xml" title="{NAME} news" href="/news.xml">
   <link rel="stylesheet" href="/vitrine/vitrine.css">
@@ -1961,7 +1961,7 @@ def feature_label(m: dict) -> str:
     if m.get("help"):
         rows.append(f'<div class="wide"><dt>Full guide</dt><dd><a href="{help_href(m["help"])}">Step by step in the help</a></dd></div>')
     return (f'<aside class="waybill feature-label" aria-label="At a glance"><div class="wb-band">'
-            f'<img src="/assets/logo-64.png?v=2" width="32" height="32" alt=""><span class="wb-from"><b>{esc(m["name"])}</b>'
+            f'<img src="/assets/logo-64.png?v=3" width="32" height="32" alt=""><span class="wb-from"><b>{esc(m["name"])}</b>'
             f'<small>Tiya Download Manager</small></span></div><dl class="fields">{"".join(rows)}</dl></aside>')
 
 
@@ -2211,9 +2211,9 @@ def copy_static() -> None:
     (OUT / ".nojekyll").write_text("", "utf-8")
     (OUT / "site.webmanifest").write_text(json.dumps({
         "name": NAME, "short_name": "TDM", "start_url": "/", "display": "browser",
-        "background_color": "#062419", "theme_color": "#10b981",
+        "background_color": "#050508", "theme_color": "#7a3cf5",
         "icons": [{"src": "/assets/logo-640.png", "sizes": "640x640", "type": "image/png"},
-                  {"src": "/assets/apple-touch-icon.png?v=2", "sizes": "180x180", "type": "image/png"}],
+                  {"src": "/assets/apple-touch-icon.png?v=3", "sizes": "180x180", "type": "image/png"}],
     }, indent=2), "utf-8")
 
 

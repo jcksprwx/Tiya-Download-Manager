@@ -891,7 +891,7 @@
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
-          ctx.strokeStyle = "rgba(52, 211, 153, " + ((1 - dist / 130) * 0.22) + ")";
+          ctx.strokeStyle = "rgba(168, 117, 255, " + ((1 - dist / 130) * 0.22) + ")";
           ctx.lineWidth = 1;
           ctx.stroke();
         }
