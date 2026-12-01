@@ -1,8 +1,7 @@
-# Automated Windows x64 CI/CD & Release pipeline for Tiya Download Manager (TDM).
-# - Runs compilation and workspace tests on every push to `main` (and on `v*` tags).
-# - On `v*` tag pushes (after tests, release build, packaging, and smoke tests pass),
-#   publishes the Windows x64 installer EXE, portable ZIP, standard ZIP, and SHA256SUMS.txt
-#   to GitHub Releases with automatically generated release notes.
+# Automated Windows (x64 & ARM64) CI/CD & Release pipeline for Tiya Download Manager (TDM).
+# - Runs on `v*` tag pushes (and manual workflow_dispatch).
+# - Builds & tests both Windows x64 and Windows ARM64, then publishes the installer EXEs,
+#   portable ZIPs, standalone ZIPs, and combined SHA256SUMS.txt to GitHub Releases.
 name: Release
 
 on:
@@ -18,20 +17,44 @@ env:
 
 jobs:
   build-and-test:
-    name: Build & Test (Windows x64)
-    runs-on: windows-latest
+    name: Build & Test (Windows ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
+      - name: Ensure rustup on ARM64
+        if: runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          if (Get-Command rustup -ErrorAction SilentlyContinue) { exit 0 }
+          $url = "https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe"
+          $exe = "$env:RUNNER_TEMP\rustup-init.exe"
+          Invoke-WebRequest $url -OutFile $exe
+          $want = (Invoke-WebRequest "$url.sha256").Content.Split()[0]
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $want) { throw "rustup-init checksum mismatch" }
+          & $exe -y --default-toolchain none --profile minimal
+          if ($LASTEXITCODE) { throw "rustup-init failed" }
+          "$env:USERPROFILE\.cargo\bin" >> $env:GITHUB_PATH
+
       - name: Set up Rust toolchain
         shell: pwsh
         run: |
           rustup show active-toolchain || rustup toolchain install stable
-          rustup target add x86_64-pc-windows-msvc
+          rustup target add ${{ matrix.target }}
 
       - name: Cache Rust dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -40,9 +63,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: win-x64-${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: win-${{ matrix.arch }}-${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            win-x64-${{ runner.os }}-cargo-
+            win-${{ matrix.arch }}-${{ runner.os }}-cargo-
 
       - name: Verify tag matches Cargo.toml version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -53,11 +76,22 @@ jobs:
             throw "Tag ${{ github.ref_name }} does not match Cargo.toml version $v"
           }
 
-      - name: Install NASM
+      - name: Install NASM (x64)
+        if: runner.arch != 'ARM64'
         uses: ./.github/actions/nasm
 
+      - name: Install LLVM (ARM64)
+        if: runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files\LLVM\bin\clang-cl.exe")) {
+            choco install llvm --no-progress -y
+          }
+          "C:\Program Files\LLVM\bin" >> $env:GITHUB_PATH
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
       - name: Run workspace tests
-        run: cargo test --workspace --target x86_64-pc-windows-msvc -- --skip a_native_crash
+        run: cargo test --workspace --target ${{ matrix.target }} -- --skip a_native_crash
 
       - name: Install Inno Setup 6
         shell: pwsh
@@ -86,19 +120,20 @@ jobs:
         shell: pwsh
         env:
           MDM_SIGN_COMMAND: ${{ steps.cert.outputs.command }}
-        run: powershell -ExecutionPolicy Bypass -File .\tools\installer\build.ps1 -Arch x64
+        run: powershell -ExecutionPolicy Bypass -File .\tools\installer\build.ps1 -Arch ${{ matrix.arch }}
 
       - name: Smoke test release binaries
-        run: python tools/installer/smoke.py target/x86_64-pc-windows-msvc/release x64
+        run: python tools/installer/smoke.py target/${{ matrix.target }}/release ${{ matrix.arch }}
 
       - name: Verify release artifacts
         shell: pwsh
         run: |
           $v = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          $suffix = if ("${{ matrix.arch }}" -eq "x64") { "" } else { "-${{ matrix.arch }}" }
           $expected = @(
-            "target/dist/TiyaDownloadManager-$v-setup.exe",
-            "target/dist/TiyaDownloadManager-$v-portable.zip",
-            "target/dist/TiyaDownloadManager-$v-x64.zip",
+            "target/dist/TiyaDownloadManager-$v-setup$suffix.exe",
+            "target/dist/TiyaDownloadManager-$v-portable$suffix.zip",
+            "target/dist/TiyaDownloadManager-$v-${{ matrix.arch }}.zip",
             "target/dist/SHA256SUMS.txt"
           )
           foreach ($path in $expected) {
@@ -110,12 +145,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-release
+          name: windows-${{ matrix.arch }}
           path: |
-            target/dist/TiyaDownloadManager-*-setup.exe
-            target/dist/TiyaDownloadManager-*-portable.zip
-            target/dist/TiyaDownloadManager-*-x64.zip
-            target/dist/SHA256SUMS.txt
+            target/dist/TiyaDownloadManager-*.exe
+            target/dist/TiyaDownloadManager-*.zip
           if-no-files-found: error
 
   publish:
@@ -127,22 +160,26 @@ jobs:
       contents: write
       actions: write
     steps:
-      - name: Download release artifacts
+      - name: Download Windows release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-release
+          pattern: windows-*
+          merge-multiple: true
           path: dist
 
-      - name: Create GitHub Release with auto-generated notes
+      - name: Generate combined SHA256SUMS.txt & Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = (Get-ChildItem dist -File).FullName
+          $releaseFiles = Get-ChildItem dist -File | Where-Object { $_.Name -like "TiyaDownloadManager-*" } | Sort-Object Name
+          $releaseFiles | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          $all = (Get-ChildItem dist -File).FullName
           gh release create "${{ github.ref_name }}" `
             --repo "${{ github.repository }}" `
             --latest `
             --title "Tiya Download Manager ${{ github.ref_name }}" `
             --generate-notes `
-            @files
+            @all
           gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
