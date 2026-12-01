@@ -521,8 +521,8 @@ async function copyText(text) {
 
 // The add-on's pages in the browsers' stores (the README's and the website's): the copy there is
 // signed, stays after a restart and the browser keeps it up to date.
-const STORE_FIREFOX = "https://addons.mozilla.org/firefox/addon/mister-download-manager/";
-const STORE_CHROME = "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp";
+const STORE_FIREFOX = "";
+const STORE_CHROME = "";
 
 // What the popup says about how this copy was installed (#1613), from management.getSelf()'s
 // `installType` (it needs no "management" permission, in Chromium or Firefox). Only a copy loaded
@@ -534,7 +534,9 @@ const STORE_CHROME = "https://chromewebstore.google.com/detail/mister-download-m
 // (Zen, LibreWolf, Waterfox), the others take the Chrome Web Store's.
 function installNote(self, firefox) {
   if (!self || self.installType !== "development") return null;
+  const href = firefox ? STORE_FIREFOX : STORE_CHROME;
+  if (!href) return null;
   return firefox
-    ? { text: tx("popup_by_hand_firefox"), link: tx("popup_store_firefox"), href: STORE_FIREFOX }
-    : { text: tx("popup_by_hand"), link: tx("popup_store_chrome"), href: STORE_CHROME };
+    ? { text: tx("popup_by_hand_firefox"), link: tx("popup_store_firefox"), href }
+    : { text: tx("popup_by_hand"), link: tx("popup_store_chrome"), href };
 }
