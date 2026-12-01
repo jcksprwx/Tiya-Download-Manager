@@ -3,6 +3,14 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.3] - 2026-12-01
+
+### Changed
+
+- Removed Chrome Web Store / Firefox Add-ons "loaded by hand" store banner from the browser extension popup (`extension/popup-ui.js`) and updated extension site URLs to `tdm.itsmadhav.in`.
+- Regenerated all Help & Website screenshots from `TiyaDownloadManager.exe` and replaced remaining `Mister Download Manager` / `MDM` references across `docs/` and `website/`.
+- Configured custom domain `tdm.itsmadhav.in` and automatic website rebuild after GitHub Release publication.
+
 ## [1.0.2] - 2026-11-30
 
 ### Changed

@@ -11,7 +11,7 @@
 ; Windows Credential Manager (TiyaDownloadManager --forget-sign-ins).
 
 #ifndef AppVersion
-  #define AppVersion "1.0.2"
+  #define AppVersion "1.0.3"
 #endif
 #define AppName "Tiya Download Manager"
 #define AppExe "TiyaDownloadManager.exe"
