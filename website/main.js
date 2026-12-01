@@ -804,3 +804,33 @@
     card.parentNode.insertBefore(card, card.parentNode.firstElementChild);
   }
 })();
+
+// ---- Preloader & scroll-reveal animations --------------------------------------------------------
+(function () {
+  var loader = document.getElementById("tdm-loader");
+  if (loader) {
+    var start = Date.now();
+    var hide = function () {
+      var wait = Math.max(0, 360 - (Date.now() - start));
+      setTimeout(function () { loader.classList.add("is-done"); }, wait);
+    };
+    if (document.readyState === "complete") hide();
+    else window.addEventListener("load", hide, { once: true });
+    setTimeout(function () { loader.classList.add("is-done"); }, 1200);
+  }
+
+  var nodes = document.querySelectorAll(".sec .sec-intro, .sec .sheet, .os-card, .sender-list li, .cta-band");
+  if (!nodes.length || !("IntersectionObserver" in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].isIntersecting) {
+        entries[i].target.classList.add("is-in");
+        io.unobserve(entries[i].target);
+      }
+    }
+  }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+  for (var j = 0; j < nodes.length; j++) {
+    nodes[j].classList.add("tdm-reveal");
+    io.observe(nodes[j]);
+  }
+})();

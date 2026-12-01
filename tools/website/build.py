@@ -539,7 +539,16 @@ def header(section: str = "") -> str:
         f'<a href="{href}"{" aria-current=\"page\"" if key == section else ""}>{label}</a>'
         for label, href, key in NAV
     )
-    return f"""<a class="skip-link" href="#main">Skip to content</a>
+    return f"""<div id="tdm-loader" class="tdm-loader" aria-hidden="true">
+    <div class="tdm-loader-box">
+      <div class="tdm-loader-ring">
+        <img src="/assets/logo-256.webp" width="84" height="84" alt="">
+      </div>
+      <span class="tdm-loader-name">{NAME}</span>
+      <span class="tdm-loader-bar"><i></i></span>
+    </div>
+  </div>
+  <a class="skip-link" href="#main">Skip to content</a>
   {ICONS}
   <header class="top">
     <div class="wrap top-inner">
@@ -2195,7 +2204,7 @@ def copy_static() -> None:
     (OUT / ".nojekyll").write_text("", "utf-8")
     (OUT / "site.webmanifest").write_text(json.dumps({
         "name": NAME, "short_name": "TDM", "start_url": "/", "display": "browser",
-        "background_color": "#0b1324", "theme_color": "#2589ff",
+        "background_color": "#062419", "theme_color": "#10b981",
         "icons": [{"src": "/assets/logo-640.png", "sizes": "640x640", "type": "image/png"},
                   {"src": "/assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}],
     }, indent=2), "utf-8")
