@@ -548,6 +548,13 @@ def header(section: str = "") -> str:
       <span class="tdm-loader-bar"><i></i></span>
     </div>
   </div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aurora" aria-hidden="true">
+    <div class="aurora-orb aurora-orb--1"></div>
+    <div class="aurora-orb aurora-orb--2"></div>
+    <div class="aurora-orb aurora-orb--3"></div>
+  </div>
+  <canvas class="tdm-canvas" id="tdm-canvas" aria-hidden="true"></canvas>
   <a class="skip-link" href="#main">Skip to content</a>
   {ICONS}
   <header class="top">

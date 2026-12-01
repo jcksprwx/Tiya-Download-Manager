@@ -834,3 +834,75 @@
     io.observe(nodes[j]);
   }
 })();
+
+// ---- Interactive particle network canvas (tiya.pages.dev style) ----------------------------------
+(function () {
+  var canvas = document.getElementById("tdm-canvas");
+  if (!canvas || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  var ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  var width = 0, height = 0;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var pointer = { x: -9999, y: -9999 };
+  var particles = [];
+  var COUNT = 44;
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function seed() {
+    particles.length = 0;
+    for (var i = 0; i < COUNT; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        r: Math.random() * 1.6 + 0.8
+      });
+    }
+  }
+  function tick() {
+    ctx.clearRect(0, 0, width, height);
+    for (var i = 0; i < particles.length; i++) {
+      var a = particles[i];
+      a.x += a.vx; a.y += a.vy;
+      if (a.x < 0 || a.x > width) a.vx *= -1;
+      if (a.y < 0 || a.y > height) a.vy *= -1;
+      var dxP = pointer.x - a.x, dyP = pointer.y - a.y;
+      var distP = Math.hypot(dxP, dyP);
+      if (distP < 140 && distP > 1) {
+        a.x -= (dxP / distP) * 0.35;
+        a.y -= (dyP / distP) * 0.35;
+      }
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+      ctx.fill();
+      for (var j = i + 1; j < particles.length; j++) {
+        var b = particles[j];
+        var dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < 130) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = "rgba(52, 211, 153, " + ((1 - dist / 130) * 0.22) + ")";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener("resize", function () { resize(); seed(); });
+  window.addEventListener("pointermove", function (e) { pointer.x = e.clientX; pointer.y = e.clientY; });
+  window.addEventListener("pointerleave", function () { pointer.x = -9999; pointer.y = -9999; });
+  resize();
+  seed();
+  requestAnimationFrame(tick);
+})();
