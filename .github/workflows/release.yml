@@ -158,7 +158,6 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
-      actions: write
     steps:
       - name: Download Windows release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -171,6 +170,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          CF_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
         run: |
           $releaseFiles = Get-ChildItem dist -File | Where-Object { $_.Name -like "TiyaDownloadManager-*" } | Sort-Object Name
           $releaseFiles | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
@@ -182,4 +182,6 @@ jobs:
             --title "Tiya Download Manager ${{ github.ref_name }}" `
             --generate-notes `
             @all
-          gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
+          if ($env:CF_HOOK) {
+            Invoke-RestMethod -Method Post -Uri $env:CF_HOOK | Out-Null
+          }
