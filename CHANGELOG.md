@@ -3,6 +3,17 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.4] - 2026-12-02
+
+### Added
+
+- **Automated Browser Extension Installation Wizard** (`--browser-setup`): Automatically launches after Windows installation completes via `browser-setup.cmd` (when browser integration is enabled). Detects installed browsers (Chrome, Edge, Firefox, Brave, Opera, Vivaldi, and Chromium/Gecko forks), verifies native messaging host registration and manifest permissions, provides one-click store/extensions-page launch, **Install All Available Browsers**, **Open Extension Folder**, **Retry Detection**, and real-time connection verification.
+- **Auto-download and restart for app updates**: Automatic update checks now immediately download and verify signed release packages in the background and restart Tiya Download Manager to apply the update.
+
+### Fixed
+
+- Fixed `win32::repair_browsers()` to use `TiyaDownloadManager-nmhost.exe` instead of the legacy `misterdownloadmanager-nmhost.exe` filename.
+
 ## [1.0.3] - 2026-12-01
 
 ### Changed
