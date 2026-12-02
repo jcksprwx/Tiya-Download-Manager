@@ -116,9 +116,9 @@ It is most likely a false alarm. Some antivirus programs judge a program they do
 
 **Check that your copy is ours:**
 
-1. Download TDM only from [tdm.itsmadhav.in](https://tdm.itsmadhav.in/download.html) or [GitHub Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases).
+1. Download TDM only from [tdm.pages.dev](https://tdm.pages.dev/download.html) or [GitHub Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases).
 2. Get your file's SHA-256 checksum, with the downloaded file's name in place of `<file>`: on Windows, in PowerShell, `Get-FileHash <file>`; on Linux, `sha256sum <file>`; on macOS, `shasum -a 256 <file>`.
-3. Compare it with the same file's line in that release's `SHA256SUMS.txt` (capital or small letters don't matter). To be sure the list itself is ours, check its signature, `SHA256SUMS.txt.sig`, with TDM's release key: see [Check your download](https://tdm.itsmadhav.in/download.html#check-your-download).
+3. Compare it with the same file's line in that release's `SHA256SUMS.txt` (capital or small letters don't matter). To be sure the list itself is ours, check its signature, `SHA256SUMS.txt.sig`, with TDM's release key: see [Check your download](https://tdm.pages.dev/download.html#check-your-download).
 
 If they match, it is the file we published. TDM is open source and built in public: every release is built from the [public source code](https://github.com/jcksprwx/Tiya-Download-Manager) by GitHub Actions, on GitHub's servers, with [every build's log](https://github.com/jcksprwx/Tiya-Download-Manager/actions) there to see, so anyone can read what went into it and build it again.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds tdm.itsmadhav.in into target/site (GitHub Pages publishes it, .github/workflows/
+"""Builds tdm.pages.dev into target/site (GitHub Pages publishes it, .github/workflows/
 pages.yml). No framework: website/ holds the hand-written home page, styles, scripts and assets;
 website/content/ the pages written as Markdown (FAQ, legal); the rest comes from the repository
 itself so the site never drifts from it: docs/*.md become the help pages, CHANGELOG.md the news
@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "website"
 CONTENT = WEB / "content"
 OUT = ROOT / "target" / "site"
-SITE = os.environ.get("TDM_SITE_URL", "https://tdm.itsmadhav.in").rstrip("/")
+SITE = os.environ.get("TDM_SITE_URL", "https://tdm.pages.dev").rstrip("/")
 REPO = "https://github.com/jcksprwx/Tiya-Download-Manager"
 AMO = ""
 CWS = ""
@@ -1325,7 +1325,7 @@ def figures() -> list[tuple[str, str, str, str]]:
 # release's own files (their checksums match SHA256SUMS.txt) when it was added.
 OFFICIAL = [
     ("GitHub Releases", f"{REPO}/releases", "Every file of every version, with SHA256SUMS.txt and its signature"),
-    ("tdm.itsmadhav.in", "/download.html", "This website: its download links lead to GitHub Releases"),
+    ("tdm.pages.dev", "/download.html", "This website: its download links lead to GitHub Releases"),
     ("Chrome Web Store", CWS, "The browser extension, for Chrome, Edge, Brave, Opera and Vivaldi"),
     ("Firefox Add-ons", AMO, "The browser extension for Firefox"),
     ("WinGet", "/download.html#winget", "Windows' package manager installs the setup from GitHub Releases"),
@@ -2207,7 +2207,7 @@ def copy_static() -> None:
     schema = ROOT / "docs" / "automation-api.schema.json"
     if schema.is_file():
         shutil.copy2(schema, OUT / "automation-api.schema.json")
-    (OUT / "CNAME").write_text("tdm.itsmadhav.in\n", "utf-8")
+    (OUT / "CNAME").write_text("tdm.pages.dev\n", "utf-8")
     (OUT / ".nojekyll").write_text("", "utf-8")
     (OUT / "site.webmanifest").write_text(json.dumps({
         "name": NAME, "short_name": "TDM", "start_url": "/", "display": "browser",

@@ -29,7 +29,7 @@ pub const CHECK_AFTER_START: std::time::Duration = std::time::Duration::from_sec
 
 /// The official website: the home page and the user guide, docs/*.md made into pages by
 /// tools/website/build.py. GitHub (REPO) keeps what is GitHub's: issues, releases, the source.
-pub const SITE: &str = "https://misterdownloadmanager.com";
+pub const SITE: &str = "https://tdm.pages.dev";
 
 /// The website's languages besides English, its folders (`/de/help/`): tools/website/sitei18n.py's
 /// LANGS, which a test keeps this list equal to. English is at the root.
@@ -55,20 +55,24 @@ fn site_lang(code: &str) -> Option<&'static str> {
 /// code): `doc` is the page's file in docs/ with an optional section (`"video.md"`,
 /// `"README.md#tutorials"`; the guide's contents are README.md), `""` the home page. The mapping
 /// is build.py's: docs/README.md is /help/, docs/<page>.md /help/<page>.html.
-pub fn page_url(doc: &str, _lang: &str) -> String {
+pub fn page_url(doc: &str, lang: &str) -> String {
+    let folder = site_lang(lang).map(|l| format!("/{l}")).unwrap_or_default();
     let (file, anchor) = match doc.split_once('#') {
         Some((file, anchor)) => (file, format!("#{anchor}")),
         None => (doc, String::new()),
     };
     match file {
-        "" => REPO.to_owned(),
-        page => {
-            let md = if page.ends_with(".md") {
-                page.to_owned()
+        "" => {
+            if folder.is_empty() {
+                SITE.to_owned()
             } else {
-                format!("{page}.md")
-            };
-            format!("{REPO}/blob/main/docs/{md}{anchor}")
+                format!("{SITE}{folder}/")
+            }
+        }
+        "README.md" | "README" => format!("{SITE}{folder}/help/{anchor}"),
+        page => {
+            let stem = page.strip_suffix(".md").unwrap_or(page);
+            format!("{SITE}{folder}/help/{stem}.html{anchor}")
         }
     }
 }
@@ -1785,34 +1789,42 @@ mod tests {
         let at = |doc, lang| page_url(doc, lang);
         assert_eq!(
             at("README.md", "en"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/README.md"
+            "https://tdm.pages.dev/help/"
         );
         assert_eq!(
             at("README.md#tutorials", "en"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/README.md#tutorials"
+            "https://tdm.pages.dev/help/#tutorials"
         );
         assert_eq!(
             at("video.md", "de"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/video.md"
+            "https://tdm.pages.dev/de/help/video.html"
         );
         assert_eq!(
             at("queues-and-scheduler.md#the-scheduler-window", "ar"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/queues-and-scheduler.md#the-scheduler-window"
+            "https://tdm.pages.dev/ar/help/queues-and-scheduler.html#the-scheduler-window"
         );
         assert_eq!(
             at("", "fr"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager"
+            "https://tdm.pages.dev/fr/"
         );
         assert_eq!(
             at("", "en"),
-            "https://github.com/jcksprwx/Tiya-Download-Manager"
+            "https://tdm.pages.dev"
         );
         for lang in [
             "pt-br", "pt", "zh-hans", "es-mx", "fr-ca", "zh-hant", "sv", "",
         ] {
+            let prefix = match lang {
+                "pt-br" => "/pt-br",
+                "pt" => "/pt",
+                "zh-hans" => "/zh-hans",
+                "es-mx" => "/es",
+                "fr-ca" => "/fr",
+                _ => "",
+            };
             assert_eq!(
                 at("options.md", lang),
-                "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/options.md",
+                format!("https://tdm.pages.dev{prefix}/help/options.html"),
                 "{lang}"
             );
         }
@@ -1844,21 +1856,21 @@ mod tests {
         // page_url's pages do.
         assert_eq!(
             contributors_page("en"),
-            "https://misterdownloadmanager.com/contributors.html"
+            "https://tdm.pages.dev/contributors.html"
         );
         assert_eq!(
             contributors_page("de"),
-            "https://misterdownloadmanager.com/de/contributors.html"
+            "https://tdm.pages.dev/de/contributors.html"
         );
         // A regional code reads its base language.
         assert_eq!(
             contributors_page("es-mx"),
-            "https://misterdownloadmanager.com/es/contributors.html"
+            "https://tdm.pages.dev/es/contributors.html"
         );
         // The site has Simplified Chinese only.
         assert_eq!(
             contributors_page("zh-hant"),
-            "https://misterdownloadmanager.com/contributors.html"
+            "https://tdm.pages.dev/contributors.html"
         );
     }
 
@@ -1874,7 +1886,7 @@ mod tests {
         }
         let calls = regex::Regex::new(r#"(?:open_page|HelpPage)\(\s*"([^"]+)""#).unwrap();
         let site =
-            regex::Regex::new(r"https://github\.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/([\w.-]*)(#[\w-]+)?")
+            regex::Regex::new(r"https://tdm\.pages\.dev/help/([\w.-]*)(#[\w-]+)?")
                 .unwrap();
         let mut files = vec![];
         let mut dirs = vec![root().join("crates"), root().join("extension")];

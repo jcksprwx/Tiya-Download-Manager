@@ -138,7 +138,7 @@ focus = "ring"
 - **`contrast = "high"`** — strengthens every edge and text colour on top of the rest.
 
 Every colour role, size and control style, with what it sets, is listed on the website's
-[Themes page](https://tdm.itsmadhav.in/themes.html#make-your-own) (read from TDM's own
+[Themes page](https://tdm.pages.dev/themes.html#make-your-own) (read from TDM's own
 code, so it never drifts). The built-in themes are written the same way:
 [read them on GitHub](https://github.com/jcksprwx/Tiya-Download-Manager/tree/main/crates/app/assets/themes).
 
@@ -163,7 +163,7 @@ names is in [themeicons.rs](https://github.com/jcksprwx/Tiya-Download-Manager/bl
 3. Pick it in **View → Theme**, and look at both sides: **View → Always dark** on and off. Check
    that text is readable and the focus mark visible in both.
 
-The website's [Themes page](https://tdm.itsmadhav.in/themes.html#ai-prompt) has a prompt
+The website's [Themes page](https://tdm.pages.dev/themes.html#ai-prompt) has a prompt
 you can give an AI assistant, with the format, every key and the rules, to write a theme for you
 from a description.
 

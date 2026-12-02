@@ -1,6 +1,6 @@
 ---
 title: For AI tools and agents
-description: How AI assistants, agents and search tools can read tdm.itsmadhav.in: every page in Markdown, llms.txt, what the site allows, its API catalog, TDM's own MCP server, and how the site's star ratings work.
+description: How AI assistants, agents and search tools can read tdm.pages.dev: every page in Markdown, llms.txt, what the site allows, its API catalog, TDM's own MCP server, and how the site's star ratings work.
 lede: This site is written to be read by people first, and by the AI tools they ask about download managers too. Here is everything a program can read, and what it may do with it.
 priority: 0.4
 ---
@@ -27,8 +27,8 @@ Search engines may index it, AI tools may use it to answer questions, and it may
 
 [`/.well-known/api-catalog`](/.well-known/api-catalog) lists them (RFC 9727):
 
-- **The site's star ratings**, at `https://tdm.itsmadhav.in/api/ratings`, described in [OpenAPI](/ratings-openapi.json). Anyone may read the numbers; rating is for this site's pages (below).
-- **The home page's live figures**, at `https://tdm.itsmadhav.in/api/stats`, in the same [OpenAPI](/ratings-openapi.json): how many times TDM was downloaded from GitHub, every version together and how many people use the browser add-on (the Chrome Web Store's users, Firefox Add-ons' daily users), each with when it was read. Read again at most every 15 minutes; a source that can't be read keeps its last figure.
+- **The site's star ratings**, at `https://tdm.pages.dev/api/ratings`, described in [OpenAPI](/ratings-openapi.json). Anyone may read the numbers; rating is for this site's pages (below).
+- **The home page's live figures**, at `https://tdm.pages.dev/api/stats`, in the same [OpenAPI](/ratings-openapi.json): how many times TDM was downloaded from GitHub, every version together and how many people use the browser add-on (the Chrome Web Store's users, Firefox Add-ons' daily users), each with when it was read. Read again at most every 15 minutes; a source that can't be read keeps its last figure.
 - **TDM's automation API**, which isn't on this site at all: it runs inside the app, on the user's own computer, off until they turn it on, and answers only there, with a secret token. Its [documentation](/help/command-line.html#the-automation-api) and its [JSON Schema](/automation-api.schema.json).
 
 ## TDM's MCP server

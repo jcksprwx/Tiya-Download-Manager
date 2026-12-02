@@ -1,4 +1,4 @@
-# Tiya Download Manager (TDM) 1.0.4 — Windows x64 & ARM64 Release Notes
+# Tiya Download Manager (TDM) 1.0.5 — Windows x64 & ARM64 Release Notes
 
 Tiya Download Manager (TDM) is a free, open-source Windows 10 and Windows 11 download manager built in Rust by **Rituraj** ([https://github.com/jcksprwx/Tiya-Download-Manager](https://github.com/jcksprwx/Tiya-Download-Manager)), derived from **Mister Download Manager** (GPL-3.0-or-later).
 

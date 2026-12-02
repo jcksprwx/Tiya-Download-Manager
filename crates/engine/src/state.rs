@@ -241,32 +241,40 @@ fn is_strong_date(last_modified: &str, date: Option<&str>) -> bool {
     date >= lm + std::time::Duration::from_secs(1)
 }
 
-/// `<dest>.mdm.json`.
+/// `<dest>.tdm.json`.
 pub fn state_path(dest: &Path) -> PathBuf {
     let mut s = dest.as_os_str().to_owned();
-    s.push(".mdm.json");
+    s.push(".tdm.json");
     PathBuf::from(s)
 }
 
-/// Downloads started under the app's former codename keep `<dest>.idmnext.json` and
-/// `<dest>.idmnext.part`: rename them to today's names (only if those don't exist yet), so
-/// they resume. Returns true when something was renamed.
+/// Downloads started under the app's former codenames keep `<dest>.mdm.json` / `<dest>.mdm.part`
+/// or `<dest>.idmnext.json` / `<dest>.idmnext.part`: rename them to today's names (only if those
+/// don't exist yet), so they resume. Returns true when something was renamed.
 pub fn migrate_legacy(dest: &Path) -> bool {
     let legacy = |suffix: &str| {
         let mut s = dest.as_os_str().to_owned();
         s.push(suffix);
         PathBuf::from(s)
     };
-    let (old_state, old_part) = (legacy(".idmnext.json"), legacy(".idmnext.part"));
     let (new_state, new_part) = (state_path(dest), crate::naming::part_path(dest));
-    if !old_state.exists() || new_state.exists() || new_part.exists() {
+    if new_state.exists() || new_part.exists() {
         return false;
     }
-    // Part first: a state file without its part would be rejected on resume anyway.
-    if old_part.exists() && std::fs::rename(&old_part, &new_part).is_err() {
-        return false;
+    for (state_suf, part_suf) in [(".mdm.json", ".mdm.part"), (".idmnext.json", ".idmnext.part")] {
+        let (old_state, old_part) = (legacy(state_suf), legacy(part_suf));
+        if !old_state.exists() {
+            continue;
+        }
+        // Part first: a state file without its part would be rejected on resume anyway.
+        if old_part.exists() && std::fs::rename(&old_part, &new_part).is_err() {
+            return false;
+        }
+        if std::fs::rename(&old_state, &new_state).is_ok() {
+            return true;
+        }
     }
-    std::fs::rename(&old_state, &new_state).is_ok()
+    false
 }
 
 #[cfg(test)]
@@ -390,7 +398,7 @@ mod tests {
     #[test]
     fn the_old_single_validator_is_migrated() {
         let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("a.bin.mdm.json");
+        let p = dir.path().join("a.bin.tdm.json");
         let old = r#"{"version":1,"url":"http://x/a","final_url":"http://cdn/a","dest":"a.bin",
             "size":5,"validator":"\"e\"","segments":[]}"#;
         std::fs::write(&p, old).unwrap();
@@ -413,7 +421,7 @@ mod tests {
     #[test]
     fn a_segment_that_goes_backwards_holds_no_bytes() {
         let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("a.bin.mdm.json");
+        let p = dir.path().join("a.bin.tdm.json");
         std::fs::write(
             &p,
             br#"{"version":1,"url":"http://x/a","final_url":"http://x/a","dest":"a.bin",

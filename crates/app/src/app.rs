@@ -17692,7 +17692,7 @@ mod duplicate_tests {
             "Clip.f137.mp4.part",
             "Clip.f137.mp4.ytdl",
             "CLIP.F137.mp4.part-Frag2",
-            "Clip.v2.zip.mdm.part",
+            "Clip.v2.zip.tdm.part",
         ] {
             std::fs::write(d.join(f), b"x").unwrap();
         }

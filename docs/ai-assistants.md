@@ -91,7 +91,7 @@ Use the path from step 2 (in JSON, every `\` is written `\\`). Other assistants 
 
 ## For AI tools that read the website
 
-Separately from the server in the app, the website describes it for AI tools in an MCP server card, [/.well-known/mcp/server-card.json](https://tdm.itsmadhav.in/.well-known/mcp/server-card.json), and has every page in Markdown (`/download.md` beside `/download.html`), so an assistant can read how to set TDM up: see [For AI tools and agents](https://tdm.itsmadhav.in/agents.html). There is no MCP server on the website: the server always runs on your computer, next to the app.
+Separately from the server in the app, the website describes it for AI tools in an MCP server card, [/.well-known/mcp/server-card.json](https://tdm.pages.dev/.well-known/mcp/server-card.json), and has every page in Markdown (`/download.md` beside `/download.html`), so an assistant can read how to set TDM up: see [For AI tools and agents](https://tdm.pages.dev/agents.html). There is no MCP server on the website: the server always runs on your computer, next to the app.
 
 ## Privacy
 

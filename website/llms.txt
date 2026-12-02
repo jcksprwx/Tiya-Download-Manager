@@ -11,21 +11,21 @@ Key facts:
 - Imports IDM's export files (.ef2). Accepts IDM's command-line switches (/d /p /f /a /n /s). Has a CLI (TiyaDownloadManager-cli, with --json output for scripts and agents) and a local token-protected automation API, described by a JSON Schema.
 - AI assistants: an MCP server (TiyaDownloadManager-mcp) lets Claude, Cursor, VS Code and other MCP clients list, add, pause, resume and remove downloads in the running app.
 - Privacy: the app has no accounts, no analytics, no telemetry; an update check against GitHub at each start (and once a day while it runs) that can be turned off.
-- Since version 0.5.0: themes (Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua), View → Interface size, a link grabber with archive extraction, image galleries via gallery-dl, RSS feeds for torrents, debrid accounts (Real-Debrid, AllDebrid, Premiumize), downloads held to one network adapter with a kill switch, a chosen DNS, the server's country and round trip, a phone remote control on the local network, a headless server mode (Docker, Unraid), and sign-ins in the system's keychain. Each has a page under https://tdm.itsmadhav.in/features/.
+- Since version 0.5.0: themes (Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua), View → Interface size, a link grabber with archive extraction, image galleries via gallery-dl, RSS feeds for torrents, debrid accounts (Real-Debrid, AllDebrid, Premiumize), downloads held to one network adapter with a kill switch, a chosen DNS, the server's country and round trip, a phone remote control on the local network, a headless server mode (Docker, Unraid), and sign-ins in the system's keychain. Each has a page under https://tdm.pages.dev/features/.
 - In the source now, coming with version 0.6.0: files for Windows on ARM, 32-bit Windows and Linux on ARM, site rules (a User-Agent, headers and connections per site), folder downloads, Hugging Face models and GitHub releases as one package, the images of a page from the browser add-on, a preview pane, your own interface font, archive passwords, SOCKS proxies, Mega-Debrid and TorBox accounts, and the CLI's `add`, `start-queue` and `stop-queue` commands.
 - Written in Rust with egui. Made by Rituraj and contributors.
-- For AI tools: every page of this site has a Markdown version at its address with .md in place of .html (index.md for an address ending in /), e.g. https://tdm.itsmadhav.in/download.md. robots.txt allows search, AI input and AI training (Content Signals). The site's APIs are listed at https://tdm.itsmadhav.in/.well-known/api-catalog, and TDM's local MCP server is described at https://tdm.itsmadhav.in/.well-known/mcp/server-card.json. More: https://tdm.itsmadhav.in/agents.html
+- For AI tools: every page of this site has a Markdown version at its address with .md in place of .html (index.md for an address ending in /), e.g. https://tdm.pages.dev/download.md. robots.txt allows search, AI input and AI training (Content Signals). The site's APIs are listed at https://tdm.pages.dev/.well-known/api-catalog, and TDM's local MCP server is described at https://tdm.pages.dev/.well-known/mcp/server-card.json. More: https://tdm.pages.dev/agents.html
 
 ## Pages
 
-- [Download](https://tdm.itsmadhav.in/download.html): Windows installer and portable zip, macOS .dmg, Linux AppImage/.deb/.rpm/.tar.gz, browser extension, checksums, the official sources and how to check a download's checksum and signature
-- [Free IDM alternative](https://tdm.itsmadhav.in/idm-alternative.html): Tiya Download Manager as a free, open-source alternative to Internet Download Manager, compared side by side with IDM and with nine other free download managers (Free Download Manager, AB Download Manager, Motrix, Neat Download Manager, Prism, JDownloader 2, Xtreme Download Manager, Gopeed, DOWNitUP)
-- [Features](https://tdm.itsmadhav.in/features/): a page for each feature, with its window, where it is in the app and what it can't do yet
-- [Themes](https://tdm.itsmadhav.in/themes.html): every built-in theme, light and dark, and how to make your own
-- [Questions and answers](https://tdm.itsmadhav.in/faq/)
-- [Help and tutorials](https://tdm.itsmadhav.in/help/)
-- [What's new](https://tdm.itsmadhav.in/news.html)
-- [Languages](https://tdm.itsmadhav.in/languages.html)
-- [Privacy policy](https://tdm.itsmadhav.in/privacy.html)
-- [Benchmark report with raw data](https://tdm.itsmadhav.in/benchmark.html)
-- [Press and mentions](https://tdm.itsmadhav.in/press.html): independent articles, reviews and videos about TDM, its figures in the browser stores and on GitHub, and the official places to get it
+- [Download](https://tdm.pages.dev/download.html): Windows installer and portable zip, macOS .dmg, Linux AppImage/.deb/.rpm/.tar.gz, browser extension, checksums, the official sources and how to check a download's checksum and signature
+- [Free IDM alternative](https://tdm.pages.dev/idm-alternative.html): Tiya Download Manager as a free, open-source alternative to Internet Download Manager, compared side by side with IDM and with nine other free download managers (Free Download Manager, AB Download Manager, Motrix, Neat Download Manager, Prism, JDownloader 2, Xtreme Download Manager, Gopeed, DOWNitUP)
+- [Features](https://tdm.pages.dev/features/): a page for each feature, with its window, where it is in the app and what it can't do yet
+- [Themes](https://tdm.pages.dev/themes.html): every built-in theme, light and dark, and how to make your own
+- [Questions and answers](https://tdm.pages.dev/faq/)
+- [Help and tutorials](https://tdm.pages.dev/help/)
+- [What's new](https://tdm.pages.dev/news.html)
+- [Languages](https://tdm.pages.dev/languages.html)
+- [Privacy policy](https://tdm.pages.dev/privacy.html)
+- [Benchmark report with raw data](https://tdm.pages.dev/benchmark.html)
+- [Press and mentions](https://tdm.pages.dev/press.html): independent articles, reviews and videos about TDM, its figures in the browser stores and on GitHub, and the official places to get it

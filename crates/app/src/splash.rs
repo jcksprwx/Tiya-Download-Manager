@@ -53,6 +53,7 @@ impl Splash {
         }
         let mut builder = crate::chrome::popup_viewport(TITLE)
             .with_inner_size(vec2(W, H))
+            .with_active(false)
             .with_always_on_top();
         if let Some(p) = self.pos {
             builder = builder.with_position(p);

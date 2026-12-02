@@ -312,7 +312,7 @@
   function noticeOf(s) {
     const n = s && typeof s === "object" ? s.notice : null;
     if (!n || typeof n !== "object" || typeof n.text !== "string" || !n.text.trim()) return null;
-    const ok = typeof n.url === "string" && /^https:\/\/tdm\.itsmadhav\.in\//.test(n.url);
+    const ok = typeof n.url === "string" && /^https:\/\/tdm\.pages\.dev\//.test(n.url);
     const link = ok && typeof n.link === "string" && n.link.trim() ? n.link.slice(0, 100) : "";
     return { text: n.text.slice(0, 400), link, url: link ? n.url : "" };
   }
@@ -940,12 +940,12 @@
     // (fps, kbps, codecs and HDR are the same in every language.)
     if (c.audio === true) {
       const kbps = Number(c.kbps) > 0 ? `${Math.round(c.kbps)} kbps` : "";
-      return [kbps, language].filter(Boolean).join(" · ");
+      return [kbps, language].filter(Boolean).join(" \u00b7 ");
     }
     if (!c.height && !c.file) return "";
     // #1439: the H.264 picture with AAC sound, in an MP4 that plays everywhere, says so instead
     // (the app's whole name for it, "Most compatible (H.264 + AAC) · 1080p", is the line's tip).
-    if (c.compatible === true) return [t("video_compatible"), language].filter(Boolean).join(" · ");
+    if (c.compatible === true) return [t("video_compatible"), language].filter(Boolean).join(" \u00b7 ");
     const word = (x) => (typeof x === "string" ? x.trim().slice(0, 24) : "");
     const codec = word(c.codec);
     const ext = String(c.ext || "").toUpperCase();
@@ -953,7 +953,7 @@
     if (!brief && Number(c.fps) > 0) parts.push(`${Math.round(c.fps)} fps`);
     if (!brief) parts.push(word(c.range));
     parts.push(language);
-    return parts.filter(Boolean).join(" · ");
+    return parts.filter(Boolean).join(" \u00b7 ");
   }
 
   // A quality's whole name, as the app's window says it (#1465): "1080p MP4 · AV1 · 60 fps";
@@ -989,7 +989,7 @@
     if (!c) return look && look.state === "pending" ? t("video_tip_best") : t("video_download");
     const what = qualityWords(c, t);
     const size = choiceSize(c, lang);
-    return t("video_tip", size ? `${what} · ${size}` : what);
+    return t("video_tip", size ? `${what} \u00b7 ${size}` : what);
   }
 
   // A length as players show it: 9:56, 1:02:03; "" when unknown.
@@ -1004,7 +1004,7 @@
 
   // The menu's header line: the video's title, its length, the site.
   function headerLine(title, seconds, site) {
-    return [String(title || "").slice(0, 200), durationText(seconds), site].filter(Boolean).join(" · ");
+    return [String(title || "").slice(0, 200), durationText(seconds), site].filter(Boolean).join(" \u00b7 ");
   }
 
   // The item the arrows go to from `i` (of `n`; -1: none yet), around the ends; Home and End.
@@ -1915,10 +1915,10 @@ button:focus-visible { outline: none; }
     let buttons = [];
     if (state === "drm") {
       text = t("video_drm");
-      small = `· ${t("video_cant_save")}`;
+      small = `\u00b7 ${t("video_cant_save")}`;
     } else if (status) {
       text = status.text;
-      small = status.sub ? `· ${status.sub}` : "";
+      small = status.sub ? `\u00b7 ${status.sub}` : "";
       buttons = status.acts || [];
     }
     label.textContent = text;
@@ -1941,7 +1941,7 @@ button:focus-visible { outline: none; }
     pill.classList.toggle("bare", bare);
     pill.classList.toggle("acting", buttons.length > 0);
     if (bare && menuOpen) closeMenu();
-    go.setAttribute("aria-label", [text, small.replace(/^· /, ""), quality && quality.text].filter(Boolean).join(", "));
+    go.setAttribute("aria-label", [text, small.replace(/^\u00b7 /, ""), quality && quality.text].filter(Boolean).join(", "));
     $(".tip .what").textContent = bare ? [text, small].filter(Boolean).join(" ") : tipFor(look, t, lang);
     // Its width with its words: compact or not follows from it and the video's.
     measureFullWidth();
@@ -2975,7 +2975,7 @@ button:focus-visible { outline: none; }
   function lineWords(c, t) {
     if (c && c.audio === true) {
       const rate = Number(c.kbps) > 0 ? `${Math.round(c.kbps)} kbps` : /\bVBR\b/.test(String(c.label || "")) ? "VBR" : "";
-      return { q: String(c.ext || "").toUpperCase(), f: [rate, c.original === true ? t("video_original") : ""].filter(Boolean).join(" · ") };
+      return { q: String(c.ext || "").toUpperCase(), f: [rate, c.original === true ? t("video_original") : ""].filter(Boolean).join(" \u00b7 ") };
     }
     return { q: qualityName(c, t), f: qualityMeta(c, t) };
   }

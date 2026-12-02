@@ -2,7 +2,7 @@
 title: Privacy policy
 description: What Tiya Download Manager, its browser extension and this website do with your data: the app and extension collect nothing; the website counts visits with Statcounter and keeps star ratings without your IP address.
 lede: Short version: the Tiya Download Manager app and its browser extension don't collect anything about you. No accounts, no analytics, no telemetry, no ads. This website counts its visits with Statcounter, and if you rate TDM there, it keeps your stars with a code made from your IP address, never the address itself.
-fine: Last updated {{TODAY}} · applies to the app, the browser extension and tdm.itsmadhav.in
+fine: Last updated {{TODAY}} · applies to the app, the browser extension and tdm.pages.dev
 priority: 0.4
 ---
 
@@ -80,7 +80,7 @@ Its permissions, and why: *downloads* to see and hand over downloads; *cookies* 
 
 ## This website
 
-tdm.itsmadhav.in is a static site. Three companies take part in showing it to you (Cloudflare also keeps its star ratings and serves its live figures), and a fourth if you play the home page's film:
+tdm.pages.dev is a static site. Three companies take part in showing it to you (Cloudflare also keeps its star ratings and serves its live figures), and a fourth if you play the home page's film:
 
 - **GitHub Pages** hosts it. GitHub receives your IP address and browser details when you visit and may keep them in its server logs for security; see the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Download links lead to GitHub Releases.
 - **Cloudflare** sits in front of the site: every request passes through its network, which sees your IP address and browser details, protects the site from attacks and may set a cookie needed for that. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).

@@ -5,7 +5,7 @@
 // proxy, the video button in full screen, where downloads go, #157; MDM's Options). background.js
 // does the work; popup-ui.js has the shared pieces.
 const ext = globalThis.browser ?? globalThis.chrome;
-const HELP = "https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/browser-help.md";
+const HELP = "https://tdm.pages.dev/help/browser-help.html";
 // The creator's GitHub Sponsors page (the app's Help → Support MDM): a plain link, in a new tab.
 const SPONSORS = "https://github.com/sponsors/anefzaoui";
 const t = (key, ...subs) => ext.i18n.getMessage(key, subs) || key;

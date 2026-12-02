@@ -7445,7 +7445,7 @@ pub mod caption {
     }
 
     /// A drawn title bar's height and one caption button's width, in points (Windows 11's).
-    pub const CAPTION_H: f32 = 32.0;
+    pub const CAPTION_H: f32 = 36.0;
     pub const CAPTION_BUTTON_W: f32 = 46.0;
     /// Where the window's icon ends: the system menu's place in the title bar.
     pub const CAPTION_ICON_W: f32 = 32.0;

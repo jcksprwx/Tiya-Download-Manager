@@ -12,7 +12,7 @@ use crate::scrollbar;
 use crate::winui::{self, text_font, text_width_font};
 
 /// Height of our menu bar band incl. its #f0f0f0 bottom line (IDM: non-client y −20…−1).
-pub const MENU_H: f32 = 20.0;
+pub const MENU_H: f32 = 26.0;
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
@@ -295,13 +295,13 @@ pub fn menu_bar(ui: &mut Ui, o: Pos2, width: f32, open: Option<usize>) -> Option
         // The title without its "&", its access letter underlined (each language marks its
         // own: French Tâches and Téléchargements both had T).
         let (shown, letter) = plain(label);
-        let drawn = text_font(&p, winui::segoe(), o.x + tx, o.y + 13.0, &shown, TEXT());
+        let drawn = text_font(&p, winui::segoe(), o.x + tx, o.y + 17.0, &shown, TEXT());
         // Dark mode always underlines mnemonics (1 px under the letter's advance); light mode
         // follows the Windows rule: once the keyboard is in use (`cues`).
         if cues(ui.ctx()) {
             let (x0, x1) =
                 winui::char_span(&p, &winui::segoe(), &shown, letter.unwrap_or(0), drawn);
-            fill(&p, x0, o.y + 15.0, x1, o.y + 15.0, TEXT());
+            fill(&p, x0, o.y + 19.0, x1, o.y + 19.0, TEXT());
         }
         // A screen reader or UI Automation opens a title's menu with Expand (or Click) and
         // shuts it with Collapse.
@@ -311,9 +311,13 @@ pub fn menu_bar(ui: &mut Ui, o: Pos2, width: f32, open: Option<usize>) -> Option
                 x.has_accesskit_action_request(resp.id, egui::accesskit::Action::Collapse),
             )
         });
+        let primary_pressed = ui.input(|x| x.pointer.primary_pressed());
         if collapse && open == Some(i) {
             hit = Some(MenuBarEvent::Title { i, released: true });
-        } else if resp.clicked() || (expand && open != Some(i)) {
+        } else if (open.is_none() && resp.hovered() && primary_pressed)
+            || resp.clicked()
+            || (expand && open != Some(i))
+        {
             hit = Some(MenuBarEvent::Title { i, released });
         } else if resp.hovered() && open.is_some_and(|o| o != i) {
             hit = Some(MenuBarEvent::Hover(i));
@@ -2176,7 +2180,7 @@ pub enum ToolbarEvent {
 /// Paint the etch (y 20, 21) and the toolbar band (y 22–91).
 /// Client y where the panes (Categories, list) start: below the toolbar band, in both modes.
 pub fn pane_top() -> f32 {
-    70.0
+    74.0
 }
 
 /// The main toolbar: `buttons` (icon, English label, enabled), `toggle` a toggle button at its
@@ -2229,7 +2233,7 @@ pub fn toolbar_with_search(
     );
     // Both modes (light-main.md; dark changes only colours): Tahoma labels, 66 px buttons, a
     // 68 px band.
-    let (font, base_w, band_h) = (winui::tahoma(), 66.0f32, 68.0);
+    let (font, base_w, band_h) = (winui::tahoma(), 66.0f32, 72.0);
     let band = Rect::from_min_size(pos2(o.x, top + 2.0), vec2(width, band_h));
     p.rect_filled(band, 0.0, WINDOW_BG());
     let mut x = o.x;

@@ -3,6 +3,15 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.5] - 2026-12-03
+
+### Fixed
+
+- **Top bar, menu bar, and toolbar sizing & first-click responsiveness**: Increased title bar (`CAPTION_H` `32 -> 36`), menu bar (`MENU_H` `20 -> 26`), and toolbar (`band_h` `68 -> 72`, `pane_top` `70 -> 74`) heights; opened menu bar items immediately on mouse press; and set `.with_active(false)` on the startup splash so it does not steal window activation on launch.
+- **Partial download & state file naming**: Renamed `.mdm.part`, `.mdm.json`, and `.mdm.pieces` to `.tdm.part`, `.tdm.json`, and `.tdm.pieces` across the download engine, tools, CLI, and app (with automatic migration in `migrate_legacy()` for existing `.mdm.*` partial downloads).
+- **Browser extension icon & character encoding**: Updated the embedded `LOGO` in `extension/video.js` to the TDM icon and replaced literal `·` separators with ASCII-safe `\u00b7` escapes to prevent `Â·` mojibake.
+- **Website & Help links**: Updated all Help menu, documentation, and browser extension help links to `https://tdm.pages.dev` and `https://tdm.pages.dev/help/...`.
+
 ## [1.0.4] - 2026-12-02
 
 ### Added

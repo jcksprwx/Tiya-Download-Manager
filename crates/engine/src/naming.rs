@@ -1001,7 +1001,7 @@ fn cut(s: &str, max: usize, limits: Limits) -> String {
 /// The part file a download is written to before it is complete.
 pub fn part_path(dest: &Path) -> PathBuf {
     let mut s = dest.as_os_str().to_owned();
-    s.push(".mdm.part");
+    s.push(".tdm.part");
     PathBuf::from(s)
 }
 
@@ -2062,11 +2062,11 @@ mod tests {
                 ".part",
                 ".ytdl",
                 ".part-Frag123456.part",
-                ".mdm.part",
-                ".mdm.json",
-                ".mdm.pieces",
-                ".mdm.pieces/000123",
-                ".mdm.pieces/000123.mdm.part",
+                ".tdm.part",
+                ".tdm.json",
+                ".tdm.pieces",
+                ".tdm.pieces/000123",
+                ".tdm.pieces/000123.tdm.part",
             ] {
                 all.push(format!("{stream}{after}"));
             }
@@ -2143,7 +2143,7 @@ mod tests {
         );
         // The longest file, numbered ` (999)`, ends at 259 exactly.
         let longest = format!(
-            "{}\\{exact} (999).f{}.mhtml.mdm.pieces\\000123.mdm.part",
+            "{}\\{exact} (999).f{}.mhtml.tdm.pieces\\000123.tdm.part",
             dir.display(),
             "x".repeat(32)
         );

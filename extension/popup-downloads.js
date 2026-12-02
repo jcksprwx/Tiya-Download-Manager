@@ -431,7 +431,7 @@ const Downloads = (() => {
   }
 
   function openHelp(why) {
-    popupExt.tabs.create({ url: `https://github.com/jcksprwx/Tiya-Download-Manager/blob/main/docs/browser-help.md#${why || "not-installed"}` });
+    popupExt.tabs.create({ url: `https://tdm.pages.dev/help/browser-help.html#${why || "not-installed"}` });
   }
 
   function showAll() {
