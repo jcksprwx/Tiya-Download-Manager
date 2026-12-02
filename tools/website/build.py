@@ -168,7 +168,7 @@ STATCOUNTER = ""
 
 
 def stats_code() -> str:
-    return "" if os.environ.get("MDM_SITE_NO_STATS") == "1" else STATCOUNTER
+    return "" if (os.environ.get("TDM_SITE_NO_STATS") or os.environ.get("MDM_SITE_NO_STATS")) == "1" else STATCOUNTER
 
 
 def short_num(n: int) -> str:
@@ -2306,9 +2306,10 @@ def main() -> None:
     build_llms()
     # The same pages in every language with a catalog (i18n/site/<lang>.json), under /<lang>/.
     # MDM_SITE_ENGLISH_ONLY=1 (translate_site.py's own build): English pages only.
-    only = ["none"] if os.environ.get("MDM_SITE_ENGLISH_ONLY") == "1" else None
-    # MDM_SITE_PREVIEW=1: the English pages with their language picker, nothing translated (fast).
-    available = sitei18n.localize(OUT, SITE, only, translated=os.environ.get("MDM_SITE_PREVIEW") != "1")
+    only = ["none"] if (os.environ.get("TDM_SITE_ENGLISH_ONLY") or os.environ.get("MDM_SITE_ENGLISH_ONLY")) == "1" else None
+    # TDM_SITE_PREVIEW=1: the English pages with their language picker, nothing translated (fast).
+    preview = (os.environ.get("TDM_SITE_PREVIEW") or os.environ.get("MDM_SITE_PREVIEW")) == "1"
+    available = sitei18n.localize(OUT, SITE, only, translated=not preview)
     finish(available)
     base = urllib.parse.urlparse(SITE).path.rstrip("/")
     if base:
