@@ -125,6 +125,7 @@ Source: "{#Bin}\TiyaDownloadManager-mcp.exe"; DestDir: "{app}"; Flags: ignorever
 ; the stores.
 Source: "{#Root}\target\extension\chromium\*"; DestDir: "{app}\extension\chromium"; Flags: ignoreversion recursesubdirs
 Source: "{#Root}\target\extension\tdm-firefox.xpi"; DestDir: "{app}\extension"; Flags: ignoreversion
+Source: "{#Root}\tools\installer\browser-setup.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "{#Root}\ATTRIBUTION.md"; DestDir: "{app}"; DestName: "ATTRIBUTION.txt"; Flags: ignoreversion
 Source: "{#Root}\TDM_RELEASE_NOTES.md"; DestDir: "{app}"; DestName: "RELEASE_NOTES.txt"; Flags: ignoreversion
@@ -176,6 +177,7 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 [Run]
 Filename: "{app}\{#HostExe}"; Parameters: "--register"; Flags: runhidden; Tasks: browser; Check: not IsAdminInstallMode
 Filename: "{app}\{#HostExe}"; Parameters: "--register --all-users"; Flags: runhidden; Tasks: browser; Check: IsAdminInstallMode
+Filename: "{app}\browser-setup.cmd"; Parameters: """{app}"""; Flags: runhidden nowait skipifsilent runasoriginaluser; Tasks: browser; Check: ShouldLaunchBrowserSetup
 Filename: "{app}\{#AppExe}"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
 ; Update now in TDM runs this setup silently with /relaunch=1: TDM starts again once installed,
 ; as the user (not as the administrator an all-users update asked for).
@@ -196,6 +198,13 @@ const
 function Relaunch: Boolean;
 begin
   Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+{ Launch the Browser Extension Installation Wizard after interactive installs/upgrades,
+  unless this is an automatic in-app update (/relaunch=1). }
+function ShouldLaunchBrowserSetup: Boolean;
+begin
+  Result := not Relaunch;
 end;
 
 { Ask a running TDM to save and quit, and wait up to 15 s for it. }

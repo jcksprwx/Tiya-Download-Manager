@@ -12,17 +12,17 @@ Browsers built on them work too: Chromium and Helium take the extension as Chrom
 
 Browser integration has two parts: a small helper program that the browser talks to, and the extension itself.
 
-1. Install TDM with the setup and keep **Set up browser integration (Chrome, Edge, Brave, Firefox)** ticked. This registers the helper. (The portable copy can't do this; see [Portable mode](portable.md).) On Linux and macOS TDM registers it itself, each time it starts, for the browsers installed then.
-2. Add the extension to each browser you use: Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium. On the first start this is a step of the setup window. Until a browser's extension has reached TDM, TDM's **Add Tiya Download Manager to your browser** window opens at each later start: it lists the browsers it found, and **Add the extension** opens the store's page in that browser. **Install it by hand** opens the steps for loading it without the store; **Don't ask again** stops the window.
+1. Install TDM with the setup and keep **Set up browser integration (Chrome, Edge, Brave, Firefox)** ticked. This registers the helper (`TiyaDownloadManager-nmhost.exe`), verifies the extension files, and automatically launches the **Tiya Download Manager - Browser Integration** wizard (`TiyaDownloadManager.exe --browser-setup`) when installation completes. (The portable copy can't do this; see [Portable mode](portable.md).) On Linux and macOS TDM registers it itself, each time it starts, for the browsers installed then.
+2. In the **Tiya Download Manager - Browser Integration** wizard (also available from TDM's first-run setup or **Settings**), click **Install Extension** for your browser or **Install All Available Browsers**. When an official store listing is available, it opens in your browser so you can confirm installation; for unpacked/development builds, it opens the browser's extensions page (`chrome://extensions`, `edge://extensions`, `brave://extensions`, `about:addons`) and provides an **Open Extension Folder** button. The wizard verifies the native messaging host registration and extension connection in real time. **Skip for Now** or **Don't ask again** lets you continue without interruption.
 
 ![Add Tiya Download Manager to your browser: each browser found, with a button to its store page](images/help/browser-offer.webp)
 *TDM's own window opens each browser's store page for you.*
 
 ### Firefox
 
-Firefox 140 or later is needed. Install the add-on from its page on addons.mozilla.org or load the packaged add-on from the `extension` folder. (TDM's **Add Tiya Download Manager to your browser** window opens that page for you.)
+Firefox 140 or later is needed. Install the add-on from its page on addons.mozilla.org or load the packaged add-on from the `extension` folder. (TDM's **Tiya Download Manager - Browser Integration** wizard opens that page for you.)
 
-For developers, Firefox can also load the add-on by hand: in `about:debugging`, **This Firefox → Load Temporary Add-on...**, choose `mdm-firefox.xpi`, which comes with TDM: in the `extension` folder where it is installed on Windows (as below). Firefox keeps that copy only until it restarts, and it doesn't update itself; its toolbar button's popup says so.
+For developers, Firefox can also load the add-on by hand: in `about:debugging`, **This Firefox → Load Temporary Add-on...**, choose `tdm-firefox.xpi`, which comes with TDM: in the `extension` folder where it is installed on Windows (as below). Firefox keeps that copy only until it restarts, and it doesn't update itself; its toolbar button's popup says so.
 
 ### Chrome, Edge, Brave, Opera and Vivaldi
 

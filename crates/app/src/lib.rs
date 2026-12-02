@@ -471,6 +471,26 @@ fn app() -> eframe::Result {
 
     // IDM-style command line; hand it to a running instance if there is one.
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Standalone Browser Extension Installation Wizard (`--browser-setup`):
+    // if TDM is already running, ask it to show the wizard without starting a second instance;
+    // otherwise launch just the wizard window without starting the full download engine.
+    if args
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case("--browser-setup") || a.eq_ignore_ascii_case("/browser-setup"))
+    {
+        #[cfg(windows)]
+        if let Some(pid) = tdm_ipc::app_pid() {
+            win32::allow_foreground(pid);
+        }
+        let show_ext = tdm_ipc::Command {
+            show: Some("extension".to_owned()),
+            ..Default::default()
+        };
+        if tdm_ipc::Handover::new(show_ext).send().is_ok() {
+            return Ok(());
+        }
+        return browser_setup_standalone(&args);
+    }
     let cmd = tdm_ipc::parse_args(&args);
     // Started by an update (update.rs): the old copy may still be closing; this one waits for
     // it rather than handing it anything.
@@ -779,6 +799,90 @@ impl eframe::App for Shared {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         eframe::App::ui(&mut *self.0.borrow_mut(), ui, frame);
+    }
+}
+
+/// Runs the Browser Extension Installation Wizard in standalone mode (`--browser-setup`)
+/// without starting the main TDM download engine, tray, or main window.
+fn browser_setup_standalone(args: &[String]) -> eframe::Result {
+    theme::prepare_fonts();
+    let loaded = store::load();
+    i18n::set_lang(loaded.settings.language.as_deref());
+    let z = scale::startup(loaded.settings.interface_size);
+    theme::init_smooth_text(loaded.settings.smooth_text);
+    theme::set_ui_font(loaded.settings.interface_font.clone(), false, false);
+    theme::init_text_size(loaded.settings.interface_text_size);
+    if let Some(data) = tdm_ipc::data_dir() {
+        tdm_crash::logs::init(&data, tdm_crash::logs::APP);
+        tracing::info!("Tiya Download Manager browser setup wizard starting");
+    }
+    let viewport = window_builder()
+        .with_title("Tiya Download Manager - Browser Integration")
+        .with_inner_size([extension::W, 500.0])
+        .with_resizable(false)
+        .with_icon(app_icon());
+    let plan = renderer::plan(
+        loaded.settings.renderer,
+        renderer::overridden(args).as_deref(),
+        renderer::Known::read(),
+    );
+    let options = || eframe::NativeOptions {
+        viewport: viewport.clone(),
+        #[cfg(target_os = "linux")]
+        event_loop_builder: unix::event_loop_hook(),
+        ..Default::default()
+    };
+    let mut loaded_opt = Some(loaded);
+    renderer::run(APP_ID, &plan, options, move |cc| {
+        let loaded = loaded_opt.take().expect("browser setup loaded once");
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        scale::start(&cc.egui_ctx, z);
+        theme::set_density(loaded.settings.density);
+        theme::select(&theme::startup_id(&loaded.settings.theme), &cc.egui_ctx);
+        theme::set_accent_override(loaded.settings.accent_color.as_deref());
+        theme::apply(&cc.egui_ctx);
+        theme::language_fonts(&cc.egui_ctx);
+        BrowserSetupApp {
+            wizard: extension::Extension::new(),
+            loaded,
+        }
+    })
+}
+
+struct BrowserSetupApp {
+    wizard: extension::Extension,
+    loaded: store::Loaded,
+}
+
+impl eframe::App for BrowserSetupApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        match self.wizard.show_standalone(ui) {
+            dialogs::Outcome::Open => {}
+            dialogs::Outcome::Done(()) => {
+                self.loaded.settings.extension_never_ask = true;
+                let cols = self
+                    .loaded
+                    .columns
+                    .clone()
+                    .unwrap_or_else(|| list::ListState::default().layout());
+                let saver = store::Saver::new();
+                let _ = saver.save(
+                    self.loaded.next_id,
+                    &self.loaded.items,
+                    &cols,
+                    &self.loaded.settings,
+                    &self.loaded.queues,
+                );
+                let _ = saver.flush_until(Some(
+                    std::time::Instant::now() + std::time::Duration::from_secs(2),
+                ));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            dialogs::Outcome::Closed => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
     }
 }
 

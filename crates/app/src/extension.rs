@@ -14,6 +14,7 @@
 //! a network home folder, macOS asking the person whether MDM may read another app's data), and
 //! the window shows what it read last meanwhile.
 
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -23,13 +24,42 @@ use egui::{Pos2, Ui};
 use crate::dialogs::{Outcome, window};
 use crate::winui::{self, ButtonKind, r};
 
-const W: f32 = 520.0;
+pub const W: f32 = 580.0;
 const BANNER: f32 = 84.0;
-const ROW: f32 = 34.0;
+const ROW: f32 = 38.0;
 /// A browser's logo before its name: 16 points, the size of a list's icons.
 const ICON: f32 = 16.0;
 /// Safari's row (macOS), as Options and the native host name it.
 const SAFARI: &str = "Apple Safari";
+
+/// Per-browser installation & connection state shown in the wizard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallState {
+    NotDetected,
+    BrowserDetected,
+    NotInstalled,
+    #[allow(dead_code)]
+    InstallationPageOpened,
+    WaitingForUser,
+    ExtensionInstalled,
+    NativeHostConnected,
+    InstallationFailed,
+}
+
+impl InstallState {
+    pub fn label(self) -> &'static str {
+        match self {
+            InstallState::NotDetected => crate::i18n::t("Not Installed"),
+            InstallState::BrowserDetected => crate::i18n::t("Detected"),
+            InstallState::NotInstalled => crate::i18n::t("Not Installed"),
+            InstallState::InstallationPageOpened => crate::i18n::t("Installation Page Opened"),
+            InstallState::WaitingForUser => crate::i18n::t("Waiting for User"),
+            InstallState::ExtensionInstalled => crate::i18n::t("Extension Installed"),
+            InstallState::NativeHostConnected => crate::i18n::t("Native Host Connected"),
+            InstallState::InstallationFailed => crate::i18n::t("Installation Failed"),
+        }
+    }
+}
 
 /// Whether to offer the extension at this start: browser integration on and registered (not a
 /// portable copy, which registers nothing), no browser's extension seen yet, not refused.
@@ -40,6 +70,72 @@ pub fn worth_asking(settings: &crate::settings::Settings) -> bool {
         && settings.advanced_integration
         && tdm_ipc::portable_dir().is_none()
         && !tdm_ipc::extension::seen()
+}
+
+/// Resolves the Chromium unpacked extension directory (`extension\chromium` next to the exe,
+/// or `target\extension\chromium` in a development checkout).
+pub fn chromium_extension_dir() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from));
+    let mut candidates = Vec::new();
+    if let Some(dir) = &exe_dir {
+        candidates.push(dir.join("extension").join("chromium"));
+        if let Some(parent) = dir.parent() {
+            candidates.push(parent.join("extension").join("chromium"));
+        }
+    }
+    candidates.push(PathBuf::from(r"target\extension\chromium"));
+    candidates.push(PathBuf::from("extension"));
+    candidates
+        .into_iter()
+        .find(|d| d.join("manifest.json").is_file())
+}
+
+/// Resolves the Firefox `.xpi` package (`extension\tdm-firefox.xpi` next to the exe,
+/// or `target\extension\tdm-firefox.xpi` in a development checkout).
+pub fn firefox_xpi_path() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from));
+    let mut candidates = Vec::new();
+    if let Some(dir) = &exe_dir {
+        candidates.push(dir.join("extension").join("tdm-firefox.xpi"));
+        if let Some(parent) = dir.parent() {
+            candidates.push(parent.join("extension").join("tdm-firefox.xpi"));
+        }
+    }
+    candidates.push(PathBuf::from(r"target\extension\tdm-firefox.xpi"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Returns the browser's built-in extensions management URL.
+pub fn browser_extensions_page(name: &str) -> &'static str {
+    if is_gecko(name) {
+        return "about:addons";
+    }
+    match name {
+        "Microsoft Edge" => "edge://extensions",
+        "Brave" => "brave://extensions",
+        "Opera" => "opera://extensions",
+        "Vivaldi" => "vivaldi://extensions",
+        _ => "chrome://extensions",
+    }
+}
+
+/// Returns `(url, is_store_listing)` for installing the extension in `name`.
+/// Uses the official store listing when configured, or falls back to the browser's extensions page.
+pub fn install_url_for(name: &str) -> (String, bool) {
+    if is_gecko(name) {
+        if let Some(url) = tdm_ipc::extension::firefox_page() {
+            return (url, true);
+        }
+        return ("about:addons".to_owned(), false);
+    }
+    if let Some(url) = tdm_ipc::extension::store_page() {
+        return (url, true);
+    }
+    (browser_extensions_page(name).to_owned(), false)
 }
 
 pub struct Extension {
@@ -58,6 +154,16 @@ pub struct Extension {
     /// on the disk), when they didn't come within [`FIRST_WAIT`]: one row for the system's
     /// browser until then.
     finding: Option<std::sync::mpsc::Receiver<Browsers>>,
+    /// Browsers whose installation or extensions page was opened in this session.
+    opened: HashSet<String>,
+    /// Browsers whose launch failed, with the error message.
+    failed: HashMap<String, String>,
+    /// Selected browser index for contextual instructions and "Open Browser Extension Page".
+    selected: usize,
+    /// Whether the user toggled the toolbar pin reminder.
+    pin_toolbar_tip: bool,
+    /// Real-time status log lines driven by actual detection/verification events.
+    events: Vec<String>,
 }
 
 /// The browsers installed: name and program (none for Safari, which comes with macOS).
@@ -79,6 +185,12 @@ struct Status {
     seen: Vec<String>,
     /// The browsers can find the app (the native host is registered).
     registered: bool,
+    /// Manifest validation issues (wrong path, missing allowed_origins/allowed_extensions).
+    manifest_issues: Vec<String>,
+    /// Extension package files exist on disk (Chromium manifest or Firefox XPI).
+    extension_files_ok: bool,
+    /// Main TDM application is running (or this process is the main app).
+    app_running: bool,
     /// macOS kept MDM out of a browser's folder, when reading it or setting it up.
     refused: Option<Refused>,
 }
@@ -89,10 +201,23 @@ impl Status {
     fn read() -> Status {
         let registration = registration();
         let registered = registration == Registration::Ready;
+        #[cfg(windows)]
+        let manifest_issues = if registered {
+            crate::win32::host_manifest_issues()
+        } else {
+            Vec::new()
+        };
+        #[cfg(not(windows))]
+        let manifest_issues = Vec::new();
+        let extension_files_ok = chromium_extension_dir().is_some() || firefox_xpi_path().is_some();
+        let app_running = tdm_ipc::app_pid().is_some() || tdm_ipc::instance_lock().is_none();
         Status {
             connected: tdm_ipc::extension::seen(),
             seen: seen_names(),
             registered,
+            manifest_issues,
+            extension_files_ok,
+            app_running,
             refused: if registered {
                 None
             } else {
@@ -144,6 +269,16 @@ impl Extension {
             Some(Ok(browsers)) => {
                 self.finding = None;
                 self.browsers = browsers;
+                self.selected = 0;
+                let names: Vec<String> = self
+                    .browsers
+                    .iter()
+                    .filter(|(n, _)| !n.is_empty())
+                    .map(|(n, _)| n.clone())
+                    .collect();
+                for name in names {
+                    self.push_event(format!("{name} detected."));
+                }
             }
             Some(Err(TryRecvError::Disconnected)) => self.finding = None,
             Some(Err(TryRecvError::Empty)) => {
@@ -152,6 +287,27 @@ impl Extension {
                 }
             }
             None => {}
+        }
+    }
+
+    /// Re-runs browser detection and native host verification on a background thread.
+    pub fn retry_detection(&mut self) {
+        self.push_event("Detecting installed browsers...".to_owned());
+        let (tx, rx) = std::sync::mpsc::channel();
+        crate::launch::spawn("browsers-retry", move || {
+            let _ = tx.send(Self::installed());
+        });
+        self.finding = Some(rx);
+        self.shown = None;
+        self.status = crate::launch::Asked::default();
+    }
+
+    fn push_event(&mut self, msg: String) {
+        if self.events.last().map(String::as_str) != Some(msg.as_str()) {
+            self.events.push(msg);
+            if self.events.len() > 8 {
+                self.events.remove(0);
+            }
         }
     }
 
@@ -183,6 +339,12 @@ impl Extension {
 
     /// The window for `browsers`, where it stands read by `read`.
     fn with_reader(browsers: Vec<(String, Option<PathBuf>)>, read: fn() -> Status) -> Self {
+        let mut events = vec!["Detecting installed browsers...".to_owned()];
+        for (name, _) in &browsers {
+            if !name.is_empty() {
+                events.push(format!("{name} detected."));
+            }
+        }
         Extension {
             browsers,
             status: crate::launch::Asked::default(),
@@ -190,6 +352,81 @@ impl Extension {
             read,
             steps: None,
             finding: None,
+            opened: HashSet::new(),
+            failed: HashMap::new(),
+            selected: 0,
+            pin_toolbar_tip: false,
+            events,
+        }
+    }
+
+    /// Computes the accurate installation & connection state for a browser row.
+    fn browser_state(&self, name: &str, program: Option<&PathBuf>, status: &Status) -> InstallState {
+        if name.is_empty() || (program.is_none() && name != SAFARI) {
+            return InstallState::NotDetected;
+        }
+        if is_seen(&status.seen, name) {
+            return if status.registered && status.manifest_issues.is_empty() {
+                InstallState::NativeHostConnected
+            } else {
+                InstallState::ExtensionInstalled
+            };
+        }
+        if self.failed.contains_key(name) {
+            return InstallState::InstallationFailed;
+        }
+        if self.opened.contains(name) {
+            return InstallState::WaitingForUser;
+        }
+        if !status.registered || !status.manifest_issues.is_empty() {
+            return InstallState::BrowserDetected;
+        }
+        InstallState::NotInstalled
+    }
+
+    /// Opens the store listing or extensions management page in `program` (or default browser).
+    fn launch_install(&mut self, name: &str, program: Option<&PathBuf>, force_extensions_page: bool) {
+        let (url, is_store) = if force_extensions_page {
+            (browser_extensions_page(name).to_owned(), false)
+        } else {
+            install_url_for(name)
+        };
+        let label = if is_store {
+            if is_gecko(name) {
+                "Opening Mozilla Add-ons..."
+            } else {
+                "Opening Chrome Web Store..."
+            }
+        } else {
+            "Opening browser extensions page..."
+        };
+        self.push_event(label.to_owned());
+        self.failed.remove(name);
+        let launched = match program {
+            Some(p) => {
+                if p.is_file() {
+                    #[cfg(windows)]
+                    crate::win32::open_in(p, &url);
+                    #[cfg(unix)]
+                    crate::unix::open_in(p, &url);
+                    Ok(())
+                } else {
+                    Err(format!("{} not found", p.display()))
+                }
+            }
+            None => {
+                crate::launch::open(&url);
+                Ok(())
+            }
+        };
+        match launched {
+            Ok(()) => {
+                self.opened.insert(name.to_owned());
+                self.push_event("Waiting for extension installation...".to_owned());
+            }
+            Err(err) => {
+                self.failed.insert(name.to_owned(), err);
+            }
         }
     }
 
@@ -217,17 +454,9 @@ impl Extension {
 
     /// Open until closed; Done when "Don't ask again" was pressed.
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
-        // The host marks the extension seen when a browser starts it: look again now and then
-        // (each browser's own, as each adds it), beside the window.
         self.follow(Some(ctx));
         ctx.request_repaint_after(LOOK_EVERY);
-        // A long translation's subline makes the banner taller (winui::banner), a long
-        // paragraph of where it stands its bottom (macOS's refusal, #1218).
-        let h = BANNER
-            + 16.0
-            + self.browsers.len() as f32 * ROW
-            + 104.0
-            + crate::dialogs::grow_extra(ctx, "extension-status");
+        let h = self.planned_height(ctx);
         let extra = crate::dialogs::grow_extra(ctx, "extension-banner");
         let mut answer = None;
         let mut open_steps = false;
@@ -235,12 +464,12 @@ impl Extension {
             ctx,
             "extension",
             // i18n: title of the window that offers the browser extension
-            "Add Tiya Download Manager to your browser",
+            "Tiya Download Manager - Browser Integration",
             [W, h + extra],
             false,
             winui::BG(),
             |ui, o| {
-                self.body(ui, o, h, &mut answer, &mut open_steps);
+                self.body(ui, o, W, h, &mut answer, &mut open_steps);
                 match answer.take() {
                     Some(true) => Outcome::Done(()),
                     Some(false) => Outcome::Closed,
@@ -261,52 +490,100 @@ impl Extension {
         outcome
     }
 
+    /// Renders the wizard directly inside the root viewport for standalone `--browser-setup` mode.
+    pub fn show_standalone(&mut self, ui: &mut egui::Ui) -> Outcome<()> {
+        let ctx = ui.ctx().clone();
+        self.follow(Some(&ctx));
+        ctx.request_repaint_after(LOOK_EVERY);
+        let h = self.planned_height(&ctx);
+        let extra = crate::dialogs::grow_extra(&ctx, "extension-banner");
+        let total_h = h + extra;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(W, total_h)));
+        let mut answer = None;
+        let mut open_steps = false;
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(winui::BG()))
+            .show(ui, |ui| {
+                let o = ui.min_rect().min;
+                self.body(ui, o, W, h, &mut answer, &mut open_steps);
+            });
+        if open_steps && self.steps.is_none() {
+            self.steps = Some(SafariSteps);
+        }
+        if let Some(steps) = &mut self.steps
+            && !matches!(steps.show(&ctx), Outcome::Open)
+        {
+            self.steps = None;
+        }
+        match answer.take() {
+            Some(true) => Outcome::Done(()),
+            Some(false) => Outcome::Closed,
+            None if self.steps.is_none()
+                && ctx.input(|i| i.key_pressed(egui::Key::Escape)) =>
+            {
+                Outcome::Closed
+            }
+            None => Outcome::Open,
+        }
+    }
+
+    fn planned_height(&self, ctx: &egui::Context) -> f32 {
+        BANNER
+            + 12.0
+            + self.browsers.len() as f32 * ROW
+            + 235.0
+            + crate::dialogs::grow_extra(ctx, "extension-status")
+    }
+
     fn body(
         &mut self,
         ui: &mut Ui,
         o: Pos2,
+        w: f32,
         h: f32,
         answer: &mut Option<bool>,
         open_steps: &mut bool,
     ) {
         let p = ui.painter().clone();
-        // The banner: the logo, what the extension does, in one line, and how.
-        let extra = winui::banner(ui, &p, o, W, "extension-banner", headline(), subline());
-        // Everything below it moves down with a taller banner.
+        // The banner: the logo, what the extension does, and how.
+        let extra = winui::banner(ui, &p, o, w, "extension-banner", headline(), subline());
         let o = o + egui::vec2(0.0, extra);
-        let (connected, lines) = self.content(ui, o, W, BANNER + 16.0, open_steps);
+        let (connected, lines) = self.content(ui, o, w, BANNER + 12.0, open_steps);
         crate::dialogs::grow_px(
             ui.ctx(),
             "extension-status",
-            14.0 * lines.saturating_sub(3) as f32,
+            14.0 * lines.saturating_sub(4) as f32,
         );
-        winui::etched_h(&p, o.x + 16.0, o.y + h - 46.0, W - 32.0);
+        winui::etched_h(&p, o.x + 16.0, o.y + h - 46.0, w - 32.0);
         let y = h - 36.0;
-        // The fallback, when a store can't be used (a managed browser, a store turned off): the
-        // tutorial, which adds it by hand.
         by_hand(ui, &p, o.x + 18.0, o.y + y + 17.0);
-        // As wide as their labels in this language (#192), Don't ask again only while no
-        // extension has reached MDM.
         let row: Vec<(&str, f32)> = if connected {
-            vec![("Close", 90.0)]
+            vec![("Finish", 96.0)]
         } else {
-            vec![("Don't ask again", 130.0), ("Close", 90.0)]
+            vec![
+                ("Don't ask again", 126.0),
+                ("Skip for Now", 106.0),
+                ("Finish", 86.0),
+            ]
         };
-        let placed = winui::buttons_to_right(&p, W - 18.0, 8.0, &row, 200.0);
-        let close_at = placed[placed.len() - 1];
-        let close = winui::button(
+        let placed = winui::buttons_to_right(&p, w - 18.0, 8.0, &row, 190.0);
+        let finish_at = placed[placed.len() - 1];
+        let finish = winui::button(
             ui,
-            r(o, close_at.0, y, close_at.1, 25.0),
-            "Close",
-            ButtonKind::Default,
+            r(o, finish_at.0, y, finish_at.1, 25.0),
+            "Finish",
+            if connected {
+                ButtonKind::Accent
+            } else {
+                ButtonKind::Default
+            },
             false,
             None,
         );
-        if close.clicked() || winui::enter_pressed(ui) {
+        if finish.clicked() || winui::enter_pressed(ui) {
             *answer = Some(false);
         }
         if !connected {
-            // i18n: button in the browser extension's window: stop offering it at each start
             let never = winui::button(
                 ui,
                 r(o, placed[0].0, y, placed[0].1, 25.0),
@@ -318,6 +595,17 @@ impl Extension {
             if never.clicked() {
                 *answer = Some(true);
             }
+            let skip = winui::button(
+                ui,
+                r(o, placed[1].0, y, placed[1].1, 25.0),
+                "Skip for Now",
+                ButtonKind::Normal,
+                false,
+                None,
+            );
+            if skip.clicked() {
+                *answer = Some(false);
+            }
         }
     }
 
@@ -325,7 +613,6 @@ impl Extension {
     /// this window, `w` wide under English origin `o`, and the tutorial's link. Its height. Safari's
     /// steps open in their own window ([`Extension::steps_window`]).
     pub fn page(&mut self, ui: &mut Ui, o: Pos2, w: f32) -> f32 {
-        // Where it stands, read again now and then beside the window (as `show` does).
         self.follow(Some(ui.ctx()));
         ui.ctx().request_repaint_after(LOOK_EVERY);
         let mut open_steps = false;
@@ -334,7 +621,7 @@ impl Extension {
             self.steps = Some(SafariSteps);
         }
         let p = ui.painter().clone();
-        let y = PAGE_TOP + self.browsers.len() as f32 * ROW + 20.0 + 14.0 * lines.max(1) as f32;
+        let y = PAGE_TOP + self.browsers.len() as f32 * ROW + 175.0 + 14.0 * lines.max(1) as f32;
         by_hand(ui, &p, o.x + 18.0, o.y + y + 14.0);
         y + 24.0
     }
@@ -348,10 +635,7 @@ impl Extension {
         }
     }
 
-    /// A row per browser with the button that adds the extension to it, from English `top`, and
-    /// where it stands under them, `w` wide from English origin `o`: this window's, or the first
-    /// start's setup (setup.rs). Whether a browser's extension has reached MDM, and how many lines
-    /// the paragraph of where it stands took (three are planned).
+    /// Renders browser cards, action buttons, verification checks, and contextual instructions.
     fn content(
         &mut self,
         ui: &mut Ui,
@@ -362,45 +646,57 @@ impl Extension {
     ) -> (bool, usize) {
         let p = ui.painter().clone();
         let (ink, muted) = (winui::TEXT(), winui::MUTED());
-        // What was read last (beside the window); before the first answer, nothing said wrong.
         let status = self.shown.clone();
         let known = status.is_some();
-        let Status {
-            connected,
-            seen,
-            registered,
-            refused,
-        } = status.unwrap_or(Status {
+        let status_val = status.unwrap_or(Status {
             registered: true,
+            extension_files_ok: true,
+            app_running: true,
             ..Status::default()
         });
+        let connected = status_val.connected;
+        let registered = status_val.registered;
+        let manifest_ok = status_val.manifest_issues.is_empty();
+        let refused = status_val.refused.clone();
 
-        // One row per browser: its name, and the button that opens the extension's page in it:
-        // Firefox's on addons.mozilla.org, the Chrome Web Store's for the others (the tutorial
-        // while STORE_ID is a placeholder, as in a build of its own).
-        let store = tdm_ipc::extension::store_page();
-        for (k, (name, program)) in self.browsers.iter().enumerate() {
+        if connected && registered && manifest_ok {
+            self.push_event("Extension connection verified.".to_owned());
+            self.push_event("Browser integration completed!".to_owned());
+        } else if registered && manifest_ok && known {
+            self.push_event("Native messaging registered.".to_owned());
+        }
+
+        let mut install_clicked: Option<(usize, String, Option<PathBuf>, bool)> = None;
+        let mut install_all = false;
+
+        let browsers_snapshot = self.browsers.clone();
+        for (k, (name, program)) in browsers_snapshot.iter().enumerate() {
             let y = top + k as f32 * ROW;
-            let page = if is_gecko(name) {
-                tdm_ipc::extension::firefox_page()
-            } else {
-                store.clone()
-            };
+            let state = self.browser_state(name, program.as_ref(), &status_val);
             let shown_name = if name.is_empty() {
-                // i18n: a row of the browser extension's window when no browser was found by name
                 crate::i18n::t("Your browser")
             } else {
                 name.as_str()
             };
-            // Its logo before its name, beside the name's line (a globe for one MDM has no logo
-            // for, and for "Your browser").
+
+            // Subtle card highlight for selected or connected row.
+            let card_rect = r(o, 16.0, y, w - 32.0, ROW - 4.0);
+            if k == self.selected {
+                p.rect_stroke(
+                    card_rect,
+                    4.0,
+                    egui::Stroke::new(1.0, winui::accent()),
+                    egui::StrokeKind::Inside,
+                );
+            }
+
             winui::browser_icon(
                 ui,
                 &p,
                 name,
                 program.as_deref(),
                 egui::Rect::from_min_size(
-                    egui::pos2(o.x + 22.0, o.y + y + 4.0),
+                    egui::pos2(o.x + 24.0, o.y + y + 9.0),
                     egui::vec2(ICON, ICON),
                 ),
                 muted,
@@ -408,48 +704,65 @@ impl Extension {
             let name_rc = winui::text_font(
                 &p,
                 winui::tahoma_bold(),
-                o.x + 22.0 + ICON + 7.0,
-                o.y + y + 16.0,
+                o.x + 24.0 + ICON + 8.0,
+                o.y + y + 17.0,
                 shown_name,
                 ink,
             );
-            // Painted text a screen reader couldn't see before (#1407).
             winui::readable(ui, name_rc, ("extension", "name", k), shown_name);
+            if ui
+                .interact(
+                    r(o, 16.0, y, w - 180.0, ROW - 4.0),
+                    ui.make_persistent_id(("extension-select", k)),
+                    egui::Sense::click(),
+                )
+                .clicked()
+            {
+                self.selected = k;
+            }
+
             let safari = name == SAFARI;
-            let label = if safari {
-                // i18n: button in the browser extension's window, on Safari's row: open the steps that turn the extension on
-                "How to Add"
-            } else if page.is_none() {
-                // i18n: button in the browser extension's window: open the tutorial that adds the extension
-                "Show me how"
-            } else {
-                // i18n: button in the browser extension's window: open the extension's page in that browser
-                "Add the extension"
+            let label = match state {
+                _ if safari => "How to Add",
+                InstallState::InstallationFailed => "Retry",
+                InstallState::NativeHostConnected => "Open Page",
+                _ => "Install Extension",
             };
-            // As wide as its label in this language (#192).
             let (add_x, add_w) =
-                winui::buttons_to_right(&p, w - 18.0, 8.0, &[(label, 150.0)], 220.0)[0];
-            // This browser's extension is there already: said, before its button.
-            if is_seen(&seen, name) {
-                // i18n: in the browser extension's window, beside a browser whose extension reached MDM
-                let conn = crate::i18n::t("Connected");
-                // A drawn check before it (#2008), the same on every system.
-                let conn_rc = winui::marked_text_right(
+                winui::buttons_to_right(&p, w - 24.0, 8.0, &[(label, 128.0)], 190.0)[0];
+
+            let (state_color, state_mark) = match state {
+                InstallState::NativeHostConnected => (winui::SUCCESS(), Some(crate::icons::Mark::Ok)),
+                InstallState::ExtensionInstalled => (egui::Color32::from_rgb(200, 130, 0), None),
+                InstallState::InstallationFailed => (winui::ERROR(), None),
+                InstallState::WaitingForUser | InstallState::InstallationPageOpened => {
+                    (winui::accent(), None)
+                }
+                _ => (muted, None),
+            };
+            let state_text = state.label();
+            let state_rc = if let Some(mark) = state_mark {
+                winui::marked_text_right(
                     ui,
                     &p,
                     o.x + add_x - 10.0,
-                    o.y + y + 16.0,
-                    crate::icons::Mark::Ok,
-                    conn,
-                    winui::SUCCESS(),
-                );
-                winui::readable(ui, conn_rc, ("extension", "connected", k), conn);
-            }
+                    o.y + y + 17.0,
+                    mark,
+                    state_text,
+                    state_color,
+                )
+            } else {
+                winui::text_right(&p, o.x + add_x - 10.0, o.y + y + 17.0, state_text, state_color).0
+            };
+            winui::readable(ui, state_rc, ("extension", "state", k), state_text);
+
             let add = winui::button(
                 ui,
-                r(o, add_x, y, add_w, 25.0),
+                r(o, add_x, y + 4.0, add_w, 25.0),
                 label,
-                if k == 0 {
+                if state == InstallState::NativeHostConnected {
+                    ButtonKind::Normal
+                } else if k == 0 {
                     ButtonKind::Accent
                 } else {
                     ButtonKind::Normal
@@ -457,68 +770,144 @@ impl Extension {
                 false,
                 None,
             );
-            // The same label on every row: said with its browser's name (#1407), the visible
-            // label first so voice control finds it by what it shows. A row for no browser by
-            // name ("Your browser") is always the only one, so its label needs no naming.
             if !name.is_empty() {
-                let spoken = if safari {
-                    crate::i18n::fmt(
-                        // i18n: the "How to Add" button's name for a screen reader; {name} = the browser (Apple Safari)
-                        crate::i18n::t("How to Add the extension to {name}"),
-                        &[("name", name.as_str())],
-                    )
-                } else if page.is_none() {
-                    crate::i18n::fmt(
-                        // i18n: the "Show me how" button's name for a screen reader; {name} = the browser
-                        crate::i18n::t("Show me how to add the extension to {name}"),
-                        &[("name", name.as_str())],
-                    )
-                } else {
-                    crate::i18n::fmt(
-                        // i18n: the "Add the extension" button's name for a screen reader; {name} = the browser
-                        crate::i18n::t("Add the extension to {name}"),
-                        &[("name", name.as_str())],
-                    )
-                };
+                let spoken = format!("{label} ({name})");
                 winui::name(&add, &spoken);
             }
-            if add.clicked() && safari {
-                *open_steps = true;
-            } else if add.clicked() {
-                // No store page: the tutorial on the website, in the interface language.
-                let url = page.clone().unwrap_or_else(|| {
-                    crate::help::page_url(tdm_ipc::extension::GUIDE_DOC, crate::i18n::code())
-                });
-                let url = url.as_str();
-                match program {
-                    #[cfg(windows)]
-                    Some(program) => crate::win32::open_in(program, url),
-                    #[cfg(unix)]
-                    Some(program) => crate::unix::open_in(program, url),
-                    None => {
-                        crate::launch::open(url);
-                    }
+            if add.clicked() {
+                self.selected = k;
+                if safari {
+                    *open_steps = true;
+                } else {
+                    install_clicked = Some((k, name.clone(), program.clone(), false));
                 }
             }
         }
 
-        // Where it stands, then the answer. Not set up at all (the setup's box unticked): no
-        // extension could reach the app, so that comes first, with the fix.
-        // A paragraph longer than the three lines planned grows the window (its height counts
-        // this already): it starts as high as before.
-        let y = top + self.browsers.len() as f32 * ROW + 20.0;
-        let mut lines = 0;
-        if !registered {
-            // As wide as its label in this language (#192); the paragraph ends 10 px before it.
+        if let Some((_, name, program, force_page)) = install_clicked {
+            self.launch_install(&name, program.as_ref(), force_page);
+        }
+
+        // Action bar: Install All Available Browsers, Open Browser Extension Page, Open Extension Folder, Retry Detection.
+        let bar_y = top + browsers_snapshot.len() as f32 * ROW + 8.0;
+        let has_unconnected = browsers_snapshot.iter().any(|(n, p)| {
+            !n.is_empty()
+                && n != SAFARI
+                && self.browser_state(n, p.as_ref(), &status_val) != InstallState::NativeHostConnected
+        });
+        let action_row: [(&str, f32); 3] = [
+            ("Install All Available Browsers", 180.0),
+            ("Open Browser Extension Page", 170.0),
+            ("Open Extension Folder", 145.0),
+        ];
+        let mut x = 18.0;
+        for (idx, (lbl, min_w)) in action_row.iter().enumerate() {
+            let bw = (*min_w).min((w - 52.0) / 3.0);
+            let kind = if idx == 0 && has_unconnected && !connected {
+                ButtonKind::Accent
+            } else {
+                ButtonKind::Normal
+            };
+            let btn = winui::button(ui, r(o, x, bar_y, bw, 25.0), lbl, kind, false, None);
+            if btn.clicked() {
+                match idx {
+                    0 => install_all = true,
+                    1 => {
+                        if let Some((name, program)) = browsers_snapshot.get(self.selected) {
+                            self.launch_install(name, program.as_ref(), true);
+                        }
+                    }
+                    2 => {
+                        if let Some(dir) = chromium_extension_dir() {
+                            crate::launch::open(&dir);
+                        } else if let Some(xpi) = firefox_xpi_path()
+                            && let Some(parent) = xpi.parent()
+                        {
+                            crate::launch::open(parent);
+                        } else {
+                            crate::help::open_page(tdm_ipc::extension::GUIDE_DOC);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            x += bw + 8.0;
+        }
+
+        if install_all {
+            for (name, program) in &browsers_snapshot {
+                if !name.is_empty()
+                    && name != SAFARI
+                    && self.browser_state(name, program.as_ref(), &status_val)
+                        != InstallState::NativeHostConnected
+                {
+                    self.launch_install(name, program.as_ref(), false);
+                }
+            }
+        }
+
+        // Second mini-row: Retry Detection + Verification summary
+        let retry_y = bar_y + 32.0;
+        let retry_btn = winui::button(
+            ui,
+            r(o, 18.0, retry_y, 120.0, 24.0),
+            "Retry Detection",
+            ButtonKind::Normal,
+            false,
+            None,
+        );
+        if retry_btn.clicked() {
+            self.retry_detection();
+        }
+
+        let host_ok = registered && manifest_ok;
+        let verify_summary = format!(
+            "{}  |  {}  |  {}",
+            if host_ok {
+                "Native Host: Registered"
+            } else {
+                "Native Host: Missing/Invalid"
+            },
+            if status_val.extension_files_ok {
+                "Extension Files: Present"
+            } else {
+                "Extension Files: Missing"
+            },
+            if connected {
+                "Connection: Verified"
+            } else {
+                "Connection: Waiting"
+            }
+        );
+        winui::text(
+            &p,
+            o.x + 148.0,
+            o.y + retry_y + 12.0,
+            &verify_summary,
+            if host_ok && connected {
+                winui::SUCCESS()
+            } else if !host_ok {
+                winui::ERROR()
+            } else {
+                muted
+            },
+        );
+
+        // Status / Guidance / Success block
+        let y = retry_y + 36.0;
+        let mut lines;
+        if !registered || !manifest_ok {
             let (fix_x, fix_w) =
                 winui::buttons_to_right(&p, w - 18.0, 8.0, &[("Set it up", 110.0)], 180.0)[0];
-            // macOS kept MDM out of a browser's folder (#1218, #1173): what to allow, and where.
-            let why = match &refused {
-                Some(refused) => format!("{} {}", refused_line(refused), refused_how()),
-                None => crate::i18n::t(
+            let why = if let Some(refused) = &refused {
+                format!("{} {}", refused_line(refused), refused_how())
+            } else if let Some(issue) = status_val.manifest_issues.first() {
+                format!("Native messaging manifest issue: {issue}")
+            } else {
+                crate::i18n::t(
                     "Browser integration isn't set up on this computer, so no browser can reach Tiya Download Manager yet.",
                 )
-                .to_owned(),
+                .to_owned()
             };
             lines = winui::readable_paragraph(
                 ui,
@@ -534,7 +923,6 @@ impl Extension {
             let fix = winui::button(
                 ui,
                 r(o, fix_x, y - 4.0, fix_w, 25.0),
-                // i18n: button in the browser extension's window: register MDM's helper with the browsers
                 "Set it up",
                 ButtonKind::Accent,
                 false,
@@ -543,34 +931,90 @@ impl Extension {
             if fix.clicked() {
                 set_up(ui.ctx());
             }
-        }
-        let (line, color) = if !registered {
-            (String::new(), muted)
         } else if !known {
-            // i18n: in the browser extension's window, while it reads whether the browsers can reach MDM (a moment, usually)
-            (crate::i18n::t("Checking...").to_owned(), muted)
-        } else if connected {
-            (
-                crate::i18n::t("Connected: downloads from your browser now come here.").to_owned(),
-                winui::SUCCESS(),
-            )
-        } else {
-            (
-                crate::i18n::t(
-                    "Once it is added, this window says so. Chrome may also ask by itself at its next start.",
-                )
-                .to_owned(),
-                muted,
-            )
-        };
-        if !line.is_empty() {
             lines = winui::readable_paragraph(
                 ui,
                 &p,
                 o.x + 18.0,
                 o.y + y,
-                &line,
-                color,
+                crate::i18n::t("Detecting installed browsers and verifying native messaging..."),
+                muted,
+                o.x + w - 18.0,
+                14.0,
+                ("extension", "status"),
+            );
+        } else if connected {
+            let success_msg = crate::i18n::t(
+                "Browser integration completed! Browser downloads will now be captured automatically by Tiya Download Manager.",
+            );
+            lines = winui::readable_paragraph(
+                ui,
+                &p,
+                o.x + 18.0,
+                o.y + y,
+                success_msg,
+                winui::SUCCESS(),
+                o.x + w - 18.0,
+                14.0,
+                ("extension", "status"),
+            );
+            let tip_y = y + 14.0 * lines.max(1) as f32 + 8.0;
+            winui::checkbox(
+                ui,
+                egui::pos2(o.x + 18.0, o.y + tip_y),
+                &mut self.pin_toolbar_tip,
+                "Pin the Tiya extension icon to your browser toolbar for quick status & recent downloads",
+                true,
+            );
+            if self.pin_toolbar_tip {
+                lines += winui::readable_paragraph(
+                    ui,
+                    &p,
+                    o.x + 38.0,
+                    o.y + tip_y + 22.0,
+                    "Click the Extensions (puzzle) icon in your browser toolbar and click the Pin icon next to Tiya Download Manager.",
+                    muted,
+                    o.x + w - 18.0,
+                    14.0,
+                    ("extension", "pintip"),
+                ) + 2;
+            } else {
+                lines += 2;
+            }
+        } else {
+            let selected_name = browsers_snapshot
+                .get(self.selected)
+                .map(|(n, _)| n.as_str())
+                .unwrap_or("");
+            let (_, is_store) = install_url_for(selected_name);
+            let guide = if is_store {
+                crate::i18n::t(
+                    "Click Install Extension to open the official store listing, then confirm installation. This wizard will verify the connection automatically.",
+                )
+                .to_owned()
+            } else if is_gecko(selected_name) {
+                let xpi = firefox_xpi_path()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| r"extension\tdm-firefox.xpi".to_owned());
+                format!(
+                    "Firefox unpacked/dev setup: Open about:addons → gear icon → Install Add-on From File... and choose: {xpi} (Note: temporary add-ons in about:debugging disappear when Firefox restarts.)"
+                )
+            } else {
+                let dir = chromium_extension_dir()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| r"extension\chromium".to_owned());
+                let page = browser_extensions_page(selected_name);
+                format!(
+                    "Unpacked extension setup: Open {page}, enable Developer mode, click Load unpacked, and select: {dir}"
+                )
+            };
+            lines = winui::readable_paragraph(
+                ui,
+                &p,
+                o.x + 18.0,
+                o.y + y,
+                &guide,
+                muted,
                 o.x + w - 18.0,
                 14.0,
                 ("extension", "status"),
@@ -583,13 +1027,13 @@ impl Extension {
 /// The window's headline (and the setup page's, setup.rs).
 pub fn headline() -> &'static str {
     // i18n: the headline of the window that offers the browser extension
-    crate::i18n::t("Catch downloads from your browser")
+    crate::i18n::t("Connect Tiya Download Manager to Your Browser")
 }
 
 /// The window's subline under its headline.
 pub fn subline() -> &'static str {
     crate::i18n::t(
-        "Add the free extension: files you download in your browser come here, and videos get a Download button.",
+        "Install the Tiya browser extension to automatically capture downloads and manage them through Tiya Download Manager.",
     )
 }
 
@@ -1362,8 +1806,86 @@ mod tests {
             connected: true,
             seen: vec!["Google Chrome".into()],
             registered: true,
+            manifest_issues: Vec::new(),
+            extension_files_ok: true,
+            app_running: true,
             refused: None,
         }
+    }
+
+    #[test]
+    fn browser_extensions_pages_and_install_urls_match_family() {
+        assert_eq!(browser_extensions_page("Google Chrome"), "chrome://extensions");
+        assert_eq!(browser_extensions_page("Microsoft Edge"), "edge://extensions");
+        assert_eq!(browser_extensions_page("Brave"), "brave://extensions");
+        assert_eq!(browser_extensions_page("Opera"), "opera://extensions");
+        assert_eq!(browser_extensions_page("Vivaldi"), "vivaldi://extensions");
+        assert_eq!(browser_extensions_page("Mozilla Firefox"), "about:addons");
+        assert_eq!(browser_extensions_page("Zen Browser"), "about:addons");
+        let (chrome_url, chrome_store) = install_url_for("Google Chrome");
+        assert_eq!(chrome_store, tdm_ipc::extension::store_page().is_some());
+        if !chrome_store {
+            assert_eq!(chrome_url, "chrome://extensions");
+        }
+        let (ff_url, ff_store) = install_url_for("Mozilla Firefox");
+        assert_eq!(ff_store, tdm_ipc::extension::firefox_page().is_some());
+        if !ff_store {
+            assert_eq!(ff_url, "about:addons");
+        }
+    }
+
+    #[test]
+    fn browser_states_reflect_real_connection_and_host_status() {
+        let fake_exe = PathBuf::from(r"C:\Program Files\Google\Chrome\Application\chrome.exe");
+        let mut wizard = Extension::with_reader(
+            vec![("Google Chrome".into(), Some(fake_exe.clone()))],
+            slow_status,
+        );
+        let unregistered = Status {
+            registered: false,
+            ..Status::default()
+        };
+        assert_eq!(
+            wizard.browser_state("Google Chrome", Some(&fake_exe), &unregistered),
+            InstallState::BrowserDetected
+        );
+        let registered_waiting = Status {
+            registered: true,
+            ..Status::default()
+        };
+        assert_eq!(
+            wizard.browser_state("Google Chrome", Some(&fake_exe), &registered_waiting),
+            InstallState::NotInstalled
+        );
+        wizard.opened.insert("Google Chrome".into());
+        assert_eq!(
+            wizard.browser_state("Google Chrome", Some(&fake_exe), &registered_waiting),
+            InstallState::WaitingForUser
+        );
+        let connected_no_host = Status {
+            connected: true,
+            seen: vec!["Google Chrome".into()],
+            registered: false,
+            ..Status::default()
+        };
+        assert_eq!(
+            wizard.browser_state("Google Chrome", Some(&fake_exe), &connected_no_host),
+            InstallState::ExtensionInstalled
+        );
+        let fully_connected = Status {
+            connected: true,
+            seen: vec!["Google Chrome".into()],
+            registered: true,
+            ..Status::default()
+        };
+        assert_eq!(
+            wizard.browser_state("Google Chrome", Some(&fake_exe), &fully_connected),
+            InstallState::NativeHostConnected
+        );
+        assert_eq!(
+            wizard.browser_state("", None, &fully_connected),
+            InstallState::NotDetected
+        );
     }
 
     /// #1218: the extension's window never waits for a slow read: before the first answer it

@@ -411,9 +411,11 @@ pub fn command_program(command: &str) -> Option<String> {
     (!program.is_empty()).then(|| program.to_owned())
 }
 
-/// Windows lists Internet Explorer as a browser; it can't run the extension.
+/// Windows lists Internet Explorer and Edge Legacy as browsers; neither can run the extension.
 pub fn windows_can_run_extension(program: &str) -> bool {
-    !program.to_lowercase().ends_with("iexplore.exe")
+    let lower = program.to_ascii_lowercase();
+    let file = lower.rsplit(['\\', '/']).next().unwrap_or(&lower);
+    !matches!(file, "iexplore.exe" | "microsoftedge.exe")
 }
 
 /// The host manifest's file name, in every folder.
@@ -659,6 +661,67 @@ pub fn manifest_program(manifest: &Path) -> Option<PathBuf> {
         Some(dir) if path.is_relative() => dir.join(path),
         _ => path,
     })
+}
+
+/// Validates a native messaging host manifest on disk: JSON parses, `"name"` matches
+/// [`HOST_NAME`], `"path"` resolves to an existing runnable helper, and `"allowed_origins"`
+/// (Chromium) or `"allowed_extensions"` (Gecko) includes TDM's extension IDs.
+pub fn manifest_valid(manifest: &Path, family: Family) -> Result<PathBuf, String> {
+    let text = std::fs::read_to_string(manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let json: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("{}: invalid JSON: {e}", manifest.display()))?;
+    if json.get("name").and_then(|v| v.as_str()) != Some(HOST_NAME) {
+        return Err(format!("{}: host name mismatch", manifest.display()));
+    }
+    let raw_path = json
+        .get("path")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| format!("{}: missing helper path", manifest.display()))?;
+    let path = PathBuf::from(raw_path);
+    let resolved = match manifest.parent() {
+        Some(dir) if path.is_relative() => dir.join(path),
+        _ => path,
+    };
+    if !runs(&resolved) {
+        return Err(format!("{}: helper not runnable", resolved.display()));
+    }
+    match family {
+        Family::Chromium => {
+            let origins = json
+                .get("allowed_origins")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| format!("{}: missing allowed_origins", manifest.display()))?;
+            let has_origin = crate::extension::chromium_ids().into_iter().any(|id| {
+                let want = format!("chrome-extension://{id}/");
+                origins.iter().any(|o| o.as_str() == Some(want.as_str()))
+            });
+            if !has_origin {
+                return Err(format!(
+                    "{}: allowed_origins missing TDM extension ID",
+                    manifest.display()
+                ));
+            }
+        }
+        Family::Gecko => {
+            let exts = json
+                .get("allowed_extensions")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| format!("{}: missing allowed_extensions", manifest.display()))?;
+            if !exts
+                .iter()
+                .any(|e| e.as_str() == Some(crate::extension::FIREFOX_ID))
+            {
+                return Err(format!(
+                    "{}: allowed_extensions missing {}",
+                    manifest.display(),
+                    crate::extension::FIREFOX_ID
+                ));
+            }
+        }
+    }
+    Ok(resolved)
 }
 
 /// The native host's name, which its manifests and registry entries carry.

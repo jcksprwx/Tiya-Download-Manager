@@ -8595,10 +8595,9 @@ pub fn browsers() -> Vec<(String, std::path::PathBuf)> {
             if !windows_can_run_extension(&program) {
                 continue;
             }
-            let name = windows_named(&program)
-                .map(str::to_owned)
-                .or_else(|| reg_string_in(root, &key, "").filter(|n| !n.trim().is_empty()));
-            add(name.unwrap_or(sub), std::path::PathBuf::from(program));
+            if let Some(name) = windows_named(&program) {
+                add(name.to_owned(), std::path::PathBuf::from(program));
+            }
         }
     }
     for (exe, _, _) in tdm_ipc::browsers::WINDOWS_PROGRAMS {
@@ -8609,8 +8608,43 @@ pub fn browsers() -> Vec<(String, std::path::PathBuf)> {
             continue;
         };
         let path = path.trim().trim_matches('"').to_owned();
+        if !windows_can_run_extension(&path) {
+            continue;
+        }
         if let Some(name) = windows_named(&path) {
             add(name.to_owned(), std::path::PathBuf::from(path));
+        }
+    }
+    // Fallback: standard per-user and system installation paths on Windows.
+    let roots: Vec<std::path::PathBuf> = [
+        std::env::var_os("LOCALAPPDATA"),
+        std::env::var_os("ProgramFiles"),
+        std::env::var_os("ProgramFiles(x86)"),
+    ]
+    .into_iter()
+    .flatten()
+    .map(std::path::PathBuf::from)
+    .collect();
+    const FALLBACK_PATHS: &[(&str, &str)] = &[
+        ("Google Chrome", r"Google\Chrome\Application\chrome.exe"),
+        ("Microsoft Edge", r"Microsoft\Edge\Application\msedge.exe"),
+        ("Brave", r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+        ("Mozilla Firefox", r"Mozilla Firefox\firefox.exe"),
+        ("Vivaldi", r"Vivaldi\Application\vivaldi.exe"),
+        ("Opera", r"Programs\Opera\opera.exe"),
+        ("Opera", r"Programs\Opera GX\opera.exe"),
+        ("Opera", r"Opera\opera.exe"),
+        ("Zen Browser", r"Zen Browser\zen.exe"),
+        ("LibreWolf", r"LibreWolf\librewolf.exe"),
+        ("Floorp", r"Ablaze Floorp\floorp.exe"),
+        ("Waterfox", r"Waterfox\waterfox.exe"),
+    ];
+    for root in &roots {
+        for (name, rel) in FALLBACK_PATHS {
+            let candidate = root.join(rel);
+            if candidate.is_file() {
+                add((*name).to_owned(), candidate);
+            }
         }
     }
     out
@@ -8822,6 +8856,32 @@ pub fn host_registration() -> crate::extension::Registration {
     }
 }
 
+/// Verifies that every registered native messaging host manifest on Windows has a valid
+/// `HOST_NAME`, an existing runnable helper executable, and the expected extension IDs
+/// (`allowed_origins` / `allowed_extensions`). Returns a list of human-readable issues (empty when
+/// all registered manifests are valid).
+pub fn host_manifest_issues() -> Vec<String> {
+    use tdm_ipc::browsers::{
+        HOST_NAME, RegView, WINDOWS_HOST_KEYS, manifest_valid, reg_place, registered_manifest,
+        test_registry,
+    };
+    let test = test_registry().filter(|_| crate::offscreen());
+    let mut issues = Vec::new();
+    for (key, family) in WINDOWS_HOST_KEYS {
+        let entry = format!(r"{key}\{HOST_NAME}");
+        let value = reg_string_at(&reg_place(RegView::User, &entry, test.as_deref()))
+            .or_else(|| reg_string_at(&reg_place(RegView::Machine32, &entry, test.as_deref())))
+            .or_else(|| reg_string_at(&reg_place(RegView::Machine64, &entry, test.as_deref())));
+        if let Some(raw) = value {
+            let manifest = registered_manifest(&raw);
+            if let Err(err) = manifest_valid(&manifest, family) {
+                issues.push(err);
+            }
+        }
+    }
+    issues
+}
+
 /// At each start, on a thread of its own (#818): when a browser's registration leads nowhere
 /// (`tdm_ipc::browsers::windows_repair`: its manifest or helper gone, such as a copy run from
 /// inside a zip whose temporary folder was deleted; the computer's 32-bit entry too, which the
@@ -8842,8 +8902,14 @@ pub fn repair_browsers() {
             let result = std::env::current_exe()
                 .map_err(|e| e.to_string())
                 .and_then(|exe| {
+                    let tdm = exe.with_file_name("TiyaDownloadManager-nmhost.exe");
+                    let host = if tdm.is_file() {
+                        tdm
+                    } else {
+                        exe.with_file_name("misterdownloadmanager-nmhost.exe")
+                    };
                     crate::extension::run_host(
-                        &exe.with_file_name("misterdownloadmanager-nmhost.exe"),
+                        &host,
                         "--repair",
                         crate::extension::SET_UP_LIMIT,
                     )
