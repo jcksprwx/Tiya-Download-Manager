@@ -126,11 +126,11 @@ Additional `tdm-engine` subsystems:
 ## 5. Video, Gallery, Torrent, Debrid & Archive Subsystems
 
 ### 5.1 Video & Gallery Pipeline (`crates/tools`)
-- **Tool Lifecycle (`autoupdate.rs`, `openpgp.rs`, `ffmpeg.rs`, `mesa.rs`, `node.rs`, `gallery.rs`):** Manages `yt-dlp`, `ffmpeg` (Windows x64/ARM64), `gallery-dl`, `node`/`deno`, and Windows Mesa `llvmpipe`. All MDM-managed downloads verify OpenPGP v4 signatures (pinned keys in `crates/tools/keys/`) or SHA-256 checksums (`SHA256SUMS.txt` + `.sig`, `ffmpeg-builds.txt`) before atomic swap, guarded by `.locks/<tool>.in-use`.
+- **Tool Lifecycle (`autoupdate.rs`, `openpgp.rs`, `ffmpeg.rs`, `mesa.rs`, `node.rs`, `gallery.rs`):** Manages `yt-dlp`, `ffmpeg` (Windows x64/ARM64), `gallery-dl`, `node`/`deno`, and Windows Mesa `llvmpipe`. All TDM-managed downloads verify OpenPGP v4 signatures (pinned keys in `crates/tools/keys/`) or SHA-256 checksums (`SHA256SUMS.txt` + `.sig`, `ffmpeg-builds.txt`) before atomic swap, guarded by `.locks/<tool>.in-use`.
 - **Hybrid Video Download (`video.rs`, `manifest.rs`, `streams.rs`, `pieces.rs`, `part.rs`, `partserve.rs`):**
   - Sniffs HLS manifests directly in Rust (`manifest.rs`) or runs `yt-dlp -J` cached in `InfoSlot` (8 MiB max / 32 MiB total).
   - Extracts direct or HLS/DASH stream URLs via `yt-dlp`, downloads media segments through `tdm-engine` / `pieces::download` (with AES-128-CBC decryption and `browserlike` fallback), then invokes `yt-dlp`/`ffmpeg` to mux/embed subtitles, chapters, and thumbnails (`cover.rs`).
-  - Clipped downloads (`--download-sections`) use a local authenticated `PartServer` (`127.0.0.1:0`) so `ffmpeg` reads via MDM's multi-connection engine.
+  - Clipped downloads (`--download-sections`) use a local authenticated `PartServer` (`127.0.0.1:0`) so `ffmpeg` reads via TDM's multi-connection engine.
   - Adapter-bound tool runs route HTTP(S) traffic through an authenticated localhost `Relay` proxy (`relay.rs`) bound to the chosen interface.
 
 ### 5.2 BitTorrent (`crates/torrent`)
