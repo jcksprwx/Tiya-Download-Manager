@@ -14604,7 +14604,7 @@ impl App {
             self.auto_update = None;
             if let (Ok(crate::help::Found::Newer(rel)), None) = (res, &self.updates) {
                 tracing::info!("update available: {}", rel.version);
-                self.updates = Some(crate::help::Updates::found(rel));
+                self.updates = Some(crate::help::Updates::found_auto(&self.rt, ctx, rel));
                 self.raise_updates = true;
                 self.updates_auto = true;
             }
@@ -14787,18 +14787,20 @@ impl App {
         let mut close_for_update = false;
         // The automatic check's new version waits during a full-screen app (#1773); the one asked
         // for from the Help menu shows at once.
-        if self.updates.is_some()
-            && (!self.updates_auto || self.hold.lets(crate::hold::PopUp::Update, Instant::now()))
-            && let Some(d) = &mut self.updates
-        {
-            match d.show(ctx, &self.rt, &mut weekly) {
-                Outcome::Open => {}
-                // Update now: the new copy is going in place; MDM saves and closes for it.
-                Outcome::Done(true) => {
-                    self.updates = None;
-                    close_for_update = true;
+        if let Some(d) = &mut self.updates {
+            if !self.updates_auto || self.hold.lets(crate::hold::PopUp::Update, Instant::now()) {
+                match d.show(ctx, &self.rt, &mut weekly) {
+                    Outcome::Open => {}
+                    // Update now: the new copy is going in place; MDM saves and closes for it.
+                    Outcome::Done(true) => {
+                        self.updates = None;
+                        close_for_update = true;
+                    }
+                    _ => self.updates = None,
                 }
-                _ => self.updates = None,
+            } else if d.poll_restart() {
+                self.updates = None;
+                close_for_update = true;
             }
         }
         if close_for_update {

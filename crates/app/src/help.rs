@@ -473,15 +473,42 @@ impl Updates {
         }
     }
 
-    /// The automatic check found `release`.
-    pub fn found(release: Release) -> Self {
+    /// The automatic check found `release`: start downloading & verifying the update
+    /// automatically when a matching signed asset is available for this install type.
+    pub fn found_auto(
+        rt: &tokio::runtime::Handle,
+        ctx: &egui::Context,
+        release: Release,
+    ) -> Self {
+        let install = tdm_tools::update::Install::detect();
+        let job = (install != tdm_tools::update::Install::System)
+            .then(|| crate::update::asset_for(install, &release.version, &release.assets))
+            .flatten()
+            .map(|asset| {
+                tracing::info!("auto-downloading update {} ({asset})", release.version);
+                crate::update::Job::start(rt, ctx, install, release.assets.clone(), asset)
+            });
         Updates {
             slot: None,
             result: Some(Ok(Found::Newer(release))),
-            job: None,
+            job,
             status: None,
             press: false,
         }
+    }
+
+    /// Polls a running update job; returns `true` when the update is ready and TDM should exit
+    /// to restart into the new version.
+    pub fn poll_restart(&mut self) -> bool {
+        if let Some(res) = self.job.as_ref().and_then(crate::update::Job::result) {
+            self.job = None;
+            match res {
+                Ok(crate::update::Next::Restart) => return true,
+                Ok(crate::update::Next::Opened) => self.status = Some(UpdateStatus::Opened),
+                Err(e) => self.status = Some(UpdateStatus::Failed(e)),
+            }
+        }
+        false
     }
 
     /// `weekly`: the automatic check (its switch is here, under the answer). `Done(true)`:
@@ -499,13 +526,8 @@ impl Updates {
         let install = tdm_tools::update::Install::detect();
         // The release file arrived (checked) and is in place (on the job's thread): MDM closes
         // once the new copy (or the installer) has started.
-        if let Some(res) = self.job.as_ref().and_then(crate::update::Job::result) {
-            self.job = None;
-            match res {
-                Ok(crate::update::Next::Restart) => return Outcome::Done(true),
-                Ok(crate::update::Next::Opened) => self.status = Some(UpdateStatus::Opened),
-                Err(e) => self.status = Some(UpdateStatus::Failed(e)),
-            }
+        if self.poll_restart() {
+            return Outcome::Done(true);
         }
         if self.job.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
