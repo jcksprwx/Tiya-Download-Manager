@@ -5,6 +5,11 @@ Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 
 ## [1.0.5] - 2026-12-03
 
+### Changed
+
+- **New Tiya Download Manager logo**: Updated the app icon (`tdm.ico`, `tdm-*.png`), browser extension icons (`extension/icons/*`, `extension/video.js`), website & loading screen logos (`logo-256.webp`, `logo-64.png`, `logo-640.png`, `favicon.ico`, `apple-touch-icon.png`), docs, and Android launcher icons.
+- **Linux & macOS release builds**: Added Linux (`x86_64` and `aarch64` `.AppImage`, `.deb`, `.rpm`, `.tar.gz`) and macOS (`aarch64` and `x86_64` `.dmg`) builds to the automated release pipeline alongside Windows (`x64` and `arm64`).
+
 ### Fixed
 
 - **Top bar, menu bar, and toolbar sizing & first-click responsiveness**: Increased title bar (`CAPTION_H` `32 -> 36`), menu bar (`MENU_H` `20 -> 26`), and toolbar (`band_h` `68 -> 72`, `pane_top` `70 -> 74`) heights; opened menu bar items immediately on mouse press; and set `.with_active(false)` on the startup splash so it does not steal window activation on launch.
