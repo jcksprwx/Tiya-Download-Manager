@@ -545,14 +545,18 @@ mod tests {
         assert_eq!(cat.label(), "Books");
         assert_eq!(cat.folder(downloads), downloads.join("Books"));
         // A folder of its own.
+        #[cfg(windows)]
+        let custom_dir = r"D:\Library";
+        #[cfg(not(windows))]
+        let custom_dir = "/tmp/Library";
         let e = CategoryEdit {
             target: Target::Edit(cat),
             name: "Books".into(),
             types: "EPUB".into(),
-            folder: r"D:\Library".into(),
+            folder: custom_dir.into(),
         };
         apply(&mut s, e, downloads);
-        assert_eq!(cat.folder(downloads), Path::new(r"D:\Library"));
+        assert_eq!(cat.folder(downloads), Path::new(custom_dir));
         assert_eq!(
             Category::of("x.mobi"),
             Category::Documents,
