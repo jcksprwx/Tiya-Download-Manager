@@ -451,6 +451,10 @@ pub struct Updates {
     status: Option<UpdateStatus>,
     /// Update now pressed by a test (`/show update-now`, feature `test-update`).
     press: bool,
+    /// When `true`, restart automatically as soon as the downloaded update is ready.
+    auto_restart: bool,
+    /// Download/install finished with `Next::Restart`, waiting for the user to click Restart.
+    ready_to_restart: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -474,6 +478,8 @@ impl Updates {
             job: None,
             status: None,
             press: false,
+            auto_restart: false,
+            ready_to_restart: false,
         }
     }
 
@@ -483,6 +489,7 @@ impl Updates {
         rt: &tokio::runtime::Handle,
         ctx: &egui::Context,
         release: Release,
+        auto_restart: bool,
     ) -> Self {
         let install = tdm_tools::update::Install::detect();
         let job = (install != tdm_tools::update::Install::System)
@@ -498,7 +505,27 @@ impl Updates {
             job,
             status: None,
             press: false,
+            auto_restart,
+            ready_to_restart: false,
         }
+    }
+
+    /// The automatic check found `release` (notify only).
+    pub fn found(release: Release) -> Self {
+        Updates {
+            slot: None,
+            result: Some(Ok(Found::Newer(release))),
+            job: None,
+            status: None,
+            press: false,
+            auto_restart: false,
+            ready_to_restart: false,
+        }
+    }
+
+    /// Returns `true` when the update has been downloaded and is waiting for user restart.
+    pub fn is_ready_to_restart(&self) -> bool {
+        self.ready_to_restart
     }
 
     /// Polls a running update job; returns `true` when the update is ready and TDM should exit
@@ -507,7 +534,12 @@ impl Updates {
         if let Some(res) = self.job.as_ref().and_then(crate::update::Job::result) {
             self.job = None;
             match res {
-                Ok(crate::update::Next::Restart) => return true,
+                Ok(crate::update::Next::Restart) => {
+                    if self.auto_restart {
+                        return true;
+                    }
+                    self.ready_to_restart = true;
+                }
                 Ok(crate::update::Next::Opened) => self.status = Some(UpdateStatus::Opened),
                 Err(e) => self.status = Some(UpdateStatus::Failed(e)),
             }
@@ -699,7 +731,9 @@ impl Updates {
                 let first = if matches!(result, Some(Err(_))) {
                     Some("Retry")
                 } else if download.is_some() && !managed {
-                    Some(if asset.is_some() {
+                    Some(if self.ready_to_restart {
+                        "Restart now"
+                    } else if asset.is_some() {
                         "Update now"
                     } else {
                         "Download"
@@ -810,11 +844,19 @@ impl Updates {
                             ButtonKind::Disabled
                         };
                         // i18n: button: download and install the new version, then restart
-                        let update = winui::button(ui, at, "Update now", kind, false, None);
+                        let label = if self.ready_to_restart {
+                            "Restart now"
+                        } else {
+                            "Update now"
+                        };
+                        let update = winui::button(ui, at, label, kind, false, None);
                         if update.clicked()
                             || (enter && idle)
                             || (idle && std::mem::take(&mut self.press))
                         {
+                            if self.ready_to_restart {
+                                return Outcome::Done(true);
+                            }
                             self.status = None;
                             self.job = Some(crate::update::Job::start(
                                 rt,

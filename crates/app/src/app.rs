@@ -14604,8 +14604,13 @@ impl App {
             self.auto_update = None;
             if let (Ok(crate::help::Found::Newer(rel)), None) = (res, &self.updates) {
                 tracing::info!("update available: {}", rel.version);
-                self.updates = Some(crate::help::Updates::found_auto(&self.rt, ctx, rel));
-                self.raise_updates = true;
+                let mode = self.settings.auto_update_mode;
+                self.updates = Some(if mode == 0 {
+                    crate::help::Updates::found(rel)
+                } else {
+                    crate::help::Updates::found_auto(&self.rt, ctx, rel, mode >= 2)
+                });
+                self.raise_updates = mode == 0;
                 self.updates_auto = true;
             }
         }
@@ -14788,7 +14793,12 @@ impl App {
         // The automatic check's new version waits during a full-screen app (#1773); the one asked
         // for from the Help menu shows at once.
         if let Some(d) = &mut self.updates {
-            if !self.updates_auto || self.hold.lets(crate::hold::PopUp::Update, Instant::now()) {
+            let background_auto = self.updates_auto
+                && (self.settings.auto_update_mode >= 2
+                    || (self.settings.auto_update_mode == 1 && !d.is_ready_to_restart()));
+            if !background_auto
+                && (!self.updates_auto || self.hold.lets(crate::hold::PopUp::Update, Instant::now()))
+            {
                 match d.show(ctx, &self.rt, &mut weekly) {
                     Outcome::Open => {}
                     // Update now: the new copy is going in place; MDM saves and closes for it.

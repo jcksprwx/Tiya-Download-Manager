@@ -1826,21 +1826,39 @@ impl OptionsDialog {
         winui::etched_h(&p, o.x + 21.0, o.y + 367.0, 381.0);
         self.user_agent(ui, o);
         winui::etched_h(&p, o.x + 21.0, o.y + 426.0, 381.0);
-        winui::text_right(
+        text(
             &p,
-            o.x + edit_x - 17.0,
-            o.y + 451.0,
-            crate::i18n::t("Virus checking settings"),
-            LIGHT_DISABLED(),
+            o.x + 21.0,
+            o.y + 440.0,
+            crate::i18n::t("Automatic updates:"),
+            LIGHT_TEXT(),
         );
-        winui::button_light(
+        const AUTO_UPDATE: [&str; 4] = [
+            "Off (check manually)",
+            "Notify me when an update is available",
+            "Download updates automatically",
+            "Download and restart to update automatically",
+        ];
+        let update_idx = if !s.update_check {
+            0
+        } else {
+            (s.auto_update_mode.min(2) + 1) as usize
+        };
+        if let Some(i) = winui::combo_light(
             ui,
-            r(o, edit_x, 436.0, edit_w, 21.0),
-            // i18n: verb: edit the item
-            "Edit...",
-            ButtonKind::Disabled,
-            false,
-        );
+            r(o, 21.0, 446.0, 380.0, 21.0),
+            &AUTO_UPDATE,
+            update_idx,
+            true,
+            "opt-auto-update",
+        ) {
+            if i == 0 {
+                s.update_check = false;
+            } else {
+                s.update_check = true;
+                s.auto_update_mode = (i - 1) as u8;
+            }
+        }
     }
 
     /// "User-Agent for manually added downloads" (#668): Automatic, the default browser's (the

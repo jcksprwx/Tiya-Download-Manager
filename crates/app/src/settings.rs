@@ -315,6 +315,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_auto_update_mode() -> u8 {
+    2
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -692,6 +696,10 @@ pub struct Settings {
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
+    /// Automatic update mode when `update_check` is enabled:
+    /// 0 = notify only, 1 = download automatically (ask to restart), 2 = download and restart automatically.
+    #[serde(default = "default_auto_update_mode")]
+    pub auto_update_mode: u8,
     /// When the weekly check last ran (Unix seconds; 0: never).
     pub update_checked: i64,
     /// The user's categories (D-021), after IDM's and Torrents.
@@ -942,6 +950,7 @@ impl Default for Settings {
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
             update_check: true,
+            auto_update_mode: 2,
             update_checked: 0,
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
