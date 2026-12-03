@@ -3,6 +3,20 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.6] - 2026-12-03
+
+### Added
+
+- **Automatic update mode selector** in **Options → Downloads**: choose between *Off (check manually)*, *Notify me when an update is available*, *Download updates automatically* (prompts with **Restart now** when ready), and *Download and restart to update automatically* (default).
+
+### Fixed
+
+- **Menu bar click behavior**: Fixed the menu bar flashing open on mouse press and closing immediately on release; menus now open cleanly on click.
+
+### Changed
+
+- **New Tiya Download Manager logo & README**: Updated the logo across the desktop app, browser extension, website & loading screen (`logo-256.webp`), docs, and Android icons; refreshed `README.md` and removed legacy MDM screenshots.
+
 ## [1.0.5] - 2026-12-03
 
 ### Changed

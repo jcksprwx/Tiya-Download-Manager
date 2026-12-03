@@ -8142,7 +8142,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-android"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "android_logger",
  "eframe",
@@ -8158,7 +8158,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-app"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -8227,7 +8227,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-cli"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "clap",
@@ -8247,7 +8247,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-cnl"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "aes",
  "axum",
@@ -8260,7 +8260,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-crash"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "async-trait",
  "breakpad-symbols",
@@ -8286,7 +8286,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-debrid"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "bytes",
  "chrono",
@@ -8306,7 +8306,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-engine"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -8360,7 +8360,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-extract"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -8374,14 +8374,14 @@ dependencies = [
 
 [[package]]
 name = "tdm-filedialog"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "rfd",
 ]
 
 [[package]]
 name = "tdm-geo"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "lzma-rust2",
  "png 0.18.1",
@@ -8390,7 +8390,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-ipc"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "craft-atomic",
  "dirs 7.0.0",
@@ -8403,7 +8403,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-labserver"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -8434,7 +8434,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-mcp"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "rmcp",
  "schemars 1.2.3",
@@ -8449,7 +8449,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-nmhost"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "chrono",
  "serde",
@@ -8461,7 +8461,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-remote"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -8482,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-tools"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -8515,7 +8515,7 @@ dependencies = [
 
 [[package]]
 name = "tdm-torrent"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "flate2",
