@@ -343,9 +343,9 @@ mod tests {
                 .map(|n| (n.to_string(), format!("https://x/{n}")))
                 .collect()
         };
-        let old = "MisterDownloadManager-0.3.0-linux-x86_64-experimental.AppImage";
-        let new = "MisterDownloadManager-0.3.0-linux-x86_64.AppImage";
-        let deb = "MisterDownloadManager-0.3.0-linux-x86_64.deb";
+        let old = "TiyaDownloadManager-0.3.0-linux-x86_64-experimental.AppImage";
+        let new = "TiyaDownloadManager-0.3.0-linux-x86_64.AppImage";
+        let deb = "TiyaDownloadManager-0.3.0-linux-x86_64.deb";
         for (assets, want) in [
             (release(&[old]), Some(old)),
             (release(&[new, deb]), Some(new)),
@@ -381,10 +381,10 @@ mod tests {
             "TiyaDownloadManager-1.0.0-x64.zip",
             "TiyaDownloadManager-1.0.0-arm64.zip",
             "TiyaDownloadManager-1.0.0-x86.zip",
-            "MisterDownloadManager-1.0.0-linux-x86_64.AppImage",
-            "MisterDownloadManager-1.0.0-linux-arm64.AppImage",
-            "MisterDownloadManager-1.0.0-linux-x86_64.deb",
-            "MisterDownloadManager-1.0.0-linux-arm64.deb",
+            "TiyaDownloadManager-1.0.0-linux-x86_64.AppImage",
+            "TiyaDownloadManager-1.0.0-linux-arm64.AppImage",
+            "TiyaDownloadManager-1.0.0-linux-x86_64.deb",
+            "TiyaDownloadManager-1.0.0-linux-arm64.deb",
             "SHA256SUMS.txt",
             "SHA256SUMS.txt.sig",
         ];
@@ -434,17 +434,17 @@ mod tests {
             (
                 Install::AppImage,
                 X64,
-                "MisterDownloadManager-1.0.0-linux-x86_64.AppImage",
+                "TiyaDownloadManager-1.0.0-linux-x86_64.AppImage",
             ),
             (
                 Install::AppImage,
                 arm,
-                "MisterDownloadManager-1.0.0-linux-arm64.AppImage",
+                "TiyaDownloadManager-1.0.0-linux-arm64.AppImage",
             ),
             (
                 Install::Deb,
                 arm,
-                "MisterDownloadManager-1.0.0-linux-arm64.deb",
+                "TiyaDownloadManager-1.0.0-linux-arm64.deb",
             ),
         ] {
             assert_eq!(
