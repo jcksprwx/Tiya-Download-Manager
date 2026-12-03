@@ -135,32 +135,10 @@ Grab the latest installers and packages from **[GitHub Releases](https://github.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/video-button-youtube.webp" alt="Download video button on YouTube"><br><sub><b>One click on YouTube</b>: floating Download video button over players.</sub></td>
-    <td width="50%"><img src="docs/images/video-button-page.webp" alt="Download video button on any page"><br><sub><b>Any video on any page</b>: draggable button that remembers its spot.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/progress.webp" alt="Progress window"><br><sub><b>Live multi-connection progress</b>: per-segment bars, speed, and ETA.</sub></td>
-    <td width="50%"><img src="docs/images/main-dark.webp" alt="Dark mode"><br><sub><b>Native Dark &amp; Light themes</b>: follows your OS automatically.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/add-url.webp" alt="Add URL"><br><sub><b>Add URL &amp; Link Grabber</b>: batch links, FTP/HTTP index trees, and digests.</sub></td>
-    <td><img src="docs/images/add-torrent.webp" alt="Add torrent"><br><sub><b>Built-in BitTorrent</b>: selective file picking, magnet links, and seeding limits.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/progress-torrent.webp" alt="Torrent progress"><br><sub><b>Torrent inspector</b>: files, peers, trackers, and piece map.</sub></td>
-    <td><img src="docs/images/progress-video.webp" alt="Video download progress"><br><sub><b>Video &amp; gallery downloads</b>: powered by yt-dlp and gallery-dl.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/language-picker.webp" alt="Language picker"><br><sub><b>87 languages</b>: pick your language on first launch.</sub></td>
-    <td><img src="docs/images/arabic-main.webp" alt="Arabic RTL interface"><br><sub><b>Full RTL layout</b>: Arabic, Hebrew, Persian, Urdu, and Uyghur.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/scheduler.webp" alt="Scheduler"><br><sub><b>Overnight scheduler</b>: queued downloads, wake timers, and auto-shutdown.</sub></td>
-    <td><img src="docs/images/options-connection.webp" alt="Options"><br><sub><b>Per-site rules &amp; proxies</b>: custom headers, proxies, and connection limits.</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/main-dark.webp" alt="Tiya Download Manager dark mode" width="880"><br>
+  <sub><b>Native Dark Mode</b>: follows your OS theme automatically.</sub>
+</p>
 
 ---
 
