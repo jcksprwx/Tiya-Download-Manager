@@ -311,13 +311,9 @@ pub fn menu_bar(ui: &mut Ui, o: Pos2, width: f32, open: Option<usize>) -> Option
                 x.has_accesskit_action_request(resp.id, egui::accesskit::Action::Collapse),
             )
         });
-        let primary_pressed = ui.input(|x| x.pointer.primary_pressed());
         if collapse && open == Some(i) {
             hit = Some(MenuBarEvent::Title { i, released: true });
-        } else if (open.is_none() && resp.hovered() && primary_pressed)
-            || resp.clicked()
-            || (expand && open != Some(i))
-        {
+        } else if resp.clicked() || (expand && open != Some(i)) {
             hit = Some(MenuBarEvent::Title { i, released });
         } else if resp.hovered() && open.is_some_and(|o| o != i) {
             hit = Some(MenuBarEvent::Hover(i));
