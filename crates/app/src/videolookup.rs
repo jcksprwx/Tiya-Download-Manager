@@ -1529,10 +1529,8 @@ mod tests {
         );
         assert!(!notice.link.is_empty());
         assert!(
-            notice
-                .url
-                .starts_with("https://github.com/jcksprwx/Tiya-Download-Manager/")
-                && notice.url.ends_with("/docs/video.md#javascript-runtime"),
+            notice.url.starts_with(crate::help::SITE)
+                && notice.url.ends_with("/help/video.html#javascript-runtime"),
             "{}",
             notice.url
         );
