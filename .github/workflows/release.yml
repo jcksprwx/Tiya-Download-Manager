@@ -151,18 +151,132 @@ jobs:
             target/dist/TiyaDownloadManager-*.zip
           if-no-files-found: error
 
+  build-linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            smoke_arch: x64
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            smoke_arch: arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install stable
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-${{ matrix.arch }}-${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            linux-${{ matrix.arch }}-${{ runner.os }}-cargo-
+
+      - name: Install Linux build & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev rpm python3-pil zsync \
+            cmake libclang-dev
+
+      - name: Ensure PowerShell (pwsh)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if command -v pwsh >/dev/null; then exit 0; fi
+          v=7.4.6
+          case "$(uname -m)" in aarch64) a=arm64 ;; *) a=x64 ;; esac
+          file="powershell-$v-linux-$a.tar.gz"
+          python3 tools/installer/fetch_release.py PowerShell/PowerShell "v$v" "$file" "$RUNNER_TEMP/$file"
+          python3 tools/installer/fetch_release.py PowerShell/PowerShell "v$v" hashes.sha256 "$RUNNER_TEMP/hashes.sha256"
+          want=$(tr -d '\r' < "$RUNNER_TEMP/hashes.sha256" | awk -v f="$file" '{n=$2; sub(/^\*/, "", n)} n == f {print tolower($1)}')
+          got=$(sha256sum "$RUNNER_TEMP/$file" | cut -d' ' -f1)
+          [ -n "$want" ] && [ "$want" = "$got" ] || { echo "$file: checksum $got, the list says ${want:-nothing}" >&2; exit 1; }
+          sudo mkdir -p /opt/microsoft/powershell/7
+          sudo tar -xzf "$RUNNER_TEMP/$file" -C /opt/microsoft/powershell/7
+          sudo chmod +x /opt/microsoft/powershell/7/pwsh
+          sudo ln -sf /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh
+
+      - name: Run workspace tests
+        run: cargo test --workspace -- --skip a_native_crash
+
+      - name: Build Linux packages (AppImage, tar.gz, deb, rpm)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/installer/build-linux.sh
+
+      - name: Smoke test release binaries
+        run: python3 tools/installer/smoke.py target/release ${{ matrix.smoke_arch }}
+
+      - name: Upload Linux release artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: target/dist/TiyaDownloadManager-*
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS (aarch64 & x86_64)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install stable
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: macos-${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            macos-${{ runner.os }}-cargo-
+
+      - name: Build macOS .dmg (Apple Silicon & Intel)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/installer/build-macos.sh
+
+      - name: Upload macOS release artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: target/dist/TiyaDownloadManager-*
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: build-and-test
+    needs: [build-and-test, build-linux, build-macos]
     if: startsWith(github.ref, 'refs/tags/v') && success()
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - name: Download Windows release artifacts
+      - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: windows-*
           merge-multiple: true
           path: dist
 
