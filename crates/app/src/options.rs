@@ -1825,6 +1825,7 @@ impl OptionsDialog {
         }
         winui::etched_h(&p, o.x + 21.0, o.y + 367.0, 381.0);
         self.user_agent(ui, o);
+        let s = &mut self.s;
         winui::etched_h(&p, o.x + 21.0, o.y + 426.0, 381.0);
         text(
             &p,
