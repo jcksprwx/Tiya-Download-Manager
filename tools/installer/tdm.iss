@@ -37,7 +37,8 @@ AppPublisherURL=https://github.com/jcksprwx/Tiya-Download-Manager
 AppSupportURL=https://github.com/jcksprwx/Tiya-Download-Manager/issues
 AppUpdatesURL=https://github.com/jcksprwx/Tiya-Download-Manager/releases
 AppCopyright=Copyright (C) 2026 Rituraj (GPL-3.0-or-later)
-DefaultDirName={autopf}\{#AppName}
+DefaultDirName={autopf}\TiyaApps\{#AppName}
+DefaultGroupName=TiyaApps
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -132,7 +133,7 @@ Source: "{#Root}\TDM_RELEASE_NOTES.md"; DestDir: "{app}"; DestName: "RELEASE_NOT
 Source: "{#Root}\tools\installer\GPL3_SOURCE_OFFER.txt"; DestDir: "{app}"; DestName: "GPL3_SOURCE_OFFER.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Tiya Download Manager"; AppUserModelID: "com.tiya.downloadmanager"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Tiya Download Manager"; AppUserModelID: "com.tiya.downloadmanager"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Tiya Download Manager"; AppUserModelID: "com.tiya.downloadmanager"; Tasks: desktopicon
 
 [Registry]
