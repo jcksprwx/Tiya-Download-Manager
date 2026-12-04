@@ -257,7 +257,18 @@ async fn latest(channel: u8) -> Result<Found, String> {
     // MDM is the answer (tdm_tools::github::latest_tag).
     let pages = |url: &str| client_for(url, false);
     let install = tdm_tools::update::Install::detect();
-    fetch(&client, &pages, &sources, VERSION, install).await
+    fetch_channel(&client, &pages, &sources, VERSION, install, channel).await
+}
+
+#[cfg(test)]
+async fn fetch(
+    client: &reqwest::Client,
+    pages: &(dyn Fn(&str) -> Result<reqwest::Client, String> + Sync),
+    sources: &Sources,
+    current: &str,
+    install: tdm_tools::update::Install,
+) -> Result<Found, String> {
+    fetch_channel(client, pages, sources, current, install, 0).await
 }
 
 /// The latest release against the running `current` version: from GitHub's API at
@@ -265,12 +276,13 @@ async fn latest(channel: u8) -> Result<Found, String> {
 /// `pages`' clients (one for each server, following no redirect), the files this copy updates
 /// from (`install`) as the release has them. When the pages fail too, the check fails as GitHub
 /// refusing too many requests from this network.
-async fn fetch(
+async fn fetch_channel(
     client: &reqwest::Client,
     pages: &(dyn Fn(&str) -> Result<reqwest::Client, String> + Sync),
     sources: &Sources,
     current: &str,
     install: tdm_tools::update::Install,
+    channel: u8,
 ) -> Result<Found, String> {
     use tdm_tools::github::Api;
     let body = match tdm_tools::github::api_get(client, &sources.feed).await {
@@ -293,7 +305,12 @@ async fn fetch(
         Err(tdm_tools::Error::Http(e)) => return Err(e.to_string()),
         Err(e) => return Err(e.to_string()),
     };
-    parse_release(&String::from_utf8_lossy(&body), current)
+    let text = String::from_utf8_lossy(&body);
+    if channel == 1 {
+        parse_releases_list(&text, current)
+    } else {
+        parse_release(&text, current)
+    }
 }
 
 /// The latest release from GitHub's pages, without its API (#1337): its tag from where
@@ -395,32 +412,38 @@ fn version_of(tag: &str) -> Result<&str, String> {
     Ok(version)
 }
 
-/// GitHub's latest-release JSON (or a `/releases` array for the Beta channel) against `current`.
+/// GitHub's latest-release JSON against `current`.
 fn parse_release(json: &str, current: &str) -> Result<Found, String> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    if let Some(arr) = v.as_array() {
-        let mut best: Option<(String, Release)> = None;
-        for item in arr {
-            if item["draft"].as_bool() == Some(true) {
-                continue;
-            }
-            let Ok(ver) = version_of(item["tag_name"].as_str().unwrap_or("")) else {
-                continue;
-            };
-            if !newer(ver, current) {
-                continue;
-            }
-            if best.as_ref().is_none_or(|(bv, _)| newer(ver, bv)) {
-                best = Some((ver.to_owned(), release_from_value(item, ver)));
-            }
-        }
-        return Ok(best.map_or(Found::Latest, |(_, rel)| Found::Newer(rel)));
-    }
     let version = version_of(v["tag_name"].as_str().unwrap_or(""))?;
     if !newer(version, current) {
         return Ok(Found::Latest);
     }
     Ok(Found::Newer(release_from_value(&v, version)))
+}
+
+/// GitHub's `/releases` JSON array (Beta channel, includes prereleases) against `current`.
+fn parse_releases_list(json: &str, current: &str) -> Result<Found, String> {
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let Some(arr) = v.as_array() else {
+        return parse_release(json, current);
+    };
+    let mut best: Option<(String, Release)> = None;
+    for item in arr {
+        if item["draft"].as_bool() == Some(true) {
+            continue;
+        }
+        let Ok(ver) = version_of(item["tag_name"].as_str().unwrap_or("")) else {
+            continue;
+        };
+        if !newer(ver, current) {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(bv, _)| newer(ver, bv)) {
+            best = Some((ver.to_owned(), release_from_value(item, ver)));
+        }
+    }
+    Ok(best.map_or(Found::Latest, |(_, rel)| Found::Newer(rel)))
 }
 
 fn release_from_value(v: &serde_json::Value, version: &str) -> Release {
