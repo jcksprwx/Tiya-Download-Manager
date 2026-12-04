@@ -2107,6 +2107,14 @@ fn why_failed(e: &eframe::Error) -> Why {
 #[cfg(gpu)]
 static SOFTWARE: AtomicBool = AtomicBool::new(false);
 
+/// True when the main window starts hidden (`/startup` or `/fromhost`), so no first frame
+/// is expected until the user opens the window.
+static START_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+pub fn set_start_hidden(hidden: bool) {
+    START_HIDDEN.store(hidden, Ordering::Relaxed);
+}
+
 #[cfg(gpu)]
 pub fn software() -> bool {
     SOFTWARE.load(Ordering::Relaxed)
@@ -2139,7 +2147,8 @@ pub fn run<A: eframe::App + 'static>(
         // A watched start (see `watchable`): marked until its first frame (one that ends before
         // is remembered at the next start), which must come in time, or MDM starts again the
         // next way.
-        let watched = Way::of(attempt).filter(|_| plan.watch.contains(&attempt));
+        let watched = Way::of(attempt)
+            .filter(|_| !START_HIDDEN.load(Ordering::Relaxed) && plan.watch.contains(&attempt));
         if let Some((starting, _)) = watched.and_then(Way::files) {
             let _ = std::fs::write(starting, "");
             // Its failure would be remembered with this computer's drivers (#1205).

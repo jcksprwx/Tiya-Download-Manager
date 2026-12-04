@@ -702,6 +702,7 @@ fn app() -> eframe::Result {
             tracing::info!("started from host: hidden");
         }
         viewport = viewport.with_visible(false);
+        renderer::set_start_hidden(true);
     }
     // OpenGL or Direct3D (View → Draw with, #89), the next way when one can't start (Direct3D on
     // WARP before OpenGL, #847).
