@@ -4066,7 +4066,7 @@ impl OptionsDialog {
             ),
             None | Some(Status::Off) => (
                 // i18n: Options → Remote → Status: the remote control is off
-                crate::i18n::t("Off: nothing on the network can reach MDM.").to_owned(),
+                crate::i18n::t("Off: nothing on the network can reach TDM.").to_owned(),
                 true,
             ),
             Some(Status::Listening(_)) => (
