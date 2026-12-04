@@ -628,7 +628,7 @@ mod tests {
 
     /// The count of lines in a "… dropped" line of the log's own.
     fn dropped_in(line: &str) -> Option<usize> {
-        let (_, said) = line.split_once("  WARN mdm log tdm_crash::logs: ")?;
+        let (_, said) = line.split_once("  WARN tdm log tdm_crash::logs: ")?;
         if said == "1 log line was dropped while the disk didn't answer" {
             return Some(1);
         }
