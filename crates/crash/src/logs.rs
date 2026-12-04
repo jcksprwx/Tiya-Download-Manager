@@ -33,7 +33,7 @@ pub fn dir(data: &Path) -> PathBuf {
 }
 
 /// The app's log; the monitor's is "monitor".
-pub const APP: &str = "mdm";
+pub const APP: &str = "tdm";
 pub const MONITOR: &str = "monitor";
 
 fn current(dir: &Path, name: &str) -> PathBuf {

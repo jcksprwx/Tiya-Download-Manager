@@ -41,7 +41,7 @@ If an error message quotes something you typed, that text is in the report, so r
 In TDM's data folder:
 
 - `crashes\`: each report (`.txt`) and its crash data (`.dmp`);
-- `logs\`: TDM's log (`mdm.log`, with older ones as `mdm.1.log` and so on, 2 MB each).
+- `logs\`: TDM's log (`tdm.log`, with older ones as `tdm.1.log` and so on, 2 MB each).
 
 TDM's data folder is `%APPDATA%\tiyadownloadmanager` on Windows, `~/Library/Application Support/tiyadownloadmanager` on macOS, and `~/.local/share/tiyadownloadmanager` on Linux. In [portable mode](portable.md) it is the `data` folder next to the program.
 
