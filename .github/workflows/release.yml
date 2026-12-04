@@ -72,8 +72,9 @@ jobs:
         shell: pwsh
         run: |
           $v = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
-          if ("v$v" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} does not match Cargo.toml version $v"
+          $tagBase = ("${{ github.ref_name }}" -split '-', 2)[0]
+          if ("v$v" -ne $tagBase) {
+            throw "Tag ${{ github.ref_name }} (base $tagBase) does not match Cargo.toml version $v"
           }
 
       - name: Install NASM (x64)
@@ -290,9 +291,11 @@ jobs:
           $releaseFiles | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
             Set-Content -Encoding ascii dist/SHA256SUMS.txt
           $all = (Get-ChildItem dist -File).FullName
+          $isPre = "${{ github.ref_name }}" -match '-'
+          $releaseFlag = if ($isPre) { "--prerelease" } else { "--latest" }
           gh release create "${{ github.ref_name }}" `
             --repo "${{ github.repository }}" `
-            --latest `
+            $releaseFlag `
             --title "Tiya Download Manager ${{ github.ref_name }}" `
             --generate-notes `
             @all

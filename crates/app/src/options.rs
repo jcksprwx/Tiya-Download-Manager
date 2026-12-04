@@ -1847,7 +1847,7 @@ impl OptionsDialog {
         };
         if let Some(i) = winui::combo_light(
             ui,
-            r(o, 21.0, 446.0, 380.0, 21.0),
+            r(o, 21.0, 446.0, 268.0, 21.0),
             &AUTO_UPDATE,
             update_idx,
             true,
@@ -1859,6 +1859,24 @@ impl OptionsDialog {
                 s.update_check = true;
                 s.auto_update_mode = (i - 1) as u8;
             }
+        }
+        text(
+            &p,
+            o.x + 297.0,
+            o.y + 440.0,
+            crate::i18n::t("Channel:"),
+            LIGHT_TEXT(),
+        );
+        const CHANNELS: [&str; 2] = ["Stable", "Beta"];
+        if let Some(i) = winui::combo_light(
+            ui,
+            r(o, 297.0, 446.0, 104.0, 21.0),
+            &CHANNELS,
+            (s.update_channel as usize).min(1),
+            true,
+            "opt-update-channel",
+        ) {
+            s.update_channel = i as u8;
         }
     }
 

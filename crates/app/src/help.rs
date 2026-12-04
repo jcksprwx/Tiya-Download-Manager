@@ -17,6 +17,7 @@ pub const REPO: &str = "https://github.com/jcksprwx/Tiya-Download-Manager";
 /// extension's popup and the repository's Sponsor button (.github/FUNDING.yml) point there too.
 pub const SPONSORS: &str = "https://github.com/jcksprwx/Tiya-Download-Manager";
 const LATEST: &str = "https://api.github.com/repos/jcksprwx/Tiya-Download-Manager/releases/latest";
+const RELEASES: &str = "https://api.github.com/repos/jcksprwx/Tiya-Download-Manager/releases?per_page=10";
 /// The repository on GitHub (`owner/name`): its release pages when GitHub's API refuses for its
 /// rate limit (#1337).
 const REPO_PATH: &str = "jcksprwx/Tiya-Download-Manager";
@@ -193,10 +194,10 @@ pub type Slot = Arc<Mutex<Option<Result<Found, String>>>>;
 /// Ask GitHub for the latest release in the background; the answer lands in the slot. Whatever
 /// goes wrong, even a panic in the check, lands there as a failed check (#1123): the slot never
 /// stays empty, which would leave Check for updates waiting for good.
-pub fn check(rt: &tokio::runtime::Handle, ctx: &egui::Context) -> Slot {
+pub fn check(rt: &tokio::runtime::Handle, ctx: &egui::Context, channel: u8) -> Slot {
     let slot: Slot = Arc::new(Mutex::new(None));
     let (out, ctx) = (slot.clone(), ctx.clone());
-    let task = rt.spawn(latest());
+    let task = rt.spawn(latest(channel));
     rt.spawn(async move {
         let res = settled(task.await);
         *out.lock()
@@ -223,14 +224,15 @@ struct Sources {
     raw: String,
 }
 
-async fn latest() -> Result<Found, String> {
+async fn latest(channel: u8) -> Result<Found, String> {
     // MDM_UPDATE_FEED: another address for the latest release (tests of Update now, as
     // MDM_DATA_DIR is for a separate list); MDM_UPDATE_WEB and MDM_UPDATE_RAW: other addresses
     // for GitHub's pages and files (tests of the way around the API's rate limit: the lab
     // server's fake GitHub, `/gh/web` and `/gh/raw`).
     let var = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    let default_feed = if channel == 1 { RELEASES } else { LATEST };
     let sources = Sources {
-        feed: var("MDM_UPDATE_FEED", LATEST),
+        feed: var("MDM_UPDATE_FEED", default_feed),
         web: var("MDM_UPDATE_WEB", tdm_tools::github::WEB),
         raw: var("MDM_UPDATE_RAW", tdm_tools::github::RAW),
     };
@@ -393,15 +395,37 @@ fn version_of(tag: &str) -> Result<&str, String> {
     Ok(version)
 }
 
-/// GitHub's latest-release JSON against the running `current` version.
+/// GitHub's latest-release JSON (or a `/releases` array for the Beta channel) against `current`.
 fn parse_release(json: &str, current: &str) -> Result<Found, String> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if let Some(arr) = v.as_array() {
+        let mut best: Option<(String, Release)> = None;
+        for item in arr {
+            if item["draft"].as_bool() == Some(true) {
+                continue;
+            }
+            let Ok(ver) = version_of(item["tag_name"].as_str().unwrap_or("")) else {
+                continue;
+            };
+            if !newer(ver, current) {
+                continue;
+            }
+            if best.as_ref().is_none_or(|(bv, _)| newer(ver, bv)) {
+                best = Some((ver.to_owned(), release_from_value(item, ver)));
+            }
+        }
+        return Ok(best.map_or(Found::Latest, |(_, rel)| Found::Newer(rel)));
+    }
     let version = version_of(v["tag_name"].as_str().unwrap_or(""))?;
     if !newer(version, current) {
         return Ok(Found::Latest);
     }
+    Ok(Found::Newer(release_from_value(&v, version)))
+}
+
+fn release_from_value(v: &serde_json::Value, version: &str) -> Release {
     let s = |k: &str| v[k].as_str().unwrap_or("").to_owned();
-    Ok(Found::Newer(Release {
+    Release {
         version: version.to_owned(),
         date: s("published_at").chars().take(10).collect(),
         notes: s("body"),
@@ -419,7 +443,7 @@ fn parse_release(json: &str, current: &str) -> Result<Found, String> {
                     .collect()
             })
             .unwrap_or_default(),
-    }))
+    }
 }
 
 /// `a` is a later version than `b` (numeric parts; a pre-release `-…` counts before its
@@ -455,6 +479,8 @@ pub struct Updates {
     auto_restart: bool,
     /// Download/install finished with `Next::Restart`, waiting for the user to click Restart.
     ready_to_restart: bool,
+    /// Update channel (`0` = Stable, `1` = Beta).
+    channel: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -471,16 +497,31 @@ impl Updates {
         self.press = true;
     }
 
-    pub fn check(rt: &tokio::runtime::Handle, ctx: &egui::Context) -> Self {
+    pub fn check(rt: &tokio::runtime::Handle, ctx: &egui::Context, channel: u8) -> Self {
         Updates {
-            slot: Some(check(rt, ctx)),
+            slot: Some(check(rt, ctx, channel)),
             result: None,
             job: None,
             status: None,
             press: false,
             auto_restart: false,
             ready_to_restart: false,
+            channel,
         }
+    }
+
+    /// Look up `install`'s asset for `version`, falling back to the base numeric version when
+    /// `version` is a prerelease tag like `1.0.7-beta.1`.
+    fn find_asset(
+        install: tdm_tools::update::Install,
+        version: &str,
+        assets: &[(String, String)],
+    ) -> Option<String> {
+        crate::update::asset_for(install, version, assets).or_else(|| {
+            version
+                .split_once('-')
+                .and_then(|(base, _)| crate::update::asset_for(install, base, assets))
+        })
     }
 
     /// The automatic check found `release`: start downloading & verifying the update
@@ -493,7 +534,7 @@ impl Updates {
     ) -> Self {
         let install = tdm_tools::update::Install::detect();
         let job = (install != tdm_tools::update::Install::System)
-            .then(|| crate::update::asset_for(install, &release.version, &release.assets))
+            .then(|| Self::find_asset(install, &release.version, &release.assets))
             .flatten()
             .map(|asset| {
                 tracing::info!("auto-downloading update {} ({asset})", release.version);
@@ -507,6 +548,7 @@ impl Updates {
             press: false,
             auto_restart,
             ready_to_restart: false,
+            channel: 0,
         }
     }
 
@@ -520,6 +562,7 @@ impl Updates {
             press: false,
             auto_restart: false,
             ready_to_restart: false,
+            channel: 0,
         }
     }
 
@@ -712,7 +755,7 @@ impl Updates {
                 // Update now when this copy's file is in the signed release (and it hasn't just
                 // failed); else Download opens the release's page.
                 let asset = download.as_ref().and_then(|rel| {
-                    crate::update::asset_for(install, &rel.version, &rel.assets)
+                    Self::find_asset(install, &rel.version, &rel.assets)
                         .filter(|_| !matches!(self.status, Some(UpdateStatus::Failed(_))))
                 });
                 // Another package manager's copy: no Update now nor Download, the notes only.
@@ -830,7 +873,7 @@ impl Updates {
                     // i18n: button: check for updates again
                     let retry = winui::button(ui, at, "Retry", ButtonKind::Default, false, None);
                     if retry.clicked() || enter {
-                        self.slot = Some(check(rt, ui.ctx()));
+                        self.slot = Some(check(rt, ui.ctx(), self.channel));
                         self.result = None;
                         enter = false;
                     }

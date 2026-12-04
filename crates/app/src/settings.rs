@@ -700,6 +700,9 @@ pub struct Settings {
     /// 0 = notify only, 1 = download automatically (ask to restart), 2 = download and restart automatically.
     #[serde(default = "default_auto_update_mode")]
     pub auto_update_mode: u8,
+    /// Update channel: 0 = Stable (releases/latest), 1 = Beta (includes prereleases).
+    #[serde(default)]
+    pub update_channel: u8,
     /// When the weekly check last ran (Unix seconds; 0: never).
     pub update_checked: i64,
     /// The user's categories (D-021), after IDM's and Torrents.
@@ -951,6 +954,7 @@ impl Default for Settings {
             torrent_stop_minutes: 1440,
             update_check: true,
             auto_update_mode: 2,
+            update_channel: 0,
             update_checked: 0,
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),

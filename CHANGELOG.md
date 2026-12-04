@@ -3,6 +3,22 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.7] - 2026-12-04
+
+### Added
+
+- **Stable & Beta update channels**: Choose **Stable** or **Beta** in **Options → Downloads → Channel** (`update_channel`); Beta checks include GitHub prereleases.
+
+### Fixed
+
+- **High CPU/GPU on hidden startup**: Skipped the 10-second first-frame GPU lockout watch when TDM starts hidden in the tray (`/startup` or `/fromhost`), preventing false `NoFirstFrame` lockouts that forced software WARP rendering.
+
+### Changed
+
+- **Log file renamed**: Renamed application log files from `mdm.log` (`mdm.1.log` … `mdm.3.log`) to `tdm.log` (`tdm.1.log` … `tdm.3.log`).
+- **Default appearance**: Set **Classic** as the default theme and unchecked **Dark Mode support** and **Always dark** by default.
+- **Installer folder & Start Menu**: Windows installer now installs into `\TiyaApps\Tiya Download Manager` and creates shortcuts in the **TiyaApps** Start Menu folder.
+
 ## [1.0.6] - 2026-12-03
 
 ### Added

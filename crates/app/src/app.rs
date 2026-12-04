@@ -10033,7 +10033,11 @@ impl App {
             Cmd::ReportProblem => crate::help::report_problem(),
             Cmd::CheckUpdates => {
                 if self.updates.is_none() {
-                    self.updates = Some(crate::help::Updates::check(&self.rt, ctx));
+                    self.updates = Some(crate::help::Updates::check(
+                        &self.rt,
+                        ctx,
+                        self.settings.update_channel,
+                    ));
                 }
                 // The automatic check's, waiting (#1773): asked for now, it shows at once.
                 self.updates_auto = false;
@@ -14573,7 +14577,11 @@ impl App {
             self.update_checked_this_run = Some(now);
             self.settings.update_checked = now;
             self.dirty = true;
-            self.auto_update = Some(crate::help::check(&self.rt, ctx));
+            self.auto_update = Some(crate::help::check(
+                &self.rt,
+                ctx,
+                self.settings.update_channel,
+            ));
         }
         if self.updates.is_some() {
             if self.raise_updates
