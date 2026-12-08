@@ -3,6 +3,17 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.8] - 2026-12-08
+
+### Changed
+
+- **Native messaging host ID**: Renamed the browser native messaging host ID and manifests from `com.misterdownloadmanager.host` to `com.tiyadownloadmanager.host` across the browser extension, IPC, app, and installer.
+- **Legacy asset cleanup**: Removed `art/Mister Download Manager.png` and updated remaining helper script references to `art/Tiya Download Manager.png`.
+
+### Fixed
+
+- **Options → Remote status text**: Replaced the remaining `"MDM"` reference with `"TDM"`.
+
 ## [1.0.7] - 2026-12-04
 
 ### Added
