@@ -1977,7 +1977,7 @@ mod tests {
         let chrome = "/Users/a b/Library/Application Support/Google/Chrome/NativeMessagingHosts";
         let error = format!(
             "/Applications/Mister Download Manager.app/Contents/MacOS/misterdownloadmanager-nmhost \
-             --repair: exit status: 1: registered com.misterdownloadmanager.host in /Users/a b/\
+             --repair: exit status: 1: registered com.tiyadownloadmanager.host in /Users/a b/\
              Library/Application Support/Vivaldi/NativeMessagingHosts misterdownloadmanager-nmhost: \
              {chrome}: Operation not permitted (os error 1)"
         );

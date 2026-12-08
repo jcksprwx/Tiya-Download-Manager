@@ -419,7 +419,7 @@ pub fn windows_can_run_extension(program: &str) -> bool {
 }
 
 /// The host manifest's file name, in every folder.
-pub const HOST_MANIFEST: &str = "com.misterdownloadmanager.host.json";
+pub const HOST_MANIFEST: &str = "com.tiyadownloadmanager.host.json";
 
 /// Linux and macOS (`mac`): the folders to write the host manifest into, each with the family
 /// whose manifest goes there, for this user (`home`, `config` = $XDG_CONFIG_HOME) or for
@@ -725,7 +725,7 @@ pub fn manifest_valid(manifest: &Path, family: Family) -> Result<PathBuf, String
 }
 
 /// The native host's name, which its manifests and registry entries carry.
-pub const HOST_NAME: &str = "com.misterdownloadmanager.host";
+pub const HOST_NAME: &str = "com.tiyadownloadmanager.host";
 
 /// Windows: the registry keys the browsers look the native host up under (`<key>\HOST_NAME`'s
 /// default value: the manifest's path), under HKCU for one user or HKLM for everyone, each with
@@ -1698,7 +1698,7 @@ mod tests {
         let ours = Holder::Alive(PathBuf::from(r"I:\MDM\misterdownloadmanager-nmhost.exe"));
         let other = Holder::Alive(PathBuf::from(r"C:\Old\misterdownloadmanager-nmhost.exe"));
         let gone = Holder::ManifestGone(PathBuf::from(
-            r"C:\Gone\com.misterdownloadmanager.host.json",
+            r"C:\Gone\com.tiyadownloadmanager.host.json",
         ));
         let entries =
             |user: Option<&Holder>, m32: Option<&Holder>, m64: Option<&Holder>| HostEntries {
@@ -1735,12 +1735,12 @@ mod tests {
         assert_eq!(RegView::Machine64.shown(key), format!(r"HKLM\{key}"));
         assert_eq!(RegView::User.shown(key), format!(r"HKCU\{key}"));
         assert!(names_manifest(
-            r#" "i:\mdm\COM.misterdownloadmanager.host.json" "#,
-            Path::new(r"I:\MDM\com.misterdownloadmanager.host.json")
+            r#" "i:\mdm\COM.tiyadownloadmanager.host.json" "#,
+            Path::new(r"I:\MDM\com.tiyadownloadmanager.host.json")
         ));
         assert!(!names_manifest(
-            r"C:\Gone\com.misterdownloadmanager.host.json",
-            Path::new(r"I:\MDM\com.misterdownloadmanager.host.json")
+            r"C:\Gone\com.tiyadownloadmanager.host.json",
+            Path::new(r"I:\MDM\com.tiyadownloadmanager.host.json")
         ));
     }
 

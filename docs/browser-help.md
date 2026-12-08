@@ -104,7 +104,7 @@ Browsers installed as a Flatpak or a Snap run in a sandbox, which decides whethe
 
 - **Firefox as a Snap** (Ubuntu's own Firefox) reaches TDM through the desktop, which reads the browser files in your home folder and those the .deb or .rpm installs for everyone. The first time the extension calls TDM, the desktop asks **Allow Firefox to start WebExtension backend?** for Tiya Download Manager: choose **Allow**. After **Don't allow**, the extension says the connection failed and the desktop doesn't ask again; to be asked again, run this in a terminal, then use the extension again:
 
-  `gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore --method org.freedesktop.impl.portal.PermissionStore.Delete webextensions com.misterdownloadmanager.host`
+  `gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore --method org.freedesktop.impl.portal.PermissionStore.Delete webextensions com.tiyadownloadmanager.host`
 - **Chromium as a Snap** (Ubuntu's Chromium) starts TDM's helper inside its sandbox, where it can't reach TDM, so TDM doesn't list it in **Add Tiya Download Manager to your browser**. Use Firefox, or Google Chrome from its own `.deb`.
 - **Flatpak browsers** (such as Zen's `app.zen_browser.zen`) can't start TDM's helper, so TDM doesn't list them either. Install the browser from your distribution's packages (or the browser maker's own `.deb`, `.rpm`, tarball or AppImage) to use browser integration.
 

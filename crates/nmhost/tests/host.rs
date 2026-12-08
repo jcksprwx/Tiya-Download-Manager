@@ -300,7 +300,7 @@ fn zen_and_helium_alone_are_registered() {
     };
     host("--register");
     let manifest = |dir: &std::path::Path| -> serde_json::Value {
-        let file = dir.join("com.misterdownloadmanager.host.json");
+        let file = dir.join("com.tiyadownloadmanager.host.json");
         serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
     };
     assert!(manifest(&mozilla_hosts)["allowed_extensions"].is_array());
@@ -323,7 +323,7 @@ fn zen_and_helium_alone_are_registered() {
     }
     host("--unregister");
     for dir in [&mozilla_hosts, &helium_hosts] {
-        assert!(!dir.join("com.misterdownloadmanager.host.json").exists());
+        assert!(!dir.join("com.tiyadownloadmanager.host.json").exists());
     }
     if let Some(offer) = &offer {
         assert!(!offer.exists());
@@ -360,7 +360,7 @@ fn brave_origin_alone_is_registered() {
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
-    let file = hosts.join("com.misterdownloadmanager.host.json");
+    let file = hosts.join("com.tiyadownloadmanager.host.json");
     let manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(
@@ -390,7 +390,7 @@ fn a_host_inside_an_appimage_mount_is_not_registered() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("AppImage"));
     assert!(
         !home
-            .join(".config/google-chrome/NativeMessagingHosts/com.misterdownloadmanager.host.json")
+            .join(".config/google-chrome/NativeMessagingHosts/com.tiyadownloadmanager.host.json")
             .exists()
     );
     let _ = std::fs::remove_dir_all(&home);
@@ -463,13 +463,13 @@ fn a_start_takes_only_a_registration_that_leads_nowhere() {
     let home = data_dir("repair", serde_json::json!({}));
     let (_, hosts) = chrome_dirs(&home);
     std::fs::create_dir_all(&hosts).unwrap();
-    let file = hosts.join("com.misterdownloadmanager.host.json");
+    let file = hosts.join("com.tiyadownloadmanager.host.json");
     let other = home.join("other-copy/misterdownloadmanager-nmhost");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
     std::fs::write(&other, b"#!/bin/sh\n").unwrap();
     std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o755)).unwrap();
     let theirs = serde_json::json!({
-        "name": "com.misterdownloadmanager.host",
+        "name": "com.tiyadownloadmanager.host",
         "path": other,
         "type": "stdio",
         "allowed_origins": [],

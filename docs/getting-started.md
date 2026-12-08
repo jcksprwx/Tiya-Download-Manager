@@ -116,7 +116,7 @@ TiyaDownloadManager-nmhost --unregister
 Already uninstalled? This removes the same files:
 
 ```sh
-find ~/.mozilla ~/.librewolf ~/.config -name com.misterdownloadmanager.host.json -delete 2>/dev/null
+find ~/.mozilla ~/.librewolf ~/.config -name com.tiyadownloadmanager.host.json -delete 2>/dev/null
 ```
 
 ### On a Mac
