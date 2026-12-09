@@ -9882,6 +9882,15 @@ impl App {
                 tracing::info!("draw with {api:?} from the next start");
                 self.settings.renderer = Some(api);
                 self.dirty = true;
+                if crate::renderer::active() != Some(api) {
+                    self.notice = Some((
+                        crate::i18n::mark("Draw with"),
+                        crate::i18n::t(
+                            "Restart Tiya Download Manager to apply the selected graphics renderer.",
+                        )
+                        .to_owned(),
+                    ));
+                }
             }
             #[cfg(windows)]
             Cmd::SoftwareRenderer => {

@@ -2115,6 +2115,31 @@ pub fn set_start_hidden(hidden: bool) {
     START_HIDDEN.store(hidden, Ordering::Relaxed);
 }
 
+/// On app upgrade, clear any stale `no-first-frame` lockout files left by older versions so
+/// users previously stuck on software WARP rendering get their hardware GPU back.
+pub fn clear_stale_no_first_frame(version: &str) {
+    let Some(dir) = tdm_ipc::data_dir() else {
+        return;
+    };
+    let marker = dir.join("renderer-version.txt");
+    if std::fs::read_to_string(&marker)
+        .ok()
+        .is_some_and(|v| v.trim() == version)
+    {
+        return;
+    }
+    for way in [Way::Card, Way::OpenGl, Way::Software] {
+        if let Some((_, failed)) = way.files()
+            && std::fs::read_to_string(&failed)
+                .ok()
+                .is_some_and(|t| t.lines().next() == Some("no-first-frame"))
+        {
+            let _ = std::fs::remove_file(&failed);
+        }
+    }
+    let _ = std::fs::write(marker, version);
+}
+
 #[cfg(gpu)]
 pub fn software() -> bool {
     SOFTWARE.load(Ordering::Relaxed)

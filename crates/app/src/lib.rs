@@ -703,11 +703,14 @@ fn app() -> eframe::Result {
         }
         viewport = viewport.with_visible(false);
         renderer::set_start_hidden(true);
+    } else if start == Start::Minimized {
+        renderer::set_start_hidden(true);
     }
     // OpenGL or Direct3D (View → Draw with, #89), the next way when one can't start (Direct3D on
     // WARP before OpenGL, #847).
     // A first frame late in a start with the session is the busy login's first (#1205).
     renderer::started_with_session(at_login);
+    renderer::clear_stale_no_first_frame(env!("CARGO_PKG_VERSION"));
     let plan = renderer::plan(
         loaded.settings.renderer,
         renderer::overridden(&args).as_deref(),
