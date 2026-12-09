@@ -79,6 +79,11 @@ def github(path: str):
 
 
 LATEST = github(f"repos/{REPO.split('github.com/')[1]}/releases/latest") or {}
+RELEASES = github(f"repos/{REPO.split('github.com/')[1]}/releases?per_page=20") or []
+BETA = next(
+    (r for r in RELEASES if isinstance(r, dict) and r.get("prerelease") and not r.get("draft")),
+    {},
+)
 
 
 def published_version() -> str:
@@ -127,6 +132,8 @@ def linux_file(ext: str) -> str:
 
 
 VERSION = published_version()
+BETA_VERSION = BETA.get("tag_name", "").lstrip("v")
+BETA_TAG_URL = f"{REPO}/releases/tag/v{BETA_VERSION}" if BETA_VERSION else f"{REPO}/releases"
 SETUP_SIZE = setup_size()
 TODAY = datetime.date.today().isoformat()
 RELEASE = f"{REPO}/releases/download/v{VERSION}/TiyaDownloadManager-{VERSION}"
@@ -154,6 +161,26 @@ FILES = {
     "chromium": f"{RELEASE}-extension-chromium.zip",
     "sums": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt",
     "sums_sig": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt.sig",
+}
+
+
+def beta_asset(suffix: str) -> str:
+    """Download URL for a Beta release asset matching `suffix`, or the Beta release page."""
+    if not BETA_VERSION:
+        return BETA_TAG_URL
+    prefix = f"TiyaDownloadManager-{BETA_VERSION}-"
+    for a in BETA.get("assets", []):
+        name = a.get("name", "")
+        if name == f"{prefix}{suffix}" and a.get("browser_download_url"):
+            return a["browser_download_url"]
+    return f"{REPO}/releases/download/v{BETA_VERSION}/{prefix}{suffix}"
+
+
+BETA_FILES = {
+    "setup": beta_asset("setup.exe"),
+    "portable": beta_asset("portable.zip"),
+    "zip": beta_asset("x64.zip"),
+    "sums": f"{REPO}/releases/download/v{BETA_VERSION}/SHA256SUMS.txt" if BETA_VERSION else BETA_TAG_URL,
 }
 
 # Every page built, for the sitemap: (path, priority).
@@ -416,12 +443,18 @@ def gh_pill(cls: str = "gh-pill") -> str:
 
 
 def os_menu() -> str:
-    """The split download button's list: Windows installer, portable zip, and x64 zip."""
+    """The split download button's list: Windows Stable & Beta links."""
     rows = [
-        ("windows", "Windows installer", "setup.exe · Windows 10 and 11", FILES["setup"]),
+        ("windows", f"Windows Stable ({VERSION})", "setup.exe · Windows 10 and 11", FILES["setup"]),
         ("windows", "Windows portable", "portable.zip · runs from a folder or USB stick", FILES["portable"]),
         ("windows", "Windows x64 zip", "x64.zip · standalone binaries", FILES["zip"]),
     ]
+    if BETA_VERSION:
+        rows.append(
+            ("windows", f"Windows Beta ({BETA_VERSION})", "setup.exe · latest pre-release", BETA_FILES["setup"])
+        )
+    else:
+        rows.append(("windows", "Windows Beta", "Pre-releases on GitHub", BETA_TAG_URL))
     items = "".join(
         f'<li><a href="{href}"><svg class="os-ico" aria-hidden="true"><use href="#os-{os_}"/></svg>'
         f'<span><b>{label}</b><small>{sub}</small></span></a></li>' for os_, label, sub, href in rows)
@@ -1781,6 +1814,33 @@ def processor_names(system: str) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def beta_card(heading: str = "h3") -> str:
+    """The Beta channel download row for index.html and download.html."""
+    if BETA_VERSION:
+        ver_label = f"Version {BETA_VERSION} · Pre-release"
+        btn_label = f"Download Beta {BETA_VERSION}"
+        setup_href = BETA_FILES["setup"]
+        portable_href = BETA_FILES["portable"]
+        zip_href = BETA_FILES["zip"]
+    else:
+        ver_label = "Pre-releases on GitHub"
+        btn_label = "View Beta releases"
+        setup_href = BETA_TAG_URL
+        portable_href = BETA_TAG_URL
+        zip_href = BETA_TAG_URL
+    cls = ' class="h3like"' if heading == "h2" else ""
+    return f"""<li class="service os-card" id="beta" data-os="windows" data-href="{setup_href}" data-label="{btn_label}">
+            <{heading}{cls}><svg class="os-ico" aria-hidden="true"><use href="#os-windows"/></svg> Windows Beta <small>{ver_label}</small></{heading}>
+            <p class="service-tags"><span class="tag beta">Beta</span><span class="tag">Preview</span></p>
+            <dl class="fields">
+              <div><dt><a href="{setup_href}">setup.exe</a></dt><dd>Latest beta build with upcoming fixes &amp; features</dd></div>
+              <div><dt><a href="{portable_href}">portable.zip</a></dt><dd>Unzip anywhere to test without touching your install</dd></div>
+              <div><dt><a href="{zip_href}">x64.zip</a></dt><dd>Standalone beta binaries (<a href="{BETA_TAG_URL}">release notes</a>)</dd></div>
+            </dl>
+            <a class="btn btn-line" href="{setup_href}"><svg class="os-ico" aria-hidden="true"><use href="#os-windows"/></svg> {btn_label}</a>
+          </li>"""
+
+
 def fill(text: str) -> str:
     for k, v in FILES.items():
         text = text.replace("{{FILE_" + k.upper() + "}}", v)
@@ -1805,6 +1865,9 @@ def fill(text: str) -> str:
     text = coming_marks(text.replace("<!--@coming-->", coming_banner()))
     text = text.replace("<!--@crew-->", crew_pile()).replace("<!--@signed-->", signed_sheet())
     text = text.replace("<!--@fields-->", waybill_fields()).replace("<!--@barcode-->", barcode.svg(f"TDM {VERSION}"))
+    text = text.replace("<!--@beta_card_home-->", beta_card("h3"))
+    text = text.replace("<!--@beta_card_dl-->", beta_card("h2"))
+    text = text.replace("{{BETA_VERSION}}", BETA_VERSION or "latest").replace("{{BETA_TAG_URL}}", BETA_TAG_URL)
     return (text.replace("{{VERSION}}", VERSION).replace("{{REPO}}", REPO).replace("{{SITE}}", SITE)
             .replace("{{SPONSORS}}", SPONSORS).replace("{{RELEASE_KEY}}", RELEASE_KEY).replace("{{SOURCEFORGE}}", SOURCEFORGE).replace("{{SOFTWARE_LD}}", json.dumps(software_ld, ensure_ascii=False, separators=(",", ":"))))
 
