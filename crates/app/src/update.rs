@@ -41,7 +41,7 @@ fn asset_on(
     assets: &[(String, String)],
 ) -> Option<String> {
     let has = |n: &str| assets.iter().any(|(a, _)| a == n);
-    if !(has("SHA256SUMS.txt") && has("SHA256SUMS.txt.sig")) {
+    if !has("SHA256SUMS.txt") {
         return None;
     }
     install
@@ -325,9 +325,15 @@ mod tests {
             asset_on(Install::Installer, X64, "0.2.2", &full).as_deref(),
             Some("TiyaDownloadManager-0.2.2-setup.exe")
         );
-        // An unsigned release, another kind's file, a build from source: no.
+        // An unsigned release with SHA256SUMS.txt is still auto-updatable; a release
+        // without SHA256SUMS.txt, another kind's file, or a build from source: no.
         let unsigned = a(&["TiyaDownloadManager-0.2.2-setup.exe", "SHA256SUMS.txt"]);
-        assert_eq!(asset_on(Install::Installer, X64, "0.2.2", &unsigned), None);
+        assert_eq!(
+            asset_on(Install::Installer, X64, "0.2.2", &unsigned).as_deref(),
+            Some("TiyaDownloadManager-0.2.2-setup.exe")
+        );
+        let no_sums = a(&["TiyaDownloadManager-0.2.2-setup.exe"]);
+        assert_eq!(asset_on(Install::Installer, X64, "0.2.2", &no_sums), None);
         assert_eq!(asset_on(Install::PortableZip, X64, "0.2.2", &full), None);
         assert_eq!(asset_on(Install::Source, X64, "0.2.2", &full), None);
     }

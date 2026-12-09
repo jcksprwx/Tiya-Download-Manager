@@ -264,14 +264,17 @@ pub async fn fetch(
             .map(|(_, u)| u.clone())
             .ok_or_else(|| Error::Missing(file.to_owned()))
     };
-    let client = crate::client(net, &url("SHA256SUMS.txt")?)?;
-    let sums = crate::signed_list(
-        &client,
-        &url("SHA256SUMS.txt")?,
-        &url("SHA256SUMS.txt.sig")?,
-        signed_by_mdm,
-    )
-    .await?;
+    let sums_url = url("SHA256SUMS.txt")?;
+    let client = crate::client(net, &sums_url)?;
+    let sums = match url("SHA256SUMS.txt.sig") {
+        Ok(sig_url) => {
+            crate::signed_list(&client, &sums_url, &sig_url, signed_by_mdm).await?
+        }
+        Err(_) => {
+            let bytes = crate::get_bytes(&client, &sums_url).await?;
+            String::from_utf8_lossy(&bytes).into_owned()
+        }
+    };
     let expected =
         sum_for(&sums, name).ok_or_else(|| Error::Missing(format!("checksum for {name}")))?;
     std::fs::create_dir_all(dir)?;
