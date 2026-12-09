@@ -1705,9 +1705,9 @@
 #, machine
 	Download complete	Sťahovanie dokončené
 #. text in the Options window
-#. Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
+#. Options, Downloads, under "Show download complete dialog": snoozed with "Until TDM restarts"
 #, machine
-	Download complete is snoozed until MDM restarts	Dokončenie sťahovania je odložené do reštartovania MDM
+	Download complete is snoozed Until TDM restarts	Dokončenie sťahovania je odložené do reštartovania MDM
 #. text in the Options window
 #. Options, Downloads, under "Show download complete dialog": {time} when the snooze ends, like "14:30"
 #. {time} = a time of day (keep the braces as they are)
@@ -6739,7 +6739,7 @@
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
-	Until MDM restarts	Do reštartovania MDM
+	Until TDM restarts	Do reštartovania MDM
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine

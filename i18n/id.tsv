@@ -1379,8 +1379,8 @@
 #. window title in a dialog box; text in a dialog box; text in the Options window
 	Download complete	Unduhan selesai
 #. text in the Options window
-#. Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
-	Download complete is snoozed until MDM restarts	Jendela unduhan selesai ditunda hingga MDM dimulai ulang
+#. Options, Downloads, under "Show download complete dialog": snoozed with "Until TDM restarts"
+	Download complete is snoozed Until TDM restarts	Jendela unduhan selesai ditunda hingga MDM dimulai ulang
 #. text in the Options window
 #. Options, Downloads, under "Show download complete dialog": {time} when the snooze ends, like "14:30"
 #. {time} = a time of day (keep the braces as they are)
@@ -5406,7 +5406,7 @@
 	unknown	tidak diketahui
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
-	Until MDM restarts	Hingga MDM dimulai ulang
+	Until TDM restarts	Hingga MDM dimulai ulang
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 	Up	Atas

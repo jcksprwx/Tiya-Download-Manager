@@ -1700,9 +1700,9 @@
 #, machine
 	Download complete	ការទាញយករួចរាល់
 #. text in the Options window
-#. Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
+#. Options, Downloads, under "Show download complete dialog": snoozed with "Until TDM restarts"
 #, machine
-	Download complete is snoozed until MDM restarts	ការទាញយកបានបញ្ចប់ត្រូវបានផ្អាករហូតដល់ MDM ចាប់ផ្តើមឡើងវិញ
+	Download complete is snoozed Until TDM restarts	ការទាញយកបានបញ្ចប់ត្រូវបានផ្អាករហូតដល់ MDM ចាប់ផ្តើមឡើងវិញ
 #. text in the Options window
 #. Options, Downloads, under "Show download complete dialog": {time} when the snooze ends, like "14:30"
 #. {time} = a time of day (keep the braces as they are)
@@ -6739,7 +6739,7 @@
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
-	Until MDM restarts	រហូតដល់ MDM ចាប់ផ្តើមឡើងវិញ
+	Until TDM restarts	រហូតដល់ MDM ចាប់ផ្តើមឡើងវិញ
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
