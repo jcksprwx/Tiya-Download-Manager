@@ -3,6 +3,12 @@
 Each release's notes on GitHub come from its section here (`## [X.Y.Z]`, see
 `.github/workflows/release.yml`).
 
+## [1.0.9] - 2026-12-09
+
+### Fixed
+
+- **Hardware GPU recovery & prevention**: Automatically clears stale `no-first-frame` GPU lockout files (`direct3d-failed.txt`, `opengl-unfit.txt`) on upgrade so systems previously stuck on software WARP rendering restore hardware GPU acceleration; skips the first-frame GPU lockout watch on minimized starts (`Start::Minimized`); and shows a restart prompt when switching **View → Draw with**.
+
 ## [1.0.8] - 2026-12-08
 
 ### Changed
