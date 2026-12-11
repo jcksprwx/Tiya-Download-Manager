@@ -129,11 +129,14 @@ pub struct Options {
     pub own_agent: Option<String>,
     /// From the browser: the address its own download of this file ended at, its redirects
     /// followed. When the address asked for is refused before any byte (`link_refused`: a
-    /// one-time link the browser already spent, a token bound to its session, a site that
-    /// turns away whatever isn't that browser, or answers with its page, #701), the download
-    /// asks there once instead (#630),
-    /// the address's cookies and logins going only if it is the same site (`scoped_headers`).
-    /// Never for a form's POST (its body goes where it was given) or through a service account.
+    /// one-time link the browser already spent, whatever status it then answers, #2358; a token
+    /// bound to its session, a site that turns away whatever isn't that browser, or answers
+    /// with its page, #701; a bot check in front of the link only, #2614), the download and its
+    /// look (`probe_kept`) ask there once instead
+    /// (#630), the address's cookies and logins going only if it is the same site
+    /// (`scoped_headers`).
+    /// A form's fallback is a GET; its POST body goes only to the original address.
+    /// Never through a service account.
     pub browser_final: Option<Url>,
     /// How often resume state is saved (IDM: "several times per minute").
     pub save_interval: Duration,
@@ -2119,6 +2122,23 @@ impl Ctx {
         })
     }
 
+    /// Address for connection `id`: a mirror still in use (`source_for`), or the download's own.
+    fn target_for(&self, id: WorkerId) -> Target {
+        self.source_for(id)
+            .and_then(|i| self.mirror_target(i))
+            .unwrap_or_else(|| self.target())
+    }
+
+    /// Whether mirror `i` is still in use (`mirrors::Slot::in_use`).
+    fn mirror_in_use(&self, i: usize) -> bool {
+        self.shared
+            .mirrors
+            .lock()
+            .unwrap()
+            .get(i)
+            .is_some_and(crate::mirrors::Slot::in_use)
+    }
+
     /// A part from mirror `i` came whole: its failures start over.
     fn mirror_answered(&self, i: usize) {
         if let Some(m) = self.shared.mirrors.lock().unwrap().get_mut(i) {
@@ -2155,9 +2175,11 @@ impl Ctx {
     }
 
     async fn refresh_target(&self, generation: u64) -> bool {
-        let Some((origin, headers)) = &self.origin else {
+        // No original address to ask (the address the user gave is the expired one, and no
+        // site's rules know its page): the page it was started from may list it again (#2739).
+        if self.origin.is_none() && pages_of(&self.opts, &self.target_headers()).is_empty() {
             return false;
-        };
+        }
         let mut refreshes = self.refreshed.lock().await;
         if self.target.lock().unwrap().generation != generation {
             return true; // another connection already switched
@@ -2186,29 +2208,49 @@ impl Ctx {
             refreshes.failed_at = Some(std::time::Instant::now());
             return false;
         }
-        let Some((url, mut headers)) = refresh_final_url(
-            &self.client,
-            origin,
-            headers,
-            self.opts.post.as_ref(),
-            self.opts.site_agent(),
-            self.size,
-            &self.cancel,
-            self.opts.unlocker.as_ref(),
-            &self.shared,
-            self.opts.cookie_jar.as_deref(),
-        )
-        .await
-        .filter(|(u, _)| *u != self.target.lock().unwrap().url) else {
+        let current = self.target.lock().unwrap().url.clone();
+        let mut found = match &self.origin {
+            Some((origin, headers)) => refresh_final_url(
+                &self.client,
+                origin,
+                headers,
+                self.opts.post.as_ref(),
+                self.opts.site_agent(),
+                self.size,
+                &self.cancel,
+                self.opts.unlocker.as_ref(),
+                &self.shared,
+                self.opts.cookie_jar.as_deref(),
+            )
+            .await
+            .filter(|(u, _)| *u != current)
+            .map(|f| (f, false)),
+            None => None,
+        };
+        if found.is_none() && self.opts.post.is_none() {
+            found = self
+                .fresh_from_page(&current)
+                .await
+                .filter(|(u, _)| *u != current)
+                .map(|f| (f, true));
+        }
+        let Some(((url, mut headers), from_page)) = found else {
             refreshes.failed_at = Some(std::time::Instant::now());
             return false;
         };
         refreshes.failed_at = None;
         refreshes.switched_at = Some(std::time::Instant::now());
-        self.shared.event(format!(
-            "The address stopped working; the original address now leads to {}",
-            url.host_str().unwrap_or("?")
-        ));
+        self.shared.event(if from_page {
+            format!(
+                "The address stopped working; the page it came from gives the same file at {}",
+                url.host_str().unwrap_or("?")
+            )
+        } else {
+            format!(
+                "The address stopped working; the original address now leads to {}",
+                url.host_str().unwrap_or("?")
+            )
+        });
         let post = post_for(&self.opts, self.as_get.contains(&url), &mut headers);
         let mut t = self.target.lock().unwrap();
         t.headers = headers;
@@ -2216,6 +2258,59 @@ impl Ctx {
         t.url = url;
         t.generation += 1;
         true
+    }
+
+    /// The headers the download asks its target with now.
+    fn target_headers(&self) -> HeaderMap {
+        self.target.lock().unwrap().headers.clone()
+    }
+
+    /// A fresh address for `old`, the expired target, from the page the download was started
+    /// from (#2739): the browser's tab, then its Referer (`pages_of`), asked again (its own
+    /// cookies only: credentials are scoped to each host). The link it lists to the same file
+    /// (`sites::same_file_link`) is taken once it answers with the same file's size
+    /// ([`refresh_final_url`]); a page that lists none, or a link to another file, gives nothing.
+    async fn fresh_from_page(&self, old: &Url) -> Option<(Url, HeaderMap)> {
+        let headers = self.target_headers();
+        let jar = self.opts.cookie_jar.as_deref();
+        for page in pages_of(&self.opts, &headers) {
+            // The original address's own page was asked already (origin).
+            if page == *old
+                || !matches!(page.scheme(), "http" | "https")
+                || self.origin.as_ref().is_some_and(|(o, _)| *o == page)
+            {
+                continue;
+            }
+            let at_page = scoped_headers(&headers, old, &page);
+            let Some((text, read_at)) =
+                page_text(&self.client, &page, at_page, jar, &self.cancel).await
+            else {
+                continue;
+            };
+            let Some(link) = sites::same_file_link(&text, &read_at, old) else {
+                continue;
+            };
+            // The download's own headers, scoped from its address to the new link: a link back on
+            // the file's host keeps its Authorization, which the page's (another host's) lost.
+            let at_link = scoped_headers(&headers, old, &link);
+            if let Some(found) = refresh_final_url(
+                &self.client,
+                &link,
+                &at_link,
+                None,
+                self.opts.site_agent(),
+                self.size,
+                &self.cancel,
+                None,
+                &self.shared,
+                jar,
+            )
+            .await
+            {
+                return Some(found);
+            }
+        }
+        None
     }
 
     /// Whether ranges work, learned from the first answer that tells; true when this one did.
@@ -2257,11 +2352,55 @@ fn origin_of(
     }
 }
 
+/// A web page's text, `PAGE_PEEK` bytes of it at most, and where it was answered (after its
+/// redirects): for [`Ctx::fresh_from_page`]. None: not a page (another file), or not reachable.
+async fn page_text(
+    client: &Client,
+    page: &Url,
+    headers: HeaderMap,
+    jar: Option<&crate::cookies::CookieJar>,
+    cancel: &CancellationToken,
+) -> Option<(String, Url)> {
+    let (mut resp, _, _) = get(
+        client,
+        page.clone(),
+        headers,
+        None,
+        false,
+        false,
+        jar,
+        cancel,
+    )
+    .await
+    .ok()?;
+    let html = header_text(resp.headers(), header::CONTENT_TYPE)
+        .is_some_and(|t| t.to_ascii_lowercase().contains("html"));
+    if !html {
+        return None;
+    }
+    let at = resp.url().clone();
+    let mut body = Vec::new();
+    while body.len() < PAGE_PEEK
+        && let Ok(Some(chunk)) = cancellable(cancel, async { Ok(resp.chunk().await?) }).await
+    {
+        body.extend_from_slice(&chunk);
+    }
+    body.truncate(PAGE_PEEK);
+    Some((String::from_utf8_lossy(&body).into_owned(), at))
+}
+
 /// The web pages a download's file may be given on again (`sites::origin`): the browser's tab
 /// it was started from (`Options::page`), then its Referer.
 fn pages_of(opts: &Options, headers: &HeaderMap) -> Vec<Url> {
     let referer = header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok());
-    opts.page.iter().cloned().chain(referer).collect()
+    let mut pages: Vec<Url> = opts.page.iter().cloned().collect();
+    // The browser's tab is often the Referer too: one page is asked once.
+    if let Some(r) = referer
+        && !pages.contains(&r)
+    {
+        pages.push(r);
+    }
+    pages
 }
 
 /// How long an idle keep-alive socket is kept: shorter than most servers' keep-alive, so a
@@ -2685,18 +2824,29 @@ async fn run_fresh(
             if let Err(e) = &first
                 && link_refused(e)
                 && unlocked.is_none()
-                && opts.post.is_none()
-                && let Some(other) = opts.browser_final.clone().filter(|o| *o != target)
+                && let Some(other) = opts
+                    .browser_final
+                    .clone()
+                    .filter(|o| *o != target && supported(o) && !crate::ftp::is_ftp(o))
             {
                 shared.event(format!(
                     "{}: {e}; asking where the browser's download ended ({})",
                     target.host_str().unwrap_or("?"),
                     other.host_str().unwrap_or("?"),
                 ));
-                let mut again = as_given;
-                let headers = scoped_headers(&asked, &target, &other);
+                // A form's (#2461): the browser reached its file there with a GET (a
+                // Post/Redirect/Get), so it is asked so, without the form's body or its headers;
+                // the rest of the download asks that address with GET too (`as_get`).
+                let mut again = as_given.clone();
+                let mut headers = scoped_headers(&asked, &target, &other);
+                post_for(&again, true, &mut headers);
+                again.post = None;
                 match ask.at(&mut again, &other, &headers).await {
                     Ok((client1, Ok(answer), as_mdm)) => {
+                        if as_given.post.is_some() {
+                            as_get.0.lock().unwrap().insert(answer.0.0.url().clone());
+                            again.post = as_given.post.clone();
+                        }
                         (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
@@ -4113,15 +4263,19 @@ fn link_refused(e: &Error) -> bool {
         // The site's page where the browser got the file (#701): its link spent, or bound to
         // the browser's visit. So is an answer far smaller than the browser's file (#1460).
         || matches!(e, Error::GotWebPage | Error::NotTheFile { .. })
+        // A bot check on the link while the browser's download ended where there is none
+        // (#2614: Moddb's mirror address behind Cloudflare, its file on a CDN without it).
+        || matches!(e, Error::BotCheck)
 }
 
 tokio::task_local! {
-    /// The host that answered a first request with a plain 403, and its address that did
-    /// (#1660): set by `get`, read by `FirstAsk::at` around it.
+    /// The host that answered a first request with a plain 403 (or a 401 without a login sent,
+    /// #2591), and its address that did (#1660): set by `get`, read by `FirstAsk::at` around it.
     static FORBIDDEN_BY: std::cell::Cell<Option<Refuser>>;
 }
 
-/// Who refused a request with a plain 403: the host, and its address that answered.
+/// Who refused a request with a plain 403 (or a 401 to a request without a login, #2591): the
+/// host, and its address that answered.
 type Refuser = (String, std::net::IpAddr);
 
 fn family_name(v4: bool) -> &'static str {
@@ -4159,6 +4313,10 @@ impl FamilySwitch {
         let Some((host, by)) = by else {
             return Err(None);
         };
+        // Once per host and download: one already kept to a family was switched before.
+        if opts.family_of(&host).is_some() {
+            return Err(None);
+        }
         let v4 = !by.is_ipv4();
         match dns::other_family(&host, by, &opts.route) {
             dns::OtherFamily::Has => {
@@ -4281,8 +4439,9 @@ struct Look<'a> {
 }
 
 impl Look<'_> {
-    /// `asked` (through `client`, with `opts`), or when it is a 403 the other family answers,
-    /// that answer with its client; the switch is noted in `family` for the download.
+    /// `asked` (through `client`, with `opts`), or when it is a 403 (or a 401 without a login,
+    /// #2591) the other family answers, that answer with its client; the switch is noted in
+    /// `family` for the download.
     async fn over_other_family(
         &self,
         opts: &Options,
@@ -4294,7 +4453,7 @@ impl Look<'_> {
         let Err(e) = asked else {
             return Ok((client, asked));
         };
-        if !agent_refused(&e) {
+        if !family_refused(&e) {
             return Ok((client, Err(e)));
         }
         let cancel = CancellationToken::new();
@@ -4380,9 +4539,9 @@ impl FirstAsk<'_> {
         }
     }
 
-    /// `first` (asked through `client`), or when it is a plain 403 that the other IP family
-    /// answers (#1660, [`FamilySwitch`]), that answer with its client: `opts` then keeps the
-    /// host to that family, and the log says so.
+    /// `first` (asked through `client`), or when it is a plain 403 (or a 401 without a login,
+    /// #2591) that the other IP family answers (#1660, [`FamilySwitch`]), that answer with its
+    /// client: `opts` then keeps the host to that family, and the log says so.
     async fn over_other_family(
         &self,
         opts: &mut Options,
@@ -4395,7 +4554,7 @@ impl FirstAsk<'_> {
         let Err(e) = first else {
             return Ok((client, first));
         };
-        if !agent_refused(&e) {
+        if !family_refused(&e) {
             return Ok((client, Err(e)));
         }
         let (as_get, seen, expects) = (self.as_get, self.seen, self.expects);
@@ -4457,6 +4616,13 @@ impl FirstAsk<'_> {
             }
         }
     }
+}
+
+/// A refusal the other IP family may not get (#1660): a plain 403, or a 401 to a request that
+/// sent no login (#2591; `get` notes who refused only then, so a login's 401 is never asked
+/// again: its prompt comes as before).
+fn family_refused(e: &Error) -> bool {
+    matches!(e, Error::Status(s) if matches!(s.as_u16(), 401 | 403))
 }
 
 /// A plain 403, which a browser's User-Agent may have brought on (#372). A site's bot check
@@ -4657,6 +4823,10 @@ async fn get(
     cancel: &CancellationToken,
 ) -> Result<(Response, HeaderMap, Duration), Error> {
     let (mut url, mut headers) = (url, headers);
+    // #2591: a 401 is a refusal the other IP family may not get only when no login was sent.
+    let with_login = headers.contains_key(header::AUTHORIZATION)
+        || !url.username().is_empty()
+        || url.password().is_some();
     // A site's link is asked at its file's address (a Drive link: Drive's file host), the same
     // party, so the user's cookies go too. A form's POST goes where it was given.
     if post.is_none() {
@@ -4750,10 +4920,13 @@ async fn get(
             }
             s if is_bot_check(s, resp.headers()) => return Err(Error::BotCheck),
             s => {
-                if s == StatusCode::FORBIDDEN
+                let unbound = s == StatusCode::UNAUTHORIZED && !with_login;
+                if (s == StatusCode::FORBIDDEN || unbound)
                     && let (Some(host), Some(by)) = (from.host_str(), resp.remote_addr())
                 {
                     // #1660: who refused, for a first request that may ask the other IP family.
+                    // A 401 too when no login was sent (#2591): a share link's token bound to
+                    // the address that asked for it, as a signed link's 403 is.
                     let _ = FORBIDDEN_BY.try_with(|c| c.set(Some((host.to_owned(), by.ip()))));
                 }
                 return Err(Error::Status(s));
@@ -4762,9 +4935,9 @@ async fn get(
         // Where the HTTP redirects ended: the headers' credentials follow as reqwest's did.
         headers = scoped_headers(&headers, &url, &from);
         // A site's page, without a file name, where its file was expected: the site talking
-        // (a page it changed, a wall), never the file.
-        let site_page = post.is_none()
-            && resp.status() == StatusCode::OK
+        // (a page it changed, a wall), never the file. A form's answer too (#2461): a form
+        // posted again after its token was spent answers with its page.
+        let site_page = resp.status() == StatusCode::OK
             && is_web_page(resp.headers())
             && !named(resp.headers())
             && (sites::expects_file(&from) || expects);
@@ -5412,20 +5585,17 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             ctx.shared.conn(id, ConnView::finish);
             return Ok(());
         };
-        let mirror = if first.is_some() {
-            None
+        // Its own address, or a mirror in use (#1693); the first answer is the own address's.
+        let mut target = if first.is_some() {
+            ctx.target()
         } else {
-            ctx.source_for(id)
+            ctx.target_for(id)
         };
         ctx.shared.conn(id, |c| {
             c.status = ConnStatus::Connecting;
             c.speed = 0;
-            c.mirror = mirror;
+            c.mirror = target.mirror;
         });
-        let target = match mirror.and_then(|i| ctx.mirror_target(i)) {
-            Some(t) => t,
-            None => ctx.target(),
-        };
 
         // The server ignores ranges: only the probe's plain GET can bring data. While it
         // still streams it takes this segment over as it gets there; once it has stopped,
@@ -5449,16 +5619,17 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         let result = match first.take() {
             Some(body) if a.from == 0 => {
                 let to = request_end(&ctx, id, 0).unwrap_or(a.to);
-                receive_all(&ctx, id, &target, Some(body), 0, to, 0, whole).await
+                receive_all(&ctx, id, &mut target, Some(body), 0, to, 0, whole).await
             }
             Some(_) => Err(Error::BadRange(
                 "probe segment no longer starts at 0".into(),
             )),
             None => {
                 let to = request_end(&ctx, id, a.from).unwrap_or(a.to);
-                receive_all(&ctx, id, &target, None, a.from, to, overlap, false).await
+                receive_all(&ctx, id, &mut target, None, a.from, to, overlap, false).await
             }
         };
+        let mirror = target.mirror;
         match result {
             Ok(Some(end)) => {
                 failures = 0;
@@ -5608,7 +5779,7 @@ fn request_end(ctx: &Ctx, id: WorkerId, from: u64) -> Option<u64> {
 async fn receive_all(
     ctx: &Ctx,
     id: WorkerId,
-    target: &Target,
+    target: &mut Target,
     body: Option<Body>,
     from: u64,
     to: u64,
@@ -5621,6 +5792,12 @@ async fn receive_all(
         let b = match body.take() {
             Some(b) => b,
             None => {
+                // Another connection may have dropped this mirror while we read the last piece
+                // (#2532): switch to a live source before sending the segment's next request.
+                if target.mirror.is_some_and(|i| !ctx.mirror_in_use(i)) {
+                    *target = ctx.target_for(id);
+                    ctx.shared.conn(id, |c| c.mirror = target.mirror);
+                }
                 // The bytes re-read to check the resume (`overlap`) count in the cap too.
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
@@ -7661,6 +7838,26 @@ pub(crate) async fn cancellable<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2935: the page a download is renewed from is asked once even when it is both the
+    /// browser's tab and the Referer; the page (another host) never gets the file's
+    /// Authorization, and a new link back on the file's host keeps it.
+    #[test]
+    fn a_page_is_asked_once_and_credentials_stay_with_their_host() {
+        let page = Url::parse("https://www.example.com/watch/1").unwrap();
+        let opts = Options {
+            page: Some(page.clone()),
+            ..Default::default()
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(header::REFERER, page.as_str().parse().unwrap());
+        headers.insert(header::AUTHORIZATION, "Bearer x".parse().unwrap());
+        assert_eq!(pages_of(&opts, &headers), vec![page.clone()]);
+        let old = Url::parse("https://files.example.net/f/Film.mkv?token=old").unwrap();
+        let link = Url::parse("https://files.example.net/f/Film.mkv?token=new").unwrap();
+        assert!(!scoped_headers(&headers, &old, &page).contains_key(header::AUTHORIZATION));
+        assert!(scoped_headers(&headers, &old, &link).contains_key(header::AUTHORIZATION));
+    }
 
     /// A form's first post isn't held back; each repost waits twice as long as the one before,
     /// and never longer than a page's own wait may be (#1593).

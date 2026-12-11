@@ -3509,6 +3509,188 @@ async fn a_spent_link_goes_on_where_the_browser_download_ended() {
     );
 }
 
+/// #2358: a one-time link that only redirects to its file (an ebook site's `/dl/`), spent by the
+/// browser's own download, answers a status of its own (517) and a page. The download goes on
+/// where the browser's ended; so does the file's information window's look, which names it by
+/// the file's own answer (not "redirection.pdf", the address's) and keeps that answer for the
+/// download: the link is never asked by the download, and the file once by MDM. Without the
+/// browser's address, the 517 is the end of it (what 0.5.2 did).
+#[tokio::test]
+async fn a_spent_one_time_redirect_goes_on_where_the_browser_download_ended() {
+    let s = server("").await;
+    let file = |seed: u64| {
+        s.url(&format!(
+            "/gen/1M/redirection?seed={seed}&cd=Book%20{seed}.pdf&type=application%2Fpdf"
+        ))
+    };
+    let link = |seed: u64| {
+        let to: String = url::form_urlencoded::byte_serialize(file(seed).as_bytes()).collect();
+        s.url(&format!("/dl/tok{seed}?spent=517&to={to}"))
+    };
+    // The browser's own download spends each link (and reads its file).
+    let spend = |seed: u64| {
+        let link = link(seed);
+        async move {
+            let got = reqwest::get(&link).await.unwrap();
+            assert_eq!(got.status(), 200);
+            drop(got.bytes().await);
+        }
+    };
+    let check = |path: &std::path::Path, seed: u64, name: &str| {
+        let mut want = vec![0; 1 << 20];
+        content::fill(seed, 0, &mut want);
+        assert!(std::fs::read(path).unwrap() == want, "content mismatch");
+        assert_eq!(path.file_name().unwrap(), name);
+    };
+    let dir = tempfile::tempdir().unwrap();
+    // The download alone (the browser named the file: no look).
+    spend(2358).await;
+    let refused = handed_over(link(2358), None, dir.path()).await;
+    assert!(
+        matches!(refused, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 517),
+        "{refused:?}"
+    );
+    let out = handed_over(link(2358), Some(&file(2358)), dir.path())
+        .await
+        .expect("the download goes on where the browser's ended");
+    check(&out.path, 2358, "Book 2358.pdf");
+    // The look first (Download File Info, the browser's name only the address's).
+    spend(2359).await;
+    let at: url::Url = link(2359).parse().unwrap();
+    let alone = tdm_engine::probe_kept(at.clone(), Default::default(), &fast_opts()).await;
+    assert!(
+        matches!(alone, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 517),
+        "{alone:?}"
+    );
+    let opts = Options {
+        browser_final: Some(file(2359).parse().unwrap()),
+        max_connections: 1,
+        ..fast_opts()
+    };
+    let (info, kept) = tdm_engine::probe_kept(at.clone(), Default::default(), &opts)
+        .await
+        .expect("looked at where the browser's download ended");
+    assert_eq!(
+        (info.file_name.as_str(), info.size),
+        ("Book 2359.pdf", Some(1 << 20))
+    );
+    assert!(kept.is_some(), "its answer is kept for the download");
+    tokio::time::timeout(SETTLE, s.settled())
+        .await
+        .expect("every request ends");
+    let asked = |path: &str, seed: &str| {
+        s.log()
+            .iter()
+            .filter(|e| e.path == path && e.query.as_deref().is_some_and(|q| q.contains(seed)))
+            .count()
+    };
+    let before = (
+        asked("/dl/tok2359", ""),
+        asked("/gen/1M/redirection", "seed=2359"),
+    );
+    let req = Request {
+        url: at,
+        headers: Default::default(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let out = Download::start_with(req, opts, kept)
+        .wait()
+        .await
+        .expect("the download reads the look's answer");
+    check(&out.path, 2359, "Book 2359.pdf");
+    tokio::time::timeout(SETTLE, s.settled())
+        .await
+        .expect("every request ends");
+    // The browser's and the look's; the download asked neither again.
+    assert_eq!(before, (3, 2), "{:?}", s.log());
+    assert_eq!(
+        (
+            asked("/dl/tok2359", ""),
+            asked("/gen/1M/redirection", "seed=2359")
+        ),
+        before,
+        "{:?}",
+        s.log()
+    );
+}
+
+/// #2614 (Moddb): the link the browser handed over is a mirror address behind a bot check that
+/// no connection of MDM's passes (the lab's `js_challenge`, which wants its script run), while
+/// the browser's own download of it ended on the file's server (a CDN without the check). The
+/// download goes on there, and so does the look (Download File Info) — as it does for a link
+/// refused with a status (#630). Without the browser's address, the bot check is the end of it
+/// (what 0.5.2 did).
+#[tokio::test]
+async fn a_link_behind_a_bot_check_goes_on_where_the_browser_download_ended() {
+    let s = server("rate=20M").await;
+    let port = s.addr().port();
+    let link = s.url("/gen/2M/mod.zip?seed=2614&js_challenge=600000");
+    let cdn = format!("http://localhost:{port}/gen/2M/mod.zip?seed=2614");
+    let dir = tempfile::tempdir().unwrap();
+    let refused = handed_over(link.clone(), None, dir.path()).await;
+    assert!(
+        matches!(refused, Err(tdm_engine::Error::BotCheck)),
+        "{refused:?}"
+    );
+    let out = handed_over(link.clone(), Some(&cdn), dir.path())
+        .await
+        .expect("the download goes on where the browser's ended");
+    let mut want = vec![0; 2 << 20];
+    content::fill(2614, 0, &mut want);
+    assert!(
+        std::fs::read(&out.path).unwrap() == want,
+        "content mismatch"
+    );
+    assert_eq!(out.path.file_name().unwrap(), "mod.zip");
+    // The look, as Link grabber's and the information window's.
+    let at: url::Url = link.parse().unwrap();
+    let alone = tdm_engine::probe_kept(at.clone(), Default::default(), &fast_opts()).await;
+    assert!(
+        matches!(alone, Err(tdm_engine::Error::BotCheck)),
+        "{alone:?}"
+    );
+    let opts = Options {
+        browser_final: Some(cdn.parse().unwrap()),
+        ..fast_opts()
+    };
+    let (info, _) = tdm_engine::probe_kept(at, Default::default(), &opts)
+        .await
+        .expect("looked at where the browser's download ended");
+    assert_eq!(
+        (info.file_name.as_str(), info.size),
+        ("mod.zip", Some(2 << 20))
+    );
+    tokio::time::timeout(SETTLE, s.settled())
+        .await
+        .expect("every request ends");
+    let log = s.log();
+    // The mirror address never gave a byte; every byte came from the CDN's host, without the
+    // link's cookie (another host) and with the page as Referer.
+    assert!(
+        log.iter()
+            .filter(|e| e
+                .host
+                .as_deref()
+                .is_some_and(|h| h.starts_with("127.0.0.1")))
+            .all(|e| e.outcome == "fault:js_challenge"),
+        "{log:?}"
+    );
+    let served: Vec<_> = log
+        .iter()
+        .filter(|e| e.status == 200 || e.status == 206)
+        .collect();
+    assert!(!served.is_empty());
+    for e in served {
+        assert!(
+            e.host
+                .as_deref()
+                .is_some_and(|h| h.starts_with("localhost")),
+            "{e:?}"
+        );
+        assert_eq!(e.cookie, None, "the link's cookie reached another host");
+    }
+}
+
 /// The span a ranged request asked for (`bytes=a-b`), in bytes.
 fn asked_len(range: &str) -> Option<u64> {
     let (a, b) = range.strip_prefix("bytes=")?.split_once('-')?;
@@ -3941,6 +4123,56 @@ async fn a_link_refused_over_ipv4_downloads_over_ipv6() {
     assert!(log[1..].iter().all(|e| e.peer.is_ipv6()), "{log:?}");
     let said = format!("{host} refused over IPv4, downloading over IPv6");
     assert!(events.contains(&said), "{events:?}");
+}
+
+/// #2591: an iCloud share's download address answers 401 to an address it wasn't made for (its
+/// token bound to the address that asked for it), no login involved. Sent without a login, the
+/// 401 is asked once over the other family, as a signed link's 403 is (#1660), and downloads.
+#[tokio::test]
+async fn a_401_without_a_login_is_asked_over_the_other_family() {
+    let s = on_both_families("rate=20M&refuse_family=6&refuse_family_status=401").await;
+    let host = "bound-to-v4.mdm.test";
+    let (out, events, log) = get_at_host(&s, host, &["::1", "127.0.0.1"]).await;
+    assert_eq!(out.expect("downloads over IPv4").size, 2 << 20, "{log:?}");
+    assert!(log[0].peer.is_ipv6() && log[0].status == 401, "{log:?}");
+    assert!(log[1..].iter().all(|e| e.peer.is_ipv4()), "{log:?}");
+    assert_eq!(log.iter().filter(|e| e.status == 401).count(), 1, "{log:?}");
+    let said = format!("{host} refused over IPv6, downloading over IPv4");
+    assert!(events.contains(&said), "{events:?}");
+}
+
+/// #2591: a 401 to a request that sent a login is the login's answer (wrong, or wanted
+/// elsewhere): it is never asked over the other family, and the download ends with it, so the
+/// login prompt comes as before.
+#[tokio::test]
+async fn a_401_to_a_login_is_never_asked_over_the_other_family() {
+    use reqwest::header::{AUTHORIZATION, HeaderValue};
+    let s = on_both_families("rate=20M&refuse_family=6&refuse_family_status=401").await;
+    let host = "wants-a-login.mdm.test";
+    let dir = tempfile::tempdir().unwrap();
+    let (url, opts) = at_host(&s, host, &["::1", "127.0.0.1"], "/gen/2M/a.bin?seed=2591");
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        AUTHORIZATION,
+        HeaderValue::from_static("Basic dXNlcjpwYXNz"),
+    );
+    let req = Request {
+        url,
+        headers,
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    s.clear_log();
+    let (out, events, log) = ended(Download::start(req, opts), &s).await;
+    assert!(
+        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 401),
+        "{out:?}"
+    );
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert!(log[0].peer.is_ipv6(), "{log:?}");
+    assert!(
+        !events.iter().any(|e| e.contains("refused over")),
+        "{events:?}"
+    );
 }
 
 /// #1660: a 403 that both families get is the link's own (expired, forbidden). Each family is
