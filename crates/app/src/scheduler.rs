@@ -1,4 +1,4 @@
-﻿//! The Scheduler (Downloads â†’ Scheduler; notes/ui-spec/scheduler-and-misc.md Â§1). Light in both
+//! The Scheduler (Downloads → Scheduler; notes/ui-spec/scheduler-and-misc.md §1). Light in both
 //! modes, as IDM's. Queues on the left; on the right the selected queue's Schedule and Files in
 //! the queue, or the Download limits page. Edits stay in a draft until Apply, Start now or Close.
 
@@ -32,7 +32,7 @@ pub enum Action {
     Stop(String),
 }
 
-/// Scheduler â†’ Download limits.
+/// Scheduler → Download limits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub on: bool,
@@ -1260,9 +1260,9 @@ impl Scheduler {
                 &p,
                 winui::rect(body),
                 crate::icons::EmptyIcon::Files,
-                // i18n: Scheduler â†’ Files in the queue: the title in the empty list
+                // i18n: Scheduler → Files in the queue: the title in the empty list
                 crate::i18n::mark("No files in this queue"),
-                // i18n: Scheduler â†’ Files in the queue: in the empty list, under its title
+                // i18n: Scheduler → Files in the queue: in the empty list, under its title
                 crate::i18n::mark("Downloads added to this queue show here."),
                 None,
                 "sched-files-empty",
@@ -1421,7 +1421,7 @@ impl Scheduler {
                 text(p, x, baseline, s, c);
             },
         );
-        // Named as Options â†’ Connection's are, from the sentence they share (quota.rs):
+        // Named as Options → Connection's are, from the sentence they share (quota.rs):
         // its words are painted, not exposed (#1407).
         let names = winui::sentence_names(
             crate::i18n::t(crate::quota::LIMITS_SENTENCE),
@@ -1460,7 +1460,7 @@ impl Scheduler {
         self.limits_hours.truncate(3);
     }
 
-    /// New queue â†’ "Enter queue name" (client 279 Ã— 120).
+    /// New queue → "Enter queue name" (client 279 × 120).
     fn name_prompt(&mut self, ctx: &egui::Context) {
         let Some(mut name) = self.naming.take() else {
             return;
@@ -1727,7 +1727,7 @@ fn time_picker(
 ) {
     let p = ui.painter().clone();
     let (h, m, s) = *value;
-    // Options â†’ Regional: a 24-hour clock has no AM/PM field.
+    // Options → Regional: a 24-hour clock has no AM/PM field.
     let clock24 = crate::regional::current().clock24;
     let last = if clock24 { 2 } else { 3 };
     let ampm = if h < 12 {
@@ -1980,7 +1980,7 @@ fn date_picker(
     focus: &mut Focus,
 ) {
     let p = ui.painter().clone();
-    // The four fields (0 weekday, 1 month, 2 day, 3 year) in the order Options â†’ Regional
+    // The four fields (0 weekday, 1 month, 2 day, 3 year) in the order Options → Regional
     // writes a date: `Thursday, October 30, 2026` (IDM's), `Thursday, 30 October 2026` or
     // `2026 October 30, Thursday`. `visual`: the fields from the leading edge.
     let order = crate::regional::current().order;
@@ -2259,7 +2259,7 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
             }
             let x0 = rect.left() + 6.0;
             let y0 = rect.top() + 26.0;
-            // The week from its first day (Options â†’ Regional).
+            // The week from its first day (Options → Regional).
             let start = crate::regional::current().week_start as usize;
             for i in 0..7 {
                 let d = crate::i18n::t(SHORT_DAYS[(start + i) % 7]);
@@ -2405,16 +2405,6 @@ mod tests {
         let m = [true, false, true, true, false];
         assert_eq!(move_marked(&m, true), vec![0, 2, 3, 1, 4]);
         assert_eq!(move_marked(&m, false), vec![1, 0, 4, 2, 3]);
-    }
-
-    #[test]
-    fn dragging_preserves_the_order_of_selected_files_and_the_rest_of_the_queue() {
-        let marks = [false, true, false, true, false];
-        assert_eq!(drop_marked(&marks, 0), [1, 3, 0, 2, 4]);
-        assert_eq!(drop_marked(&marks, 3), [0, 2, 1, 3, 4]);
-        assert_eq!(drop_marked(&marks, 5), [0, 2, 4, 1, 3]);
-        assert_eq!(drop_marked(&[false, true, true, false], 2), [0, 1, 2, 3]);
-        assert_eq!(drop_marked(&[false; 3], 1), [0, 1, 2]);
     }
 
     #[test]

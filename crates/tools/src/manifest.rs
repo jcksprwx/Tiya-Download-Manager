@@ -1,9 +1,9 @@
-﻿//! An HLS master playlist (`.m3u8`) or static DASH manifest (`.mpd`) read the way yt-dlp's
+//! An HLS master playlist (`.m3u8`) or static DASH manifest (`.mpd`) read the way yt-dlp's
 //! generic extractor reads it, for the browser's quality menu (the app's `videolookup.rs`): the
 //! qualities, sizes and subtitles `yt-dlp -J` lists for the stream, a second and more sooner
 //! (yt-dlp's start alone takes one). Only an optimisation: it takes only what it reads exactly as
-//! yt-dlp does â€” an HLS master playlist of a whole video (VOD) whose every video variant says its
-//! resolution, without DRM, or a static single-period DASH manifest without DRM (`dash.rs`) â€” and
+//! yt-dlp does — an HLS master playlist of a whole video (VOD) whose every video variant says its
+//! resolution, without DRM, or a static single-period DASH manifest without DRM (`dash.rs`) — and
 //! anything else, or any doubt, is None: yt-dlp looks the stream up as before. The parity is
 //! checked against yt-dlp's own answers for the same manifests (`tests/fixtures/hls` and
 //! `tests/fixtures/dash`, yt-dlp 2026.10.26).
@@ -252,7 +252,7 @@ impl Master {
         {
             return None;
         }
-        // yt-dlp's `int(sum(float(â€¦) for each #EXTINF))`, left to right: the same seconds.
+        // yt-dlp's `int(sum(float(…) for each #EXTINF))`, left to right: the same seconds.
         let mut sum = 0.0f64;
         for line in lines.iter().filter(|l| l.starts_with("#EXTINF:")) {
             let rest = &line["#EXTINF:".len()..];
@@ -634,7 +634,7 @@ fn worse_first(a: &Fmt, b: &Fmt) -> Ordering {
         .then(a.id.cmp(&b.id))
 }
 
-/// The formats' IDs made unique as yt-dlp makes them (`-0`, `-1`â€¦ after each of a repeated
+/// The formats' IDs made unique as yt-dlp makes them (`-0`, `-1`… after each of a repeated
 /// one; `f` before one that is a file type's name other than its own `ext`).
 fn unique_ids(items: &[(&str, &str)]) -> Vec<String> {
     const TYPES: [&str; 17] = [
@@ -955,7 +955,7 @@ mod tests {
             "http://127.0.0.1:8094/order.m3u8",
             "http://127.0.0.1:8094/a/en.m3u8",
         ),
-        // Reached by a redirect (the lab's /redirect?to=â€¦): named after where it led.
+        // Reached by a redirect (the lab's /redirect?to=…): named after where it led.
         (
             "redirect",
             "http://127.0.0.1:8094/repeated.m3u8",
@@ -966,7 +966,7 @@ mod tests {
     /// What MDM reads of each stream is what yt-dlp listed: the same title, duration, formats in
     /// the same order (IDs, heights, frame rates, codecs present, bitrates) and sizes, exactly
     /// (the duration is yt-dlp's `int(sum(EXTINF))`, summed in the same order, and the size the
-    /// same `tbr Ã— duration Ã— 125`: no tolerance), the same subtitle languages; so the same
+    /// same `tbr × duration × 125`: no tolerance), the same subtitle languages; so the same
     /// choices, with and without merging. Only `language` isn't compared: yt-dlp takes it from
     /// the format it would pick, and it matters only for automatic captions, which a stream
     /// hasn't.
@@ -1029,7 +1029,7 @@ mod tests {
         assert_eq!(v.title, "master");
         assert_eq!(v.duration, Some(20.0));
         let labels: Vec<String> = choices(&v, false).into_iter().map(|c| c.label).collect();
-        assert_eq!(labels, ["720p MP4 Â· H.264", "360p MP4 Â· H.264"]);
+        assert_eq!(labels, ["720p MP4 · H.264", "360p MP4 · H.264"]);
     }
 
     /// DRM, a live stream, a picture without its resolution, a playlist on another server, a
@@ -1285,7 +1285,7 @@ mod tests {
             "a.m3u8",
             "%",
             "%FF",
-            "Ã©",
+            "é",
             "\u{0}",
             "\t",
             " ",
@@ -1802,7 +1802,6 @@ mod tests {
         let from = browser();
         let mut hops = Hops {
             origin: origin(&Url::parse("https://videos.example/master.m3u8").unwrap()),
-            public: true,
             credentials: true,
             from: &from,
             opts: &opts,
@@ -1812,7 +1811,6 @@ mod tests {
         // A stream on this computer may go on to it.
         let mut hops = Hops {
             origin: origin(&local),
-            public: false,
             credentials: true,
             from: &from,
             opts: &opts,

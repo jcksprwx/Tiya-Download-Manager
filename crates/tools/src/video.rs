@@ -9,7 +9,7 @@
 //! The bytes come down through MDM's engine (#769, [`crate::streams`]): yt-dlp chooses the
 //! formats, the engine downloads each stream into the file yt-dlp looks for, then yt-dlp merges
 //! them, saves the subtitles and the metadata as after its own download. What the engine can't
-//! download (a live stream, RTMPâ€¦) yt-dlp downloads itself, as before.
+//! download (a live stream, RTMP…) yt-dlp downloads itself, as before.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
@@ -415,7 +415,7 @@ fn split_chapter_args(split: bool, ffmpeg: bool, folder: &Path, stem: &str) -> V
     ]
 }
 
-/// The subtitle files saved beside `video` (`<stem>.<lang>.<srt|vttâ€¦>`, as yt-dlp names them).
+/// The subtitle files saved beside `video` (`<stem>.<lang>.<srt|vtt…>`, as yt-dlp names them).
 fn side_files(video: &Path) -> Vec<PathBuf> {
     let (Some(dir), Some(stem)) = (video.parent(), video.file_stem()) else {
         return Vec::new();
@@ -679,10 +679,10 @@ const SUBTITLES: [&str; 10] = [
 
 /// Whether `rest`, a file name after `<stem>.` (lower case), is one yt-dlp writes for a download
 /// saved as `<stem>.%(ext)s`: an unfinished run's (`<ext>.part`, `<ext>.ytdl`,
-/// `<ext>.part-Frag<N>[.part]`, each also for one stream of a merged choice as `f<id>.<ext>â€¦`,
+/// `<ext>.part-Frag<N>[.part]`, each also for one stream of a merged choice as `f<id>.<ext>…`,
 /// that stream once whole, `f<id>.<ext>`, and a merge's `temp.<ext>`; MDM's engine's part file
 /// and resume state for such a stream, `f<id>.<ext>.mdm.part` and `.mdm.json`, #769); with
-/// `outputs`, also the finished file (`<ext>`) and its subtitles (`<language>.<srt|vttâ€¦>`).
+/// `outputs`, also the finished file (`<ext>`) and its subtitles (`<language>.<srt|vtt…>`).
 /// Nothing else: another download's files (MDM's own `.mdm.part`), a file merely named alike.
 fn yt_dlp_leftover(rest: &str, outputs: bool) -> bool {
     let media = |s: &str| MEDIA.contains(&s);
@@ -3391,7 +3391,7 @@ fn choose(
         .ok_or_else(|| "yt-dlp gave no choice of formats".to_owned())
 }
 
-/// yt-dlp's choice as a line of JSON: `MDMJ {â€¦}` (`filename` and the chosen formats in it).
+/// yt-dlp's choice as a line of JSON: `MDMJ {…}` (`filename` and the chosen formats in it).
 const CHOICE: &str = "MDMJ %()j";
 
 /// A part's download (#1662): the part, how yt-dlp chooses the formats (the download's `-f`,
@@ -4127,7 +4127,7 @@ impl VideoJob {
             Some(b) if !browser.private && cookies.is_none() => vec![(
                 std::time::SystemTime::now(),
                 format!(
-                    "Cookies read from {} on this computer (Options â†’ Sites Logins)",
+                    "Cookies read from {} on this computer (Options → Sites Logins)",
                     b.browser
                 ),
             )],
@@ -4267,7 +4267,7 @@ impl VideoJob {
         self.current.limit()
     }
 
-    /// Why yt-dlp downloads this one itself (#769: a live stream, RTMPâ€¦), as far as known: a new
+    /// Why yt-dlp downloads this one itself (#769: a live stream, RTMP…), as far as known: a new
     /// speed limit then takes starting it again.
     pub fn helper(&self) -> Option<crate::streams::Helper> {
         self.progress.lock().unwrap().helper.clone()
@@ -4628,7 +4628,7 @@ mod tests {
             recorded: 0,
             recording: false,
         };
-        // `MDMQ â€¦` as yt-dlp prints it before it downloads; every other line is an `MDMP` one's.
+        // `MDMQ …` as yt-dlp prints it before it downloads; every other line is an `MDMP` one's.
         lines
             .iter()
             .filter_map(|l| match l.strip_prefix("MDMQ ") {
@@ -5187,16 +5187,16 @@ mod tests {
     fn the_saved_file_is_found_by_its_name() {
         let dir = tempfile::tempdir().unwrap();
         for f in [
-            "Åžirin 100% ÄŸÃ¼ÅŸ.mp4",
-            "Åžirin 100% ÄŸÃ¼ÅŸ.ru.srt",
-            "Åžirin 100% ÄŸÃ¼ÅŸ.f137.mp4.part",
+            "Şirin 100% ğüş.mp4",
+            "Şirin 100% ğüş.ru.srt",
+            "Şirin 100% ğüş.f137.mp4.part",
             "Other.mp4",
         ] {
             std::fs::write(dir.path().join(f), b"x").unwrap();
         }
         let template = dir
             .path()
-            .join(format!("{}.%(ext)s", template_text("Åžirin 100% ÄŸÃ¼ÅŸ")));
+            .join(format!("{}.%(ext)s", template_text("Şirin 100% ğüş")));
         let ours: Vec<String> = vec!["-o".into(), template.to_string_lossy().into_owned()];
         assert_eq!(
             saved_by_name(&ours)
@@ -5204,7 +5204,7 @@ mod tests {
                 .file_name()
                 .unwrap()
                 .to_string_lossy(),
-            "Åžirin 100% ÄŸÃ¼ÅŸ.mp4"
+            "Şirin 100% ğüş.mp4"
         );
         let none: Vec<String> = vec![
             "-o".into(),
@@ -5224,7 +5224,7 @@ mod tests {
         const PAGE: &str = r#"{"title": "T", "duration": 10, "formats": [
             {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a", "tbr": 500}]}"#;
         let page = PAGE.as_bytes();
-        let label = "360p MP4 Â· H.264";
+        let label = "360p MP4 · H.264";
         assert!(
             offered(
                 page,
@@ -5234,8 +5234,8 @@ mod tests {
             )
             .is_some()
         );
-        assert!(offered(page, "18/b[height=720]", "720p MP4 Â· H.264", false).is_none());
-        assert!(offered(page, "18/b[height=360]", "360p WEBM Â· H.264", false).is_none());
+        assert!(offered(page, "18/b[height=720]", "720p MP4 · H.264", false).is_none());
+        assert!(offered(page, "18/b[height=360]", "360p WEBM · H.264", false).is_none());
         assert!(offered(page, "18/b[height=360]", label, true).is_none());
         assert!(
             offered(

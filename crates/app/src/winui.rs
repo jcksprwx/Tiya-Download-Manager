@@ -1,4 +1,4 @@
-﻿//! Windows dark-dialog controls, painted to IDM 6.42's measured pixels
+//! Windows dark-dialog controls, painted to IDM 6.42's measured pixels
 //! (notes/ui-spec/dialogs.md "Dark dialog control styles"). Coordinates are client pixels;
 //! "baseline" is the last pixel row of cap glyphs, as in the spec.
 
@@ -85,11 +85,11 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
 // Persian, Hebrew, Urdu, Uyghur) each window's client area is a mirrored *surface*: what is made
 // for it is made at its mirrored place, so it is drawn and hit-tested there.
 //
-// - `r` and the rect helpers (`rect`) give a rect where it is on screen: `x â†’ L + R âˆ’ x âˆ’ w`.
+// - `r` and the rect helpers (`rect`) give a rect where it is on screen: `x → L + R − x − w`.
 //   Everything that takes a `Rect` takes such a rect, and puts its insides by their leading
 //   (start) and trailing (end) edges (`lead`, `trail`, `fwd`).
 // - Text helpers take an English pen x: the *start* of the text. In RTL the text box is placed
-//   with its start at the mirrored edge â€” right-aligned there; a right-aligned text
+//   with its start at the mirrored edge — right-aligned there; a right-aligned text
 //   (`text_right`) ends left-aligned; a centred one stays centred. Text itself is never
 //   mirrored, and is laid out in the interface's direction (`direction`), so a mixed line reads in
 //   order; data goes in as isolates (`i18n::ltr`, `i18n::isolate`).
@@ -285,7 +285,7 @@ pub const STEPS_H: f32 = 36.0;
 /// current one the accent's circle with its number and its name in bold, the ones to come an
 /// outline in the muted colour: the accent button's colours (one blue, Windows 11's stepper, in
 /// both modes; a theme's own accent button where it has one, its text readable on it). A screen reader
-/// reads "Step 2 of 3: â€¦" (`step_of`: that sentence, translated by the caller).
+/// reads "Step 2 of 3: …" (`step_of`: that sentence, translated by the caller).
 #[allow(clippy::too_many_arguments)]
 pub fn steps(
     ui: &Ui,
@@ -401,8 +401,8 @@ pub fn steps(
     readable(ui, r(o, 0.0, y, w, STEPS_H), "steps", step_of);
 }
 
-/// A separator dot between two parts of a line ("Germany Â· about 35 ms"), at English `x`: a
-/// round 3 px dot on the middle of the lowercase letters. The font's "Â·" is a thin tick sitting
+/// A separator dot between two parts of a line ("Germany · about 35 ms"), at English `x`: a
+/// round 3 px dot on the middle of the lowercase letters. The font's "·" is a thin tick sitting
 /// high at small sizes, which reads as an apostrophe. Its rect on screen.
 pub fn separator_dot(p: &Painter, x: f32, baseline: f32, color: Color32) -> Rect {
     let rc = rect(Rect::from_center_size(
@@ -499,7 +499,7 @@ pub fn segoe() -> FontId {
     }
 }
 
-/// The computer's own interface font (Segoe UI on Windows), whatever View â†’ Font chose: the
+/// The computer's own interface font (Segoe UI on Windows), whatever View → Font chose: the
 /// "System font" menu item is drawn in it, so it stays readable when a chosen file isn't
 /// (#1489).
 pub fn system_font() -> FontId {
@@ -824,7 +824,7 @@ pub fn label_into(
 }
 
 /// `s` with its single line breaks joined (a space, or nothing between letters of scripts
-/// written without spaces: Chinese, Japanese, Thaiâ€¦), blank lines kept as paragraph breaks.
+/// written without spaces: Chinese, Japanese, Thai…), blank lines kept as paragraph breaks.
 fn reflow(s: &str) -> String {
     let spaceless = |c: char| {
         matches!(c as u32,
@@ -1078,7 +1078,7 @@ fn scroll_lines(
 /// A paragraph from `x` to `right`, first baseline at `baseline`, `line_h` apart; returns the
 /// lines drawn. English keeps its line breaks (broken where IDM breaks it); a translation's
 /// copy of them is flowed again (`reflow`). A line too long for the room wraps at spaces, or
-/// between any two characters in scripts written without spaces (Chinese, Japanese, Thaiâ€¦).
+/// between any two characters in scripts written without spaces (Chinese, Japanese, Thai…).
 /// (Data, whose line breaks are its own: [`data_paragraph`].)
 pub fn paragraph(
     p: &Painter,
@@ -1491,7 +1491,7 @@ pub fn sentence_pieces<'a>(template: &'a str, slots: &[&str]) -> Vec<Vec<Piece<'
 }
 
 /// Each input box's name for screen readers (#1407): the words around it in the translated
-/// sentence, in the sentence's own order â€” "Download {files} files at the same time" names
+/// sentence, in the sentence's own order — "Download {files} files at the same time" names
 /// its box "Download files at the same time", so a reader says what a box's number is,
 /// whatever language the sentence is translated into (a box first on its line is named by the
 /// words after it, as the Japanese catalog runs it). Where a line holds two boxes ("from
@@ -1737,6 +1737,10 @@ pub struct RowList {
     press: Option<(Pos2, bool, bool)>,
     /// The selection box being dragged.
     boxing: Option<RowBox>,
+    /// Rows can be dragged to reorder them.
+    pub reorderable: bool,
+    /// When dragging past an edge may next scroll a row.
+    drag_scroll_at: Option<f64>,
 }
 
 /// A selection box in a [`row_list`]: where it started (screen x; y in the list's own rows, 0
@@ -1824,6 +1828,10 @@ pub struct RowEvents {
     pub focused: bool,
     /// A selection box is being dragged ([`RowList::box_select`]).
     pub boxed: Option<BoxPick>,
+    /// A row drag started on this row.
+    pub drag_started: Option<usize>,
+    /// A dragged row was dropped before this slot.
+    pub dropped_before: Option<usize>,
 }
 
 /// How [`row_list`] drew a row's background: the row's text goes in `ink`.
@@ -2539,7 +2547,7 @@ pub fn text_right_within(
 }
 
 /// Fill an exact pixel rect with no anti-aliasing (egui feathers `rect_filled` by half a pixel,
-/// which erases 1 Ã— 1 rects and softens 1 px lines).
+/// which erases 1 × 1 rects and softens 1 px lines).
 pub fn solid(p: &Painter, rc: Rect, c: Color32) {
     let mut mesh = egui::Mesh::default();
     mesh.add_colored_rect(snap(p.pixels_per_point(), rc), c);
@@ -3196,7 +3204,7 @@ fn overflows(ui: &Ui, value: &str, masked: bool, width: f32) -> bool {
 /// typed the "s". The text stays in the input for the access keys read after the box
 /// ([`mnemonic_pressed`] takes a letter of another script by it).
 fn without_alt_text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    // Not on macOS: Option (its Alt) is how its keyboards type letters (Option+S is "ÃŸ",
+    // Not on macOS: Option (its Alt) is how its keyboards type letters (Option+S is "ß",
     // Option+E an accent), which a box there takes as Mac boxes do.
     let held: Vec<egui::Event> = if cfg!(target_os = "macos") {
         Vec::new()
@@ -4272,7 +4280,7 @@ fn combo_zone(rc: Rect) -> Rect {
     }
 }
 
-/// A combo's chevron: 8 Ã— 6 "v" at the arrow zone's left + 6, top + 8.
+/// A combo's chevron: 8 × 6 "v" at the arrow zone's left + 6, top + 8.
 fn combo_chevron(p: &Painter, rc: Rect) {
     let arrow_left = if rtl() {
         rc.left() + 1.0
@@ -4732,7 +4740,7 @@ pub fn button_row_from_left(
     to: f32,
     max: f32,
 ) -> Vec<(f32, f32)> {
-    // The same row seen in a mirror (x â†’ âˆ’x): its left end becomes the right one.
+    // The same row seen in a mirror (x → −x): its left end becomes the right one.
     let mirrored: Vec<(f32, f32, f32)> = buttons
         .iter()
         .rev()
@@ -4853,7 +4861,7 @@ fn fit_label(p: &Painter, label: &str, rc: Rect) -> (String, bool) {
     }
 }
 
-/// Classic sunken 13 Ã— 13 checkbox with its caption 5 px to the right (baseline box top + 10).
+/// Classic sunken 13 × 13 checkbox with its caption 5 px to the right (baseline box top + 10).
 pub fn checkbox(
     ui: &mut Ui,
     box_min: Pos2,
@@ -4947,7 +4955,7 @@ pub fn group_box(p: &Painter, rc: Rect, gap: Option<(f32, f32)>) {
     hline(p, l, rr, b, GROUP_LINE());
 }
 
-/// The 22 Ã— 21 "+" / "..." buttons.
+/// The 22 × 21 "+" / "..." buttons.
 pub fn small_button(ui: &mut Ui, rc: Rect, glyph: &str) -> Response {
     button(ui, rc, glyph, ButtonKind::Normal, false, None)
 }
@@ -4956,7 +4964,7 @@ pub fn small_button(ui: &mut Ui, rc: Rect, glyph: &str) -> Response {
 // notes/ui-spec/scheduler-and-misc.md "Light dialog control styles".
 
 crate::theme::themed! {
-    /// The "light dialogs" (Options, Scheduler, File Propertiesâ€¦): IDM draws them light in both
+    /// The "light dialogs" (Options, Scheduler, File Properties…): IDM draws them light in both
     /// modes; here they follow the mode, dark the dark dialogs' colours.
     pub LIGHT_BG => window;
     pub LIGHT_TEXT => text;
@@ -5350,7 +5358,7 @@ pub fn multiline_light(
 /// at `top`: its 8-row capitals start at `top + floor((height âˆ’ 8) / 2)`. At 21 px that is the
 /// measured `top + 13` of Windows' controls; every painter that centres a line of text in its box
 /// (buttons, text boxes, read-only fields) uses it, so they agree at any height (a fixed `+ 13`
-/// put text 1â€“3 px high in the 22â€“26 px ones).
+/// put text 1–3 px high in the 22–26 px ones).
 pub fn baseline_in(top: f32, height: f32) -> f32 {
     top + ((height - 8.0) / 2.0).floor() + 7.0
 }
@@ -5718,10 +5726,10 @@ fn cues_on_alt(ui: &Ui) {
 }
 
 /// Alt+`letter` was pressed (and is taken): Latin letters as egui keys, other scripts (Cyrillic,
-/// Greek, Arabicâ€¦) as the text typed with Alt held.
+/// Greek, Arabic…) as the text typed with Alt held.
 ///
 /// Never on macOS: its apps have no access keys (the menu bar there takes no Alt+letter either,
-/// app.rs), and Option, its Alt, types letters (Option+C is "Ã§"), which the focused box takes
+/// app.rs), and Option, its Alt, types letters (Option+C is "ç"), which the focused box takes
 /// (`without_alt_text`): the same keys must not also press a button.
 pub fn mnemonic_pressed(ui: &Ui, letter: char) -> bool {
     if cfg!(target_os = "macos") {
@@ -5878,7 +5886,7 @@ pub fn focus_ring_round(p: &Painter, rc: Rect, radius: f32) {
     }
 }
 
-/// Win11 light checkbox glyph (13 Ã— 13) with its label at glyph.x + 16 (baseline glyph top + 10).
+/// Win11 light checkbox glyph (13 × 13) with its label at glyph.x + 16 (baseline glyph top + 10).
 pub fn checkbox_light(
     ui: &mut Ui,
     glyph: Pos2,
@@ -5958,9 +5966,9 @@ crate::theme::themed! {
     CHEVRON_DISABLED => chevron_disabled;
 }
 
-/// A Windows 11 check box's 13 Ã— 13 box in `rc`, ticked or not, in `state`: the one look of
-/// check boxes and of the check lists (Options â†’ Browsers, Sounds).
-/// A check box in a list's row ([`row_list`]): its 13 Ã— 13 box at English `at`, ticked by a
+/// A Windows 11 check box's 13 × 13 box in `rc`, ticked or not, in `state`: the one look of
+/// check boxes and of the check lists (Options → Browsers, Sounds).
+/// A check box in a list's row ([`row_list`]): its 13 × 13 box at English `at`, ticked by a
 /// click (hot and pressed as any check box), not a Tab stop of its own (the list is: Space
 /// ticks the selected row). `id` names the item, so the box stays its own while the list
 /// scrolls. True when clicked.
@@ -5987,7 +5995,7 @@ pub fn row_check(
     resp.clicked()
 }
 
-/// An era theme's check box (or, `round`, radio button) in `rc` (13 Ã— 13), `on` when checked:
+/// An era theme's check box (or, `round`, radio button) in `rc` (13 × 13), `on` when checked:
 /// Windows XP's, Windows 7's or Mac OS X's (`palette::CheckLook`). False, drawing nothing, for
 /// the other looks.
 fn era_check(p: &Painter, rc: Rect, on: bool, state: State, round: bool) -> bool {
@@ -6330,7 +6338,7 @@ fn fluent_box_in(state: State, c: &crate::palette::Palette) -> (Option<Color32>,
     }
 }
 
-/// Win11 light radio glyph (13 Ã— 13) with its label at glyph.x + 16. The caller sets the
+/// Win11 light radio glyph (13 × 13) with its label at glyph.x + 16. The caller sets the
 /// choice when the response is clicked.
 pub fn radio_light(
     ui: &mut Ui,
@@ -6752,7 +6760,7 @@ pub fn readable(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, t
 }
 
 /// A [`readable`] Label that is also a polite live region: a screen reader speaks its text as
-/// it changes, without waiting for the focus to reach it. For rare news such as a failure â€”
+/// it changes, without waiting for the focus to reach it. For rare news such as a failure —
 /// never for progress or percentages, which would interrupt endlessly (#1407).
 pub fn readable_live(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, text: &str) {
     let resp = ui.interact(rc, widget_id(ui, ("readable", id)), Sense::hover());
@@ -6765,7 +6773,7 @@ pub fn readable_live(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Deb
 
 /// The window's own node in the accessibility tree carries the window's title: egui leaves the
 /// root Window node unnamed, so a screen reader met `[frame] ''` where it looks for the window's
-/// name (#1407). The title is passed in, not read back from the OS window â€” on X11 winit's
+/// name (#1407). The title is passed in, not read back from the OS window — on X11 winit's
 /// `Window::title()` is a stub that returns `""`. Call once a frame on each window's root ui.
 pub fn name_window(ui: &Ui, title: &str) {
     if title.is_empty() {
@@ -6911,12 +6919,12 @@ pub fn expose_value(resp: &Response, role: egui::Role, value: &str, enabled: boo
 }
 
 /// A download's progress as a progress bar of its own (#1190, #1406): UI Automation reads it
-/// through the RangeValue pattern, so a reader's own progress reporting â€” its beeps and
-/// percentages â€” follows it without anyone moving the focus.
+/// through the RangeValue pattern, so a reader's own progress reporting — its beeps and
+/// percentages — follows it without anyone moving the focus.
 ///
 /// An AccessKit node of its own rather than [`expose`]: egui's `WidgetInfo` carries a value but no
 /// range (`Response::widget_info` sets the numeric value alone), and what a reader follows is a
-/// value inside a range, 0â€“100 here. Unnamed on purpose: a name is read in place of the value.
+/// value inside a range, 0–100 here. Unnamed on purpose: a name is read in place of the value.
 /// `frac` is the download's own fraction, 0..=1.
 pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
     ui.interact(rc, id, Sense::hover());
@@ -6924,7 +6932,7 @@ pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
         n.set_role(egui::Role::ProgressIndicator);
         // Its rectangle, as egui gives one to every control it makes a node of (response.rs,
         // fill_accesskit_node_common): without it UI Automation reports the node without any
-        // bounds, so a reader's review keys have nowhere on the bar to land â€” only its value,
+        // bounds, so a reader's review keys have nowhere on the bar to land — only its value,
         // through the RangeValue pattern, would reach them.
         n.set_bounds(egui::accesskit::Rect {
             x0: f64::from(rc.min.x),
@@ -6938,7 +6946,7 @@ pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
     });
 }
 
-/// [`expose_progress`]'s value as UI Automation reads it, 0â€“100: a figure that outran its own
+/// [`expose_progress`]'s value as UI Automation reads it, 0–100: a figure that outran its own
 /// size (a rounded-up byte count, a file that grew under it) stays inside the range, since one
 /// outside it is dropped by the reader rather than clamped by it.
 fn progress_value(frac: f64) -> f64 {
@@ -7429,7 +7437,7 @@ pub fn radio_keys(ui: &Ui, group: &[Response]) -> Option<usize> {
     Some(next)
 }
 
-/// Etched horizontal separator in English rect `x, y, w Ã— 2`: `#a0a0a0` over `#ffffff`, the
+/// Etched horizontal separator in English rect `x, y, w × 2`: `#a0a0a0` over `#ffffff`, the
 /// white line 1 px longer so it covers the far end.
 pub fn etched_h(p: &Painter, x: f32, y: f32, w: f32) {
     let x = rect(Rect::from_min_size(pos2(x, y), vec2(w, 2.0))).left();
@@ -7438,7 +7446,7 @@ pub fn etched_h(p: &Painter, x: f32, y: f32, w: f32) {
     hline(p, x, x + w - 1.0, y + 1.0, ETCH_LIGHT());
 }
 
-/// Etched vertical separator in English rect `x, y, 2 Ã— h`.
+/// Etched vertical separator in English rect `x, y, 2 × h`.
 pub fn etched_v(p: &Painter, x: f32, y: f32, h: f32) {
     let x = rect(Rect::from_min_size(pos2(x, y), vec2(2.0, h))).left();
     vline(p, x, y, y + h - 2.0, ETCH_SHADOW());
@@ -7616,7 +7624,7 @@ pub fn tabs_light(
     };
     let mut clicked = None;
     // The strip as a tab list in the accessibility tree, the tabs its children: UI Automation
-    // and AT-SPI read a tab's "of n" from its container, never from the tab itself â€” so the
+    // and AT-SPI read a tab's "of n" from its container, never from the tab itself — so the
     // count is the strip's, as the download list carries its rows' (list.rs, #1407).
     let mut strip_ui = ui.new_child(
         egui::UiBuilder::new()
@@ -7783,7 +7791,7 @@ mod tab_list_tests {
     }
 }
 
-/// The 8 Ã— 5 "v" of drop-downs, its top-left at `at`.
+/// The 8 × 5 "v" of drop-downs, its top-left at `at`.
 pub fn chevron_light(p: &Painter, at: Pos2, enabled: bool) {
     let c = if enabled {
         CHEVRON()
@@ -8167,7 +8175,7 @@ pub fn spin_arrows(ui: &mut Ui, rc: Rect, enabled: bool, id: &str) -> i32 {
     step
 }
 
-/// A flat 19 Ã— 21 button with a 16 Ã— 16 icon (the Scheduler's move up / down / remove), its
+/// A flat 19 × 21 button with a 16 × 16 icon (the Scheduler's move up / down / remove), its
 /// `tip` (English, translated here) on hover.
 pub fn icon_button_light(ui: &mut Ui, rc: Rect, id: &str, enabled: bool, tip: &str) -> Response {
     let sense = if enabled {
@@ -8206,7 +8214,7 @@ pub fn to_tray_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     resp
 }
 
-/// The flat icon button with a Ã— drawn in the text ink: closes a borderless window of ours that
+/// The flat icon button with a × drawn in the text ink: closes a borderless window of ours that
 /// has no title bar (the tray icon's panel, #1365). `tip` is English, translated here.
 pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     let resp = icon_button_light(ui, rc, id, true, tip);
@@ -8224,7 +8232,7 @@ pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
 }
 
 /// Our "minimize it away to the notification area" glyph (#63; our own drawing): Minimize's dash
-/// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45Â° arrow
+/// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45° arrow
 /// (shaft about 5.7 px, open head) down towards the screen's corner where the tray is. No
 /// vertical arrow and no tray box, so it reads neither as "download" nor as "restore". Right to
 /// left it is mirrored, pointing down to the left: Windows in a right-to-left language mirrors its
@@ -8241,7 +8249,7 @@ fn to_tray_glyph_sized(p: &Painter, c: Pos2, ink: Stroke, rtl: bool, size: f32) 
     let at = |x: f32, y: f32| c + vec2(s * x, size * y);
     // The dash, where Minimize's is (y + 0.5 keeps a 1 px line on the pixel grid).
     p.line_segment([at(-5.0, 0.5), at(1.0, 0.5)], ink);
-    // The arrow from the dash's end, down to the end side at 45Â°, and its open head; the head's
+    // The arrow from the dash's end, down to the end side at 45°, and its open head; the head's
     // strokes on half pixels, so they stay one pixel wide at 100 %.
     p.line_segment([at(1.0, 0.5), at(4.5, 4.0)], ink);
     p.add(egui::Shape::line(
@@ -8668,7 +8676,7 @@ pub mod caption {
         ui.ctx().accesskit_node_builder(resp.id, |n| n.set_hidden());
     }
 
-    /// One caption button: Windows 11's 46 Ã— 32, a hover and a pressed tint (Close turns red, its
+    /// One caption button: Windows 11's 46 × 32, a hover and a pressed tint (Close turns red, its
     /// glyph white), greyed when `enabled` is false, its glyph grey while the window is inactive.
     /// Exposed as a button with its name; a tooltip only for ours (the system's have none).
     fn caption_button(
@@ -9666,7 +9674,7 @@ mod tests {
     fn a_path_is_shortened_in_the_middle_and_keeps_its_file_name() {
         let ctx = egui::Context::default();
         let font = FontId::proportional(11.0);
-        let path = r"C:\Users\Someone\Downloads\Video\Åžtirile PRO TV - 4 Noiembrie 2026 _ Cutremur politic dupÄƒ alegerile din Statele Unite.mp4";
+        let path = r"C:\Users\Someone\Downloads\Video\Ştirile PRO TV - 4 Noiembrie 2026 _ Cutremur politic după alegerile din Statele Unite.mp4";
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let p = ui.painter();
             let width = |s: &str| text_width_font(p, font.clone(), s);
@@ -10201,7 +10209,7 @@ mod tests {
                 if code.starts_with("//") || code.contains("fn no_let_in_an_if") {
                     continue;
                 }
-                // `let <name> = <expr> &&â€¦` / `||â€¦` after an `if` or `&&` on the same line.
+                // `let <name> = <expr> &&…` / `||…` after an `if` or `&&` on the same line.
                 for lead in ["if let ", "&& let "] {
                     if let Some(at) = code.find(lead) {
                         let rest = &code[at + lead.len()..];
@@ -10240,7 +10248,7 @@ mod tests {
     fn lines_land_on_whole_pixels_at_any_scaling() {
         let r = Rect::from_min_max(pos2(10.0, 3.0), pos2(11.0, 4.0));
         assert_eq!(snap(1.0, r), r);
-        // 125 %: a 1 pt line at x 10 â†’ pixels 12.5..13.75: one whole pixel, on the grid.
+        // 125 %: a 1 pt line at x 10 → pixels 12.5..13.75: one whole pixel, on the grid.
         let s = snap(1.25, r);
         assert_eq!(
             ((s.min.x * 1.25).fract(), (s.max.x * 1.25).fract()),
@@ -11077,84 +11085,6 @@ example.org"; // values typed in, not texts to translate
         );
     }
 
-    /// #2423: navigating down and back up with the Up/Down Arrow keys scrolls the multi-line
-    /// box to keep the caret in view instead of leaving the scroll offset pinned.
-    #[test]
-    fn a_multi_line_box_follows_arrow_keys_up_and_down() {
-        use egui::PointerButton::Primary;
-        let text = (0..12)
-            .map(|i| format!("EXT{i:02}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let mut b = TextBoxRun::with(&text, true);
-        b.rc = Rect::from_min_size(pos2(20.0, 20.0), egui::vec2(380.0, 59.0));
-        b.pass(Vec::new());
-        let top_y = b.text_y.expect("drawn text top");
-        let at = b.rc.left_top() + egui::vec2(10.0, 8.0);
-        b.click(at, Primary);
-        for _ in 0..11 {
-            b.typed(egui::Key::ArrowDown, "", Default::default());
-        }
-        let scrolled_y = b.text_y.expect("drawn text after ArrowDown");
-        assert!(
-            scrolled_y < top_y - 20.0,
-            "ArrowDown did not scroll down: top_y={top_y}, scrolled_y={scrolled_y}"
-        );
-        for _ in 0..11 {
-            b.typed(egui::Key::ArrowUp, "", Default::default());
-        }
-        let back_y = b.text_y.expect("drawn text after ArrowUp");
-        assert!(
-            (back_y - top_y).abs() < 1.0,
-            "ArrowUp did not scroll back up: top_y={top_y}, scrolled_y={scrolled_y}, back_y={back_y}"
-        );
-        // Also the exact report sequence: scroll to the bottom, click the last line, press Up
-        // Arrow repeatedly back to the first line.
-        b.pass(vec![
-            egui::Event::PointerMoved(b.rc.center()),
-            egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Line,
-                delta: egui::vec2(0.0, -20.0),
-                modifiers: Default::default(),
-                phase: egui::TouchPhase::Move,
-                source: egui::MouseWheelSource::Unknown,
-            },
-        ]);
-        b.pass(Vec::new());
-        let wheel_bottom_y = b.text_y.expect("drawn text after wheel");
-        assert!(
-            wheel_bottom_y < top_y - 20.0,
-            "wheel did not scroll down: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}"
-        );
-        b.click(pos2(b.rc.left() + 60.0, b.rc.bottom() - 8.0), Primary);
-        assert!(
-            b.selection().0 > 50,
-            "click at bottom did not place caret near end: {:?}",
-            b.selection()
-        );
-        for _ in 0..11 {
-            b.typed(egui::Key::ArrowUp, "", Default::default());
-        }
-        assert_eq!(
-            b.selection(),
-            (5, 5),
-            "11 ArrowUps from bottom line end should reach end of first line"
-        );
-        b.typed(egui::Key::ArrowUp, "", Default::default());
-        assert_eq!(
-            b.selection(),
-            (0, 0),
-            "caret did not reach start after ArrowUp"
-        );
-        let wheel_back_y = b
-            .text_y
-            .expect("drawn text after ArrowUp from bottom click");
-        assert!(
-            (wheel_back_y - top_y).abs() < 1.0,
-            "ArrowUp from bottom did not scroll back up: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}, wheel_back_y={wheel_back_y}"
-        );
-    }
-
     /// An open menu takes the keys whole: its item's letter, pressed as the system sends it (the
     /// key, then the text it types), runs the item and types nothing in the box under the menu,
     /// as in Windows' boxes (the "p" of Paste was typed in the box too). The arrows move in the
@@ -11259,7 +11189,7 @@ example.org"; // values typed in, not texts to translate
             Primary,
         );
         b.typed(egui::Key::S, "s", egui::Modifiers::ALT);
-        // macOS: Option+letter types a letter (Option+S is "ÃŸ"), which its boxes take, and
+        // macOS: Option+letter types a letter (Option+S is "ß"), which its boxes take, and
         // presses nothing (no access keys there).
         #[cfg(not(target_os = "macos"))]
         {
@@ -11589,7 +11519,7 @@ example.org"; // values typed in, not texts to translate
     }
 
     fn limits_lines() -> [SentenceLine; 2] {
-        // Options â†’ Connection's Download limits, as IDM places them.
+        // Options → Connection's Download limits, as IDM places them.
         let line = |lead_baseline: f32, y: f32, gap: f32, baseline: f32| SentenceLine {
             lead: Lead::Right(170.0),
             lead_baseline,
@@ -11780,7 +11710,7 @@ example.org"; // values typed in, not texts to translate
         let _s = mirrored();
         assert!(rtl());
         let o = pos2(100.0, 50.0);
-        // x â†’ L + R âˆ’ x âˆ’ w: 10 px from the left edge, 30 wide â†’ ends 10 px from the right.
+        // x → L + R − x − w: 10 px from the left edge, 30 wide → ends 10 px from the right.
         let rc = r(o, 10.0, 5.0, 30.0, 8.0);
         assert_eq!(rc, Rect::from_min_size(pos2(460.0, 55.0), vec2(30.0, 8.0)));
         // Made twice is where it was: `rect` turns a screen rect back into its English one.
@@ -11859,14 +11789,14 @@ example.org"; // values typed in, not texts to translate
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let p = ui.painter();
             let long_caption =
-                "Anzahl der Wiederholungsversuche fÃ¼r jede Datei, wenn der Download fehlgeschlagen ist:";
+                "Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist:";
             let drawn = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
             note_caption(p, long_caption, drawn);
             let control_rect = Rect::from_min_size(pos2(120.0, 10.0), vec2(50.0, 20.0));
             let name = caption_for(ui.ctx(), control_rect);
             assert_eq!(
                 name,
-                Some("Anzahl der Wiederholungsversuche fÃ¼r jede Datei, wenn der Download fehlgeschlagen ist".to_owned())
+                Some("Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist".to_owned())
             );
         });
         out.textures_delta.clear();

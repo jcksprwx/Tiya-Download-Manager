@@ -1,4 +1,4 @@
-﻿//! Mister Download Manager's command channel (shared by the app, its command line and the browser host).
+//! Mister Download Manager's command channel (shared by the app, its command line and the browser host).
 //! Single-instance command channel. The running app listens on a localhost port and writes
 //! `{port, token}` to `%APPDATA%\misterdownloadmanager\ipc.json`; a second launch (IDM-style command line)
 //! or the browser's native messaging host sends one JSON line per command, carrying the token.
@@ -28,13 +28,13 @@ pub struct Command {
     /// Save folder (`/p`) and file name (`/f`).
     pub dir: Option<String>,
     pub name: Option<String>,
-    /// The checksum the finished file must have, as the command line takes it (`sha256:â€¦`, a
-    /// bare hex value, â€¦): `tdm_engine::verify::Hash` reads it.
+    /// The checksum the finished file must have, as the command line takes it (`sha256:…`, a
+    /// bare hex value, …): `tdm_engine::verify::Hash` reads it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checksum: Option<String>,
     /// `/a`: add to the main queue, don't start.
     pub later: bool,
-    /// `/n`: silent â€” no Download File Info dialog.
+    /// `/n`: silent — no Download File Info dialog.
     pub silent: bool,
     /// `/s`: start the main queue.
     pub start_queue: bool,
@@ -73,7 +73,7 @@ pub struct Command {
     pub post: Option<String>,
     pub post_type: Option<String>,
     /// From a private (incognito) window: the download is not written to the saved list, unless
-    /// the app's Options â†’ General â†’ "Keep private-window downloads in the list" is on.
+    /// the app's Options → General → "Keep private-window downloads in the list" is on.
     pub private: bool,
     /// Set by the native messaging host alone, on the download the browser itself handed over
     /// (its own download, cancelled in the browser): not by the command line, the automation API
@@ -83,9 +83,9 @@ pub struct Command {
     #[schemars(skip)]
     pub browser_handoff: bool,
     /// From the browser (#42): the proxy it uses for this address ("http://host:port",
-    /// "https://â€¦", "socks5h://â€¦", "socks4://â€¦"), set by a VPN or proxy extension or its
+    /// "https://…", "socks5h://…", "socks4://…"), set by a VPN or proxy extension or its
     /// settings; or its proxy auto-config script's text. The app downloads through the same
-    /// one (Options â†’ Proxy / Socks â†’ "Use proxy/socks from a browser's request").
+    /// one (Options → Proxy / Socks → "Use proxy/socks from a browser's request").
     pub proxy: Option<String>,
     pub proxy_pac: Option<String>,
     /// That proxy asked the browser for a login, which the extension that set it answers with
@@ -117,7 +117,7 @@ pub struct Command {
     /// `/exit` (beyond IDM): the running app saves and quits (the installer, before an upgrade
     /// or an uninstall). Starts nothing when no app runs.
     pub exit: bool,
-    /// `/startup` (beyond IDM): started with the session (Options â†’ General â†’ Launch on
+    /// `/startup` (beyond IDM): started with the session (Options → General → Launch on
     /// startup, or the installer's "Start when Windows starts", #226): MDM starts in the
     /// notification area, its window hidden. Changes nothing in a running app.
     pub startup: bool,
@@ -179,7 +179,7 @@ pub struct Command {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub page_images: Vec<String>,
     /// From the browser's toolbar button: leave this site's downloads (a host name) to the
-    /// browser from now on (Options â†’ File types â†’ excluded sites).
+    /// browser from now on (Options → File types → excluded sites).
     pub exclude_site: Option<String>,
     /// That button's Undo (#404): the host name `exclude_site` listed is taken off the excluded
     /// sites again (a pattern of the user's own that covers it stays).
@@ -191,7 +191,7 @@ pub struct Command {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recent: Option<RecentAsk>,
     /// That list's buttons: act on one download (open it, show it in its folder, copy its file,
-    /// share it, pause, resumeâ€¦), answered with an [`api::RecentActAnswer`].
+    /// share it, pause, resume…), answered with an [`api::RecentActAnswer`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recent_act: Option<RecentAct>,
 }
@@ -640,7 +640,7 @@ const REPLY_WAIT: Duration = Duration::from_secs(2);
 pub enum SendError {
     /// No app listens (no channel file, or nothing at its port): starting one may help.
     NotRunning(String),
-    /// An app answered but didn't take it (`too-large`, `gone` while it quits, â€¦), or stopped
+    /// An app answered but didn't take it (`too-large`, `gone` while it quits, …), or stopped
     /// answering: starting another can't help.
     Refused(String),
 }

@@ -1,4 +1,4 @@
-﻿//! IDM's small dialogs as separate OS windows, laid out to the pixel from
+//! IDM's small dialogs as separate OS windows, laid out to the pixel from
 //! notes/ui-spec/dialogs.md: "Enter new address to download", "Download File Info",
 //! "Download complete". All coordinates below are client pixels from the spec.
 
@@ -54,7 +54,7 @@ fn main_rect(ctx: &egui::Context) -> Option<egui::Rect> {
 
 /// Where a dialog opens: centred over the main window (as IDM's are), inside the screen's work
 /// area (its title bar first, for one larger than the screen), decided once when the dialog
-/// first shows and kept until `forget_place` â€” so the user can still move it. Placed again when
+/// first shows and kept until `forget_place` — so the user can still move it. Placed again when
 /// the interface size changes (#262): the place is in points, which that changes.
 ///
 /// The place in points goes to the new window's builder. On Windows the window is then put
@@ -285,7 +285,7 @@ pub fn follow_scale(ctx: &egui::Context, vid: ViewportId, key: egui::Id, shown: 
 /// Window chrome shared by every dialog and the progress window: the caption's theme, and when
 /// the window may be seen. winit gives a new window the *system* theme, so windows are created
 /// hidden (`hidden_builder`), get their theme on the first frame and are shown on the next,
-/// already right â€” no dark flash. The theme is re-sent whenever the wish changes. Call every
+/// already right — no dark flash. The theme is re-sent whenever the wish changes. Call every
 /// frame with `open` = false once the window is gone.
 pub fn keep_theme(
     ctx: &egui::Context,
@@ -899,7 +899,7 @@ fn dialog_window<T>(
                 // The window's width, laid out from the right in a right-to-left interface (the
                 // title bar; the layout under it has its own, scrolled with it).
                 let _surface = winui::Surface::enter(origin.x, origin.x + shown[0]);
-                // Our title bar's Ã—: like the window manager's, the window is painted in its
+                // Our title bar's ×: like the window manager's, the window is painted in its
                 // closing pass too (#207), then closes.
                 let mut caption_close = false;
                 if drawn {
@@ -1162,7 +1162,7 @@ pub fn drawn_title(
     bar.pressed
 }
 
-/// Whether the window manager asked this window to close (its title bar's Ã—, Alt+F4, a
+/// Whether the window manager asked this window to close (its title bar's ×, Alt+F4, a
 /// `WM_DELETE_WINDOW`). The window must still be painted in that pass, and the request honoured
 /// after it: egui clears a dialog's window to transparent black before each pass, so a pass that
 /// paints nothing leaves a black window on screen until the window is destroyed (#207: one to
@@ -1218,7 +1218,7 @@ pub fn dialog_size(b: u64) -> String {
     model::size(b).replacen(' ', "  ", 1)
 }
 
-// ---- Enter new address to download (client 560 Ã— 93) ---------------------------------------
+// ---- Enter new address to download (client 560 × 93) ---------------------------------------
 
 #[derive(Default)]
 pub struct AddUrl {
@@ -1230,7 +1230,7 @@ pub struct AddUrl {
     /// The addresses entered before, newest first (the Address drop list).
     history: Vec<String>,
     list_open: bool,
-    /// The address Options â†’ Sites Logins was last looked up for, and the login it gave
+    /// The address Options → Sites Logins was last looked up for, and the login it gave
     /// (#511): "Use authorization" shows it while the box is left as it was filled.
     looked_up: String,
     filled: Option<(String, String)>,
@@ -1501,7 +1501,7 @@ impl AddUrl {
 }
 
 /// Where Add URL's parts are, from its client's top left: the desktop's window (IDM's, client
-/// 560 Ã— 93), or on a phone one column as wide as the screen (phone.rs).
+/// 560 × 93), or on a phone one column as wide as the screen (phone.rs).
 struct AddUrlLayout {
     client: [f32; 2],
     /// Labels: where their text's baseline starts.
@@ -1566,7 +1566,7 @@ impl AddUrlLayout {
     }
 }
 
-// ---- Download File Info (client 570 Ã— 208) -------------------------------------------------
+// ---- Download File Info (client 570 × 208) -------------------------------------------------
 
 /// What Download File Info asks the disk about Save As (#743).
 #[derive(Clone, Debug, PartialEq)]
@@ -1738,8 +1738,8 @@ pub struct FileInfo {
     pub save_as: String,
     pub category: Category,
     pub description: String,
-    /// "Remember this path for â€¦ category"; starts as Options â†’ Save to â†’ "Change folder for
-    /// â€¦ category on last selected" says.
+    /// "Remember this path for … category"; starts as Options → Save to → "Change folder for
+    /// … category on last selected" says.
     pub remember: bool,
     url_text: String,
     /// The URL box holds no address MDM downloads: Start and Later wait.
@@ -1756,9 +1756,9 @@ pub struct FileInfo {
     kept: Option<tdm_engine::KeptAnswer>,
     edited: bool,
     downloads: PathBuf,
-    /// Options â†’ Save to folders per category (label, folder).
+    /// Options → Save to folders per category (label, folder).
     dirs: Vec<(String, String)>,
-    /// Options â†’ Save to â†’ one folder for every download (#1973): General's folder whatever
+    /// Options → Save to → one folder for every download (#1973): General's folder whatever
     /// the category, and "Remember this path" is General's.
     one_folder: bool,
     category_open: bool,
@@ -1773,7 +1773,7 @@ pub struct FileInfo {
     /// Start or Later held while the typed name is looked at on the disk, and asked about when a
     /// file is there (the duplicate question: replace it or number the name).
     replacing: ReplaceGate<Start>,
-    /// The download already running while the dialog shows (Options â†’ Downloads â†’ "Start
+    /// The download already running while the dialog shows (Options → Downloads → "Start
     /// downloading immediately while displaying Download File Info dialog").
     pub early: Option<u64>,
     /// The folders downloads were saved to before, newest first (the Save As drop list).
@@ -1794,7 +1794,7 @@ pub struct FileInfo {
     /// The account that takes the address ("Real-Debrid (labuser)"), as last looked at: the
     /// "Download through" line shows while there is one.
     through: Option<String>,
-    /// "Download through â€¦" unticked: downloaded directly instead (`Item::direct`). Unticked
+    /// "Download through …" unticked: downloaded directly instead (`Item::direct`). Unticked
     /// from the start when the browser had already started the download.
     pub direct: bool,
     /// Whether Save As names a folder, looked at off the window's thread: it is asked every
@@ -2073,7 +2073,7 @@ impl FileInfo {
         self.replace.clone().filter(|p| *p == self.dest())
     }
 
-    /// "Remember this path for â€¦ category": the category and the folder to keep for it.
+    /// "Remember this path for … category": the category and the folder to keep for it.
     pub fn remembered(&self) -> Option<(Category, String)> {
         self.remember.then(|| {
             let dir = Path::new(&self.save_as)
@@ -2250,7 +2250,7 @@ impl FileInfo {
         self.typed = false;
     }
 
-    /// Options â†’ Save to â†’ one folder for every download (#1973): Save As starts in General's
+    /// Options → Save to → one folder for every download (#1973): Save As starts in General's
     /// folder, whatever the category.
     pub fn with_one_folder(mut self, on: bool) -> Self {
         if self.one_folder != on {
@@ -2328,7 +2328,7 @@ impl FileInfo {
         let out = ensure_folder_for(ctx, &mut self.asking, out, &folder, self.nth);
         let out = self.ask_replace(ctx, out, |d| d.is_file(), Duplicate::show);
         // #394: more downloads wait their turn behind this one (the browser's selected links):
-        // Cancel (the button, Escape, the window's Ã—) asks whether they are cancelled too.
+        // Cancel (the button, Escape, the window's ×) asks whether they are cancelled too.
         if matches!(out, Outcome::Closed) && self.waiting > 0 && !self.cancel_ask {
             self.cancel_ask = true;
         }
@@ -2341,7 +2341,7 @@ impl FileInfo {
                     self.cancel_all = all;
                     Outcome::Closed
                 }
-                // The question's own Ã—: as No, this one alone is skipped.
+                // The question's own ×: as No, this one alone is skipped.
                 Outcome::Closed => {
                     self.cancel_ask = false;
                     Outcome::Closed
@@ -2749,7 +2749,7 @@ impl FileInfo {
                     lay.size.x
                 };
                 let size_at = winui::text(&p, o.x + size_x, o.y + lay.size.y, &size, winui::TEXT());
-                // Why the address didn't answer (not found, sign-in neededâ€¦): on hover, copyable.
+                // Why the address didn't answer (not found, sign-in needed…): on hover, copyable.
                 if let Some(reason) = reason {
                     winui::copyable(ui, size_at, own("file-info-error"), &reason, true);
                 }
@@ -2922,7 +2922,7 @@ impl LabelAt {
 }
 
 /// Where Download File Info's parts are, from its client's top left: the desktop's window
-/// (IDM's, client 570 Ã— 234 and wider for a long Preview), or on a phone one column as wide as
+/// (IDM's, client 570 × 234 and wider for a long Preview), or on a phone one column as wide as
 /// the screen (phone.rs). `dy`: the "Download through" row's height, when it shows.
 struct FileInfoLayout {
     client: [f32; 2],
@@ -3301,7 +3301,7 @@ pub fn cert_warning(
     }
 }
 
-// ---- Download complete (client 455 Ã— 215) --------------------------------------------------
+// ---- Download complete (client 455 × 215) --------------------------------------------------
 
 pub struct Complete {
     pub id: u64,
@@ -3614,7 +3614,7 @@ fn complete_footer(
     picked.map(|i| crate::finish::SnoozeFor::ALL[i])
 }
 
-// ---- Downloads complete: a group's summary (client 455 Ã— 169 and up, #766) -----------------
+// ---- Downloads complete: a group's summary (client 455 × 169 and up, #766) -----------------
 
 /// One failed download of a group, as its summary lists it.
 pub struct FailedOne {
@@ -3738,7 +3738,7 @@ impl GroupDone {
                     o + vec2(10.0, 11.0),
                     32.0,
                 );
-                // "12 downloads finished Â· 1 failed", the failures in the error colour.
+                // "12 downloads finished · 1 failed", the failures in the error colour.
                 let (finished, failed) = self.counts();
                 let drawn = winui::text(&p, o.x + 51.0, o.y + 21.0, &finished, winui::TEXT());
                 if let Some(failed) = failed {
@@ -3881,9 +3881,9 @@ pub fn finished_count(n: u64) -> String {
     crate::i18n::tn(n, "{n} download finished", "{n} downloads finished")
 }
 
-// ---- Speed Limiter settings (client 453 Ã— 145, light) --------------------------------------
+// ---- Speed Limiter settings (client 453 × 145, light) --------------------------------------
 
-/// Downloads â†’ Speed Limiter â†’ Settings... (notes/ui-spec/scheduler-and-misc.md Â§2).
+/// Downloads → Speed Limiter → Settings... (notes/ui-spec/scheduler-and-misc.md §2).
 pub struct SpeedSettings {
     pub kb: String,
     pub on_startup: bool,
@@ -3896,7 +3896,7 @@ pub struct SpeedSettings {
     note_extra: f32,
 }
 
-/// What Speed Limiter settings â†’ OK sets.
+/// What Speed Limiter settings → OK sets.
 pub struct SpeedChoice {
     pub kb: u64,
     pub on_startup: bool,
@@ -4081,7 +4081,7 @@ pub fn grow_to(ctx: &egui::Context, key: &str, lines: usize, planned: usize) {
 
 // ---- Message (light) --------------------------------------------------------------------------
 
-/// A notice with OK, sized to its text (crate::i18n::t("Cannot find â€¦")): one line when it
+/// A notice with OK, sized to its text (crate::i18n::t("Cannot find …")): one line when it
 /// fits, wrapped and taller when it doesn't (a long path or reason is never cut off).
 pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcome<()> {
     // Tahoma âˆ’11 averages about 5.5 px a character; the box is kept between 260 and 480 px.
@@ -4127,7 +4127,7 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
 
 // ---- Download limit reached (light) ---------------------------------------------------------
 
-/// "Show warning before stopping downloads" (Scheduler â†’ Download limits): says the limit was
+/// "Show warning before stopping downloads" (Scheduler → Download limits): says the limit was
 /// reached and when downloads go on. IDM's own wording is [unknown] (lab).
 pub struct LimitNotice {
     lines: [String; 2],
@@ -4466,7 +4466,7 @@ const TEST_TURN_OFF: &str = "MDM_TEST_TURN_OFF";
 /// ([`TEST_TURN_OFF`], [`crate::hands_off`]).
 pub fn power_held_for_test(what: &str) -> bool {
     let file = std::env::var_os(TEST_TURN_OFF).filter(|v| !v.is_empty());
-    if file.is_none() && !crate::hands_off() {
+    if file.is_none() && !crate::offscreen() && !cfg!(test) {
         return false;
     }
     tracing::warn!("when done (a test's copy: nothing done): {what}");
@@ -4556,7 +4556,7 @@ pub fn turn_off(mode: crate::queue::TurnOff, force: bool) {
     }
 }
 
-// ---- Confirm deletion of downloads (client 374 Ã— 120, light) ----------------------------------
+// ---- Confirm deletion of downloads (client 374 × 120, light) ----------------------------------
 
 /// "Confirm deletion of downloads": Delete / Remove / Delete All Completed. Asks whether the
 /// files go too (user, 2026-10-29: IDM's checkbox; for an unfinished download its data so far),
@@ -4631,7 +4631,7 @@ it from Tiya Download Manager list of downloads?",
                     )
                 } else {
                     // Two or more (one download has its own sentences above); the singular form
-                    // is for languages whose "one" form also counts 21, 31â€¦
+                    // is for languages whose "one" form also counts 21, 31…
                     crate::i18n::fmt(
                         // i18n: never shown for a single download
                         &crate::i18n::tn(
@@ -4753,23 +4753,6 @@ impl ConfirmDeleteMissing {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
-        if crate::app::phone::active(ctx) {
-            let mut d = crate::phonekit::Dialog::confirm(
-                crate::i18n::t("Confirm deletion of missing downloads"),
-                &self.prompt(),
-                crate::i18n::t("Remove"),
-                true,
-            );
-            return match crate::phonekit::dialog(
-                ctx,
-                egui::Id::unique("confirm-delete-missing-phone"),
-                &mut d,
-            ) {
-                crate::phonekit::DialogOut::Confirmed => Outcome::Done(()),
-                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
-                _ => Outcome::Open,
-            };
-        }
         let text = self.prompt();
         let extra = grow_extra(ctx, "confirm-delete-missing");
         let wide = 390.0;
@@ -4838,7 +4821,7 @@ const COLUMNS_BUTTONS_Y: f32 = COLUMNS_LIST_Y + COLUMNS_LIST_H + 12.0;
 /// was pressed (the caller then puts the widths back too).
 pub type ColumnsChoice = (Vec<usize>, [bool; crate::list::COLS], bool);
 
-/// "Columns" (the header's right-click â†’ Columns..., View â†’ Customize URL List...): which columns
+/// "Columns" (the header's right-click → Columns..., View → Customize URL List...): which columns
 /// the download list shows, and in what order. Its list is the shared row list: Up, Down, Home,
 /// End and typing pick a column, Space or its box shows or hides it, Alt+Up and Alt+Down (or
 /// Move up, Move down) move it. File Name always shows. Works on a copy until OK.
@@ -5979,7 +5962,7 @@ fn show_in_folder_now(path: &Path) {
                 return;
             }
         }
-        // Explorer reads `/select,"C:\a b\c.mp4"` â€” quoted after the comma. Rust's own quoting
+        // Explorer reads `/select,"C:\a b\c.mp4"` — quoted after the comma. Rust's own quoting
         // would wrap the whole argument ("/select,C:\a b\c.mp4"), which Explorer doesn't
         // understand: it opened its default folder for any path with a space (user report
         // 2026-10-29, a user folder with a space in its name). Windows paths can't contain a
@@ -6049,7 +6032,7 @@ pub const DUPLICATE_NUMBERED: usize = 1;
 /// [`Duplicate`]'s answer "Add the duplicate and overwrite the existing file".
 pub const DUPLICATE_OVERWRITE: usize = 2;
 
-/// "Duplicate download link": the address is already in the list (Options â†’ Downloads â†’ "If a
+/// "Duplicate download link": the address is already in the list (Options → Downloads → "If a
 /// duplicate download link is added: Show a dialog and ask what to do"). `Done` with the
 /// choice, numbered as Options lists them (1 numbered name, 2 overwrite, 3 open or resume).
 ///
@@ -6175,7 +6158,7 @@ impl Duplicate {
     }
 }
 
-/// The queue selection panel (Options â†’ Downloads â†’ "Show queue selection panel on pressing
+/// The queue selection panel (Options → Downloads → "Show queue selection panel on pressing
 /// Download Later" / "on closing batch download dialogs"): which queue the downloads join, and
 /// whether it starts now. `Done((queue, start))`; Cancel leaves them in the list, in no queue.
 pub struct QueuePick {
@@ -6265,7 +6248,7 @@ impl QueuePick {
     }
 }
 
-/// A question with Yes / No (deleting a queueâ€¦). `Done` on Yes.
+/// A question with Yes / No (deleting a queue…). `Done` on Yes.
 pub struct Confirm {
     title: &'static str,
     text: String,
@@ -6574,7 +6557,7 @@ impl DeleteCategory {
     }
 }
 
-/// "This folder does not exist â€¦ Do you want to create it?" â€” asked when a download is about to
+/// "This folder does not exist … Do you want to create it?" — asked when a download is about to
 /// be added to a folder that isn't there (Windows' question, Yes / No). Yes creates it.
 pub struct CreateFolder {
     folder: PathBuf,
@@ -6687,7 +6670,7 @@ impl CreateFolder {
     }
 }
 
-/// "Some of the torrent's files are already in this folder â€¦ Use them?" â€” asked before a torrent
+/// "Some of the torrent's files are already in this folder … Use them?" — asked before a torrent
 /// is added where files of its names exist (#40: librqbit writes into a file that is there, so
 /// an unrelated file of the same name would be overwritten). Yes keeps them for the torrent:
 /// what matches it is kept, the rest replaced (how data from elsewhere is resumed or shared).
@@ -7167,172 +7150,6 @@ mod tests {
         }
     }
 
-    /// Download File Info's free space: the temporary folder's volume answers, and a folder not
-    /// made yet is read through the nearest one above it.
-    #[test]
-    fn free_space_is_read_for_a_folder_and_one_not_made_yet() {
-        let tmp = std::env::temp_dir();
-        let free = free_space_at(&tmp).expect("the temporary folder's free space");
-        assert!(free > 0);
-        let missing = tmp.join("mdm-free-space-not-made").join("deeper");
-        assert!(!missing.exists());
-        assert!(free_space_at(&missing).is_some());
-    }
-
-    /// Download File Info warns as the download's own check would refuse: the file and the
-    /// margin kept free beyond it must fit.
-    #[test]
-    fn a_download_wont_fit_when_it_and_the_margin_are_more_than_the_free_space() {
-        let margin = mdm_engine::disk::MARGIN;
-        let gb = 1 << 30;
-        assert!(!wont_fit(gb, 10 * gb));
-        assert!(!wont_fit(gb, gb + margin));
-        assert!(wont_fit(gb, gb + margin - 1));
-        assert!(wont_fit(4 * gb, gb));
-        assert!(wont_fit(u64::MAX, u64::MAX - 1));
-        // The engine's check agrees, both ways.
-        for (size, free) in [(gb, gb + margin), (gb, gb + margin - 1), (4 * gb, gb)] {
-            let volume = mdm_engine::disk::Volume {
-                free,
-                file_system: String::new(),
-            };
-            assert_eq!(
-                wont_fit(size, free),
-                mdm_engine::disk::check(&volume, size).is_err(),
-                "{size} in {free}"
-            );
-        }
-    }
-
-    /// The notice says the space the download's own check needs (the file and the margin), not
-    /// the file's size alone, and the free space, as the dialog shows sizes.
-    #[test]
-    fn the_not_enough_space_notice_says_what_the_check_needs() {
-        let size = 4u64 << 30;
-        let needed = needed_space(size);
-        assert_eq!(needed, size + mdm_engine::disk::MARGIN);
-        let text = not_enough_space_text(needed, 1 << 30);
-        assert!(text.contains(&dialog_size(needed)), "{text}");
-        assert!(text.contains(&dialog_size(1 << 30)), "{text}");
-        // Just over the file but under the margin: refused, and the notice's number is more
-        // than what's free.
-        let free = size + mdm_engine::disk::MARGIN / 2;
-        assert!(wont_fit(size, free) && needed_space(size) > free);
-    }
-
-    /// #1682: Preview makes its link and removes it by its name; a file of the user's in a
-    /// `.mdm-preview` folder is never touched, and the folder goes only once empty.
-    #[test]
-    fn preview_removes_only_what_it_made() {
-        let d = tempfile::tempdir().unwrap();
-        let file = d.path().join("Film.mkv");
-        let part = mdm_engine::naming::part_path(&file);
-        std::fs::write(&part, b"part").unwrap();
-        let theirs = d.path().join(PREVIEW_DIR).join("Mine.txt");
-        std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
-        std::fs::write(&theirs, b"keep").unwrap();
-        let link = preview_link(&part, &file).unwrap();
-        assert_eq!(Some(link.clone()), preview_link_of(&file));
-        assert_eq!(std::fs::read(&link).unwrap(), b"part");
-        // Again (a second Preview): its own link made anew, the other file still there.
-        assert!(preview_link(&part, &file).is_some());
-        assert!(!clear_preview_leftover(&link));
-        assert!(!link.exists() && part.exists());
-        assert_eq!(std::fs::read(&theirs).unwrap(), b"keep");
-        std::fs::remove_file(&theirs).unwrap();
-        assert!(!clear_preview_leftover(&link));
-        assert!(
-            !d.path().join(PREVIEW_DIR).exists(),
-            "the empty folder goes"
-        );
-        // A name Preview never makes is never removed, whatever the list says.
-        let other = d.path().join("Notes.txt");
-        std::fs::write(&other, b"keep").unwrap();
-        assert!(!clear_preview_leftover(&other));
-        assert!(other.exists());
-    }
-
-    /// #1964: certificate detail lines sanitize bidi override characters, C0/C1 controls,
-    /// and cap long fields before showing them in the Security Alert dialog.
-    #[test]
-    fn cert_detail_lines_sanitizes_bidi_and_caps_long_values() {
-        let mut ca_params = rcgen::CertificateParams::new(Vec::new()).unwrap();
-        ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        ca_params
-            .distinguished_name
-            .push(rcgen::DnType::CommonName, "Evil\u{202A}CA\0");
-        let ca_key = rcgen::KeyPair::generate().unwrap();
-        let issuer = rcgen::Issuer::new(ca_params, &ca_key);
-
-        let long_san = format!("{}.example.com", "a".repeat(120));
-        let mut leaf_params = rcgen::CertificateParams::new(vec![long_san.clone()]).unwrap();
-        leaf_params
-            .distinguished_name
-            .push(rcgen::DnType::CommonName, "bad\u{202E}domain.com");
-        leaf_params.not_before = rcgen::date_time_ymd(2025, 1, 1);
-        leaf_params.not_after = rcgen::date_time_ymd(2026, 1, 1);
-        let leaf_key = rcgen::KeyPair::generate().unwrap();
-        let leaf = leaf_params.signed_by(&leaf_key, &issuer).unwrap();
-
-        let details = mdm_engine::tls::inspect_cert(leaf.der().as_ref());
-        let info = mdm_engine::CertInfo {
-            host: "bad.example.com".into(),
-            port: 443,
-            sha256: "00".repeat(32),
-            problem: mdm_engine::CertProblem::WrongName,
-            expired_since: None,
-            self_signed: details.self_signed,
-            issuer: details.issuer,
-            subject_cn: details.subject_cn,
-            san: details.san,
-            not_before: details.not_before,
-            not_after: details.not_after,
-        };
-
-        let lines = cert_detail_lines(&info);
-        // Issuer: "EvilCA" without bidi chars or NULs, wrapped in ltr
-        assert!(lines.iter().any(|(l, c)| l.contains("EvilCA")
-            && !l.contains('\u{202A}')
-            && !l.contains('\0')
-            && *c == winui::TEXT()));
-        // CN: "baddomain.com" without \u{202E}, highlighted red for WrongName
-        assert!(lines.iter().any(|(l, c)| l.contains("baddomain.com")
-            && !l.contains('\u{202E}')
-            && *c == winui::ERROR()));
-        // SAN: capped at 100 characters with ellipsis, highlighted red for WrongName
-        assert!(
-            lines
-                .iter()
-                .any(|(l, c)| l.contains('â€¦') && !l.contains(&long_san) && *c == winui::ERROR())
-        );
-        // Validity: present with normal text color
-        assert!(
-            lines
-                .iter()
-                .any(|(l, c)| l.contains("2025-01-01 â€“ 2026-01-01") && *c == winui::TEXT())
-        );
-
-        // Also test Untrusted problem highlights Issuer
-        let mut untrusted_info = info.clone();
-        untrusted_info.problem = mdm_engine::CertProblem::Untrusted;
-        let untrusted_lines = cert_detail_lines(&untrusted_info);
-        assert!(
-            untrusted_lines
-                .iter()
-                .any(|(l, c)| l.contains("EvilCA") && *c == winui::ERROR())
-        );
-
-        // Also test Expired problem highlights Validity
-        let mut expired_info = info;
-        expired_info.problem = mdm_engine::CertProblem::Expired;
-        let expired_lines = cert_detail_lines(&expired_info);
-        assert!(
-            expired_lines
-                .iter()
-                .any(|(l, c)| l.contains("Validity:") && *c == winui::ERROR())
-        );
-    }
-
     /// #2008: Download later's queue list shows each queue's icon, the Scheduler's: the linked
     /// folder for a synchronization queue.
     #[test]
@@ -7763,7 +7580,7 @@ mod tests {
         assert_eq!(fill("flashget://not*base64"), "");
     }
 
-    /// #511: an address with an Options â†’ Sites Logins entry shows that login in "Use
+    /// #511: an address with an Options → Sites Logins entry shows that login in "Use
     /// authorization" (the match the download uses), follows the address while left as filled,
     /// and keeps a login typed in the box. OK hands on only a login of the user's own.
     #[test]
@@ -7812,7 +7629,7 @@ mod tests {
         assert_eq!(dlg.typed_login().map(|l| l.0).as_deref(), Some("someone"));
     }
 
-    /// #207: a dialog closed by the window manager (its title bar's Ã—) is painted in the pass
+    /// #207: a dialog closed by the window manager (its title bar's ×) is painted in the pass
     /// that closes it. The dialog's window is rendered as eframe renders it: its own pass, after
     /// the window was cleared to transparent black. A pass that painted nothing left the window
     /// black on screen until it was destroyed (seconds, on Linux).

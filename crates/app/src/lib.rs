@@ -1,4 +1,4 @@
-﻿//! Tiya Download Manager's app as a library: `main.rs` is the desktop program that runs it.
+//! Tiya Download Manager's app as a library: `main.rs` is the desktop program that runs it.
 
 mod app;
 mod archtest;
@@ -425,7 +425,7 @@ pub fn main() -> std::process::ExitCode {
         // or a pipe. On Linux and macOS the launcher became this process, terminal and all.
         #[cfg(windows)]
         win32::cli_console(cli.launcher);
-        // Downloads go through the debrid accounts of Options â†’ Accounts (#44), and Options'
+        // Downloads go through the debrid accounts of Options → Accounts (#44), and Options'
         // proxy, DNS and network adapter (#1556).
         return tdm_cli::main_with(cli.args, Some(&debrid::CliAccounts), settings::cli_net());
     }
@@ -604,7 +604,7 @@ fn app() -> eframe::Result {
     // from now on (before, they are `pending`, and the browser asks again).
     i18n::set_lang(loaded.settings.language.as_deref());
     menu.lock().set_sub_pref(&loaded.settings.video_subs);
-    // View â†’ Interface size (#262), or MDM_ZOOM=2 (everything drawn twice as large: sharp 2Ã—
+    // View → Interface size (#262), or MDM_ZOOM=2 (everything drawn twice as large: sharp 2×
     // screenshots, the windows' sizing at high display scaling). The window is made before the
     // zoom applies: its sizes are given zoomed here.
     let z = scale::startup(loaded.settings.interface_size);
@@ -628,7 +628,7 @@ fn app() -> eframe::Result {
             Err(e) => tracing::warn!("staging files not swept: {e}"),
         }
     }
-    // View â†’ Font (#1489): the interface's own font and text size, apart from that zoom.
+    // View → Font (#1489): the interface's own font and text size, apart from that zoom.
     theme::init_smooth_text(loaded.settings.smooth_text);
     theme::set_ui_font(loaded.settings.interface_font.clone(), false, false);
     theme::init_text_size(loaded.settings.interface_text_size);
@@ -659,7 +659,7 @@ fn app() -> eframe::Result {
     #[cfg(target_os = "linux")]
     {
         i18n::set_lang(loaded.settings.language.as_deref());
-        // View â†’ Window system's choice (#624): the same however MDM was started.
+        // View → Window system's choice (#624): the same however MDM was started.
         unix::set_window_system_pick(loaded.settings.window_system);
         let ws = unix::window_system();
         if !ws.missing.is_empty() {
@@ -690,7 +690,7 @@ fn app() -> eframe::Result {
         .filter(|_| scale::test_zoom().is_none() && !offscreen())
         .filter(|[x, y, w, h]| *w >= 600 && *h >= 300 && on_a_screen(x + 40, y + 10));
     let size = saved.map_or([930.0 * z, 470.0 * z], |[_, _, w, h]| [w as f32, h as f32]);
-    // MDM_PHONE=1 (phone.rs): a phone's screen (a Pixel's 412 Ã— 892 points), to look at the
+    // MDM_PHONE=1 (phone.rs): a phone's screen (a Pixel's 412 × 892 points), to look at the
     // phone's layout on a desktop; MDM_PHONE=360, a phone that many points wide.
     let phone_var = std::env::var("MDM_PHONE").ok();
     let phone = phone_var.is_some();
@@ -730,7 +730,7 @@ fn app() -> eframe::Result {
     } else if start == Start::Minimized {
         renderer::set_start_hidden(true);
     }
-    // OpenGL or Direct3D (View â†’ Draw with, #89), the next way when one can't start (Direct3D on
+    // OpenGL or Direct3D (View → Draw with, #89), the next way when one can't start (Direct3D on
     // WARP before OpenGL, #847).
     // A first frame late in a start with the session is the busy login's first (#1205).
     renderer::started_with_session(at_login);
@@ -996,8 +996,8 @@ mod tests {
         assert_eq!(start_mode(false, false, false), Start::Shown);
     }
 
-    /// An off-screen run neither reads the clipboard (Add URL, Batch, the clipboard monitorâ€¦)
-    /// nor writes it (Copy magnet link, Copyâ€¦): it logs what it would have copied.
+    /// An off-screen run neither reads the clipboard (Add URL, Batch, the clipboard monitor…)
+    /// nor writes it (Copy magnet link, Copy…): it logs what it would have copied.
     #[test]
     fn offscreen_runs_leave_the_clipboard_alone() {
         let _one = clipboard_test();
@@ -1083,7 +1083,7 @@ mod tests {
     /// #629, #1103 on Windows' real clipboard, a private one (win32.rs `private_clipboard`: the
     /// person's is neither read nor written): MDM's reads (the clipboard monitor's, Add URL's) and
     /// writes, and egui's paste and copy in a text box, all at once from their threads for two
-    /// seconds, and on until the reads have found a text and Copyâ€¦ has written one a hundred
+    /// seconds, and on until the reads have found a text and Copy… has written one a hundred
     /// times each (a busy machine does less in two seconds). Every read finds a whole text that
     /// was copied, and the heap stays whole: without the one lock they share, the process ended
     /// with STATUS_HEAP_CORRUPTION. Windows only:
@@ -1150,7 +1150,7 @@ mod tests {
                                     }
                                     // A text box's paste.
                                     2 | 3 => egui.get(),
-                                    // Copyâ€¦ in a menu.
+                                    // Copy… in a menu.
                                     4 => {
                                         // A write gives up only once it has waited its time
                                         // for the others (#418): never for anything else.

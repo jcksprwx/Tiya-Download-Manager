@@ -1,10 +1,10 @@
-﻿//! The first start's offer of the video helpers (user request 2026-11-01), a step of the setup
+//! The first start's offer of the video helpers (user request 2026-11-01), a step of the setup
 //! window since #1839 (setup.rs): yt-dlp finds a page's video, ffmpeg joins its picture and
 //! sound, and, only where the computer has no JavaScript runtime, Node.js solves YouTube's
 //! challenges (#1570; YairDies' idea, #1541). Each is explained, says whether it is there, and has
 //! its own Install button and progress; nothing is downloaded until one is pressed (through MDM's
 //! own engine, checked against its publisher's signed checksums: see tdm_tools). Next leaves them
-//! to Tasks â†’ Download video from a page, which offers them again.
+//! to Tasks → Download video from a page, which offers them again.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -548,14 +548,14 @@ impl Offer {
         } else if self.installed_here && missing.is_empty() {
             (
                 crate::i18n::t(
-                    "All set: on a page with a video, use Tasks â†’ Download video from a page.",
+                    "All set: on a page with a video, use Tasks → Download video from a page.",
                 )
                 .to_owned(),
                 winui::SUCCESS(),
             )
         } else {
             (
-                crate::i18n::t("Not now? Get them later from Tasks â†’ Download video from a page.")
+                crate::i18n::t("Not now? Get them later from Tasks → Download video from a page.")
                     .to_owned(),
                 muted,
             )
@@ -718,7 +718,7 @@ fn promise(node: bool) -> (Icon, &'static str, &'static str) {
 use tdm_tools::autoupdate::{Settled, Tool};
 use tdm_tools::chosen::Helper;
 
-/// Helpers (Download video from a page or a gallery â†’ Helpers...): for yt-dlp, ffmpeg and
+/// Helpers (Download video from a page or a gallery → Helpers...): for yt-dlp, ffmpeg and
 /// gallery-dl (#58), where MDM takes it from (its own copy, or a program of the person's), and the
 /// way to choose another: one copy of each for every program that uses them (#51). Then the
 /// JavaScript runtime yt-dlp needs for YouTube (#1448, #1470, #1570): one the person chose, else
@@ -862,7 +862,7 @@ enum OwnButton {
     /// Forget the program the person chose: MDM's own copy is used again (installed first when
     /// there is none).
     Forget,
-    /// Download and install MDM's own copy: `first` where there is none yet ("Install â€¦"), else
+    /// Download and install MDM's own copy: `first` where there is none yet ("Install …"), else
     /// in place of the system's (#452, #571).
     Install { first: bool },
     /// Greyed: MDM's own copy is already the one used, or MDM has none for this system (the
@@ -922,7 +922,7 @@ fn downloading_own(dir: Option<&std::path::Path>, tool: Tool) -> String {
     }
 }
 
-/// How long "Updated to â€¦" is said after an update.
+/// How long "Updated to …" is said after an update.
 const UPDATED_SHOWN: i64 = 3 * 24 * 3600;
 
 /// A check's answer, once it has one (Err: why the program wasn't taken, in words).
@@ -1824,7 +1824,7 @@ impl Programs {
                         &[("runtime", &named(r))],
                     );
                     match &updates {
-                        Some(u) => format!("{own} Â· {u}"),
+                        Some(u) => format!("{own} · {u}"),
                         None => own,
                     }
                 }

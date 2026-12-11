@@ -1,4 +1,4 @@
-﻿//! Download a gallery (#58): a gallery's page (Wikimedia Commons, Flickr, DeviantArtâ€¦) given to
+//! Download a gallery (#58): a gallery's page (Wikimedia Commons, Flickr, DeviantArt…) given to
 //! Add URL opens this window instead of downloading the page as a file. gallery-dl (an optional
 //! helper, installed and verified as yt-dlp is, or the person's own) checks it can read the
 //! address, offline, and downloads its files into a folder of their own; at most so many files

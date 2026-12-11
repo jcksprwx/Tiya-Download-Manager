@@ -1,4 +1,4 @@
-﻿//! What a page holds, by `yt-dlp -J`: the title and the formats, turned into the few choices a
+//! What a page holds, by `yt-dlp -J`: the title and the formats, turned into the few choices a
 //! person picks from (one per resolution, plus audio only), as IDM's video panel offers them.
 
 use std::path::Path;
@@ -152,7 +152,7 @@ struct RawVideo {
     extractor_key: Option<String>,
 }
 
-/// One file of a subtitle language (its formats: srt, vtt, json3â€¦); only the name is read.
+/// One file of a subtitle language (its formats: srt, vtt, json3…); only the name is read.
 #[derive(Deserialize)]
 struct RawSub {
     name: Option<String>,
@@ -193,7 +193,7 @@ pub(crate) fn unnamed_tracks(codes: impl IntoIterator<Item = String>) -> Vec<Tra
     ))
 }
 
-/// The size of `duration` seconds at `tbr` kbit/s (kbit/s Ã— 125 = bytes/s), as yt-dlp's
+/// The size of `duration` seconds at `tbr` kbit/s (kbit/s × 125 = bytes/s), as yt-dlp's
 /// `filesize_from_tbr` reckons it: the same operations in the same order, so a stream's variants
 /// come out the same whether yt-dlp listed them or MDM read the stream itself
 /// (`crate::manifest`).
@@ -254,11 +254,11 @@ pub fn named_after_address(title: &str, page: &str) -> bool {
 }
 
 /// yt-dlp's `-J` answer with the real type of a file a server's program sends (#695): yt-dlp
-/// takes a plain file's extension from its address (`stream.php?file=x.mp4` â†’ `php`), lists it
+/// takes a plain file's extension from its address (`stream.php?file=x.mp4` → `php`), lists it
 /// so ("PHP") and then refuses to save it ("The extracted extension (php) is unusual and will
 /// be skipped for safety reasons"). Such a format's extension is the one MDM names the file with
 /// (`tdm_engine::naming`): its address's `file=` value's, else the server's type, which yt-dlp
-/// gives a plain file as its format id (`video/mp4` â†’ `mp4`). The answer is given as it came
+/// gives a plain file as its format id (`video/mp4` → `mp4`). The answer is given as it came
 /// when nothing in it is such a format, or it isn't JSON.
 pub fn typed_scripts(json: Vec<u8>) -> Vec<u8> {
     let Ok(mut v) = serde_json::from_slice::<serde_json::Value>(&json) else {
@@ -356,7 +356,7 @@ pub fn parse(json: &[u8]) -> Option<Video> {
     // files on generic sites carry both).
     let has = |c: &Option<String>| c.as_deref() != Some("none");
     // An HLS stream's variants give their bitrate (BANDWIDTH) but no size, though yt-dlp knows
-    // the duration: about bitrate Ã— duration (kbit/s Ã— 125 = bytes/s), as IDM shows it. A live
+    // the duration: about bitrate × duration (kbit/s × 125 = bytes/s), as IDM shows it. A live
     // stream has no duration, and stays without one. Never for a plain file, whose server says
     // its exact size (`needs_size`, #320).
     let duration = raw
@@ -603,6 +603,24 @@ fn look_up_as(
         v.needs_js_runtime = proc::missing_js_runtime(&out.warnings, proc::js_runtime_here(exe));
     }
     Ok((looked, out))
+}
+
+fn is_forbidden_lookup(message: &str) -> bool {
+    message.contains("HTTP Error 403")
+}
+
+fn sec_fetch_args(url: &str, referer: Option<&str>) -> Option<Vec<String>> {
+    let target = url::Url::parse(url).ok()?;
+    let ref_url = referer.and_then(|r| url::Url::parse(r).ok());
+    let site = tdm_engine::download::sec_fetch_site(ref_url.as_ref(), &target);
+    Some(vec![
+        "--add-header".to_owned(),
+        format!("Sec-Fetch-Site:{site}"),
+        "--add-header".to_owned(),
+        "Sec-Fetch-Mode:no-cors".to_owned(),
+        "--add-header".to_owned(),
+        "Sec-Fetch-Dest:video".to_owned(),
+    ])
 }
 
 /// Look `url` up as one video (a list is an error here).
@@ -935,7 +953,7 @@ pub fn codec_name(vcodec: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// What a `[vcodec^=â€¦]` filter takes for a picture codec as yt-dlp spells it (#1465): the codec's
+/// What a `[vcodec^=…]` filter takes for a picture codec as yt-dlp spells it (#1465): the codec's
 /// own name before its profile (`av01` of `av01.0.13M.08`, `vp09` of `vp09.02.51.10`, `vp9`,
 /// `avc1`, `hev1`), the way that site spells it again in a new look-up. None for none, or a name
 /// a filter can't take unquoted.
@@ -1050,7 +1068,7 @@ struct Line<'a> {
 }
 
 /// A video line's words (#755, #1465): its height and the file it makes, then the picture's
-/// codec, the frame rate and the range: `2160p MP4 Â· VP9 Â· 60 fps Â· HDR`. The file type alone
+/// codec, the frame rate and the range: `2160p MP4 · VP9 · 60 fps · HDR`. The file type alone
 /// doesn't say the codec (every merged video is an MP4, whatever its picture), so both are said;
 /// the codec only when yt-dlp names one MDM knows ([`codec_name`]).
 fn video_label(
@@ -1068,7 +1086,7 @@ fn video_label(
     parts.extend(fps.map(|f| format!("{f} fps")));
     parts.extend(range.map(str::to_owned));
     parts.retain(|p| !p.is_empty());
-    parts.join(" Â· ")
+    parts.join(" · ")
 }
 
 /// The video lines, best first: one for each height, frame rate, codec and range the page
@@ -1227,7 +1245,7 @@ pub fn compatible_selector(can_merge: bool, height: Option<u32>) -> String {
     }
 }
 
-/// Two choices that download the very same formats (`299+140/â€¦`).
+/// Two choices that download the very same formats (`299+140/…`).
 fn same_download(a: &Choice, b: &Choice) -> bool {
     a.selector.split('/').next() == b.selector.split('/').next()
 }
@@ -1242,7 +1260,7 @@ pub fn compatible_choice(v: &Video, can_merge: bool) -> Option<Choice> {
 /// which Premiere Pro, older TVs and some phones can't read even in an MP4. This is the tallest
 /// H.264 picture the page has (SDR) with its best AAC sound (`sounds`, best first, as yt-dlp's
 /// `ba` takes them; in stereo before surround), merged into an MP4; without ffmpeg, a file of
-/// both that is an MP4 already. Labelled `Most compatible (H.264 + AAC) Â· 1080p`. None when the
+/// both that is an MP4 already. Labelled `Most compatible (H.264 + AAC) · 1080p`. None when the
 /// page has no such pair: the streams are picked as they are, never converted.
 fn compatible(v: &Video, can_merge: bool, sounds: &[&Format]) -> Option<Choice> {
     // The best AAC sound in stereo (or mono), what every player takes; surround (YouTube's 5.1
@@ -1287,7 +1305,7 @@ fn compatible(v: &Video, can_merge: bool, sounds: &[&Format]) -> Option<Choice> 
     };
     let near = compatible_selector(can_merge, Some(h));
     Some(Choice {
-        label: format!("{COMPATIBLE} Â· {h}p"),
+        label: format!("{COMPATIBLE} · {h}p"),
         selector: exact
             .as_ref()
             .map_or_else(|| near.clone(), |e| format!("{e}/{near}")),
@@ -1684,7 +1702,7 @@ mod tests {
         let v = parse(PORTRAIT.as_bytes()).unwrap();
         // The most compatible line (#1439) has its own test.
         let c = without_compatible(choices(&v, true));
-        assert_eq!(c[0].label, "3840p MP4 Â· AV1 Â· 60 fps");
+        assert_eq!(c[0].label, "3840p MP4 · AV1 · 60 fps");
         assert!(
             c[0].selector
                 .starts_with(&format!("{}/", ytdlp_pick(PORTRAIT)))
@@ -1697,7 +1715,7 @@ mod tests {
         assert!(!c[0].approx);
         // The VP9 one of that height is its own line, from the file (315), not the HLS
         // variant's estimate (628).
-        assert_eq!(c[1].label, "3840p MP4 Â· VP9 Â· 60 fps");
+        assert_eq!(c[1].label, "3840p MP4 · VP9 · 60 fps");
         assert_eq!(
             c[1].selector,
             "315+251/bv*[height=3840][vcodec^=vp9]+ba/bv*[height=3840]+ba/b[height=3840]"
@@ -1713,7 +1731,7 @@ mod tests {
             .filter(|c| c.approx)
             .map(|c| c.label.as_str())
             .collect();
-        assert_eq!(about, ["256p MP4 Â· VP9 Â· 15 fps"]);
+        assert_eq!(about, ["256p MP4 · VP9 · 15 fps"]);
         let mut seen = std::collections::HashSet::new();
         assert!(
             videos.iter().all(|c| seen.insert(&c.label)),
@@ -1756,15 +1774,15 @@ mod tests {
             top,
             [
                 (
-                    "2160p MP4 Â· AV1 Â· 60 fps Â· HDR",
+                    "2160p MP4 · AV1 · 60 fps · HDR",
                     "701+251/bv*[height=2160][vcodec^=av01]+ba/bv*[height=2160]+ba/b[height=2160]"
                 ),
                 (
-                    "2160p MP4 Â· VP9 Â· 60 fps Â· HDR",
+                    "2160p MP4 · VP9 · 60 fps · HDR",
                     "337+251/bv*[height=2160][vcodec^=vp9]+ba/bv*[height=2160]+ba/b[height=2160]"
                 ),
                 (
-                    "2160p MP4 Â· VP9 Â· 60 fps Â· SDR",
+                    "2160p MP4 · VP9 · 60 fps · SDR",
                     "315+251/bv*[height=2160][vcodec^=vp9]+ba/bv*[height=2160]+ba/b[height=2160]"
                 ),
             ]
@@ -1782,7 +1800,7 @@ mod tests {
             .filter(|c| c.codec.as_deref() == Some("H.264"))
             .map(|c| c.label.as_str())
             .collect();
-        assert_eq!(h264[0], "1080p MP4 Â· H.264 Â· 60 fps Â· SDR");
+        assert_eq!(h264[0], "1080p MP4 · H.264 · 60 fps · SDR");
         // Without ffmpeg YouTube has no format with both: only the sound.
         assert!(choices(&v, false).iter().all(|c| c.height.is_none()));
     }
@@ -1818,7 +1836,7 @@ mod tests {
     }
 
     /// #1465: every video line says the codec of the picture it downloads, after the file it
-    /// makes (`1080p MP4 Â· AV1`): the codec of the very format its selector names first and,
+    /// makes (`1080p MP4 · AV1`): the codec of the very format its selector names first and,
     /// should the page no longer offer that one, of every format yt-dlp's nearest of that height
     /// (`bv*[height=1080][vcodec^=av01]`) could take. From real yt-dlp look-ups (YouTube's 4K60
     /// portrait and HDR videos) and a Bilibili one with AV1, H.265 and H.264 of one height.
@@ -1836,7 +1854,7 @@ mod tests {
                 let h = c.height.unwrap();
                 let codec = c.codec.as_deref().expect("the page names every codec");
                 assert!(
-                    c.label.starts_with(&format!("{h}p MP4 Â· {codec}")),
+                    c.label.starts_with(&format!("{h}p MP4 · {codec}")),
                     "{}",
                     c.label
                 );
@@ -1883,10 +1901,10 @@ mod tests {
         assert_eq!(
             at("1080p "),
             [
-                "1080p MP4 Â· AV1 Â· 60 fps Â· HDR",
-                "1080p MP4 Â· VP9 Â· 60 fps Â· HDR",
-                "1080p MP4 Â· VP9 Â· 60 fps Â· SDR",
-                "1080p MP4 Â· H.264 Â· 60 fps Â· SDR"
+                "1080p MP4 · AV1 · 60 fps · HDR",
+                "1080p MP4 · VP9 · 60 fps · HDR",
+                "1080p MP4 · VP9 · 60 fps · SDR",
+                "1080p MP4 · H.264 · 60 fps · SDR"
             ]
         );
     }
@@ -2016,7 +2034,7 @@ mod tests {
         ]}"#;
 
     /// An HLS master playlist as yt-dlp reads it (checked with yt-dlp 2026.10.26): each variant's
-    /// bitrate and the duration, no size; sized as bitrate Ã— duration. A live one stays unsized.
+    /// bitrate and the duration, no size; sized as bitrate × duration. A live one stays unsized.
     #[test]
     fn hls_variants_are_sized_from_their_bitrate() {
         const HLS: &str = r#"{"title": "master", "duration": 600, "formats": [
@@ -2057,7 +2075,7 @@ mod tests {
         );
         let v = parse(commons.as_bytes()).expect("a direct of null");
         assert!(!v.direct);
-        // â€¦and an estimate below zero for a size: none.
+        // …and an estimate below zero for a size: none.
         let odd = HLS.replacen(
             r#""tbr": 800.0"#,
             r#""tbr": 800.0, "filesize_approx": -79319"#,
@@ -2092,9 +2110,9 @@ mod tests {
         assert_eq!(
             labels,
             [
-                "1080p MP4 Â· H.264 Â· 60 fps",
-                "720p MP4 Â· H.264 Â· 30 fps",
-                "360p MP4 Â· H.264",
+                "1080p MP4 · H.264 · 60 fps",
+                "720p MP4 · H.264 · 30 fps",
+                "360p MP4 · H.264",
                 "Audio only original M4A",
                 "Audio only MP3 VBR",
                 "Audio only MP3 320 kbps",
@@ -2121,7 +2139,7 @@ mod tests {
         // Without ffmpeg only the format that has both survives, and no MP3 (it converts).
         let plain = choices(&v, false);
         let labels: Vec<&str> = plain.iter().map(|c| c.label.as_str()).collect();
-        assert_eq!(labels, ["360p MP4 Â· H.264", "Audio only original M4A"]);
+        assert_eq!(labels, ["360p MP4 · H.264", "Audio only original M4A"]);
         assert_eq!(
             plain[0].selector,
             "18/b[height=360][vcodec^=avc1]/b[height=360]"
@@ -2397,7 +2415,7 @@ mod tests {
         assert_eq!(without, ["Audio only original M4A"]);
         assert!(needs_merging(&v));
         let with: Vec<String> = choices(&v, true).into_iter().map(|c| c.label).collect();
-        assert_eq!(&with[..2], ["1080p MP4 Â· H.264", "360p MP4 Â· H.264"]);
+        assert_eq!(&with[..2], ["1080p MP4 · H.264", "360p MP4 · H.264"]);
         // A format carrying both, as good as any video: nothing more to get from merging.
         let muxed = r#"{"title": "T", "formats": [
             {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a"},
@@ -2503,7 +2521,7 @@ mod tests {
             {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a", "filesize": 500}]}"#;
         let v = parse(json.as_bytes()).unwrap();
         let labels: Vec<String> = choices(&v, false).into_iter().map(|c| c.label).collect();
-        assert_eq!(labels, ["360p MP4 Â· H.264", "Audio only original M4A"]);
+        assert_eq!(labels, ["360p MP4 · H.264", "Audio only original M4A"]);
     }
 
     /// A page's subtitles (#68), as yt-dlp -J lists them: the uploader's by name, the chat
@@ -2653,10 +2671,10 @@ mod tests {
     fn the_most_compatible_is_h264_with_aac() {
         let v = parse(PORTRAIT.as_bytes()).unwrap();
         let c = choices(&v, true);
-        assert_eq!(c[0].label, "3840p MP4 Â· AV1 Â· 60 fps");
+        assert_eq!(c[0].label, "3840p MP4 · AV1 · 60 fps");
         let m = &c[1];
         assert!(is_compatible(m));
-        assert_eq!(m.label, "Most compatible (H.264 + AAC) Â· 1920p");
+        assert_eq!(m.label, "Most compatible (H.264 + AAC) · 1920p");
         assert_eq!(
             m.selector,
             "299+140/bv[vcodec^=avc][height<=1920]+ba[acodec^=mp4a]\
@@ -2689,7 +2707,7 @@ mod tests {
         let v = parse(HDR.as_bytes()).unwrap();
         let c = choices(&v, true);
         assert_eq!(c[0].codec.as_deref(), Some("AV1"));
-        assert_eq!(c[1].label, "Most compatible (H.264 + AAC) Â· 1080p");
+        assert_eq!(c[1].label, "Most compatible (H.264 + AAC) · 1080p");
         assert!(c[1].selector.starts_with("299+140/"), "{}", c[1].selector);
         assert_eq!(c[1].size, Some(57_607_872 + 1_640_706));
 
@@ -2744,11 +2762,11 @@ mod tests {
         let v = parse(json.as_bytes()).unwrap();
         let with = choices(&v, true);
         let m = with.iter().find(|c| is_compatible(c)).unwrap();
-        assert_eq!(m.label, "Most compatible (H.264 + AAC) Â· 1080p");
+        assert_eq!(m.label, "Most compatible (H.264 + AAC) · 1080p");
         assert!(m.selector.starts_with("flv-1080/"), "{}", m.selector);
         let without = choices(&v, false);
         let m = without.iter().find(|c| is_compatible(c)).unwrap();
-        assert_eq!(m.label, "Most compatible (H.264 + AAC) Â· 720p");
+        assert_eq!(m.label, "Most compatible (H.264 + AAC) · 720p");
         assert_eq!(
             m.selector,
             "hls-720/b[vcodec^=avc][acodec^=mp4a][height<=720]"
@@ -2791,7 +2809,7 @@ mod tests {
         let m = compatible_choice(&v, true).unwrap();
         assert!(m.selector.starts_with("137+140/"));
         assert!(same_download(&c[0], &m));
-        assert_eq!(m.label, "Most compatible (H.264 + AAC) Â· 1080p");
+        assert_eq!(m.label, "Most compatible (H.264 + AAC) · 1080p");
     }
 
     /// #1439: the most compatible line is never a height's pick: `-q 1080` and the window's
@@ -2822,7 +2840,7 @@ mod tests {
         assert!(!compatible_selector(true, Some(1080)).contains("[height="));
     }
     /// #1961: a YouTube video with dubbed tracks (yt-dlp 2026.08: each sound format once per
-    /// language, `251-0`â€¦, the original's `language_preference` 10), cut down.
+    /// language, `251-0`…, the original's `language_preference` 10), cut down.
     const DUBBED: &str = r#"{"title": "T", "duration": 272, "language": "en", "formats": [
         {"format_id": "251-0", "ext": "webm", "vcodec": "none", "acodec": "opus", "language": "fr", "language_preference": -1, "filesize": 4537616, "tbr": 133},
         {"format_id": "251-1", "ext": "webm", "vcodec": "none", "acodec": "opus", "language": "de", "language_preference": -1, "filesize": 4674698, "tbr": 137},
@@ -2900,7 +2918,7 @@ mod tests {
         };
         // The picture with that language's best sound, sized with it; should the page no longer
         // offer them, the nearest in that language, else the original's.
-        let av1 = by("1080p MP4 Â· AV1 Â· 30 fps");
+        let av1 = by("1080p MP4 · AV1 · 30 fps");
         assert_eq!(
             av1.selector,
             "399+251-1/bv*[height=1080][vcodec^=av01]+ba[language=de]/bv*[height=1080][vcodec^=av01]+ba/bv*[height=1080]+ba[language=de]/bv*[height=1080]+ba/b[height=1080]"

@@ -1,7 +1,7 @@
-﻿//! One download: probe, parallel connections driven by the planner, positional writes, progress.
+//! One download: probe, parallel connections driven by the planner, positional writes, progress.
 //!
 //! The first connection is also the probe: a plain `GET` (no Range, as IDM does ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â D-007) that
-//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Ãƒâ€šÃ‚Â§1).
+//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md §1).
 //! Range support is learned from the first range answer: 206 confirms it; 200 means the server
 //! ignores ranges, so the file goes back to the probe connection alone.
 //! One HTTP/1.1 client per download, shared by its connections: one pool (keep-alive sockets
@@ -92,10 +92,10 @@ pub struct Options {
     /// address once each proved to be the same file (crate::mirrors). Empty: none, and the
     /// download goes as it always did.
     pub mirrors: Vec<Url>,
-    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Ãƒâ€šÃ‚Â§4). Read through
+    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
-    /// Smallest half a split may leave. IDM split pieces down to ÃƒÂ¢Ã¢â‚¬Â°Ã‚Â¤ 12.6 KB (lab S4, D-007).
+    /// Smallest half a split may leave. IDM split pieces down to â‰¤ 12.6 KB (lab S4, D-007).
     pub min_split: u64,
     pub connect_timeout: Duration,
     /// Max silence on a connection before it is considered dead.
@@ -152,16 +152,16 @@ pub struct Options {
     /// 403 over the other one (#1660, a link signed for one family's address). The download's
     /// own: every client it makes follows it, and no other download does. Set by the engine.
     pub family: Vec<(String, bool)>,
-    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Connection ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ DNS: who answers the names (#36).
+    /// Options → Connection → DNS: who answers the names (#36).
     pub dns: crate::dns::DnsChoice,
-    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Network adapter (#35): the adapter every connection goes
+    /// Options → Proxy / Socks → Network adapter (#35): the adapter every connection goes
     /// through, or none at all.
     pub route: crate::net::Route,
     /// A service account that unlocks this download's link first (#44, `crate::unlock`): asked
     /// before the first request and when the direct link dies. Not in the resume state (like
     /// the headers): whoever resumes gives it again.
     pub unlocker: Option<Arc<dyn crate::unlock::Unlocker>>,
-    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks.
+    /// Options → Proxy / Socks.
     pub proxy: Proxy,
     /// A limit shared by every download using the same limiter (a global speed cap), on top
     /// of the download's own.
@@ -269,7 +269,7 @@ impl std::fmt::Debug for FileHook {
     }
 }
 
-/// Which proxy downloads go through (Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks).
+/// Which proxy downloads go through (Options → Proxy / Socks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Proxy {
     /// "No proxy/socks" (IDM's default): direct connections. yt-dlp and gallery-dl are given no
@@ -281,7 +281,7 @@ pub enum Proxy {
     Direct,
     /// "Use system settings": Windows' proxy (and the environment's).
     System,
-    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦`), with an
+    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://…`), with an
     /// optional login, for the listed schemes.
     Manual {
         url: String,
@@ -417,7 +417,7 @@ impl Destination {
 #[derive(Clone, Debug)]
 pub struct Request {
     pub url: Url,
-    /// Extra headers sent on every request (Referer, Cookie, Authorization ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦).
+    /// Extra headers sent on every request (Referer, Cookie, Authorization …).
     pub headers: HeaderMap,
     pub dest: Destination,
 }
@@ -647,7 +647,7 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
 }
 
 /// A network error in words a user can act on, with its deepest cause ("connection refused",
-/// "dns error: ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦") but not the address, which the dialog already shows.
+/// "dns error: …") but not the address, which the dialog already shows.
 fn describe_http(e: &reqwest::Error) -> String {
     let what = if e.is_timeout() {
         "the server did not answer in time"
@@ -687,7 +687,7 @@ fn describe_net(kind: NetKind, cause: &str) -> String {
     }
 }
 
-/// "ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ refused it. (os error 10061)" ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ "ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ refused it".
+/// "… refused it. (os error 10061)" → "… refused it".
 pub(crate) fn strip_os_error_code(s: &str) -> String {
     let s = match s.rfind(" (os error ") {
         Some(i) if s.ends_with(')') => &s[..i],
@@ -4633,7 +4633,7 @@ fn agent_refused(e: &Error) -> bool {
 
 /// A first answer that refuses MDM's connection for not being a browser's (#668): the site's bot
 /// check (`Error::BotCheck`, Cloudflare's), or 412 Precondition Failed, which MDM's first
-/// request, sent without any precondition (no `If-ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦` header), can only get as such a refusal
+/// request, sent without any precondition (no `If-…` header), can only get as such a refusal
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
@@ -5245,7 +5245,7 @@ pub async fn page_videos(
 }
 
 /// Where a page leads on to and after how long, from its `Refresh` value or a meta refresh's
-/// `content` (`5; url=next.html`, `0;URL='https://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦'`, `3, https://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦`), relative to `base`.
+/// `content` (`5; url=next.html`, `0;URL='https://…'`, `3, https://…`), relative to `base`.
 /// None unless it leads to another http(s) address: a page that only reloads itself is the
 /// answer.
 fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
@@ -5279,7 +5279,7 @@ fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
     })
 }
 
-/// The redirect a page's `<meta http-equiv="refresh" content="ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦">` makes (`refresh_target`).
+/// The redirect a page's `<meta http-equiv="refresh" content="…">` makes (`refresh_target`).
 fn meta_refresh(page: &[u8], base: &Url) -> Option<(Duration, Url)> {
     let page = String::from_utf8_lossy(page);
     html::tags(&page, "meta").find_map(|(_, tag)| {
@@ -7871,7 +7871,7 @@ fn write_all_at(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// `Content-Range: bytes a-b/total` ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ `(a, b, total)`; `total` is `None` for `*`.
+/// `Content-Range: bytes a-b/total` → `(a, b, total)`; `total` is `None` for `*`.
 pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64>), Error> {
     let raw = h
         .get(header::CONTENT_RANGE)
@@ -8107,8 +8107,8 @@ mod tests {
         // first flush starts.
         assert!(!fresh.due(64 * mb, 45 * gb, s(2), 0));
         // When writing the initial state took 5 s on a busy disk, a first flush on a ~40 MiB/s
-        // link still has HOLD_MAX free (185ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“228 MiB in 5.1 s), so counting only new bytes at
-        // 150 MiB/s makes it look cheap (~1.2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“1.5 s) even though the disk's ~5 s backlog runs
+        // link still has HOLD_MAX free (185–228 MiB in 5.1 s), so counting only new bytes at
+        // 150 MiB/s makes it look cheap (~1.2–1.5 s) even though the disk's ~5 s backlog runs
         // before it. With the initial sync duration included, both skip, and flush once slower.
         let busy_start = Synced {
             took: s(5),

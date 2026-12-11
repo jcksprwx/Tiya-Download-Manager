@@ -357,7 +357,7 @@ async fn a_probe_keeps_the_final_get_for_a_form_download() {
         ..post_opts()
     };
     let url = s.url("/submit");
-    let (_, kept) = mdm_engine::probe_kept(url.clone(), form_headers(), &opts)
+    let (_, kept) = tdm_engine::probe_kept(url.clone(), form_headers(), &opts)
         .await
         .unwrap();
     assert!(kept.is_some());

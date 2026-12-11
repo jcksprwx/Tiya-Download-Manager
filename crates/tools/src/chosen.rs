@@ -1,4 +1,4 @@
-﻿//! The yt-dlp and ffmpeg the person chose instead of MDM's own copies (#51: one copy of each
+//! The yt-dlp and ffmpeg the person chose instead of MDM's own copies (#51: one copy of each
 //! for every program that uses them). `<tools>/programs.json` holds them; `installed` and
 //! `ffmpeg::installed` read it first, so the app and the command line agree, and MDM's own
 //! updates leave a chosen program alone (`install_latest`). The app's Video helpers window
@@ -166,7 +166,7 @@ fn version_of(h: Helper, exe: &Path) -> Result<String, Error> {
 }
 
 /// yt-dlp and gallery-dl print their version alone (`2026.10.26`, `1.32.19`; gallery-dl 1.30.0
-/// after an empty line, #236); ffmpeg starts with `ffmpeg version 8.0 â€¦`.
+/// after an empty line, #236); ffmpeg starts with `ffmpeg version 8.0 …`.
 fn parse_version(h: Helper, out: &str) -> Option<String> {
     let first = out.lines().map(str::trim).find(|l| !l.is_empty())?;
     let v = match h {

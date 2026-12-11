@@ -1,4 +1,4 @@
-﻿//! `misterdownloadmanager-cli`'s commands. The app's program carries them (#25: one download
+//! `misterdownloadmanager-cli`'s commands. The app's program carries them (#25: one download
 //! engine shipped, not two): `misterdownloadmanager-cli` (main.rs) is a small launcher that runs
 //! `misterdownloadmanager --cli <arguments>`, and the app's `main` hands those to [`main`].
 
@@ -25,7 +25,7 @@ use tdm_engine::{Destination, Download, Options, Proxy, Request};
 )]
 struct Cli {
     /// Print JSON for programs: one object per line (`progress` events, then `done`, `paused`
-    /// or `stopped`, for a download; one object for a question), `{"error": Ã¢â‚¬Â¦}` on failure.
+    /// or `stopped`, for a download; one object for a question), `{"error": …}` on failure.
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
@@ -50,7 +50,7 @@ enum Cmd {
         #[arg(long = "mirror")]
         mirrors: Vec<url::Url>,
         /// Maximum connections (1 to 128). Default: the app's exception for the address's site
-        /// (Options Ã¢â€ â€™ Connection, #1778), else 8.
+        /// (Options → Connection, #1778), else 8.
         #[arg(short, long,
               value_parser = clap::value_parser!(u32).range(1..=MAX_CONNECTIONS_UNLOCKED as i64))]
         connections: Option<u32>,
@@ -69,10 +69,10 @@ enum Cmd {
         #[arg(long = "cookie", alias = "cookies")]
         cookie: Option<String>,
         /// The finished file must have this hash: hex MD5 / SHA-1 / SHA-256 / SHA-512 / CRC32,
-        /// optionally named ("sha256:Ã¢â‚¬Â¦").
+        /// optionally named ("sha256:…").
         #[arg(long, value_parser = parse_checksum)]
         checksum: Option<tdm_engine::verify::Hash>,
-        /// The DNS that looks the names up, instead of the app's Options Ã¢â€ â€™ Connection Ã¢â€ â€™ DNS:
+        /// The DNS that looks the names up, instead of the app's Options → Connection → DNS:
         /// "system"; a service and how to ask it, "cloudflare-https", "quad9-tls",
         /// "google-plain", "adguard-https", "nextdns-tls"; DNS servers' addresses,
         /// "9.9.9.9,149.112.112.112"; or a DNS-over-HTTPS address,
@@ -80,12 +80,12 @@ enum Cmd {
         #[arg(long, value_parser = parse_dns)]
         dns: Option<tdm_engine::DnsChoice>,
         /// The network adapter every connection goes through (#35), instead of the app's Options
-        /// Ã¢â€ â€™ Proxy / Socks Ã¢â€ â€™ Network adapter: its name ("Ethernet", "wg0") or one of its
+        /// → Proxy / Socks → Network adapter: its name ("Ethernet", "wg0") or one of its
         /// addresses ("any": none). When it isn't there or has no address, nothing is sent and
         /// the download fails.
         #[arg(long)]
         adapter: Option<String>,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -94,7 +94,7 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
         /// Download the address itself, never through a debrid account. Without it, a link
-        /// from a file host that an account in the app's Options Ã¢â€ â€™ Accounts takes goes through
+        /// from a file host that an account in the app's Options → Accounts takes goes through
         /// that account, as in the app.
         #[arg(long)]
         direct: bool,
@@ -124,7 +124,7 @@ enum Cmd {
     /// Install (or update) yt-dlp for video downloads: its checksum list is verified against
     /// yt-dlp's signing key, the program against that list.
     InstallYtdlp {
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -137,7 +137,7 @@ enum Cmd {
     /// LGPL build, checked against its release's SHA-256 list (x64 and ARM64 Windows; elsewhere
     /// the system's, and on 32-bit Windows one chosen in Helpers).
     InstallFfmpeg {
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -149,7 +149,7 @@ enum Cmd {
     /// Install (or update) gallery-dl for image galleries: its checksum list is verified against
     /// its author's signing key, the program against that list (Windows and Linux x86-64).
     InstallGalleryDl {
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -166,7 +166,7 @@ enum Cmd {
     /// `install-deno` is its earlier name.
     #[command(alias = "install-deno")]
     InstallJsRuntime {
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -180,7 +180,7 @@ enum Cmd {
     /// download is using is switched to its new version once that download ends. Programs you
     /// chose in Helpers, and the system's, are yours to update.
     UpdateHelpers {
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks (as for the
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks (as for the
         /// install commands).
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
@@ -198,7 +198,7 @@ enum Cmd {
         /// The network adapter gallery-dl goes through (#35), as `get --adapter`.
         #[arg(long)]
         adapter: Option<String>,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -211,7 +211,7 @@ enum Cmd {
     VideoInfo {
         /// The page's address (YouTube, Vimeo, ...).
         url: String,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -264,7 +264,7 @@ enum Cmd {
         /// engine's connections, and yt-dlp's (and the ffmpeg it starts).
         #[arg(long)]
         adapter: Option<String>,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -283,7 +283,7 @@ enum Cmd {
         /// How many entries at most (none: to the end of the list).
         #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
         count: Option<u64>,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -316,7 +316,7 @@ enum Cmd {
         /// How many entries at most (none: to the end of the list).
         #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
         count: Option<u64>,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -397,7 +397,7 @@ enum Cmd {
         #[arg(short = 'q', long = "queue")]
         queue: Option<String>,
         /// The finished file must have this hash: hex MD5 / SHA-1 / SHA-256 / SHA-512 / CRC32,
-        /// optionally named ("sha256:Ã¢â‚¬Â¦").
+        /// optionally named ("sha256:…").
         #[arg(long)]
         checksum: Option<String>,
         /// The page's address (Referer header), for links that need one or an expired link's renewal.
@@ -452,7 +452,7 @@ enum Cmd {
         /// The `<file>.tdm.json` next to the unfinished download.
         state: PathBuf,
         /// Maximum connections (1 to 128). Default: the app's exception for the address's site
-        /// (Options Ã¢â€ â€™ Connection, #1778), else 8.
+        /// (Options → Connection, #1778), else 8.
         #[arg(short, long,
               value_parser = clap::value_parser!(u32).range(1..=MAX_CONNECTIONS_UNLOCKED as i64))]
         connections: Option<u32>,
@@ -471,10 +471,10 @@ enum Cmd {
         #[arg(long = "cookie", alias = "cookies")]
         cookie: Option<String>,
         /// The finished file must have this hash: hex MD5 / SHA-1 / SHA-256 / SHA-512 / CRC32,
-        /// optionally named ("sha256:Ã¢â‚¬Â¦").
+        /// optionally named ("sha256:…").
         #[arg(long, value_parser = parse_checksum)]
         checksum: Option<tdm_engine::verify::Hash>,
-        /// The DNS that looks the names up, instead of the app's Options Ã¢â€ â€™ Connection Ã¢â€ â€™ DNS:
+        /// The DNS that looks the names up, instead of the app's Options → Connection → DNS:
         /// "system"; a service and how to ask it, "cloudflare-https", "quad9-tls",
         /// "google-plain", "adguard-https", "nextdns-tls"; DNS servers' addresses,
         /// "9.9.9.9,149.112.112.112"; or a DNS-over-HTTPS address,
@@ -489,7 +489,7 @@ enum Cmd {
         /// Continue from the address itself, never through a debrid account (see `get`).
         #[arg(long)]
         direct: bool,
-        /// The proxy for this run, instead of the app's Options Ã¢â€ â€™ Proxy / Socks: "none", "system"
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY variables, else the system's settings), or
         /// an address: http://host:port, https://, socks5://, socks5h:// (the proxy looks the
         /// names up), socks4://, socks4a://. A login: the user name in the address
@@ -511,7 +511,7 @@ pub type Unlocking<'a> = std::pin::Pin<
 >;
 
 /// The debrid accounts the command line downloads through (#44): the ones in the app's Options
-/// Ã¢â€ â€™ Accounts. The app keeps them in the system's keychain, which this library doesn't read: the
+/// → Accounts. The app keeps them in the system's keychain, which this library doesn't read: the
 /// app's program hands them over ([`main_with`]).
 pub trait Accounts: Send + Sync {
     /// The unlocker for `url`: the first account, in the user's order, whose service takes its
@@ -911,7 +911,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
     main_with(args, None, Net::default())
 }
 
-/// How the command line connects (#1556): the app's Options Ã¢â€ â€™ Proxy / Socks, Connection Ã¢â€ â€™ DNS
+/// How the command line connects (#1556): the app's Options → Proxy / Socks, Connection → DNS
 /// and network adapter, and Torrent settings' proxy, as the app's program reads them from its
 /// settings ([`main_with`]). A command's `--proxy`, `--dns` and `--adapter` take their place for
 /// that run. The default, without the app's settings: straight to the servers, the system's DNS.
@@ -929,13 +929,13 @@ pub struct Net {
     pub public_trackers: Option<PublicTrackers>,
     /// User's own trackers from Torrent settings (#1959), added to new public torrents.
     pub extra_trackers: Vec<String>,
-    /// Options Ã¢â€ â€™ Connection's site rules and exceptions (#1778): `get` and `resume` ask a site
+    /// Options → Connection's site rules and exceptions (#1778): `get` and `resume` ask a site
     /// as the app does, where the command line doesn't say otherwise; a rule's proxy (#1960)
     /// for downloads and the helpers' runs, unless the command gives its own `--proxy`.
     pub sites: SiteRules,
 }
 
-/// Torrent settings Ã¢â€ â€™ Network (#40) for `torrent-info` and `torrent-get`'s session, as the app's
+/// Torrent settings → Network (#40) for `torrent-info` and `torrent-get`'s session, as the app's
 /// takes them: the DHT, finding peers on the local network, UPnP, incoming connections and uTP.
 /// Without the app's settings, all on (the engine's defaults, as the app's own are).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -981,9 +981,9 @@ pub enum TorrentProxy {
     /// Off: torrents connect directly.
     #[default]
     Off,
-    /// Through this SOCKS5 proxy (`socks5://Ã¢â‚¬Â¦`, with its login).
+    /// Through this SOCKS5 proxy (`socks5://…`, with its login).
     Through(String),
-    /// On, but Options Ã¢â€ â€™ Proxy / Socks has no SOCKS5 proxy: torrents don't start, as in the app.
+    /// On, but Options → Proxy / Socks has no SOCKS5 proxy: torrents don't start, as in the app.
     Missing,
 }
 
@@ -1938,7 +1938,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     {
                         anyhow::bail!(NoFormat::new(without_list_advice(&e), &v, &choices))
                     }
-                    // yt-dlp's words, not `Failed("Ã¢â‚¬Â¦")`.
+                    // yt-dlp's words, not `Failed("…")`.
                     tdm_tools::video::State::Failed(e) => anyhow::bail!(e),
                     other => anyhow::bail!("{other:?}"),
                 }
@@ -2498,7 +2498,7 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
             _ = tokio::signal::ctrl_c() => {
                 dl.cancel();
                 if !json {
-                    println!("\npausingÃ¢â‚¬Â¦");
+                    println!("\npausing…");
                 }
             }
         }
@@ -2656,7 +2656,7 @@ async fn torrents() -> anyhow::Result<(tdm_torrent::Torrents, tempfile::TempDir)
 }
 
 /// The command line's torrent session in `dir`: Torrent settings' network switches (the DHT off
-/// there is off here), their SOCKS5 proxy when they say to use it (#1556), and Options Ã¢â€ â€™
+/// there is off here), their SOCKS5 proxy when they say to use it (#1556), and Options →
 /// Connection's network adapter (#2050), as the app's (bailing when the adapter is gone so no
 /// torrent traffic leaves another way).
 fn session_config(c: &Conn, dir: std::path::PathBuf) -> anyhow::Result<tdm_torrent::Config> {
@@ -2664,7 +2664,7 @@ fn session_config(c: &Conn, dir: std::path::PathBuf) -> anyhow::Result<tdm_torre
         TorrentProxy::Off => None,
         TorrentProxy::Through(p) => Some(p.clone()),
         TorrentProxy::Missing => anyhow::bail!(
-            "Torrent settings say to use the proxy, and Options Ã¢â€ â€™ Proxy / Socks has no SOCKS5 proxy: set one, or turn Use the proxy off"
+            "Torrent settings say to use the proxy, and Options → Proxy / Socks has no SOCKS5 proxy: set one, or turn Use the proxy off"
         ),
     };
     let bind = tdm_torrent::Bind::for_route(&c.route)
@@ -3117,7 +3117,7 @@ mod tests {
         );
     }
 
-    /// #2050: `torrent-info` and `torrent-get` bind their session to Options Ã¢â€ â€™ Connection's
+    /// #2050: `torrent-info` and `torrent-get` bind their session to Options → Connection's
     /// chosen network adapter, and refuse to start when that adapter is gone (kill switch).
     #[test]
     fn the_torrent_commands_bind_to_the_chosen_adapter() {
@@ -3366,7 +3366,7 @@ mod tests {
         let e = pick_quality(&av1, &offered, compatible, true, true).unwrap_err();
         let n = e.downcast_ref::<NoFormat>().expect("the formats said");
         assert!(n.why.contains("no H.264 video with AAC sound"), "{}", n.why);
-        assert!(n.to_string().contains("1080p MP4 Â· AV1"), "{n}");
+        assert!(n.to_string().contains("1080p MP4 · AV1"), "{n}");
     }
 
     #[test]

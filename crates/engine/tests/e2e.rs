@@ -4164,7 +4164,7 @@ async fn a_401_to_a_login_is_never_asked_over_the_other_family() {
     s.clear_log();
     let (out, events, log) = ended(Download::start(req, opts), &s).await;
     assert!(
-        matches!(out, Err(mdm_engine::Error::Status(s)) if s.as_u16() == 401),
+        matches!(out, Err(tdm_engine::Error::Status(s)) if s.as_u16() == 401),
         "{out:?}"
     );
     assert_eq!(log.len(), 1, "{log:?}");

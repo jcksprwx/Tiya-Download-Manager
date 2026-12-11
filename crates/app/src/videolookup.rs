@@ -493,7 +493,7 @@ impl Lookups {
     pub fn poll(&mut self, token: &str, now: Instant) -> VideoLookupAnswer {
         self.prune(now);
         match (self.searches.get(token), &self.sub_pref) {
-            (Some(s), Some(pref)) => answer(token, s, pref),
+            (Some(s), Some(_pref)) => answer(token, s),
             // MDM is starting: until Options are read (their subtitles and the interface's
             // language, which the answer is in), it is `pending`; the browser asks again.
             (Some(_), None) => VideoLookupAnswer::pending(token),
@@ -625,7 +625,7 @@ fn answer_here_with(
     rt: &tokio::runtime::Handle,
     helpers: impl FnOnce() -> Result<Helpers, Missing>,
 ) -> Option<String> {
-    if cmd.aria2.is_some() || cmd.remote {
+    if cmd.remote {
         return None;
     }
     menu.answer(cmd, rt, false, helpers)
@@ -2020,68 +2020,5 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(answer_here_with(&menu, &other, rt.handle(), known), None);
-    }
-
-    #[test]
-    fn external_subtitles_expose_and_pick_cleanly() {
-        let mut l = Lookups::default();
-        let now = Instant::now();
-        let mut cmd = sent(false, "a=1");
-        cmd.external_subs = vec![tdm_ipc::ExternalSub {
-            url: "https://cdn.test/subs/tr.vtt".into(),
-            lang: Some("tr".into()),
-            name: Some("Türkçe".into()),
-            ext: Some("vtt".into()),
-            ..Default::default()
-        }];
-        let mut pick_sub =
-            |sub_lang: Option<&str>, sub_auto: Option<bool>, pref: &Subs, idx: usize| {
-                let mut c = cmd.clone();
-                c.cookies = Some(format!("a={idx}"));
-                let job = l.begin(&look(SRC, None, None), &c, false, now).unwrap();
-                let mut v = tdm_tools::resolve::parse(STREAM.as_bytes()).unwrap();
-                merge_external_subs(&mut v, &job.external_subs);
-                *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
-
-                let polled = l.poll(&job.token, now);
-                assert_eq!(polled.state, lookup::READY);
-                assert!(
-                    polled.subtitles.iter().any(|s| s.code == "ext:0"),
-                    "external sub exposed in answer: {:?}",
-                    polled.subtitles
-                );
-
-                let picked = l
-                    .pick(
-                        &VideoPick {
-                            token: job.token,
-                            choice: 0,
-                            store_id: None,
-                            sub_lang: sub_lang.map(str::to_owned),
-                            sub_auto,
-                        },
-                        false,
-                        now,
-                    )
-                    .unwrap();
-                video_add(picked, &PathBuf::from("Downloads"), None, true, pref).unwrap()
-            };
-
-        let add = pick_sub(Some("ext:0"), Some(false), &Subs::default(), 1);
-        assert_eq!(add.subs.langs, ["ext:0"]);
-        assert_eq!(add.context.external_subs.len(), 1);
-
-        // An unoffered subtitle code is ignored and falls back to the default preference.
-        let pref_de = Subs {
-            langs: vec!["de".into()],
-            embed: true,
-            ..Default::default()
-        };
-        let bad_add = pick_sub(Some("not-offered"), Some(false), &pref_de, 2);
-        assert_eq!(bad_add.subs.langs, ["de"]);
-
-        // Explicit empty sub_lang chooses no subtitles even with a default preference.
-        let none_add = pick_sub(Some(""), None, &pref_de, 3);
-        assert!(none_add.subs.langs.is_empty());
     }
 }

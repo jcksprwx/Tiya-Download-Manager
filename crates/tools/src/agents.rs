@@ -252,7 +252,7 @@ pub(crate) fn refresh_from(
     url: &str,
     dir: &Path,
     now: SystemTime,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
 ) -> Refreshed {
     let kept = {
         let _files = FILES.lock().unwrap_or_else(|e| e.into_inner());
@@ -302,14 +302,14 @@ enum Fetch {
 
 /// GET `url` through MDM's own connection (the user's proxy, DNS and adapter), with no cookies
 /// (`hop_client`: no jar) and `etag` as If-None-Match, within [`FETCH_TIMEOUT`].
-fn fetch(url: &str, etag: Option<&str>, net: &mdm_engine::Options) -> Result<Fetch, String> {
+fn fetch(url: &str, etag: Option<&str>, net: &tdm_engine::Options) -> Result<Fetch, String> {
     let url = url::Url::parse(url).map_err(|e| e.to_string())?;
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
     rt.block_on(async {
-        let client = mdm_engine::hop_client(net, &url).map_err(|e| e.to_string())?;
+        let client = tdm_engine::hop_client(net, &url).map_err(|e| e.to_string())?;
         let mut request = client.get(url).timeout(FETCH_TIMEOUT);
         if let Some(etag) = etag {
             request = request.header(reqwest::header::IF_NONE_MATCH, etag);
@@ -343,7 +343,7 @@ fn fetch(url: &str, etag: Option<&str>, net: &mdm_engine::Options) -> Result<Fet
 pub fn site_of(url: &str) -> Option<String> {
     let url = url::Url::parse(url).ok()?;
     let host = url.host_str()?.to_ascii_lowercase();
-    Some(mdm_engine::download::registrable_domain(&host).to_owned())
+    Some(tdm_engine::download::registrable_domain(&host).to_owned())
 }
 
 fn read_sites(dir: &Path) -> BTreeMap<String, String> {
@@ -826,8 +826,8 @@ mod tests {
         {"ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"},
         {"ua": "Mozilla/5.0 (Linux; Android 15) Mobile Safari/537.36"}]}"#;
 
-    fn net() -> mdm_engine::Options {
-        crate::net(mdm_engine::Proxy::None)
+    fn net() -> tdm_engine::Options {
+        crate::net(tdm_engine::Proxy::None)
     }
 
     #[test]

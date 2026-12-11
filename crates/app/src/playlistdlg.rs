@@ -1,4 +1,4 @@
-﻿//! A playlist's or a channel's videos in Download video from a page (#69): listed as they come
+//! A playlist's or a channel's videos in Download video from a page (#69): listed as they come
 //! (tdm_tools::playlist, streamed and bounded), shown as a checklist, one quality for all, added
 //! as one download each, in a folder named after the list.
 //!
@@ -49,7 +49,7 @@ impl Pick {
     }
 }
 
-/// The heights offered, as "Up to â€¦p": each video at that height, or the best below it.
+/// The heights offered, as "Up to …p": each video at that height, or the best below it.
 const HEIGHTS: [u32; 6] = [2160, 1440, 1080, 720, 480, 360];
 /// The one chosen at first: Up to 1080p.
 const DEFAULT_PICK: usize = 4;

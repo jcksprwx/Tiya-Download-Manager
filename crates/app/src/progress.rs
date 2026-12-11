@@ -1,4 +1,4 @@
-﻿//! The per-download progress dialog, painted to IDM 6.42's pixels
+//! The per-download progress dialog, painted to IDM 6.42's pixels
 //! (notes/ui-spec/progress-dialog.md). Coordinates are client pixels from the spec.
 
 use egui::{Color32, Pos2, Rect, Ui, ViewportId, pos2, vec2};
@@ -25,11 +25,11 @@ const TITLE_H: f32 = if cfg!(windows) {
 /// Extra height added to the top tab pane for the deferred Rename row on Download status.
 const RENAME_DROP: f32 = 28.0;
 
-/// The frame applied to a progress window (Windows): its client size, pixels per point Ã— 1000
+/// The frame applied to a progress window (Windows): its client size, pixels per point × 1000
 /// and its system menu's "Hide to the notification area" (translated, when there is one).
 type Framed = ([f32; 2], u32, Option<String>);
 
-/// The window's title: IDM truncates the percentage in it (44.51 % â†’ "44%"); without a size to
+/// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
 /// take a share of, only the name. The name keeps its own direction (an Arabic one doesn't pull
 /// the percentage after it).
 fn window_title(frac: Option<f64>, name: &str) -> String {
@@ -325,13 +325,13 @@ pub struct Progress {
     pub hidden: bool,
     /// A tray shows MDM's icon, so the window can be hidden there (set by the app each frame).
     pub tray: bool,
-    /// Options â†’ Downloads â†’ Customize "Download progress" dialog â†’ **Show minimized**
+    /// Options → Downloads → Customize "Download progress" dialog → **Show minimized**
     /// (#1966): the window waits on the taskbar, and its minimize isn't a hide to the
     /// notification area. Cleared once it is opened again.
     pub minimized: bool,
     /// The minimize asked for once the window is revealed; a platform without it never says.
     minimized_sent: bool,
-    /// Options â†’ General â†’ "Minimize to the notification area": Minimize hides it there too.
+    /// Options → General → "Minimize to the notification area": Minimize hides it there too.
     pub minimize_to_tray: bool,
     /// MDM's main window is shown (set by the app each frame): the glide's frames draw it too.
     pub main_shown: bool,
@@ -476,7 +476,7 @@ impl Progress {
         }
     }
 
-    /// Options â†’ Downloads â†’ Customize "Download progress" dialog â†’ **Show minimized**
+    /// Options → Downloads → Customize "Download progress" dialog → **Show minimized**
     /// (#1966): the window waits, minimized, on the taskbar.
     pub fn start_minimized(&mut self) {
         self.minimized = true;
@@ -722,7 +722,7 @@ impl Progress {
                 if close {
                     return Action::Close;
                 }
-                // Escape hides the window (the download goes on), as the Ã— does.
+                // Escape hides the window (the download goes on), as the × does.
                 if matches!(action, Action::None) && winui::escape_pressed(ui) {
                     Action::Close
                 } else {
@@ -1578,7 +1578,7 @@ impl Progress {
         }
     }
 
-    /// Options on completion â†’ "Show download complete dialog" for this file.
+    /// Options on completion → "Show download complete dialog" for this file.
     pub fn shows_complete(&self) -> bool {
         self.show_complete
     }
@@ -2129,7 +2129,7 @@ fn rename_error_message(err: crate::deferred_rename::RenameError) -> &'static st
         RenameError::InvalidChar => {
             crate::i18n::mark("This character is not allowed in a file name")
         }
-        // i18n: reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1â€¦)
+        // i18n: reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1…)
         RenameError::ReservedDevice => crate::i18n::mark("This name is reserved by Windows"),
     }
 }
@@ -2604,6 +2604,15 @@ fn table(
     table_sized(ui, p, o, id, heads, seps, rows, icons, checks, 6)
 }
 
+/// layouts (#2197).
+fn table_cell_text(icons: bool, col: usize, cell: &str) -> std::borrow::Cow<'_, str> {
+    if icons && col == 0 {
+        std::borrow::Cow::Owned(crate::i18n::ltr(cell))
+    } else {
+        std::borrow::Cow::Borrowed(cell)
+    }
+}
+
 /// [`table`] showing `shown` rows: it grows down from the same top.
 #[allow(clippy::too_many_arguments)]
 fn table_sized(
@@ -3028,7 +3037,7 @@ fn conn_status(status: &ConnStatus) -> String {
     }
 }
 
-/// The connections table (spec "Connections table"): N. Â· Downloaded Â· Info.
+/// The connections table (spec "Connections table"): N. · Downloaded · Info.
 fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>) {
     let outer = r(o, 17.0, 273.0, 513.0, 128.0);
     winui::solid(p, outer, winui::FIELD_EDGE());
@@ -3147,7 +3156,7 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
 }
 
 /// A status row's name for a screen reader: its caption, then its whole value, with every `&`
-/// doubled. [`winui::expose`] reads a single `&` as a keyboard mnemonic and drops it â€” right for a
+/// doubled. [`winui::expose`] reads a single `&` as a keyboard mnemonic and drops it — right for a
 /// button's own label, and wrong here, where the row draws its caption and its value as they are:
 /// an address with a query string (`?seed=1406&rate=24K`) has to be read whole, and a file name
 /// with one too (#1406, the review's fix: `expose` turns `&&` back into one `&`).

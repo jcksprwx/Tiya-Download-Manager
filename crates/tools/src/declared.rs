@@ -1,4 +1,4 @@
-﻿//! A page's own declared video (#1076). yt-dlp's generic reader, for a site it has no reader of
+//! A page's own declared video (#1076). yt-dlp's generic reader, for a site it has no reader of
 //! its own for, takes the player written in the page's HTML; a page whose script builds its
 //! player has none there but the ones it hides (a film site's welcome video, in a help box). The
 //! page says which video it is about itself, for search engines and link previews: its JSON-LD
@@ -51,7 +51,7 @@ impl Declared {
 /// Did yt-dlp's look-up `first` of a page read it with its generic reader: a video it found
 /// there (yt-dlp says "Falling back on generic information extractor"; the video may be an
 /// embedded player's, read by that site's reader after), or nothing (an unsupported address)?
-/// A site yt-dlp has a reader for (YouTube, Vimeo's own pagesâ€¦) says neither; nor does a list
+/// A site yt-dlp has a reader for (YouTube, Vimeo's own pages…) says neither; nor does a list
 /// of videos, which stays a list.
 pub fn read_generically(first: &Result<(Looked, LookedUp), ProcError>) -> bool {
     match first {
@@ -278,8 +278,8 @@ fn letters(s: &str) -> String {
         .collect()
 }
 
-/// Where `s` has a separator between two parts of a title: ` | `, ` - `, ` â€“ `, ` â€” `, ` Â· `,
-/// ` â€¢ `, ` Â» `, ` : ` or ` :: `, with white space on both sides (the extension's
+/// Where `s` has a separator between two parts of a title: ` | `, ` - `, ` – `, ` — `, ` · `,
+/// ` • `, ` » `, ` : ` or ` :: `, with white space on both sides (the extension's
 /// `TITLE_SEPARATOR`): each match's start (its white space's) and end, left to right.
 fn separators(s: &str) -> Vec<(usize, usize)> {
     let space_end = |from: usize| {
@@ -294,7 +294,7 @@ fn separators(s: &str) -> Vec<(usize, usize)> {
         let start = at + i;
         let after_space = space_end(start);
         let rest = &s[after_space..];
-        let sep = ["::", ":", "|", "-", "â€“", "â€”", "Â·", "â€¢", "Â»"]
+        let sep = ["::", ":", "|", "-", "–", "—", "·", "•", "»"]
             .into_iter()
             .find(|sep| {
                 rest.strip_prefix(sep)

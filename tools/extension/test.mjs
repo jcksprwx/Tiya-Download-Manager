@@ -1,4 +1,4 @@
-﻿// Runs extension/background.js against fake Firefox and Chrome APIs (no browser needed):
+// Runs extension/background.js against fake Firefox and Chrome APIs (no browser needed):
 //   node tools/extension/test.mjs
 import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
@@ -34,7 +34,7 @@ function fakeApi({
   host = true,
   finished,
   panelOn,
-  // Options â†’ Download panels â†’ Button size (#1278): Compact (a function: the app's answer now);
+  // Options → Download panels → Button size (#1278): Compact (a function: the app's answer now);
   // undefined: an older host, which doesn't say.
   panelCompact,
   panelFull,
@@ -281,7 +281,7 @@ function fakeApi({
   if (safari) delete api.downloads;
   if (!firefox && !safari) api.declarativeNetRequest = { getSessionRules: async () => [], updateSessionRules: async (r) => calls.push(["dnr", r]) };
   if (appName) api.runtime.getBrowserInfo = async () => ({ name: appName, vendor: "Mozilla", version: "1.0" });
-  // `proxy`: what proxy.settings.get says (#42; Chromium {mode, rules, pacScript}, Firefox {proxyType, â€¦}).
+  // `proxy`: what proxy.settings.get says (#42; Chromium {mode, rules, pacScript}, Firefox {proxyType, …}).
   if (proxy) api.proxy = { settings: { get: async () => ({ value: proxy, levelOfControl: "controlled_by_other_extensions" }) } };
   return { api, calls: raw, listeners, store };
 }
@@ -441,7 +441,7 @@ const ok = (what) => {
   ok("Zen: its own name goes with the brands");
 }
 
-// Firefox: the app doesn't take it â†’ the browser's download resumes; nothing is lost.
+// Firefox: the app doesn't take it → the browser's download resumes; nothing is lost.
 {
   const { api, calls, listeners } = fakeApi({ firefox: true, reply: { ok: false } });
   load(api, true);
@@ -860,7 +860,7 @@ const ok = (what) => {
   ok("#948 Chromium: a name only the address gave is sent as a guess; the rule keeps attachments");
 }
 
-// Right-click â†’ Download with Mister Download Manager: handed over as an explicit request, so
+// Right-click → Download with Mister Download Manager: handed over as an explicit request, so
 // the host takes any link (an .html page here); a failure opens the help page's section.
 {
   const { api, calls, listeners } = fakeApi({ firefox: false });
@@ -904,7 +904,7 @@ const ok = (what) => {
   assert.equal(vm.runInContext("MESSAGE_MAX", g), MAX, "the host's limit (crates/ipc MAX_MESSAGE)");
   // wireSize: JSON.stringify's UTF-8, plus what Chromium (< DEL U+2028 U+2029) and Safari's
   // helper (/) escape: never less than any of them writes.
-  assert.equal(g.wireSize({ a: "plain text, Ã©, âœ“, ðŸ˜€" }), bytes({ a: "plain text, Ã©, âœ“, ðŸ˜€" }));
+  assert.equal(g.wireSize({ a: "plain text, é, ✓, 😀" }), bytes({ a: "plain text, é, ✓, 😀" }));
   assert.equal(g.wireSize("a/b"), bytes("a/b") + 1);
   assert.equal(g.wireSize("<\u007f\u2028\u2029"), 2 + 4 * 6);
   assert.equal(g.wireSize("\ud800"), bytes("\ud800"), "a lone surrogate, escaped by JSON.stringify");
@@ -1154,7 +1154,7 @@ const ok = (what) => {
   assert.deepEqual(await ask({ ...embed, tab: { url: "https://news.test/" } }), { on: false, compact: false }, "whatever the tab");
   ok("#532: the video button follows Options within seconds; an embed asks with its tab's address");
 }
-// #1278: Options â†’ Download panels â†’ Button size comes with the answer, and follows a change in
+// #1278: Options → Download panels → Button size comes with the answer, and follows a change in
 // Options as "may it show" does (kept a few seconds); an older host that doesn't say: Full.
 {
   const clock = { t: Date.now() };
@@ -1194,7 +1194,7 @@ const ok = (what) => {
   assert.deepEqual(await askNewer(), { on: true, compact: false, full: true }, "kept a moment");
   clock.t += 6000;
   assert.deepEqual(await askNewer(), { on: true, compact: false }, "Automatic again");
-  // #1923: Options â†’ Download panels â†’ Button size's scale (80% or 120%) comes with the answer,
+  // #1923: Options → Download panels → Button size's scale (80% or 120%) comes with the answer,
   // stays cached for PANEL_KEEP_MS, and follows a change in Options; 100% and off omit `scale`.
   let scale = 80;
   let scaledOn = true;
@@ -1461,7 +1461,7 @@ const ok = (what) => {
 
 // The title a video is named by when yt-dlp knows it only by its address goes without the site's
 // name, and a player in a frame of the page (another site's, an embed) is named by the tab's title,
-// not by its own ("â€¦ from Justin Barry on Vimeo"): the film page a browser saw, reduced
+// not by its own ("… from Justin Barry on Vimeo"): the film page a browser saw, reduced
 // (crates/app/tests/data/embedded-player-title.json; the app's side is videodlg.rs').
 {
   const film = JSON.parse(readText("../../crates/app/tests/data/embedded-player-title.json"));
@@ -1496,7 +1496,7 @@ const ok = (what) => {
   vm.runInNewContext(code, ctx);
   for (const [title, url, want] of [
     [film.tab.title, film.tab.url, film.sent],
-    ["Election results â€“ BBC News", "https://www.bbc.co.uk/news/x", "Election results"],
+    ["Election results – BBC News", "https://www.bbc.co.uk/news/x", "Election results"],
     ["The Verge | A phone, reviewed", "https://www.theverge.com/x", "A phone, reviewed"],
     ["Watch: a talk about download managers - YouTube", "https://m.youtube.com/watch?v=x", "Watch: a talk about download managers"],
     ["A talk :: Example", "https://example.org/", "A talk"],
@@ -1703,9 +1703,9 @@ const MPD = (protect) => `<?xml version="1.0"?>
   ok("media list: cleared on another page, kept within one");
 }
 {
-  // #695, #800: a video a server's program sends (`remote_control.php`, `stream.php?file=â€¦`) is
+  // #695, #800: a video a server's program sends (`remote_control.php`, `stream.php?file=…`) is
   // listed and saved as the app's engine names it: the tab's title (or the `file=` value) and the
-  // type its server said, never "remote_control.php Â· PHP". The popup's switch puts the title
+  // type its server said, never "remote_control.php · PHP". The popup's switch puts the title
   // before a real name.
   const tabs = { 9: { id: 9, url: "https://watch.test/v/2", title: "Movie: the title", incognito: false } };
   const { api, calls, listeners } = fakeApi({ firefox: false, frames: { 0: { href: "https://watch.test/v/2", players: [] } }, tabs });
@@ -1753,11 +1753,11 @@ const MPD = (protect) => `<?xml version="1.0"?>
   const shown = new Function(`const TYPES = {}; ${part("tagOf")}\n${part("nameOf")}\nreturn [tagOf, nameOf];`)();
   const [tagOf, nameOf] = shown;
   const listed = (await popupAsk(listeners, { type: "media", tab: 9 })).media;
-  assert.deepEqual(listed.map((m) => `${nameOf(m)} Â· ${tagOf(m)}`), [
-    "Movie the title.mp4 Â· MP4",
-    "Movie the title - FL262-1E01-4.mp4 Â· MP4",
-    "Movie the title.webm Â· WEBM",
-    "Movie the title - movie.mp4 Â· MP4",
+  assert.deepEqual(listed.map((m) => `${nameOf(m)} · ${tagOf(m)}`), [
+    "Movie the title.mp4 · MP4",
+    "Movie the title - FL262-1E01-4.mp4 · MP4",
+    "Movie the title.webm · WEBM",
+    "Movie the title - movie.mp4 · MP4",
   ]);
   ok("media list: a script's video named by the title or its file= value, typed by its server (#695, #800)");
 }
@@ -2278,7 +2278,7 @@ const videoPageOn = (() => {
   assert.equal(at("https://www.youtube.com/results?search_query=rick+astley", { cards: [[], ["https://www.youtube.com/watch?v=abc123XYZ_-", "https://www.youtube.com/watch?v=abc123XYZ_-&pp=1"]] }), "https://www.youtube.com/watch?v=abc123XYZ_-");
   assert.equal(at("https://www.youtube.com/@someone", { cards: [[], [], ["https://www.youtube.com/watch?v=abc123XYZ_-"]] }), "https://www.youtube.com/watch?v=abc123XYZ_-");
   // A page that plays a video and names none: no address at all, so no button and nothing sent
-  // (the page's own address â€” a channel's videos â€” would be a list of ~50 to yt-dlp).
+  // (the page's own address — a channel's videos — would be a list of ~50 to yt-dlp).
   assert.equal(at("https://www.youtube.com/@someone/videos"), null);
   assert.equal(at("https://www.youtube.com/@someone/videos", { flexy: "feat12345" }), null);
   assert.equal(at("https://www.youtube.com/"), null);
@@ -2519,8 +2519,8 @@ function samplePage(html) {
 // #643: Facebook's feed as it is built in 2026 (our own synthetic posts, no real one). The <video>
 // sits `depth` levels below its post (aria-posinset: 21 to 24), the id its player's wrapper carries
 // (data-video-id) about 10 above it, before it plays. The timestamp link is a placeholder
-// (?__cft__â€¦, or the home page with it) until hovered or focused, then the video's /reel/<id>/;
-// a comment's timestamp can be another video's reel (â€¦?comment_id=â€¦). What the button sends.
+// (?__cft__…, or the home page with it) until hovered or focused, then the video's /reel/<id>/;
+// a comment's timestamp can be another video's reel (…?comment_id=…). What the button sends.
 {
   const post = ({ id = null, idAt = 10, depth = 24, head = [], comment = null, inner = "" } = {}) => {
     let player = "<video></video>";
@@ -2878,7 +2878,7 @@ function samplePage(html) {
   ok("#758: Google Drive videos in shared folders name the file, never the folder");
 }
 
-// #670: video.js's button against a fake DOM â€” whether it shows over a video while the page is
+// #670: video.js's button against a fake DOM — whether it shows over a video while the page is
 // in full screen, with the popup's option off (as installed) or on.
 function videoButton({ stored = {}, location, iframes, videos, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale } = {}) {
   const source = readText("../../extension/video.js");
@@ -3534,12 +3534,12 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   assert.equal(noticeOf({ ...ready, notice: { ...notice, text: "x".repeat(900) } }).text.length, 400);
   assert.ok(fn("fillMenu").includes("tell(noticeOf(look))"), "fillMenu shows it");
   // One window per click, whichever way it comes to it: a lookup's end, then the choice's answer,
-  // then "Open inâ€¦" (and a second click gets its own).
+  // then "Open in…" (and a second click gets its own).
   const click = {};
   assert.deepEqual([firstWindow(click), firstWindow(click), firstWindow(click)], [true, false, false]);
   assert.equal(firstWindow({}), true, "the next click");
   assert.equal(firstWindow(null), false);
-  // â€¦and every way there goes through it: the window's message is sent from useWindow alone,
+  // …and every way there goes through it: the window's message is sent from useWindow alone,
   // after firstWindow, and each answer is read by lookupAction.
   assert.equal(source.split('send({ type: "video",').length, 2, "one place sends the window's message");
   assert.ok(/if \(!firstWindow\(j\)\) return;[^]*send\(\{ type: "video",/.test(fn("useWindow")), "useWindow: once per click");
@@ -3769,40 +3769,40 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     const older = { label: "720p MP4", ext: "mp4", size: 1 };
     assert.deepEqual([hd, k4, { height: 4320 }, { height: 480 }, sound, older, null].map((c) => w.qualityName(c, tt)), ["1080p", "4K", "8K", "480p", "video_tab_audio", "720p MP4", ""]);
     assert.equal(w.qualityName({ file: true, ext: "webm" }, tt), "WEBM");
-    assert.equal(w.qualityMeta(hd, tt), "MP4 Â· 60 fps");
+    assert.equal(w.qualityMeta(hd, tt), "MP4 · 60 fps");
     assert.equal(w.qualityMeta(sound, tt), "128 kbps");
     assert.equal(w.qualityMeta(mp3, tt), "", "a conversion says it in its label");
     assert.equal(w.qualityMeta(older, tt), "", "an older app's label says it all");
     // #755, #1465: the file type and the codec (every merged video is an MP4, whatever its
     // picture), the frame rate and range; each line of one height its own.
-    const av1 = { label: "2160p MP4 Â· AV1 Â· 60 fps Â· HDR", ext: "mp4", height: 2160, fps: 60, codec: "AV1", range: "HDR", size: 305554961 };
-    const vp9 = { label: "2160p MP4 Â· VP9 Â· 60 fps Â· SDR", ext: "mp4", height: 2160, fps: 60, codec: "VP9", range: "SDR", size: 292630287 };
-    assert.equal(w.qualityMeta(av1, tt), "MP4 Â· AV1 Â· 60 fps Â· HDR");
-    assert.equal(w.qualityMeta(vp9, tt), "MP4 Â· VP9 Â· 60 fps Â· SDR");
+    const av1 = { label: "2160p MP4 · AV1 · 60 fps · HDR", ext: "mp4", height: 2160, fps: 60, codec: "AV1", range: "HDR", size: 305554961 };
+    const vp9 = { label: "2160p MP4 · VP9 · 60 fps · SDR", ext: "mp4", height: 2160, fps: 60, codec: "VP9", range: "SDR", size: 292630287 };
+    assert.equal(w.qualityMeta(av1, tt), "MP4 · AV1 · 60 fps · HDR");
+    assert.equal(w.qualityMeta(vp9, tt), "MP4 · VP9 · 60 fps · SDR");
     // #1465: a quality's whole name is the app's label, as its window and video-info say it.
     for (const c of [av1, vp9]) assert.equal(w.qualityWords(c, tt), c.label.replace(/^2160p/, "4K"));
-    const fhd = { label: "1080p MP4 Â· AV1 Â· 30 fps", ext: "mp4", height: 1080, fps: 30, codec: "AV1" };
+    const fhd = { label: "1080p MP4 · AV1 · 30 fps", ext: "mp4", height: 1080, fps: 30, codec: "AV1" };
     assert.equal(w.qualityWords(fhd, tt), fhd.label);
-    assert.equal(w.qualityWords(av1, tt, true), "4K MP4 Â· AV1", "Download best's line: the name, type and codec");
-    assert.equal(w.qualityMeta(av1, tt, true), "MP4 Â· AV1");
+    assert.equal(w.qualityWords(av1, tt, true), "4K MP4 · AV1", "Download best's line: the name, type and codec");
+    assert.equal(w.qualityMeta(av1, tt, true), "MP4 · AV1");
     assert.equal(w.qualityWords({ height: 720, ext: "mp4" }, tt), "720p MP4", "no codec said: none guessed");
     // #1961: a video whose sound comes in several languages says each row's, as the app names it;
     // Download best's brief line doesn't.
     const dubbed = { ...fhd, language: "English, original" };
-    assert.equal(w.qualityMeta(dubbed, tt), "MP4 Â· AV1 Â· 30 fps Â· English, original");
-    assert.equal(w.qualityMeta(dubbed, tt, true), "MP4 Â· AV1");
-    assert.equal(w.qualityMeta({ ...sound, language: "Deutsch Â· German" }, tt), "128 kbps Â· Deutsch Â· German");
-    assert.equal(w.qualityMeta({ ...mp3, language: "Deutsch Â· German" }, tt), "Deutsch Â· German");
+    assert.equal(w.qualityMeta(dubbed, tt), "MP4 · AV1 · 30 fps · English, original");
+    assert.equal(w.qualityMeta(dubbed, tt, true), "MP4 · AV1");
+    assert.equal(w.qualityMeta({ ...sound, language: "Deutsch · German" }, tt), "128 kbps · Deutsch · German");
+    assert.equal(w.qualityMeta({ ...mp3, language: "Deutsch · German" }, tt), "Deutsch · German");
     assert.equal(w.qualityMeta({ ...sound, language: 7 }, tt), "128 kbps", "only the app's words");
     assert.equal(w.qualityWords(sound, tt), "video_tab_audio");
     assert.equal(w.qualityWords(older, tt), "720p MP4", "an older app's label as it is");
     assert.equal(w.qualityWords({ file: true, ext: "webm" }, tt), "WEBM", "a plain file's type once");
     assert.equal(w.qualityWords({ file: true, height: 720, ext: "mp4" }, tt), "720p MP4");
-    assert.equal(w.qualityMeta({ height: 360, ext: "webm", codec: "VP9", fps: 30 }, tt), "WEBM Â· VP9 Â· 30 fps", "a type other than MP4 is said");
+    assert.equal(w.qualityMeta({ height: 360, ext: "webm", codec: "VP9", fps: 30 }, tt), "WEBM · VP9 · 30 fps", "a type other than MP4 is said");
     assert.equal(w.qualityMeta({ height: 720, ext: "mp4", codec: 7, range: { x: 1 } }, tt), "MP4", "only text is shown");
-    assert.equal(w.qualityMeta({ height: 720, ext: "mp4", codec: "H.264".repeat(9) }, tt).split(" Â· ")[1].length, 24, "a codec's name is cut");
+    assert.equal(w.qualityMeta({ height: 720, ext: "mp4", codec: "H.264".repeat(9) }, tt).split(" · ")[1].length, 24, "a codec's name is cut");
     // #1439: the most compatible choice (H.264 + AAC) says so in place of its codec.
-    const compatible = { label: "Most compatible (H.264 + AAC) Â· 1080p", ext: "mp4", height: 1080, fps: 60, codec: "H.264", compatible: true };
+    const compatible = { label: "Most compatible (H.264 + AAC) · 1080p", ext: "mp4", height: 1080, fps: 60, codec: "H.264", compatible: true };
     assert.ok(source.includes('if (c && c.compatible === true) b.title = String(c.label ?? "").slice(0, 200);'), "its line's tip is the app's whole name");
     assert.equal(w.qualityName(compatible, tt), "1080p");
     assert.equal(w.qualityMeta(compatible, tt), "video_compatible");
@@ -3814,7 +3814,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     // The list's sound lines: the type, then the bitrate, and "original" for the sound as the site
     // sends it (with or without a bitrate); a conversion's VBR.
     const lw = make(["qualityName", "qualityMeta", "lineWords"], "lineWords");
-    assert.deepEqual({ ...lw({ ext: "m4a", audio: true, kbps: 128, original: true }, tt) }, { q: "M4A", f: "128 kbps Â· video_original" });
+    assert.deepEqual({ ...lw({ ext: "m4a", audio: true, kbps: 128, original: true }, tt) }, { q: "M4A", f: "128 kbps · video_original" });
     assert.deepEqual({ ...lw({ ext: "mp4", audio: true, original: true }, tt) }, { q: "MP4", f: "video_original" });
     assert.deepEqual({ ...lw({ ext: "mp3", audio: true, kbps: 320 }, tt) }, { q: "MP3", f: "320 kbps" });
     assert.deepEqual({ ...lw({ ext: "mp3", audio: true, label: "Audio only MP3 VBR" }, tt) }, { q: "MP3", f: "VBR" });
@@ -3829,19 +3829,19 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     assert.equal(w.chipFor({ state: "ready", choices: [older] }, tt), null, "no height: no chip");
     assert.deepEqual(w.chipFor({ file: true, height: 720, ext: "mp4" }, tt), { text: "720p", hd: true });
     assert.equal(w.chipFor({ state: "failed" }, tt), null);
-    assert.equal(w.tipFor(ready, tt, "en"), "video_tip(1080p MP4 Â· 60 fps Â· 392.9 MB)");
-    assert.equal(w.tipFor({ state: "ready", choices: [{ ...hd, approx: true }] }, tt, "en"), "video_tip(1080p MP4 Â· 60 fps Â· ~392.9 MB)");
-    assert.equal(w.tipFor({ state: "ready", choices: [fhd] }, tt, "en"), "video_tip(1080p MP4 Â· AV1 Â· 30 fps)", "#1465: the codec too");
+    assert.equal(w.tipFor(ready, tt, "en"), "video_tip(1080p MP4 · 60 fps · 392.9 MB)");
+    assert.equal(w.tipFor({ state: "ready", choices: [{ ...hd, approx: true }] }, tt, "en"), "video_tip(1080p MP4 · 60 fps · ~392.9 MB)");
+    assert.equal(w.tipFor({ state: "ready", choices: [fhd] }, tt, "en"), "video_tip(1080p MP4 · AV1 · 30 fps)", "#1465: the codec too");
     assert.equal(w.tipFor({ state: "pending" }, tt, "en"), "video_tip_best");
     assert.equal(w.tipFor(null, tt, "en"), "video_download");
     assert.deepEqual([596, 3723, 0, null, "x"].map(w.durationText), ["9:56", "1:02:03", "", "", ""]);
-    assert.equal(w.headerLine("Big Buck Bunny", 596, "youtube.com"), "Big Buck Bunny Â· 9:56 Â· youtube.com");
+    assert.equal(w.headerLine("Big Buck Bunny", 596, "youtube.com"), "Big Buck Bunny · 9:56 · youtube.com");
     assert.equal(w.headerLine("", NaN, "a.test"), "a.test");
     assert.deepEqual([[-1, 4, "ArrowDown"], [3, 4, "ArrowDown"], [0, 4, "ArrowUp"], [-1, 4, "ArrowUp"], [2, 4, "Home"], [1, 4, "End"], [1, 0, "ArrowDown"]].map(([i, n, k]) => w.moveIn(i, n, k)), [0, 0, 3, 3, 0, 3, -1]);
     assert.equal(w.fitsWords(640, 240, 14), true);
     assert.equal(w.fitsWords(359, 100, 14), false, "under 360 px: the round button only");
     assert.equal(w.fitsWords(400, 380, 14), false, "a long language that wouldn't fit");
-    // #1278: Options â†’ Download panels â†’ Button size. Full: the words where they fit, the round
+    // #1278: Options → Download panels → Button size. Full: the words where they fit, the round
     // button on a small video or for a long language; Compact: round on every video; Automatic
     // (the default, feedback 2026-11-23): the words on a big player only, round in a feed and on a
     // small player.
@@ -4013,10 +4013,10 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   {
     const w = make(["cleanFilter", "typeOf", "codecOf", "filterOptions", "filterChoices"], "{ cleanFilter, filterOptions, filterChoices }");
     const yt = [
-      { label: "2160p MP4 Â· AV1", ext: "mp4", height: 2160, codec: "AV1" },
-      { label: "2160p MP4 Â· VP9", ext: "mp4", height: 2160, codec: "VP9" },
-      { label: "Most compatible (H.264 + AAC) Â· 1080p", ext: "mp4", height: 1080, codec: "H.264", compatible: true },
-      { label: "1080p MP4 Â· AV1", ext: "mp4", height: 1080, codec: "AV1" },
+      { label: "2160p MP4 · AV1", ext: "mp4", height: 2160, codec: "AV1" },
+      { label: "2160p MP4 · VP9", ext: "mp4", height: 2160, codec: "VP9" },
+      { label: "Most compatible (H.264 + AAC) · 1080p", ext: "mp4", height: 1080, codec: "H.264", compatible: true },
+      { label: "1080p MP4 · AV1", ext: "mp4", height: 1080, codec: "AV1" },
       { label: "Audio only original M4A", ext: "m4a", audio: true, original: true },
       { label: "Audio only original WEBM", ext: "webm", audio: true, original: true },
       { label: "Audio only MP3 VBR", ext: "mp3", audio: true },
@@ -4130,7 +4130,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
 }
 
 // The right-click command in the browser's language, and every locale complete: the same keys
-// as English, which both manifests' __MSG_â€¦__ names exist in.
+// as English, which both manifests' __MSG_…__ names exist in.
 {
   const { api, calls, listeners } = fakeApi({ firefox: false });
   load(api, false);
@@ -4542,7 +4542,7 @@ ok("#1058: a torrent stays with the browser while the app's Torrent settings lea
 }
 
 // #208: Firefox (and Waterfox, which always asks first) creates a download only after its "What
-// should â€¦ do with this file?" dialog, having downloaded the whole file behind it. The answer to
+// should … do with this file?" dialog, having downloaded the whole file behind it. The answer to
 // the page load is caught before that instead: offered with its name (Content-Disposition), size,
 // type and the page that linked it, then cancelled (no dialog, no browser download); the
 // download it would still become is left alone, never asked twice.
@@ -4579,11 +4579,11 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   const m = natives(calls)[0];
   assert.deepEqual(
     [m.url, m.filename, m.size, m.mime, m.referrer, m.cookies],
-    ["https://dl.test/get?id=1", "rÃ©sumÃ© v2.zip", 4096, "application/octet-stream", "https://site.test/page", "sid=1"],
+    ["https://dl.test/get?id=1", "résumé v2.zip", 4096, "application/octet-stream", "https://site.test/page", "sid=1"],
   );
   assert.deepEqual(calls.find((c) => c[0] === "cookies")[1], { url: "https://dl.test/get?id=1", storeId: "firefox-container-3" });
   // Were the browser to create the download all the same: left alone, not asked twice.
-  listeners.created({ id: 30, url: "https://dl.test/get?id=1", filename: "C:\\dl\\rÃ©sumÃ© v2.zip" });
+  listeners.created({ id: 30, url: "https://dl.test/get?id=1", filename: "C:\\dl\\résumé v2.zip" });
   await settle();
   assert.equal(natives(calls).length, 1);
   assert.deepEqual(steps(calls), []);
@@ -4639,7 +4639,7 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   ok("#607 Chromium: the page is the download's tab, its opener, else the active tab");
 }
 // A file host's Download button (a premium Rapidgator file): the file page is on the site's
-// /file/â€¦ address, the download comes from another of its servers, the Referer is the site's
+// /file/… address, the download comes from another of its servers, the Referer is the site's
 // address only. Chromium: by the time the answer is a download, the tab opened for the button's
 // link is closed by the browser (or the tab has gone on to another page): the page is the one
 // its tab (or its opener) showed as the load started, never the Referer's bare site.
@@ -4692,11 +4692,11 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   const asBytes = (text) => String.fromCharCode(...new TextEncoder().encode(text));
   for (const [value, want] of [
     [`attachment; filename="${asBytes("ØªÙ‚Ø±ÙŠØ±.pdf")}"`, "ØªÙ‚Ø±ÙŠØ±.pdf"],
-    [`attachment; filename="${asBytes("Ã©tÃ© Ã  Paris.pdf")}"`, "Ã©tÃ© Ã  Paris.pdf"],
+    [`attachment; filename="${asBytes("été à Paris.pdf")}"`, "été à Paris.pdf"],
     [`attachment; filename="${asBytes("æ—¥æœ¬èªž.pdf")}"`, "æ—¥æœ¬èªž.pdf"],
     ["attachment; filename=\"plain report.pdf\"", "plain report.pdf"],
-    // ISO-8859-1 bytes (Ã© alone is not valid UTF-8).
-    ["attachment; filename=\"caf\u00e9.pdf\"", "cafÃ©.pdf"],
+    // ISO-8859-1 bytes (é alone is not valid UTF-8).
+    ["attachment; filename=\"caf\u00e9.pdf\"", "café.pdf"],
     // Percent-encoded UTF-8 in the plain name, as Firefox and the app read it; ASCII too (#1427).
     ["attachment; filename=\"%D8%AA%D9%82%D8%B1%D9%8A%D8%B1.pdf\"", "ØªÙ‚Ø±ÙŠØ±.pdf"],
     ["attachment; filename=\"100%25.pdf\"", "100%.pdf"],
@@ -4718,18 +4718,18 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
 // percent-encoding decoded, ASCII too, and RFC 2047's encoded words.
 {
   for (const [value, want] of [
-    ["attachment; filename=\"fallback.bin\"; filename*=UTF-8''My%20Report%20%E2%80%93%20v2.pdf", "My Report â€“ v2.pdf"],
-    ["attachment; filename*=UTF-8''My%20Report%20%E2%80%93%20v2.pdf", "My Report â€“ v2.pdf"],
+    ["attachment; filename=\"fallback.bin\"; filename*=UTF-8''My%20Report%20%E2%80%93%20v2.pdf", "My Report – v2.pdf"],
+    ["attachment; filename*=UTF-8''My%20Report%20%E2%80%93%20v2.pdf", "My Report – v2.pdf"],
     ["attachment; filename=\"My%20Report.pdf\"", "My Report.pdf"],
     ["attachment; filename=My%20Report%20v3.pdf", "My Report v3.pdf"],
     ["attachment; filename=\"100%25 sure.zip\"", "100% sure.zip"],
     ["attachment; filename=\"50%off sale.zip\"", "50%off sale.zip"],
     ["attachment; filename=\"caf%E9 menu.zip\"", "caf%E9 menu.zip"],
     ["attachment; filename=\"=?UTF-8?B?5oql5ZGKIHY1LnBkZg==?=\"", "æŠ¥å‘Š v5.pdf"],
-    ["attachment; filename=\"=?utf-8?q?My_Report_=E2=80=93_v6.pdf?=\"", "My Report â€“ v6.pdf"],
+    ["attachment; filename=\"=?utf-8?q?My_Report_=E2=80=93_v6.pdf?=\"", "My Report – v6.pdf"],
     ["attachment; filename=\"Report =?UTF-8?B?5oql5ZGK?= v7.pdf\"", "Report æŠ¥å‘Š v7.pdf"],
     ["attachment; filename=\"=?UTF-8?Q?My_?= =?UTF-8?Q?Report.pdf?=\"", "My Report.pdf"],
-    ["attachment; filename=\"=?ISO-8859-1?Q?caf=E9.zip?=\"", "cafÃ©.zip"],
+    ["attachment; filename=\"=?ISO-8859-1?Q?caf=E9.zip?=\"", "café.zip"],
     ["attachment; filename*=UTF-8''100%2525%20double.zip", "100%25 double.zip"],
     ["attachment; filename=\"a%2Fb report.pdf\"", "a_b report.pdf"],
     ["attachment; filename*=UTF-8''a%2Fb%5Cc.pdf", "a_b_c.pdf"],
@@ -5977,7 +5977,7 @@ const MP4 = (() => {
   assert.equal(choose([signed("q1w2", 1000), signed("z9x8", 3 * HOUR, "hls-cdn1", "cd")], { duration: 600 }), "several 2", "another video's part");
   // The same path on another site: two videos.
   assert.equal(choose([signed("q1w2", 1000), stream("https://hls.other.test/z9x8-1700000000/videos/ab/hls.m3u8", 600, { at: 3 * HOUR })], { duration: 600 }), "several 2", "another site");
-  // Signed in its query the way S3 and Google Cloud Storage sign (X-Amz-â€¦, X-Goog-â€¦): one video.
+  // Signed in its query the way S3 and Google Cloud Storage sign (X-Amz-…, X-Goog-…): one video.
   const s3 = (sig, at) => stream(`https://b.s3.test/v/ab/hls.m3u8?X-Amz-Date=${at}&X-Amz-Signature=${sig}`, 600, { at });
   assert.equal(choose([s3("a", 1000), s3("b", 3 * HOUR)], { duration: 600 }), `https://b.s3.test/v/ab/hls.m3u8?X-Amz-Date=${3 * HOUR}&X-Amz-Signature=b`, "S3-signed");
   const byId = (id, at) => stream(`https://cdn.v.test/master.m3u8?id=${id}&hash=x`, 600, { at });
@@ -6152,21 +6152,21 @@ const MP4 = (() => {
   const now = Date.UTC(2026, 10, 19, 12, 0, 0);
   const st = (d) => JSON.parse(JSON.stringify(ctx.statusOf(d, now, "en-US")));
   assert.deepEqual(st({ status: "Downloading", size: 48 * MB, downloaded: 12 * MB, speed: 2 * MB, left: 42 }), {
-    text: "12 MB of 48 MB Â· 2 MB/s Â· 0:42 left",
+    text: "12 MB of 48 MB · 2 MB/s · 0:42 left",
     tone: "",
     bar: 0.25,
     busy: false,
   });
   // No size: how much came, a bar that can't measure; another MDM's row without `left`: from its speed.
-  assert.deepEqual(st({ status: "Downloading", downloaded: 5 * MB, speed: MB }), { text: "5 MB Â· 1 MB/s", tone: "", bar: null, busy: true });
-  assert.equal(st({ status: "Downloading", size: 10 * MB, downloaded: 4 * MB, speed: MB }).text, "4 MB of 10 MB Â· 1 MB/s Â· 0:06 left");
+  assert.deepEqual(st({ status: "Downloading", downloaded: 5 * MB, speed: MB }), { text: "5 MB · 1 MB/s", tone: "", bar: null, busy: true });
+  assert.equal(st({ status: "Downloading", size: 10 * MB, downloaded: 4 * MB, speed: MB }).text, "4 MB of 10 MB · 1 MB/s · 0:06 left");
   assert.equal(st({ status: "Downloading", downloaded: 0, speed: 0 }).text, "Starting...");
-  assert.equal(st({ status: "Stopped", size: 40 * MB, downloaded: 10 * MB }).text, "Paused Â· 25% Â· 10 MB of 40 MB");
-  assert.equal(st({ status: "Queued", size: 2 ** 30, downloaded: 0 }).text, "Waiting Â· 1 GB");
+  assert.equal(st({ status: "Stopped", size: 40 * MB, downloaded: 10 * MB }).text, "Paused · 25% · 10 MB of 40 MB");
+  assert.equal(st({ status: "Queued", size: 2 ** 30, downloaded: 0 }).text, "Waiting · 1 GB");
   const done = (ago) => st({ status: "Complete", size: 48.7 * MB, downloaded: 48.7 * MB, exists: true, finished: (now - ago) / 1000 });
-  assert.deepEqual(done(10e3), { text: "48.7 MB Â· Done", tone: "ok" });
-  assert.deepEqual(done(2 * 3600e3), { text: "48.7 MB Â· 2 hours ago", tone: "" });
-  assert.equal(done(26 * 3600e3).text, "48.7 MB Â· yesterday");
+  assert.deepEqual(done(10e3), { text: "48.7 MB · Done", tone: "ok" });
+  assert.deepEqual(done(2 * 3600e3), { text: "48.7 MB · 2 hours ago", tone: "" });
+  assert.equal(done(26 * 3600e3).text, "48.7 MB · yesterday");
   assert.deepEqual(st({ status: "Complete", size: 1, exists: false }), { text: "File deleted or moved", tone: "muted" });
   assert.deepEqual(st({ status: "Error", error: "the server refused the connection" }), { text: "Failed: the server refused the connection", tone: "bad" });
   assert.deepEqual(st({ status: "Error" }), { text: "Failed", tone: "bad" });
@@ -6184,7 +6184,7 @@ const MP4 = (() => {
   const fits = (n) => (text) => Array.from(text).length <= n;
   const long = "HushGram-automated-release-workflow (4).zip";
   const cut = ctx.middleCut(long, fits(24));
-  assert.ok(Array.from(cut).length <= 24 && cut.startsWith("HushGram") && cut.endsWith("(4).zip") && cut.includes("â€¦"), cut);
+  assert.ok(Array.from(cut).length <= 24 && cut.startsWith("HushGram") && cut.endsWith("(4).zip") && cut.includes("…"), cut);
   assert.equal(ctx.middleCut("short.zip", fits(24)), "short.zip");
   assert.ok(ctx.middleCut("abcdefghijklmnopqrstuvwxyz", fits(10)).length <= 10);
   // Sizes and speeds in the browser's language.

@@ -283,7 +283,6 @@ impl Dash {
                 id,
                 ext: f.ext.clone(),
                 height: f.height,
-                width: f.width,
                 fps: f.fps.filter(|x| *x > 0.0),
                 video: f.video(),
                 audio: f.audio(),
@@ -1957,8 +1956,8 @@ mod tests {
         .unwrap();
         let f = v.formats.iter().find(|f| f.id == "v720").unwrap();
         assert_eq!(
-            (f.tbr, f.width, f.height),
-            (Some(2500.0), Some(1280), Some(720))
+            (f.tbr, f.height),
+            (Some(2500.0), Some(720))
         );
         // A negative size, digits apart (`2_500_000`, which Python reads), past 64 bits.
         for attrs in [

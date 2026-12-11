@@ -1397,21 +1397,16 @@ pub fn show(
                     .map(english)
                     .is_some_and(|h| cell.contains(h))
                 {
-<<<<<<< HEAD
                     let tip = if let Some((_, _, _, qtip)) = quick_rects
                         .iter()
                         .find(|(rc, ..)| rc.contains(english(resp.hover_pos().unwrap_or_default())))
                     {
                         crate::i18n::t(qtip).to_owned()
                     } else if *c == STATUS {
-                        // Private window's mark first (#1581), the whole status, the events.
-=======
-                    let tip = if *c == STATUS {
                         // Private window's mark first (#1581), missing notice (#2574), the whole status, the events.
                         let missing_note = row
                             .missing
                             .then(|| crate::i18n::t("File is missing").to_owned());
->>>>>>> afcce06b (Dim missing downloads and add Delete Missing cleanup (#2586))
                         let events = status_tip(idx);
                         row.private
                             .iter()
