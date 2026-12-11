@@ -1,4 +1,4 @@
-//! Tasks → Download video from a page… (M9, ours: IDM's video panel is fed by its browser
+﻿//! Tasks â†’ Download video from a pageâ€¦ (M9, ours: IDM's video panel is fed by its browser
 //! module, which comes with M8). Paste a page, look it up with yt-dlp, pick a quality, choose
 //! where it goes. yt-dlp is installed (verified, D-011) from here on first use, and ffmpeg (the
 //! LGPL build) when the best qualities need merging. It follows the app's mode, like Add torrent.
@@ -11,7 +11,7 @@ use tdm_tools::declared::Declared;
 use tdm_tools::resolve::{Choice, Looked, SoundLanguage, SubChoice, Video};
 use tdm_tools::video::{ALL_UPLOADERS, Subs};
 
-use crate::dialogs::{Outcome, window};
+use crate::dialogs::Outcome;
 use crate::model::Category;
 use crate::winui::{self, ButtonKind, r, text};
 
@@ -162,6 +162,23 @@ pub struct VideoDialog {
     /// The file name MDM last gave (the choice's, with the part's words): File name follows the
     /// choice and the part while it still holds it.
     auto_name: String,
+    /// Drawn in a phone's layout (set each frame): the qualities are a sheet over the page.
+    phone: bool,
+    /// On a phone: the qualities' sheet is open ([`Self::quality_sheet`]), over the page's
+    /// options; opened by a look-up, closed by Back, back to the page as it was.
+    qualities: bool,
+    /// The sheet's list was brought to the choice made, once for each video.
+    sheet_scrolled: bool,
+    /// On a phone: the video's thumbnail, the look-up it was fetched for, and its fetch.
+    thumb: Option<egui::TextureHandle>,
+    thumb_for: String,
+    thumb_slot: Option<Slot<egui::ColorImage>>,
+    /// On a phone: the page built from phonekit's parts (videophone.rs), its dialogs and the
+    /// site being signed in to.
+    phone_ui: phonepage::PhoneUi,
+    /// How much taller than its least the user made the window (#2848), set each frame: the
+    /// list of choices (or of a playlist's videos) takes it, the rows under it go lower.
+    grown: f32,
 }
 
 /// How much lower than before Part (#1662) the rows under Subtitles are: its two lines.
@@ -172,10 +189,33 @@ const PART_ROWS: f32 = 52.0;
 /// [`VideoDialog::split_row`]).
 const BUTTONS_Y: f32 = 389.0 + PART_ROWS;
 
-/// The window's width: the desktop's, or on a phone (phone.rs) the page's: the address, the
-/// list and the fields take what it leaves.
+/// The window's least width on the desktop (it opens at it).
+const LEAST_W: f32 = 500.0;
+
+/// The window's width: the desktop's, as wide as the user made it (#2848), or on a phone
+/// (phone.rs) the page's: the address, the list and the fields take what it leaves.
 fn width(ctx: &egui::Context) -> f32 {
-    crate::app::phone::layout_width(ctx, 500.0)
+    let now = ctx
+        .data(|d| d.get_temp::<f32>(width_key()))
+        .unwrap_or(LEAST_W)
+        .max(LEAST_W);
+    crate::app::phone::layout_width(ctx, now)
+}
+
+/// The box a long error scrolls in, inside the empty list `list` (#2848), its words from `x`
+/// (after the error's mark) to 8 px before the list's edge, the first line's baseline 18 px
+/// under its top: where they were when the list cut them off ([`winui::scroll_paragraph`] keeps
+/// 6 px before the words and puts the first baseline 16 px under the box's top).
+fn error_area(list: egui::Rect, x: f32) -> egui::Rect {
+    egui::Rect::from_min_max(
+        pos2(x - 6.0, list.top() + 2.0),
+        pos2(list.right() - 2.0, list.bottom() - 1.0),
+    )
+}
+
+/// Where the window's width now is kept, for [`width`]: set by each pass of the window.
+fn width_key() -> egui::Id {
+    egui::Id::unique("video-page-width")
 }
 
 /// On a phone (phone.rs), how much taller the window is for its big buttons: Download Now on
@@ -280,6 +320,14 @@ impl VideoDialog {
             part_exact: false,
             part_at: None,
             auto_name: String::new(),
+            phone: false,
+            qualities: false,
+            sheet_scrolled: false,
+            thumb: None,
+            thumb_for: String::new(),
+            thumb_slot: None,
+            phone_ui: Default::default(),
+            grown: 0.0,
         }
     }
 
@@ -398,7 +446,7 @@ impl VideoDialog {
     }
 
     /// Another sound language chosen (#1961): the choices again in it, the same line chosen
-    /// (its label, `1080p MP4 · AV1`) when it has one, else the best.
+    /// (its label, `1080p MP4 Â· AV1`) when it has one, else the best.
     fn choose_sound(&mut self, pick: usize) {
         if pick == self.sound_pick || pick >= self.sound_langs.len() {
             return;
@@ -645,15 +693,27 @@ impl VideoDialog {
             + self.sound_row()
             + COVER_ROW
             + phone_buttons_extra(ctx);
-        let out = window(
-            ctx,
-            "video-page",
-            "Download video from a page",
-            [width(ctx), height],
-            false,
-            winui::BG(),
-            |ui, o| self.body(ui, o, rt),
-        );
+        let out = if self.phone {
+            // A phone: a page of its own, built from phonekit's parts (videophone.rs).
+            self.phone_page(ctx, rt)
+        } else {
+            // The user resizes it (#2848): a long list, or an error too long for the list's box,
+            // gets the room it needs; the width goes to the address, the list and the fields.
+            crate::dialogs::sizable_window(
+                ctx,
+                "video-page",
+                "Download video from a page",
+                [LEAST_W, height],
+                [LEAST_W, height],
+                false,
+                winui::BG(),
+                |ui, o, size| {
+                    ui.ctx().data_mut(|d| d.insert_temp(width_key(), size[0]));
+                    self.grown = (size[1] - height).max(0.0);
+                    self.body(ui, o, rt)
+                },
+            )
+        };
         // A playlist's quality chosen, a list or a video looked up: Save to follows (#611).
         self.follow_sound();
         // Helpers... open: on Close, the helpers are read again (another program, or MDM's own).
@@ -1146,14 +1206,24 @@ impl VideoDialog {
         // A playlist's or a channel's videos (#69), or the video's choices.
         if let Some(list) = &mut self.list {
             // The status line stops short of an Install button beside it.
-            list.middle(ui, o, installing.is_none().then_some(status_right));
+            list.middle(
+                ui,
+                o,
+                installing.is_none().then_some(status_right),
+                width(ui.ctx()),
+                self.grown,
+            );
+        } else if self.phone {
+            // A phone: the qualities are a sheet over this page; here, the one chosen.
+            self.phone_quality_button(ui, o, busy, error_in_list);
         } else {
             // The choices: the shared row list.
-            let list = r(o, 11.0, 94.0, width(ui.ctx()) - 22.0, 150.0);
+            // Taller by what the user gave the window (#2848).
+            let list = r(o, 11.0, 94.0, width(ui.ctx()) - 22.0, 150.0 + self.grown);
             let mut picked = None;
             let choices = self.video.as_ref().map_or(&[][..], |(_, c)| c.as_slice());
             self.rows.selected = Some(self.chosen).filter(|c| *c < choices.len());
-            // i18n: what a screen reader calls the list of a video's formats (1080p, 720p, audio only…)
+            // i18n: what a screen reader calls the list of a video's formats (1080p, 720p, audio onlyâ€¦)
             self.rows.name = crate::i18n::t("Quality");
             let ev = winui::row_list(
                 ui,
@@ -1164,8 +1234,8 @@ impl VideoDialog {
                 &mut self.rows,
                 |ui, clip, i, row, look| {
                     let c = &choices[i];
-                    // The icon of the file this choice gives, then the format ("2160p MP4 ·
-                    // VP9 · 60 fps · HDR", left to right); its size at the trailing edge: exactly
+                    // The icon of the file this choice gives, then the format ("2160p MP4 Â·
+                    // VP9 Â· 60 fps Â· HDR", left to right); its size at the trailing edge: exactly
                     // that of the streams it downloads, or "~" before an estimate (#801).
                     let file = format!("video.{}", c.ext);
                     let kind = crate::fileicons::Kind::File(&file);
@@ -1200,7 +1270,8 @@ impl VideoDialog {
                 self.chosen = i;
                 self.name_from_choice();
             }
-            // Wrapped in the empty list (#317).
+            // Wrapped in the empty list (#317), whole (#2848): a longer one scrolls there, with
+            // the wheel or its scroll bar, and its right-click menu copies it.
             if let Some(e) = self.error.as_ref().filter(|_| error_in_list) {
                 let clipped = p.with_clip_rect(list);
                 let x = winui::note_mark(
@@ -1210,17 +1281,18 @@ impl VideoDialog {
                     list.top() + 18.0,
                     Some(crate::icons::Mark::Fail),
                 );
-                winui::paragraph(
-                    &clipped,
-                    x,
-                    list.top() + 18.0,
+                winui::scroll_paragraph(
+                    ui,
+                    egui::Id::unique("video-error-scroll"),
+                    error_area(list, x),
                     e,
                     winui::ERROR(),
-                    list.right() - 8.0,
                     16.0,
                 );
             }
         }
+        // The rows under the list, lower by what it grew (#2848).
+        let o = pos2(o.x, o.y + self.grown);
 
         // The labels before the boxes: a column as wide as the longest of them in this
         // language (German's "Speichern unter" is past the English 59 px), up to 150 px, the
@@ -2033,7 +2105,7 @@ pub(crate) fn page_title<'a>(
         })
 }
 
-/// `title` without a video or sound file's extension at its end (`Episode 31.mp4` → `Episode
+/// `title` without a video or sound file's extension at its end (`Episode 31.mp4` â†’ `Episode
 /// 31`); as it is otherwise, or when nothing would be left.
 fn without_media_extension(title: &str) -> &str {
     let media = |ext: &str| {
@@ -2228,7 +2300,7 @@ pub fn browser_label(name: &str) -> &'static str {
 
 /// yt-dlp's reason in plain words where it is one users meet often; otherwise its own text.
 /// `sent`: the browser's extension passed the page's cookies; `store`: else, the browser whose
-/// cookies yt-dlp read (Options → Sites Logins → Cookies for video sites, #229).
+/// cookies yt-dlp read (Options â†’ Sites Logins â†’ Cookies for video sites, #229).
 pub(crate) fn lookup_error(
     e: &str,
     sent: bool,
@@ -2243,19 +2315,19 @@ pub(crate) fn lookup_error(
         return if lower.contains("could not copy chrome cookie database") {
             // i18n: the Download video window: yt-dlp couldn't read the cookies of the browser chosen in Options (Chrome, Edge...), which holds them while it runs; {browser} = its name
             named(
-                "yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options → Sites Logins.",
+                "yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options â†’ Sites Logins.",
             )
         } else if lower.contains("could not find") {
             // i18n: the Download video window: the browser chosen in Options has no cookies on this computer (not installed, or another profile); {browser} = its name
             named(
-                "yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options → Sites Logins.",
+                "yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options â†’ Sites Logins.",
             )
         } else if cfg!(windows)
             && (lower.contains("decrypt") || lower.contains("unknown cookie version"))
         {
             // i18n: the Download video window: Chrome 127 and later (and Edge, Brave) on Windows encrypt their cookies so only they can read them; {browser} = its name
             named(
-                "{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options → Sites Logins, or use the Download video button over the video in {browser}.",
+                "{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options â†’ Sites Logins, or use the Download video button over the video in {browser}.",
             )
         } else if ["keyring", "secretstorage", "kwallet", "decrypt"]
             .iter()
@@ -2286,7 +2358,7 @@ pub(crate) fn lookup_error(
             "The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser."
         } else {
             // i18n: the Download video window: the site's bot check (Cloudflare) turned yt-dlp away and no browser cookies were used
-            "The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options → Sites Logins → Cookies for video sites and look the page up again, or use the Download video button over the video."
+            "The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options â†’ Sites Logins â†’ Cookies for video sites and look the page up again, or use the Download video button over the video."
         }
     } else if tdm_tools::proc::untrusted_certificate(e) {
         // i18n: the Download video window: the site's certificate is trusted neither by yt-dlp nor by the computer (asked again with the computer's certificates, #955); usually an antivirus or a proxy that reads secure (HTTPS) connections signs sites with a certificate of its own
@@ -2312,7 +2384,7 @@ pub(crate) fn lookup_error(
             "The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again."
         } else {
             // i18n: the Download video window: the video needs the user to be signed in
-            "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
+            "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options â†’ Sites Logins â†’ Cookies for video sites."
         }
     } else {
         return e.to_owned();
@@ -2343,7 +2415,7 @@ pub(crate) fn choice_size(c: &Choice) -> (String, String) {
 }
 
 /// A sound language's name (#1961): in its own words, then in English when they differ and the
-/// interface isn't in that language ("Deutsch · German", "हिन्दी · Hindi", "English"); the
+/// interface isn't in that language ("Deutsch Â· German", "à¤¹à¤¿à¤¨à¥à¤¦à¥€ Â· Hindi", "English"); the
 /// original marked, and an audio description said. A code MDM's table of languages doesn't know
 /// is shown as it is.
 pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
@@ -2375,7 +2447,7 @@ pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
             if english != alone(&native)
                 && tdm_tools::resolve::base_language(crate::i18n::code()) != base =>
         {
-            format!("{native} · {english}")
+            format!("{native} Â· {english}")
         }
         Some((native, _)) => native,
         None => code.trim().to_owned(),
@@ -2432,23 +2504,23 @@ pub(crate) fn sound_language_choices(chosen: &str) -> Vec<String> {
 /// resolution, a type) as they are, kept left to right.
 pub(crate) fn choice_label(label: &str) -> String {
     if let Some(rest) = label.strip_prefix(tdm_tools::resolve::COMPATIBLE) {
-        let height = rest.trim_start_matches([' ', '·']).trim();
+        let height = rest.trim_start_matches([' ', 'Â·']).trim();
         return crate::i18n::fmt(
             // i18n: a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
-            crate::i18n::t("Most compatible (H.264 + AAC) · {height}"),
+            crate::i18n::t("Most compatible (H.264 + AAC) Â· {height}"),
             &[("height", &crate::i18n::ltr(height))],
         );
     }
     if let Some(kind) = label.strip_prefix(tdm_tools::resolve::AUDIO_ORIGINAL) {
         return crate::i18n::fmt(
-            // i18n: a choice in the Download video window: only the sound, the site's own file as it is (not converted); {type} is WEBM, M4A…
+            // i18n: a choice in the Download video window: only the sound, the site's own file as it is (not converted); {type} is WEBM, M4Aâ€¦
             crate::i18n::t("Audio only, original {type}"),
             &[("type", &crate::i18n::ltr(kind.trim()))],
         );
     }
     match label.strip_prefix(tdm_tools::resolve::AUDIO_ONLY) {
         Some(kind) => crate::i18n::fmt(
-            // i18n: a choice in the Download video window: only the sound; {type} is MP3, M4A…
+            // i18n: a choice in the Download video window: only the sound; {type} is MP3, M4Aâ€¦
             crate::i18n::t("Audio only {type}"),
             &[("type", &crate::i18n::ltr(kind.trim()))],
         ),
@@ -2883,26 +2955,26 @@ mod tests {
             )
         };
         let context = tdm_ipc::Command {
-            video_title: Some("Renegade Immortal Episodio 167 Sub Español".into()),
+            video_title: Some("Renegade Immortal Episodio 167 Sub EspaÃ±ol".into()),
             ..Default::default()
         };
         let generic = tdm_tools::resolve::parse(answer("Generic").as_bytes()).unwrap();
         assert!(generic.page_titled);
         let title = page_title(&context, &generic, frame).unwrap();
-        assert_eq!(title, "Renegade Immortal Episodio 167 Sub Español");
+        assert_eq!(title, "Renegade Immortal Episodio 167 Sub EspaÃ±ol");
         let mp4 = Choice {
             ext: "mp4".into(),
             ..Default::default()
         };
         assert_eq!(
             file_name(title, &mp4),
-            "Renegade Immortal Episodio 167 Sub Español.mp4"
+            "Renegade Immortal Episodio 167 Sub EspaÃ±ol.mp4"
         );
         // A page's plain `<video>` in the frame: yt-dlp's HTML5 reader, the page's title too.
         let html5 = tdm_tools::resolve::parse(answer("HTML5MediaEmbed").as_bytes()).unwrap();
         assert_eq!(
             page_title(&context, &html5, frame),
-            Some("Renegade Immortal Episodio 167 Sub Español")
+            Some("Renegade Immortal Episodio 167 Sub EspaÃ±ol")
         );
         // Nothing from the browser: yt-dlp's title stays.
         assert_eq!(
@@ -3022,6 +3094,214 @@ mod tests {
         d.looked_up = d.page.clone();
         d.set_video(tdm_tools::resolve::parse(SAMPLE.as_bytes()).unwrap());
         d
+    }
+
+    /// Run the dialog body in an in-memory egui frame; no native window or app queue is involved.
+    fn body_frame(
+        ctx: &egui::Context,
+        d: &mut VideoDialog,
+        rt: &tokio::runtime::Handle,
+        input: egui::RawInput,
+    ) -> Outcome<()> {
+        let mut outcome = Outcome::Open;
+        let mut out = ctx.run_ui(input, |ui| {
+            outcome = d.body(ui, Pos2::ZERO, rt);
+        });
+        out.textures_delta.clear();
+        outcome
+    }
+
+    /// The window's size in these frames: the whole dialog, its bottom row of buttons included.
+    fn frame_input(events: Vec<egui::Event>) -> egui::RawInput {
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(600.0, BUTTONS_Y + 120.0),
+            )),
+            events,
+            ..Default::default()
+        }
+    }
+
+    /// A context drawing as the app does (its fonts), and the dialog's first frame drawn.
+    fn first_frame(d: &mut VideoDialog, rt: &tokio::runtime::Handle) -> egui::Context {
+        let ctx = egui::Context::default();
+        let mut fonts = egui::FontDefinitions::default();
+        winui::install_fonts(&mut fonts, None);
+        ctx.set_fonts(fonts);
+        body_frame(&ctx, d, rt, frame_input(Vec::new()));
+        ctx
+    }
+
+    /// Press and release the bottom row's button `i` (0 Download Now, 1 Later, 2 Cancel) at its
+    /// middle, where the body lays it out: what the release frame returns.
+    fn click_bottom_button(
+        ctx: &egui::Context,
+        d: &mut VideoDialog,
+        rt: &tokio::runtime::Handle,
+        i: usize,
+    ) -> Outcome<()> {
+        let (x, w) = bottom_buttons(&ctx.layer_painter(egui::LayerId::background()), ctx)[i];
+        let at = pos2(x + w / 2.0, d.buttons_y() + 10.5);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        let press = vec![egui::Event::PointerMoved(at), button(true)];
+        assert!(matches!(
+            body_frame(ctx, d, rt, frame_input(press)),
+            Outcome::Open
+        ));
+        body_frame(ctx, d, rt, frame_input(vec![button(false)]))
+    }
+
+    /// #2848: the window made wider and taller, its rows follow: Cancel is at the new right
+    /// edge, lower by what the list grew, and closes the window there.
+    #[test]
+    fn a_resized_window_moves_its_rows_with_it() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let mut d = looked_up(false);
+        let ctx = first_frame(&mut d, rt.handle());
+        let (x_least, _) = bottom_buttons(&ctx.layer_painter(egui::LayerId::background()), &ctx)[2];
+        ctx.data_mut(|data| data.insert_temp(width_key(), 760.0_f32));
+        d.grown = 200.0;
+        let (x, w) = bottom_buttons(&ctx.layer_painter(egui::LayerId::background()), &ctx)[2];
+        assert_eq!(x, x_least + 260.0, "Cancel follows the right edge");
+        let at = pos2(x + w / 2.0, d.buttons_y() + d.grown + 10.5);
+        let input = |events| egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(800.0, BUTTONS_Y + 340.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        body_frame(&ctx, &mut d, rt.handle(), input(Vec::new()));
+        let press = vec![egui::Event::PointerMoved(at), button(true)];
+        assert!(matches!(
+            body_frame(&ctx, &mut d, rt.handle(), input(press)),
+            Outcome::Open
+        ));
+        assert!(matches!(
+            body_frame(&ctx, &mut d, rt.handle(), input(vec![button(false)])),
+            Outcome::Closed
+        ));
+    }
+
+    /// #2848: an error longer than the empty list's box is read whole: the wheel over it scrolls
+    /// it, which a box that only cut it off could not.
+    #[test]
+    fn a_long_error_scrolls_in_the_list() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let (video, _) = dirs();
+        let mut d = VideoDialog::blank(video);
+        d.tools = Some((None, None, None));
+        let detail = "no such page on the server ".repeat(40);
+        d.error = Some(format!("The page could not be looked up: {detail}"));
+        let ctx = first_frame(&mut d, rt.handle());
+        let scroll = egui::Id::unique("video-error-scroll");
+        let top = |ctx: &egui::Context| ctx.data(|data| data.get_temp::<f32>(scroll));
+        assert_eq!(top(&ctx), Some(0.0), "the error is in its scrolling box");
+        let list = r(Pos2::ZERO, 11.0, 94.0, LEAST_W - 22.0, 150.0);
+        let over = winui::rect(list).center();
+        body_frame(
+            &ctx,
+            &mut d,
+            rt.handle(),
+            frame_input(vec![egui::Event::PointerMoved(over)]),
+        );
+        let wheel = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, -20.0),
+            modifiers: Default::default(),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        };
+        body_frame(&ctx, &mut d, rt.handle(), frame_input(vec![wheel]));
+        assert!(
+            top(&ctx).is_some_and(|t| t > 0.0),
+            "the wheel scrolled it: {:?}",
+            top(&ctx)
+        );
+    }
+
+    /// The scrolling error's words start where the list drew them before (#317): after the
+    /// mark, the first baseline 18 px under the list's top, and stay inside the list.
+    #[test]
+    fn the_error_box_lies_inside_the_list() {
+        let list = egui::Rect::from_min_size(pos2(11.0, 94.0), egui::vec2(478.0, 150.0));
+        let area = error_area(list, 40.0);
+        assert!(list.contains_rect(area));
+        assert_eq!(area.left() + 6.0, 40.0);
+        assert_eq!(area.top() + 16.0, list.top() + 18.0);
+        assert_eq!(area.right() - 6.0, list.right() - 8.0);
+    }
+
+    /// Cancel and Escape close a real looked-up dialog through its body action path.
+    #[test]
+    fn browser_dialog_cancel_and_escape_close_the_video_dialog_body() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let mut d = looked_up(false);
+        let ctx = first_frame(&mut d, rt.handle());
+        let escape = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        };
+        assert!(matches!(
+            body_frame(&ctx, &mut d, rt.handle(), frame_input(vec![escape])),
+            Outcome::Closed
+        ));
+        let mut d = looked_up(false);
+        let ctx = first_frame(&mut d, rt.handle());
+        assert!(matches!(
+            click_bottom_button(&ctx, &mut d, rt.handle(), 2),
+            Outcome::Closed
+        ));
+        assert_eq!(d.start_now, None, "Cancel adds nothing");
+    }
+
+    /// Later follows the button path and preserves the chosen quality and edited destination.
+    #[test]
+    fn browser_dialog_later_keeps_quality_name_and_folder_and_sets_start_now_false() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let mut d = looked_up(false);
+        let (_, video) = rows(&d);
+        choose(&mut d, video);
+        d.name = "edited title".into();
+        let folder = std::env::temp_dir()
+            .join("video-dialog-later")
+            .display()
+            .to_string();
+        d.folder = folder.clone();
+        let selector = d.video.as_ref().unwrap().1[d.chosen].selector.clone();
+        let ctx = first_frame(&mut d, rt.handle());
+        assert!(matches!(
+            click_bottom_button(&ctx, &mut d, rt.handle(), 1),
+            Outcome::Done(())
+        ));
+        assert_eq!(d.video.as_ref().unwrap().1[d.chosen].selector, selector);
+        assert_eq!(d.name, "edited title");
+        assert_eq!(d.folder, folder);
+        assert_eq!(d.start_now, Some(false));
     }
 
     /// The choices' rows: (a sound-only one, a video one).
@@ -3241,9 +3521,9 @@ mod tests {
     /// #1439: the most compatible choice is said in the user's language, its height as data.
     #[test]
     fn the_most_compatible_choice_is_labelled() {
-        let l = choice_label("Most compatible (H.264 + AAC) · 1080p");
-        assert!(l.starts_with("Most compatible (H.264 + AAC) · "), "{l}");
-        assert!(l.contains("1080p") && !l.contains("·  "), "{l}");
+        let l = choice_label("Most compatible (H.264 + AAC) Â· 1080p");
+        assert!(l.starts_with("Most compatible (H.264 + AAC) Â· "), "{l}");
+        assert!(l.contains("1080p") && !l.contains("Â·  "), "{l}");
         // The sample's list has it second, picked by its name for the screenshots.
         let mut d = VideoDialog::blank(PathBuf::from("."));
         // ffmpeg there (never looked for on this computer): the merged qualities.
@@ -3256,7 +3536,7 @@ mod tests {
         d.pick("most");
         let (_, choices) = d.video.as_ref().unwrap();
         assert_eq!(d.chosen, 1);
-        assert_eq!(choices[1].label, "Most compatible (H.264 + AAC) · 1080p");
+        assert_eq!(choices[1].label, "Most compatible (H.264 + AAC) Â· 1080p");
         assert!(choices[1].selector.starts_with("299+140/"));
     }
 
@@ -3264,21 +3544,21 @@ mod tests {
     /// marked, an audio description said.
     #[test]
     fn a_sound_language_by_its_names() {
-        assert_eq!(sound_language_name("de", false), "Deutsch · German");
+        assert_eq!(sound_language_name("de", false), "Deutsch Â· German");
         assert_eq!(sound_language_name("en", true), "English, original");
         // A language's code alone isn't the table's region (Spain's, Portugal's).
-        assert_eq!(sound_language_name("es", false), "Español · Spanish");
-        assert_eq!(sound_language_name("pt", false), "Português · Portuguese");
+        assert_eq!(sound_language_name("es", false), "EspaÃ±ol Â· Spanish");
+        assert_eq!(sound_language_name("pt", false), "PortuguÃªs Â· Portuguese");
         assert_eq!(
             sound_language_name("pt-BR", false),
-            "Português (Brasil) · Portuguese"
+            "PortuguÃªs (Brasil) Â· Portuguese"
         );
         assert_eq!(
             sound_language_name("en-desc", false),
             "English, audio description"
         );
-        assert_eq!(sound_language_name("iw", false), "עברית · Hebrew");
-        assert_eq!(sound_language_name("zh", false), "简体中文 · Chinese");
+        assert_eq!(sound_language_name("iw", false), "×¢×‘×¨×™×ª Â· Hebrew");
+        assert_eq!(sound_language_name("zh", false), "ç®€ä½“ä¸­æ–‡ Â· Chinese");
         assert_eq!(sound_language_name("xx-yy", false), "xx-yy");
         // Every language Options offers has a name.
         let offered = sound_language_choices("");

@@ -1,4 +1,4 @@
-//! A playlist's or a channel's videos in Download video from a page (#69): listed as they come
+﻿//! A playlist's or a channel's videos in Download video from a page (#69): listed as they come
 //! (tdm_tools::playlist, streamed and bounded), shown as a checklist, one quality for all, added
 //! as one download each, in a folder named after the list.
 //!
@@ -49,7 +49,7 @@ impl Pick {
     }
 }
 
-/// The heights offered, as "Up to …p": each video at that height, or the best below it.
+/// The heights offered, as "Up to â€¦p": each video at that height, or the best below it.
 const HEIGHTS: [u32; 6] = [2160, 1440, 1080, 720, 480, 360];
 /// The one chosen at first: Up to 1080p.
 const DEFAULT_PICK: usize = 4;
@@ -336,15 +336,16 @@ impl PlaylistView {
     }
 
     /// The status line, up to English x `status` (none: a helper's install has the line), then
-    /// the checklist and its buttons, between the address and Save to.
-    pub fn middle(&mut self, ui: &mut Ui, o: Pos2, status: Option<f32>) {
+    /// the checklist and its buttons, between the address and Save to, in a window `width` wide
+    /// that the user made `grown` taller than its least (#2848): the checklist takes it.
+    pub fn middle(&mut self, ui: &mut Ui, o: Pos2, status: Option<f32>, width: f32, grown: f32) {
         self.take(ui.ctx());
         if let Some(right) = status {
             self.status_line(ui, o, right);
         }
-        self.notes(ui, o);
-        self.checklist(ui, o);
-        self.buttons(ui, o, self.entries.len());
+        self.notes(ui, o, width);
+        self.checklist(ui, o, width, grown);
+        self.buttons(ui, pos2(o.x, o.y + grown), width, self.entries.len());
     }
 
     /// Listing (a spinner, how far) or listed (the title, how many).
@@ -417,7 +418,7 @@ impl PlaylistView {
     }
 
     /// Why nothing is listed, or that the list was cut at the most MDM lists.
-    fn notes(&self, ui: &mut Ui, o: Pos2) {
+    fn notes(&self, ui: &mut Ui, o: Pos2, width: f32) {
         let p = ui.painter().clone();
         let (text, color) = if let Some(e) = &self.error {
             (e.clone(), winui::ERROR())
@@ -441,14 +442,14 @@ impl PlaylistView {
             o.y + 86.0,
             &text,
             color,
-            o.x + 489.0,
+            o.x + width - 11.0,
             "playlist-note",
         );
         winui::readable(ui, rc, "playlist-note", &text);
     }
 
     /// The checklist: only the rows in view are drawn, whatever the list's length.
-    fn checklist(&mut self, ui: &mut Ui, o: Pos2) {
+    fn checklist(&mut self, ui: &mut Ui, o: Pos2, width: f32, grown: f32) {
         let n = self.entries.len();
         // i18n: what a screen reader calls the list of a playlist's videos
         self.rows.name = crate::i18n::t("Videos");
@@ -459,7 +460,7 @@ impl PlaylistView {
         let ev = winui::row_list(
             ui,
             "playlist-rows",
-            r(o, 11.0, 94.0, 478.0, 120.0),
+            r(o, 11.0, 94.0, width - 22.0, 120.0 + grown),
             n,
             17.0,
             &mut self.rows,
@@ -519,7 +520,7 @@ impl PlaylistView {
     }
 
     /// Select all, Select none; Stop listing or Load more; how many are chosen.
-    fn buttons(&mut self, ui: &mut Ui, o: Pos2, n: usize) {
+    fn buttons(&mut self, ui: &mut Ui, o: Pos2, width: f32, n: usize) {
         let p = ui.painter().clone();
         // i18n: button in Download video for a channel: list its next videos
         let load_more = crate::i18n::mark("Load more");
@@ -611,7 +612,7 @@ impl PlaylistView {
                 ("total", &crate::i18n::integer(n as u64)),
             ],
         );
-        winui::text_right(&p, o.x + 489.0, o.y + 236.0, &chosen, winui::MUTED());
+        winui::text_right(&p, o.x + width - 11.0, o.y + 235.0, &chosen, winui::MUTED());
     }
 
     /// The Quality drop-down (where a single video has its File name).
