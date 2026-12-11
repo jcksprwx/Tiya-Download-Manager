@@ -316,6 +316,9 @@ pub struct Progress {
     /// The torrent session (the app's), for a finished torrent still shared without a `Run`:
     /// its tabs read the session directly.
     pub host: Option<crate::torrents::Host>,
+    /// A torrent out of the session (finished and not shared, or stopped, #2800): what its kept
+    /// files say, read off the window's thread, for its tabs.
+    kept: crate::torrents::KeptDetails,
     /// Hidden in the notification area (#63): not shown, its tab and choices kept for when it
     /// comes back (the tray's "Downloads in progress", or the download double-clicked).
     pub hidden: bool,
@@ -441,6 +444,7 @@ impl Progress {
             show_complete,
             keep_sharing: false,
             host: None,
+            kept: Default::default(),
             hidden: false,
             tray: false,
             minimized: false,
@@ -927,7 +931,17 @@ impl Progress {
                 311.0,
                 82.0,
             ),
-            ("Cancel", 422.0, 73.0),
+            // A torrent's window stays open once it has finished (#2800): Close then, laid out
+            // for the longer of the two from the start.
+            (
+                if item.torrent.is_some() {
+                    winui::widest_label(&p, &["Cancel", "Close"])
+                } else {
+                    "Cancel"
+                },
+                422.0,
+                73.0,
+            ),
         ];
         if web_page {
             row.insert(1, (open_label, 176.0, 127.0));
@@ -983,17 +997,23 @@ impl Progress {
         {
             action = pause_action(running, live, endless);
         }
+        // A finished torrent's window has nothing to cancel: Close.
+        let finished_torrent = item.torrent.is_some() && item.status == Status::Complete;
         if winui::button(
             ui,
             r(lower, cancel_at.0, 206.0, cancel_at.1, 22.0),
-            "Cancel",
+            if finished_torrent { "Close" } else { "Cancel" },
             ButtonKind::Normal,
             false,
             None,
         )
         .clicked()
         {
-            action = Action::Cancel;
+            action = if finished_torrent {
+                Action::Close
+            } else {
+                Action::Cancel
+            };
         }
 
         if self.details && item.torrent.is_some() {
@@ -2083,17 +2103,10 @@ impl Progress {
     /// A torrent's details: a tab strip where the connections caption is, the piece map in
     /// the segment bar, and the tab's table below.
     fn torrent_details(&mut self, ui: &mut Ui, p: &egui::Painter, o: Pos2, item: &Item) {
-        let d = match item.live.as_ref().map(|l| &*l.dl) {
-            Some(crate::model::Job::Torrent(run)) => Some(run.details()),
-            // Finished and still shared (no Run): the session has it all the same, so the
-            // tabs stay, the General tab's share ratio included.
-            _ => self
-                .host
-                .as_ref()
-                .and_then(|h| h.get())
-                .zip(item.torrent.as_ref())
-                .and_then(|(t, spec)| crate::torrents::details_of(&t, &spec.hash)),
-        };
+        // Its run's; finished and still shared (no Run), the session's, the General tab's share
+        // ratio included; out of the session (finished and not shared, or stopped, #2800), what its
+        // kept files say: its files can be ticked there too.
+        let d = crate::torrents::window_details(item, self.host.as_ref(), &self.kept, ui.ctx());
         let tabs = [
             // i18n: tab title: the torrent's files
             (TTab::Files, crate::i18n::mark("Files")),
@@ -2288,6 +2301,12 @@ impl Progress {
                                 ],
                             )
                         }),
+                    ],
+                    // What it sends now: a finished torrent's sharing shows here (#2800).
+                    vec![
+                        // i18n: a torrent's General tab: current upload speed
+                        t("Upload speed"),
+                        st.map_or(String::new(), |s| model::rate(s.up_speed)),
                     ],
                     vec![
                         // i18n: how much was sent to other peers

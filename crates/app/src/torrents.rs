@@ -1816,6 +1816,7 @@ fn mark_files(folder: &Path, files: &[tdm_torrent::FileEntry]) {
 }
 
 /// What the progress window's torrent tabs show.
+#[derive(Clone, PartialEq)]
 pub struct Details {
     /// Each file (padding left out): its index in the torrent's list, its entry, chosen?,
     /// bytes there.
@@ -2145,6 +2146,113 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
     })
 }
 
+/// A torrent the session doesn't hold (finished and not shared, or stopped; #2477, #2800):
+/// what its kept .torrent file says, and what its piece map says is there (each file's bytes,
+/// the pieces), as the session would. Without a piece map, a `complete` one's chosen files are
+/// whole. No peers or live numbers: those are the session's. None when the file is gone or isn't
+/// this torrent. Reads the disk: off the window's thread ([`kept_details_soon`]).
+pub fn kept_details(spec: &TorrentSpec, complete: bool) -> Option<Details> {
+    let bytes = std::fs::read(torrent_file(&spec.hash)?).ok()?;
+    let map = state_dir()
+        .map(|d| tdm_torrent::piece_map_file(&d.join("session"), &spec.hash))
+        .and_then(|m| std::fs::read(m).ok());
+    kept_details_from(spec, &bytes, map.as_deref(), complete)
+}
+
+fn kept_details_from(
+    spec: &TorrentSpec,
+    bytes: &[u8],
+    map: Option<&[u8]>,
+    complete: bool,
+) -> Option<Details> {
+    let meta = tdm_torrent::librqbit::torrent_from_bytes(bytes).ok()?;
+    if !meta.info_hash.as_string().eq_ignore_ascii_case(&spec.hash) {
+        return None;
+    }
+    let piece_length = meta.info.data.piece_length;
+    let entries = tdm_torrent::files_from_bytes(bytes).ok()?;
+    // Each file's bytes as the piece map has them (padding files included, as listed).
+    let mapped = map.and_then(|m| tdm_torrent::file_done_from_map(bytes, m));
+    let total: u64 = entries.iter().map(|f| f.size).sum();
+    let pieces = match map {
+        Some(m) if mapped.is_some() && piece_length > 0 => (0..total
+            .div_ceil(u64::from(piece_length)))
+            .map(|p| m[(p / 8) as usize] & (0x80 >> (p % 8)) != 0)
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(Details {
+        files: entries
+            .into_iter()
+            .enumerate()
+            .filter(|(_, f)| !f.padding)
+            .map(|(i, f)| {
+                let on = spec.files.as_ref().is_none_or(|c| c.contains(&i));
+                let done = match &mapped {
+                    Some(m) => m.get(i).copied().unwrap_or(0).min(f.size),
+                    None if complete && on => f.size,
+                    None => 0,
+                };
+                (i, f, on, done)
+            })
+            .collect(),
+        piece_length,
+        peers: Vec::new(),
+        trackers: tdm_torrent::trackers::listed(bytes),
+        pieces,
+        stats: None,
+    })
+}
+
+/// What a torrent window asks [`kept_details`] for: its hash, its chosen files, finished.
+pub type KeptKey = (String, Option<Vec<usize>>, bool);
+/// [`kept_details`]'s answers for one torrent window (the progress window's).
+pub type KeptDetails = crate::launch::Asked<KeptKey, Option<Details>>;
+
+/// A torrent window's [`kept_details`], read off the window's thread (#743) and again when its
+/// files or its standing change (or after 5 s): the last answer meanwhile, None before the first.
+pub fn kept_details_soon(
+    asked: &KeptDetails,
+    spec: &TorrentSpec,
+    complete: bool,
+    ctx: &egui::Context,
+) -> Option<Details> {
+    let key = (spec.hash.clone(), spec.files.clone(), complete);
+    let spec = spec.clone();
+    asked
+        .get_or_last(
+            &key,
+            std::time::Duration::from_secs(5),
+            std::time::Duration::ZERO,
+            Some(ctx),
+            move |_| kept_details(&spec, complete),
+        )
+        .flatten()
+}
+
+/// What a torrent's window shows (the progress window's tabs): its run's numbers; else, finished
+/// and still shared, the session's; else, out of the session (finished and not shared, or stopped,
+/// #2800), what its kept files say ([`kept_details_soon`]).
+pub fn window_details(
+    item: &crate::model::Item,
+    host: Option<&Host>,
+    kept: &KeptDetails,
+    ctx: &egui::Context,
+) -> Option<Details> {
+    if let Some(crate::model::Job::Torrent(run)) = item.live.as_ref().map(|l| &*l.dl) {
+        return Some(run.details());
+    }
+    let spec = item.torrent.as_ref()?;
+    host.and_then(Host::get)
+        .and_then(|t| details_of(&t, &spec.hash))
+        .or_else(|| {
+            item.live.is_none().then(|| {
+                let complete = item.status == crate::model::Status::Complete;
+                kept_details_soon(kept, spec, complete, ctx)
+            })?
+        })
+}
+
 /// A magnet link for a torrent (what the list shows as its address).
 pub fn magnet_url(hash: &str, name: &str) -> url::Url {
     let mut u = url::Url::parse(&format!("magnet:?xt=urn:btih:{hash}")).expect("valid magnet");
@@ -2378,7 +2486,7 @@ mod tests {
         assert_eq!(read.public_list, 0);
     }
 
-    fn a_spec() -> TorrentSpec {
+    pub(super) fn a_spec() -> TorrentSpec {
         TorrentSpec {
             ownership: None,
             hash: "h".into(),
@@ -2507,7 +2615,7 @@ mod tests {
     async fn direct_delete_reserves_hash_and_paths_until_old_metadata_cleanup_finishes() {
         let tmp = tempfile::tempdir().unwrap();
         let host = Host::new(state_dir().map(Config::new));
-        let mut spec = a_spec();
+        let mut spec = super::tests::a_spec();
         spec.folder = tmp.path().join("output");
         spec.ownership = Some(crate::torrent_ownership::Ownership {
             token: tdm_ipc::random_token(),
@@ -2697,7 +2805,7 @@ mod tests {
                 }
                 let file = tmp.path().join("saved.torrent");
                 std::fs::write(&file, &bytes).unwrap();
-                let mut spec = a_spec();
+                let mut spec = super::tests::a_spec();
                 spec.hash = hash.clone();
                 spec.folder = output.clone();
                 spec.create_subfolder = false;
@@ -2767,7 +2875,7 @@ mod tests {
         let hash = "ab".repeat(20);
         let map = tdm_torrent::piece_map_file(&session_dir, &hash);
         std::fs::write(&map, [0xff]).unwrap();
-        let mut spec = a_spec();
+        let mut spec = super::tests::a_spec();
         spec.hash = hash.clone();
 
         forget_torrent(
@@ -3066,5 +3174,34 @@ mod kept_files_tests {
         rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(*order.lock().unwrap(), [0, 1, 2]);
         assert!(!kept.changing());
+    }
+
+    /// #2800: a torrent out of the session that isn't finished (a finished one given more
+    /// files, held paused) shows what its piece map has, file by file and piece by piece, not
+    /// its chosen files whole.
+    #[test]
+    fn a_torrent_out_of_the_session_shows_its_piece_map() {
+        let info = "d5:filesld6:lengthi16384e4:pathl5:a.bineed6:lengthi16384e4:pathl5:b.bineee\
+                    4:name3:set12:piece lengthi16384e6:pieces40:aaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbe";
+        let bytes = format!("d4:info{info}e").into_bytes();
+        let hash = tdm_torrent::librqbit::torrent_from_bytes(&bytes)
+            .unwrap()
+            .info_hash
+            .as_string();
+        let mut spec = super::tests::a_spec();
+        spec.hash = hash;
+        spec.files = None;
+        // The first piece (a.bin) is there, the second (b.bin) not yet.
+        let d = kept_details_from(&spec, &bytes, Some(&[0x80]), false).unwrap();
+        let done: Vec<(bool, u64)> = d.files.iter().map(|f| (f.2, f.3)).collect();
+        assert_eq!(done, [(true, 16384), (true, 0)]);
+        assert_eq!(d.pieces, [true, false]);
+        // No piece map: a finished one's chosen files are whole, a stopped one's say nothing.
+        spec.files = Some(vec![0]);
+        let whole = kept_details_from(&spec, &bytes, None, true).unwrap();
+        assert_eq!(whole.files[0].3, 16384);
+        assert_eq!(whole.files[1].3, 0);
+        let stopped = kept_details_from(&spec, &bytes, None, false).unwrap();
+        assert!(stopped.files.iter().all(|f| f.3 == 0));
     }
 }
