@@ -1,10 +1,10 @@
-//! The first start's offer of the video helpers (user request 2026-11-01), a step of the setup
+﻿//! The first start's offer of the video helpers (user request 2026-11-01), a step of the setup
 //! window since #1839 (setup.rs): yt-dlp finds a page's video, ffmpeg joins its picture and
 //! sound, and, only where the computer has no JavaScript runtime, Node.js solves YouTube's
 //! challenges (#1570; YairDies' idea, #1541). Each is explained, says whether it is there, and has
 //! its own Install button and progress; nothing is downloaded until one is pressed (through MDM's
 //! own engine, checked against its publisher's signed checksums: see tdm_tools). Next leaves them
-//! to Tasks → Download video from a page, which offers them again.
+//! to Tasks â†’ Download video from a page, which offers them again.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -160,19 +160,33 @@ impl RuntimeProbe {
     }
 }
 
-/// Whether to offer the helpers at this start: never asked, and one of them is missing (ffmpeg
-/// counts only where MDM can install one, Windows; elsewhere the system's is used).
-pub fn worth_asking() -> bool {
-    // Android: ffmpeg, Python and QuickJS come in the app (tdm-tools' android.rs), and yt-dlp is
+/// Whether MDM downloads a copy of its own of `t` on this system and processor: yt-dlp almost
+/// everywhere (in Windows 7's build, where yt-dlp's own Windows builds no longer start, the
+/// maintainer's builds for Windows 7 that MDM's signed list names, tdm_tools' `win7`), gallery-dl
+/// not on macOS nor Linux on ARM, ffmpeg on Windows only (MDM's own build, #2316, for x64, ARM64
+/// and 32-bit), Node.js where nodejs.org has a build (not Windows 7, whose yt-dlp comes with
+/// QuickJS). Where it doesn't, the person's own program (Helpers' "Use another program") or the
+/// system's is used (docs/windows-7.md).
+fn has_own(t: Tool) -> bool {
+    match t {
+        Tool::YtDlp => tdm_tools::ytdlp_asset().is_some(),
+        Tool::Ffmpeg => tdm_tools::ffmpeg::available(),
+        Tool::GalleryDl => tdm_tools::gallery::asset().is_some(),
+        Tool::Node => tdm_tools::jsruntime::available(),
+    }
+}
+
+/// Whether to offer the helpers at this start: never asked, and one of them is missing that MDM
+/// can install here ([`has_own`]: ffmpeg only on Windows, where the system has none).
+/// What is there comes from the shared status (`status`, read beside the window).
+pub fn worth_asking(status: &crate::helperstatus::Status) -> bool {
+    // Android: ffmpeg, Python and QuickJS come in the app (mdm-tools' android.rs), and yt-dlp is
     // offered the first time a video is downloaded: nothing to ask at the first start.
-    if cfg!(target_os = "android") {
+    if cfg!(target_os = "android") || status.dir.is_none() {
         return false;
     }
-    let Some(dir) = tdm_tools::tools_dir() else {
-        return false;
-    };
-    tdm_tools::installed(&dir).is_none()
-        || (cfg!(windows) && tdm_tools::ffmpeg::installed(&dir).is_none())
+    (has_own(Tool::YtDlp) && status.found.ytdlp.is_none())
+        || (has_own(Tool::Ffmpeg) && status.found.ffmpeg.is_none())
 }
 
 /// The first row of the page's rows: where they start under the window's banner and steps.
@@ -395,7 +409,8 @@ impl Offer {
         let mut pressed = None;
         let mut y = ROWS_TOP;
         for (k, t) in rows.iter().copied().enumerate() {
-            let (icon, name, what) = row_text(t, self.dir.as_deref());
+            let (icon, name, what) = row_text(t, self.have.ffmpeg);
+            let what_color = muted;
             icon.image(true)
                 .paint_at(ui, r(o, 22.0, y + 2.0, 32.0, 32.0));
             let name_rc = winui::text_font(
@@ -533,14 +548,14 @@ impl Offer {
         } else if self.installed_here && missing.is_empty() {
             (
                 crate::i18n::t(
-                    "All set: on a page with a video, use Tasks → Download video from a page.",
+                    "All set: on a page with a video, use Tasks â†’ Download video from a page.",
                 )
                 .to_owned(),
                 winui::SUCCESS(),
             )
         } else {
             (
-                crate::i18n::t("Not now? Get them later from Tasks → Download video from a page.")
+                crate::i18n::t("Not now? Get them later from Tasks â†’ Download video from a page.")
                     .to_owned(),
                 muted,
             )
@@ -638,7 +653,7 @@ fn install_label(t: Tool) -> &'static str {
 
 /// A helper row's icon, name (translated where shown) and what it does, in the interface
 /// language.
-fn row_text(t: Tool, dir: Option<&std::path::Path>) -> (Icon, &'static str, String) {
+fn row_text(t: Tool, ffmpeg_here: bool) -> (Icon, &'static str, String) {
     match t {
         Tool::YtDlp => (
             Icon::HelperVideo,
@@ -650,7 +665,7 @@ fn row_text(t: Tool, dir: Option<&std::path::Path>) -> (Icon, &'static str, Stri
             .to_owned(),
         ),
         Tool::Ffmpeg => {
-            let ffmpeg_here = dir.and_then(tdm_tools::ffmpeg::installed).is_some();
+            // Whether ffmpeg is there was read with the rest, beside the window (#2728).
             (
                 Icon::HelperMerge,
                 // i18n: helper name and what it does (ffmpeg is a program's name)
@@ -703,7 +718,7 @@ fn promise(node: bool) -> (Icon, &'static str, &'static str) {
 use tdm_tools::autoupdate::{Settled, Tool};
 use tdm_tools::chosen::Helper;
 
-/// Helpers (Download video from a page or a gallery → Helpers...): for yt-dlp, ffmpeg and
+/// Helpers (Download video from a page or a gallery â†’ Helpers...): for yt-dlp, ffmpeg and
 /// gallery-dl (#58), where MDM takes it from (its own copy, or a program of the person's), and the
 /// way to choose another: one copy of each for every program that uses them (#51). Then the
 /// JavaScript runtime yt-dlp needs for YouTube (#1448, #1470, #1570): one the person chose, else
@@ -716,6 +731,8 @@ pub struct Programs {
     dir: Option<std::path::PathBuf>,
     /// The helpers as found (read again after each change, not every frame: it reads files).
     found: [Option<tdm_tools::Installed>; 3],
+    /// The program the person chose for each row (read with `found`).
+    chosen: [Option<tdm_tools::Installed>; 3],
     /// The JavaScript runtime yt-dlp uses (`jsruntime::current`), read with `found`: at once when
     /// that runs nothing (`current_now`), else from `probe`, off the window's thread.
     runtime: Option<tdm_tools::jsruntime::Runtime>,
@@ -747,6 +764,8 @@ pub struct Programs {
 /// What the Helpers window reads from the disk ([`Programs::look`]).
 struct ProgramsRead {
     found: [Option<tdm_tools::Installed>; 3],
+    /// The program the person chose for each row, if any (chosen::chosen).
+    chosen: [Option<tdm_tools::Installed>; 3],
     /// The runtime, when it could be told without running anything (`jsruntime::current_now`).
     runtime: Option<Option<tdm_tools::jsruntime::Runtime>>,
     own: [Own; 4],
@@ -786,6 +805,7 @@ impl ProgramsRead {
         }
         ProgramsRead {
             found,
+            chosen: HELPERS.map(|h| tdm_tools::chosen::chosen(dir, h)),
             runtime,
             own,
             updates,
@@ -842,7 +862,7 @@ enum OwnButton {
     /// Forget the program the person chose: MDM's own copy is used again (installed first when
     /// there is none).
     Forget,
-    /// Download and install MDM's own copy: `first` where there is none yet ("Install …"), else
+    /// Download and install MDM's own copy: `first` where there is none yet ("Install â€¦"), else
     /// in place of the system's (#452, #571).
     Install { first: bool },
     /// Greyed: MDM's own copy is already the one used, or MDM has none for this system (the
@@ -902,7 +922,7 @@ fn downloading_own(dir: Option<&std::path::Path>, tool: Tool) -> String {
     }
 }
 
-/// How long "Updated to …" is said after an update.
+/// How long "Updated to â€¦" is said after an update.
 const UPDATED_SHOWN: i64 = 3 * 24 * 3600;
 
 /// A check's answer, once it has one (Err: why the program wasn't taken, in words).
@@ -934,6 +954,7 @@ impl Programs {
         let mut p = Programs {
             dir,
             found: [None, None, None],
+            chosen: [None, None, None],
             runtime: None,
             own: Default::default(),
             updates: Default::default(),
@@ -988,6 +1009,7 @@ impl Programs {
     /// What was read ([`ProgramsRead`]), in use.
     fn take(&mut self, read: ProgramsRead) {
         self.found = read.found;
+        self.chosen = read.chosen;
         match read.runtime {
             Some(found) => {
                 self.runtime = found;
@@ -1293,10 +1315,7 @@ impl Programs {
             // Painted text a screen reader couldn't see before (#1407).
             winui::readable(ui, name_rc, ("helper-name", k), h.name());
             let found = self.found[k].as_ref();
-            let chosen = self
-                .dir
-                .as_deref()
-                .and_then(|d| tdm_tools::chosen::chosen(d, h));
+            let chosen = self.chosen[k].clone();
             // One of the person's, maybe passed over (a gallery-dl too old, #236).
             let mine = chosen.is_some();
             let too_old = chosen
@@ -1805,7 +1824,7 @@ impl Programs {
                         &[("runtime", &named(r))],
                     );
                     match &updates {
-                        Some(u) => format!("{own} · {u}"),
+                        Some(u) => format!("{own} Â· {u}"),
                         None => own,
                     }
                 }

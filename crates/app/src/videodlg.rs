@@ -108,8 +108,18 @@ pub struct VideoDialog {
     /// Adding that many was answered Yes: Download Now (true) or Later goes ahead.
     confirmed: Option<bool>,
     install: Option<(Tool, Slot<tdm_tools::Installed>)>,
-    /// The helpers found (read again when an install ends, not every frame: it reads files).
+    /// How far the helper installing has come (its bytes and its size), shown on the phone.
+    install_progress: Arc<tdm_tools::update::Progress>,
+    /// The helper whose install failed last: the phone's page offers Try again for it.
+    install_failed: Option<Tool>,
+    /// The helpers found, from the shared status read beside the window (helperstatus.rs);
+    /// None while it is first being read ("Checking helpers...").
     tools: Option<Tools>,
+    /// The status's ticket `tools` came from (None: set by a test, kept as set).
+    tools_seen: Option<u64>,
+    /// The ask a newer status must answer before it is taken (an install that ended, Helpers
+    /// closed): until then `tools` stays None.
+    tools_wanted: u64,
     /// The address the choices were looked up for (an edited one needs Look up again).
     looked_up: String,
     video: Option<(Video, Vec<Choice>)>,
@@ -239,18 +249,22 @@ const COVER_ROW: f32 = 19.0;
 /// the rows under it go that much lower, and the window grows by it.
 const SOUND_ROW: f32 = 31.0;
 
-/// What is installed in the tools folder: (folder, yt-dlp, ffmpeg).
+/// What is installed in the tools folder: (folder, yt-dlp, ffmpeg, MDM's own Node.js).
 type Tools = (
     Option<PathBuf>,
     Option<tdm_tools::Installed>,
     Option<tdm_tools::Installed>,
+    Option<tdm_tools::Installed>,
 );
 
-fn tools() -> Tools {
-    let dir = tdm_tools::tools_dir();
-    let ytdlp = dir.as_deref().and_then(tdm_tools::installed);
-    let ffmpeg = dir.as_deref().and_then(tdm_tools::ffmpeg::installed);
-    (dir, ytdlp, ffmpeg)
+/// The helpers as the shared status found them (helperstatus.rs: read beside the window, #2728).
+fn tools_of(s: &crate::helperstatus::Status) -> Tools {
+    (
+        s.dir.clone(),
+        s.found.ytdlp.clone(),
+        s.found.ffmpeg.clone(),
+        s.found.node.clone(),
+    )
 }
 
 impl VideoDialog {
@@ -293,6 +307,8 @@ impl VideoDialog {
             confirmed: None,
             install: None,
             tools: None,
+            tools_seen: None,
+            tools_wanted: 0,
             looked_up: String::new(),
             video: None,
             chosen: 0,
@@ -385,6 +401,60 @@ impl VideoDialog {
         }
     }
 
+    /// Shares a recent browser lookup for this page and request context.
+    pub fn with_shared_lookup(
+        mut self,
+        shared: Option<(crate::videolookup::Shared, InfoSlot)>,
+    ) -> Self {
+        let Some((found, info)) = shared else {
+            return self;
+        };
+        enum State {
+            Looking,
+            Video(Video),
+            Retry,
+        }
+        let state = {
+            let found = found.lock().unwrap_or_else(|e| e.into_inner());
+            match &*found {
+                crate::videolookup::Found::Looking => State::Looking,
+                crate::videolookup::Found::Video(video, _) => State::Video(video.clone()),
+                crate::videolookup::Found::List
+                | crate::videolookup::Found::Failed(_)
+                | crate::videolookup::Found::NotLooked(..) => State::Retry,
+            }
+        };
+        match state {
+            State::Looking => {
+                self.info = Some(info);
+                self.auto_look = false;
+                self.looked_up = self.page.clone();
+                self.shared = Some(found);
+            }
+            State::Video(video) => {
+                self.info = Some(info);
+                self.auto_look = false;
+                self.looked_up = self.page.clone();
+                self.set_video(video);
+            }
+            State::Retry => {}
+        }
+        self
+    }
+
+    /// What the window is busy with, for a status line (#2201): the video tool installed on
+    /// its first use, or the page being looked up; None when it waits for the user.
+    #[allow(dead_code)]
+    pub fn stage(&self) -> Option<crate::model::Stage> {
+        if self.install.is_some() {
+            Some(crate::model::Stage::InstallingTool)
+        } else if self.lookup.is_some() || self.shared.is_some() {
+            Some(crate::model::Stage::GettingVideo)
+        } else {
+            None
+        }
+    }
+
     /// The browser's context, while the address is still the one it came with.
     fn context(&self) -> tdm_ipc::Command {
         if self.page.trim() == self.from_browser {
@@ -395,7 +465,97 @@ impl VideoDialog {
     }
 
     /// The choices for a looked-up video: merged qualities when ffmpeg is there.
-    fn set_video(&mut self, mut v: Video) {
+    fn set_video(&mut self, v: Video) {
+        // While the helpers are still being looked for: none merged yet, the choices made again
+        // when they come (`follow_tools`).
+        let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
+        self.set_video_with_merge(v, merge);
+    }
+
+    /// Refresh an existing lookup after helper state changes, retaining the user's choice and
+    /// edits. A choice which disappeared is left unselected and cannot be added.
+    fn refresh_video(&mut self) {
+        let Some((v, old_choices)) = self.video.take() else {
+            return;
+        };
+        let selected = self
+            .quality_explicit
+            .then(|| old_choices.get(self.chosen).cloned())
+            .flatten();
+        let name = self.name.clone();
+        let auto_name = self.auto_name.clone();
+        let name_is_auto = !auto_name.is_empty() && name == auto_name;
+        let folder = self.folder.clone();
+        let sound = self.sound;
+        let part_on = self.part_on;
+        let part_from = self.part_from.clone();
+        let part_to = self.part_to.clone();
+        let part_exact = self.part_exact;
+        let selected_subs = self.chosen_subs();
+        self.set_video(v);
+        if !name_is_auto {
+            self.name = name;
+            self.auto_name = auto_name;
+        }
+        self.folder = folder;
+        self.sound = sound;
+        self.part_on = part_on;
+        self.part_from = part_from;
+        self.part_to = part_to;
+        self.part_exact = part_exact;
+        self.sub_pick = pick_for(&self.subs, &selected_subs);
+        self.embed = selected_subs.embed;
+
+        let offered = selected.as_ref().and_then(|selected| {
+            self.video
+                .as_ref()
+                .and_then(|(_, choices)| refreshed_choice_index(selected, choices))
+        });
+        let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
+        if let Some(index) = offered {
+            self.chosen = index;
+            self.rows.selected = Some(index);
+            self.rows.show_row(index, 8);
+            // The cache is valid only for the same page and exact selector. A helper refresh
+            // may change the available qualities, but cannot make a different cached stream safe.
+            let selected_selector = self
+                .video
+                .as_ref()
+                .and_then(|(_, choices)| choices.get(index))
+                .map(|choice| choice.selector.as_str());
+            if self
+                .preloaded
+                .as_ref()
+                .is_some_and(|p| Some(p.selector.as_str()) != selected_selector || p.merge != merge)
+            {
+                self.preloaded = None;
+            }
+        } else if self.quality_explicit {
+            self.chosen = self.video.as_ref().map_or(0, |(_, choices)| choices.len());
+            self.rows.selected = None;
+            self.preloaded = None;
+            self.error = Some(
+                crate::i18n::t(
+                    "The selected quality is no longer available. Choose another quality.",
+                )
+                .into(),
+            );
+        } else {
+            self.rows.selected = Some(self.chosen);
+            self.preloaded = None;
+        }
+        if name_is_auto
+            && self
+                .video
+                .as_ref()
+                .is_some_and(|(_, choices)| choices.get(self.chosen).is_some())
+        {
+            self.name_from_choice();
+        }
+    }
+
+    fn set_video_with_merge(&mut self, mut v: Video, merge: bool) {
+        crate::videolookup::merge_external_subs(&mut v, &self.context.external_subs);
         // No page reader for this site: the page's own title rather than a hash (#345).
         if self.page.trim() == self.from_browser
             && let Some(title) = page_title(&self.context, &v, &self.page)
@@ -611,6 +771,33 @@ impl VideoDialog {
         }
     }
 
+    /// Each frame: the helpers as the shared status has them now (helperstatus.rs), taken when a
+    /// newer copy is in; the window's first frame asks for one when the latest is old. The
+    /// choices are made again when ffmpeg came or went (the merged qualities). No file call.
+    fn follow_tools(&mut self) {
+        // A test's own helpers stay as it set them.
+        if self.tools.is_some() && self.tools_seen.is_none() {
+            return;
+        }
+        if self.tools_seen.is_none() && self.tools_wanted == 0 {
+            crate::helperstatus::opened();
+        }
+        let Some(status) = crate::helperstatus::latest_after(self.tools_wanted) else {
+            return;
+        };
+        if self.tools.is_some() && self.tools_seen == Some(status.ticket) {
+            return;
+        }
+        // Read again after an install or Helpers: the choices are made again, as they were then.
+        let again = self.tools.is_none() && self.tools_seen.is_some();
+        let merged = self.tools.as_ref().is_some_and(|t| t.2.is_some());
+        self.tools = Some(tools_of(&status));
+        self.tools_seen = Some(status.ticket);
+        if again || self.tools.as_ref().is_some_and(|t| t.2.is_some()) != merged {
+            self.refresh_video();
+        }
+    }
+
     /// Helpers..., as its button does (`/show video-helpers`).
     pub fn open_helpers(&mut self) {
         if self.helpers.is_none() {
@@ -619,8 +806,35 @@ impl VideoDialog {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, rt: &tokio::runtime::Handle) -> Outcome<VideoOut> {
+        self.phone = crate::app::phone::active(ctx);
+        self.follow_tools();
         if let Some(clip) = self.clip.take() {
             self.fill_from_clipboard(&clip);
+        }
+        if let Some(shared) = &self.shared {
+            enum Action {
+                Wait,
+                Video(Video),
+                Retry,
+            }
+            let action = match &*shared.lock().unwrap_or_else(|e| e.into_inner()) {
+                crate::videolookup::Found::Looking => Action::Wait,
+                crate::videolookup::Found::Video(video, _) => Action::Video(video.clone()),
+                crate::videolookup::Found::List
+                | crate::videolookup::Found::Failed(_)
+                | crate::videolookup::Found::NotLooked(..) => Action::Retry,
+            };
+            match action {
+                Action::Wait => ctx.request_repaint_after(std::time::Duration::from_millis(50)),
+                Action::Video(video) => {
+                    self.shared = None;
+                    self.set_video(video);
+                }
+                Action::Retry => {
+                    self.shared = None;
+                    self.auto_look = true;
+                }
+            }
         }
         // Results from the background work.
         let looked = self.lookup.as_ref().and_then(|s| s.lock().unwrap().take());
@@ -659,7 +873,9 @@ impl VideoDialog {
             .and_then(|(t, s)| s.lock().unwrap().take().map(|r| (*t, r)));
         if let Some((tool, res)) = installed {
             self.install = None;
+            // What is there now, read beside the window: "Checking helpers..." until it comes.
             self.tools = None;
+            self.tools_wanted = crate::helperstatus::refresh();
             match res {
                 Err(e) => {
                     self.error = Some(crate::i18n::fmt(
@@ -671,12 +887,8 @@ impl VideoDialog {
                 // With a JavaScript runtime YouTube lists its qualities: the page is looked up
                 // again (#1448).
                 Ok(_) if tool == Tool::JsRuntime => self.auto_look = true,
-                // With ffmpeg the qualities that need merging appear.
-                Ok(_) if tool == Tool::Ffmpeg => {
-                    if let Some((v, _)) = self.video.take() {
-                        self.set_video(v);
-                    }
-                }
+                // With ffmpeg the qualities that need merging appear (`follow_tools`, once the
+                // helpers are read again).
                 Ok(_) => {}
             }
         }
@@ -722,9 +934,7 @@ impl VideoDialog {
         {
             self.helpers = None;
             self.tools = None;
-            if let Some((v, _)) = self.video.take() {
-                self.set_video(v);
-            }
+            self.tools_wanted = crate::helperstatus::refresh();
         }
         let folder = crate::dialogs::resolve_path(&self.folder);
         let out = crate::dialogs::ensure_folder(ctx, &mut self.asking, out, &folder);
@@ -908,7 +1118,7 @@ impl VideoDialog {
 
     fn body(&mut self, ui: &mut Ui, o: Pos2, rt: &tokio::runtime::Handle) -> Outcome<()> {
         let p = ui.painter().clone();
-        let (dir, ytdlp, ffmpeg) = self.tools.get_or_insert_with(tools).clone();
+        let (dir, ytdlp, ffmpeg, _) = self.tools.clone().unwrap_or_default();
         text(
             &p,
             o.x + 11.0,
@@ -1127,7 +1337,32 @@ impl VideoDialog {
             if cut {
                 winui::full_on_hover(ui, rect, "video-title", &v.title);
             }
-        } else if let Some((_, _, msg)) = offer {
+        } else if self.tools.is_none() {
+            // The helpers are being looked for, beside the window (helperstatus.rs): none is
+            // said to be missing until they are known.
+            winui::fit(
+                ui,
+                &p,
+                o.x + 11.0,
+                line_y,
+                // i18n: Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+                crate::i18n::t("Checking helpers..."),
+                winui::MUTED(),
+                o.x + status_right,
+                "video-offer",
+            );
+        } else if let Some((tool, _, msg)) = offer {
+            // Windows 7's update: why, or how it stands (its failure in the error colour).
+            let (msg, color) = if tool == Tool::WindowsUpdate {
+                let color = if crate::winupdate::failed() {
+                    winui::ERROR()
+                } else {
+                    winui::MUTED()
+                };
+                (std::borrow::Cow::Owned(crate::winupdate::status()), color)
+            } else {
+                (std::borrow::Cow::Borrowed(msg), winui::MUTED())
+            };
             winui::fit(
                 ui,
                 &p,
@@ -1511,6 +1746,658 @@ impl VideoDialog {
             return Outcome::Done(());
         }
         Outcome::Open
+    }
+}
+
+/// The phone's quality sheet ([`VideoDialog::quality_sheet`]): its footer, Download's button
+/// with its margins.
+const SHEET_FOOTER: f32 = 16.0 + 48.0 + 16.0;
+/// The video's still in the sheet's card: 16:9.
+const THUMB_W: f32 = 112.0;
+const THUMB_H: f32 = 63.0;
+
+/// The choice a phone starts on: the best of 1080p or less (the picture's short side: an upright
+/// reel's 1080 is its width) that is an MP4 in H.264 when the page has one, else the best of
+/// 1080p or less, else the one nearest it; the sound alone only on a page with nothing else.
+/// 4K in AV1 is a big download most phones can't play smoothly (the desktop starts on the best).
+pub(crate) fn phone_default(choices: &[Choice], formats: &[tdm_tools::resolve::Format]) -> usize {
+    // The largest picture the page has, by its width and height: upright, the cap is as much
+    // taller as the picture is.
+    let cap = formats
+        .iter()
+        .filter(|f| f.video)
+        .filter_map(|f| Some((f.width?, f.height?)))
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .max_by_key(|(w, h)| u64::from(*w) * u64::from(*h))
+        .map_or(1080, |(w, h)| {
+            if w < h {
+                (1080 * u64::from(h)).div_ceil(u64::from(w)) as u32
+            } else {
+                1080
+            }
+        });
+    let fits = |c: &Choice| !tdm_tools::resolve::is_audio(c) && c.height.is_some_and(|h| h <= cap);
+    let h264 =
+        |c: &Choice| c.ext.eq_ignore_ascii_case("mp4") && c.codec.as_deref() == Some("H.264");
+    // The highest that fits, the first listed of its height (the list comes best first).
+    let best = |want: &dyn Fn(&Choice) -> bool| {
+        choices
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| fits(c) && want(c))
+            .max_by(|a, b| a.1.height.cmp(&b.1.height).then(b.0.cmp(&a.0)))
+            .map(|(i, _)| i)
+    };
+    best(&h264)
+        .or_else(|| best(&|_| true))
+        .or_else(|| tdm_tools::resolve::pick(choices, Some(cap)).map(|p| p.index))
+        .unwrap_or(0)
+}
+
+/// The choices a phone lists (by their place in `choices`): the videos, then the sound alone,
+/// each kind once (a line just like one before it is left out); `chosen` always.
+fn phone_rows(choices: &[Choice], chosen: usize) -> (Vec<usize>, Vec<usize>) {
+    let mut seen = std::collections::HashSet::new();
+    let (mut videos, mut sounds) = (Vec::new(), Vec::new());
+    for (i, c) in choices.iter().enumerate() {
+        let key = (
+            tdm_tools::resolve::is_audio(c),
+            tdm_tools::resolve::is_compatible(c),
+            c.height,
+            c.codec.clone(),
+            c.range.clone(),
+            c.fps,
+            c.ext.to_ascii_lowercase(),
+            c.kbps,
+            c.language.clone(),
+            c.label.clone(),
+        );
+        if !seen.insert(key) && i != chosen {
+            continue;
+        }
+        if tdm_tools::resolve::is_audio(c) {
+            sounds.push(i);
+        } else {
+            videos.push(i);
+        }
+    }
+    (videos, sounds)
+}
+
+/// A choice's quality on its own, as a phone's row names it ("1080p", "2160p · HDR"); the most
+/// compatible and the sound alone by their own names.
+fn phone_quality(c: &Choice) -> String {
+    match c.height {
+        Some(h) if !tdm_tools::resolve::is_compatible(c) => match &c.range {
+            Some(range) => format!("{h}p · {range}"),
+            None => format!("{h}p"),
+        },
+        _ => choice_label(&c.label),
+    }
+}
+
+/// A choice's row in the phone's quality sheet: its resolution ("1080p"); under the "Audio
+/// only" header a sound by its kind alone ("MP3", "Original M4A"), the header saying the rest;
+/// a file with no resolution known (a page's own video file) "Original quality", its container
+/// under it, never "MP4" over "MP4".
+fn phone_choice_title(c: &Choice) -> String {
+    if tdm_tools::resolve::is_audio(c) {
+        if let Some(kind) = c.label.strip_prefix(tdm_tools::resolve::AUDIO_ORIGINAL) {
+            return crate::i18n::fmt(
+                // i18n: the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…
+                crate::i18n::t("Original {type}"),
+                &[("type", &crate::i18n::ltr(kind.trim()))],
+            );
+        }
+        if let Some(kind) = c.label.strip_prefix(tdm_tools::resolve::AUDIO_ONLY) {
+            return kind.trim().to_owned();
+        }
+    }
+    let plain = c.label.trim();
+    if c.height.is_none() && (plain.is_empty() || plain.eq_ignore_ascii_case(&c.ext)) {
+        // i18n: the phone's quality sheet: a video file whose resolution the site doesn't say, as the page has it
+        return crate::i18n::t("Original quality").to_owned();
+    }
+    phone_quality(c)
+}
+
+/// What a choice is, under its quality: its container, codec, frames a second (a sound's
+/// bitrate), and its size when it is known.
+fn phone_detail(c: &Choice) -> String {
+    let mut detail: Vec<String> = vec![c.ext.to_uppercase()];
+    detail.extend(c.codec.clone());
+    if let Some(fps) = c.fps {
+        detail.push(crate::i18n::fmt(
+            // i18n: frames a second of a video's choice, "24 fps"
+            crate::i18n::t("{fps} fps"),
+            &[("fps", &fps.to_string())],
+        ));
+    }
+    if c.height.is_none()
+        && let Some(kbps) = c.kbps
+    {
+        detail.push(format!("{kbps} kbps"));
+    }
+    if c.size.is_some() {
+        detail.push(choice_size(c).0);
+    }
+    crate::i18n::ltr(&detail.join(" · "))
+}
+
+/// A site's thumbnail made small enough for the sheet's card (a few hundred pixels: it is drawn
+/// 112 dp wide), for egui.
+fn decode_thumbnail(bytes: &[u8]) -> Result<egui::ColorImage, String> {
+    let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
+    let small = img.thumbnail(480, 480).to_rgba8();
+    let size = [small.width() as usize, small.height() as usize];
+    Ok(egui::ColorImage::from_rgba_unmultiplied(
+        size,
+        small.as_raw(),
+    ))
+}
+
+impl VideoDialog {
+    /// The looked-up video's thumbnail, on a phone (its quality sheet's card): fetched once per
+    /// look-up from the pictures yt-dlp's answer names (as a sound's cover is, #1962), through
+    /// MDM's own network settings; none until it comes, and none if it doesn't (a plain tile).
+    fn follow_thumbnail(&mut self, ctx: &egui::Context, rt: &tokio::runtime::Handle) {
+        let done = self
+            .thumb_slot
+            .as_ref()
+            .and_then(|s| s.lock().unwrap().take());
+        if let Some(res) = done {
+            self.thumb_slot = None;
+            match res {
+                Ok(img) => {
+                    self.thumb = Some(ctx.load_texture(
+                        "video-thumbnail",
+                        img,
+                        egui::TextureOptions::LINEAR,
+                    ));
+                }
+                Err(e) => tracing::debug!("the video's thumbnail didn't come: {e}"),
+            }
+        }
+        if !self.phone
+            || self.video.is_none()
+            || self.thumb_slot.is_some()
+            || self.thumb_for == self.looked_up
+        {
+            return;
+        }
+        let Some(json) = self.info.as_ref().and_then(InfoSlot::json) else {
+            return;
+        };
+        self.thumb_for = self.looked_up.clone();
+        let urls = serde_json::from_slice::<serde_json::Value>(&json)
+            .map(|v| tdm_tools::cover::candidates(&v))
+            .unwrap_or_default();
+        if urls.is_empty() {
+            return;
+        }
+        let slot: Slot<egui::ColorImage> = Arc::new(Mutex::new(None));
+        let (out, ctx) = (slot.clone(), ctx.clone());
+        let net = crate::settings::own_net();
+        rt.spawn(async move {
+            let res = match tdm_tools::cover::fetch(&urls, &net).await {
+                Ok(bytes) => tokio::task::spawn_blocking(move || decode_thumbnail(&bytes))
+                    .await
+                    .map_err(|e| e.to_string())
+                    .and_then(|r| r),
+                Err(e) => Err(e),
+            };
+            *out.lock().unwrap() = Some(res);
+            ctx.request_repaint();
+        });
+        self.thumb_slot = Some(slot);
+    }
+
+    /// On a phone's page, where the desktop lists the qualities: the one chosen, as a button
+    /// that opens them ([`Self::quality_sheet`]); or the look-up's error, when it is too long
+    /// for its line.
+    fn phone_quality_button(&mut self, ui: &mut Ui, o: Pos2, busy: bool, error_in_list: bool) {
+        let w = width(ui.ctx());
+        let list = r(o, 11.0, 94.0, w - 22.0, 150.0);
+        if let Some(e) = self.error.as_ref().filter(|_| error_in_list) {
+            let clipped = ui.painter().with_clip_rect(list);
+            let x = winui::note_mark(
+                ui,
+                &clipped,
+                list.left() + 8.0,
+                list.top() + 18.0,
+                Some(crate::icons::Mark::Fail),
+            );
+            winui::paragraph(
+                &clipped,
+                x,
+                list.top() + 18.0,
+                e,
+                winui::ERROR(),
+                list.right() - 8.0,
+                16.0,
+            );
+            return;
+        }
+        let chosen = self.video.as_ref().and_then(|(_, c)| c.get(self.chosen));
+        let label = match chosen {
+            Some(c) => {
+                let mut line = format!(
+                    "{} · {}",
+                    crate::i18n::t("Quality"),
+                    crate::i18n::ltr(&phone_quality(c))
+                );
+                if c.size.is_some() {
+                    line = format!("{line} · {}", choice_size(c).0);
+                }
+                line
+            }
+            None if busy => crate::phonekit::Stage::GettingVideo.label().to_owned(),
+            None => crate::i18n::t("Quality").to_owned(),
+        };
+        if crate::app::phone::phone_button(
+            ui,
+            r(o, 11.0, 94.0, w - 22.0, 48.0),
+            egui::Id::unique("video-phone-quality"),
+            &label,
+            crate::app::phone::Face::Standard,
+            busy || chosen.is_some(),
+            16.0,
+        )
+        .clicked()
+        {
+            self.qualities = true;
+        }
+    }
+
+    /// What the status line offers to install (yt-dlp, Node.js for YouTube, ffmpeg), its
+    /// button's label (empty: no button, the system installs it) and its words.
+    fn offer(
+        &self,
+        dir: &Option<PathBuf>,
+        ytdlp: &Option<tdm_tools::Installed>,
+        ffmpeg: &Option<tdm_tools::Installed>,
+    ) -> Option<(Tool, &'static str, &'static str)> {
+        // Still looking for the helpers: none is said to be missing.
+        self.tools.as_ref()?;
+        let runtime_note = self.runtime_note();
+        // Windows 7 without the update its yt-dlp needs: that first, while MDM's own yt-dlp (or
+        // none yet) is the one to run.
+        if crate::winupdate::needed()
+            && ytdlp
+                .as_ref()
+                .is_none_or(|i| dir.as_deref().is_some_and(|d| i.exe.starts_with(d)))
+        {
+            return Some((Tool::WindowsUpdate, crate::winupdate::button_label(), ""));
+        }
+        match (ytdlp, ffmpeg) {
+            (None, _) => Some((
+                Tool::YtDlp,
+                // i18n: button: download and install the yt-dlp program
+                crate::i18n::mark("Install yt-dlp"),
+                // A phone downloads yt-dlp's Python zipapp (about 3 MB, run by the APK's Python);
+                // a computer its whole program.
+                if cfg!(target_os = "android") {
+                    // i18n: the phone's Download video: yt-dlp is not installed yet; its size on a phone
+                    crate::i18n::t(
+                        "Video lookups use yt-dlp (about 3 MB, checked against its signature).",
+                    )
+                } else {
+                    crate::i18n::t(
+                        "Video lookups use yt-dlp (about 23 MB, checked against its signature).",
+                    )
+                },
+            )),
+            // #1448, #1470, #1570: YouTube said yt-dlp had no JavaScript runtime, and MDM has a
+            // Node.js of its own to offer for this system (looked up again once it is installed).
+            // Before ffmpeg: the line says what's missing is the runtime, and without one YouTube
+            // may list nothing ffmpeg could join.
+            (Some(_), _)
+                if runtime_note
+                    && tdm_tools::jsruntime::available()
+                    && self.tools.as_ref().is_some_and(|t| t.3.is_none()) =>
+            {
+                Some((
+                    Tool::JsRuntime,
+                    // i18n: button in Download video: download and install Node.js, the JavaScript runtime YouTube needs (Node.js is a program's name)
+                    crate::i18n::mark("Install Node.js"),
+                    js_runtime_note(),
+                ))
+            }
+            // MDM installs ffmpeg on Windows only (its own build, #2316: x64, ARM64 and 32-bit);
+            // elsewhere the system's package manager has it, and the note says so instead of a
+            // button. The second note is for a Windows processor MDM has no build for.
+            (Some(_), None) if tdm_tools::ffmpeg::available() => Some((
+                Tool::Ffmpeg,
+                // i18n: button: download and install the ffmpeg program
+                crate::i18n::mark("Install ffmpeg"),
+                crate::i18n::t("The best qualities, MP3, Opus and FLAC need ffmpeg (about 7 MB)."),
+            )),
+            (Some(_), None) if cfg!(windows) => Some((
+                Tool::Ffmpeg,
+                "",
+                // i18n: in Download video, on 32-bit Windows (no button: no ffmpeg build MDM can check exists for it); Helpers... is the button below
+                crate::i18n::t(
+                    "The best qualities, MP3, Opus and FLAC need ffmpeg, which MDM has no copy of for 32-bit Windows: choose your own with Helpers...",
+                ),
+            )),
+            (Some(_), None) => Some((
+                Tool::Ffmpeg,
+                "",
+                // i18n: in Download video, on macOS and Linux (no button: the system installs it)
+                crate::i18n::t(
+                    "The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).",
+                ),
+            )),
+            _ => None,
+        }
+    }
+
+    /// #852: YouTube looked up without a JavaScript runtime lists only some of its qualities.
+    fn runtime_note(&self) -> bool {
+        self.error.is_none() && self.video.as_ref().is_some_and(|(v, _)| v.needs_js_runtime)
+    }
+
+    /// Download Now's conditions, as the page's button has them: a choice and a name, nothing
+    /// being looked up or installed, the choices those of the address shown, a part that can be.
+    fn ready(&self) -> bool {
+        let busy = self.lookup.is_some() || self.install.is_some();
+        let stale = self.video.is_some() && self.page.trim() != self.looked_up;
+        self.list.is_none()
+            && self.video.as_ref().is_some_and(|(_, c)| !c.is_empty())
+            && !self.name.trim().is_empty()
+            && !busy
+            && !stale
+            && self.part().is_ok()
+            && self.name_problem().is_none()
+    }
+
+    /// On a phone, the qualities as a bottom sheet over the page (its options stay under it,
+    /// as they were): the video's card (its still, its name, its site), while it is looked up
+    /// the stage and skeleton rows (after 300 ms, then kept at least 500 ms: `phonekit::gate`),
+    /// then a row for each choice, the videos then the sound alone, the phone's default chosen
+    /// ([`phone_default`]); Download stays at its bottom, the list scrolling under it. Back, a
+    /// tap above it or dragging it down closes it, back to the page. Done once Download is
+    /// tapped.
+    fn quality_sheet(&mut self, ctx: &egui::Context) -> Option<Outcome<()>> {
+        use crate::phonekit::{self as kit, Row, Stage, Trailing, Type};
+        let id = egui::Id::unique("video-quality-sheet");
+        let busy = self.lookup.is_some() || self.install.is_some();
+        let loading = kit::gate(ctx, id.with("loading"), busy && self.qualities);
+        if !self.qualities {
+            return None;
+        }
+        // A playlist has its own page; a look-up that failed says why on the page.
+        if self.list.is_some() || (!busy && self.video.is_none()) {
+            self.qualities = false;
+            return None;
+        }
+        let have = self.video.is_some() && !busy;
+        if !loading && !have {
+            // Under 300 ms: nothing yet (a quick answer flashes no loader).
+            return None;
+        }
+        let skeleton = loading || !have;
+        let stage = if self.install.is_some() {
+            Stage::InstallingTools
+        } else {
+            Stage::GettingVideo
+        };
+        let (video, choices) = self
+            .video
+            .clone()
+            .map_or((None, Vec::new()), |(v, c)| (Some(v), c));
+        let chosen = self.chosen;
+        let (videos, sounds) = phone_rows(&choices, chosen);
+        let site = url::Url::parse(self.looked_up.trim())
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_owned())
+            })
+            .unwrap_or_default();
+        let thumb = self.thumb.clone();
+        let mut scrolled = self.sheet_scrolled;
+        let title = crate::i18n::t("Quality");
+        let ready = !skeleton && self.ready();
+        let cta = if skeleton {
+            stage.label().to_owned()
+        } else {
+            choices.get(chosen).map_or_else(
+                || crate::i18n::t("Download").to_owned(),
+                |c| match c.size {
+                    Some(_) => crate::i18n::fmt(
+                        // i18n: the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+                        crate::i18n::t("Download {choice} · {size}"),
+                        &[
+                            (
+                                "choice",
+                                &crate::i18n::ltr(
+                                    &c.height
+                                        .map_or_else(|| phone_quality(c), |h| format!("{h}p")),
+                                ),
+                            ),
+                            ("size", &choice_size(c).0),
+                        ],
+                    ),
+                    None => crate::i18n::t("Download").to_owned(),
+                },
+            )
+        };
+        let (picked, go, closed) = kit::sheet_with_footer(
+            ctx,
+            id,
+            Some(title),
+            |ui| {
+                let t = kit::tones();
+                ui.spacing_mut().item_spacing.y = 0.0;
+                // The video's card: its still (or a plain tile), its name and its site.
+                let w = ui.available_width();
+                let text_x = kit::dp::MARGIN + THUMB_W + 16.0;
+                let text_w = (w - text_x - kit::dp::MARGIN).max(40.0);
+                let name = video
+                    .as_ref()
+                    .map(|v| crate::i18n::isolate(&v.title))
+                    .unwrap_or_default();
+                let name_g =
+                    kit::layout(ui, &name, Type::TitleMedium.font(), t.on_surface, text_w, 2);
+                let count = crate::i18n::tn(
+                    choices.len() as u64,
+                    // i18n: the phone's Download video page: how many qualities and sounds the video offers
+                    "{n} choice",
+                    "{n} choices",
+                );
+                let line = match (site.is_empty(), skeleton) {
+                    (_, true) => crate::i18n::ltr(&site),
+                    (true, false) => count,
+                    (false, false) => format!("{} · {count}", crate::i18n::ltr(&site)),
+                };
+                let line_g = kit::layout(
+                    ui,
+                    &line,
+                    Type::BodyMedium.font(),
+                    t.on_surface_variant,
+                    text_w,
+                    1,
+                );
+                let text_h = if skeleton {
+                    Type::TitleMedium.line() * 2.0 + Type::BodyMedium.line()
+                } else {
+                    name_g.size().y + 4.0 + line_g.size().y
+                };
+                let card_h = THUMB_H.max(text_h) + 8.0;
+                let (card, _) = ui.allocate_exact_size(egui::vec2(w, card_h), egui::Sense::hover());
+                let tile = kit::from_start(
+                    kit::start_x(card, kit::dp::MARGIN),
+                    card.min.y,
+                    THUMB_W,
+                    THUMB_H,
+                );
+                match (&thumb, skeleton) {
+                    (_, true) => kit::skeleton(ui, tile, 8.0),
+                    (Some(tex), false) => {
+                        // Filling the tile, cut to it at its middle (a reel stands upright).
+                        let [iw, ih] = tex.size().map(|v| v.max(1) as f32);
+                        let (a, b) = (iw / ih, THUMB_W / THUMB_H);
+                        let uv = if a > b {
+                            let k = b / a;
+                            egui::Rect::from_min_max(
+                                egui::pos2((1.0 - k) / 2.0, 0.0),
+                                egui::pos2((1.0 + k) / 2.0, 1.0),
+                            )
+                        } else {
+                            let k = a / b;
+                            egui::Rect::from_min_max(
+                                egui::pos2(0.0, (1.0 - k) / 2.0),
+                                egui::pos2(1.0, (1.0 + k) / 2.0),
+                            )
+                        };
+                        egui::Image::new(egui::load::SizedTexture::from_handle(tex))
+                            .uv(uv)
+                            .corner_radius(8.0)
+                            .paint_at(ui, tile);
+                    }
+                    (None, false) => {
+                        ui.painter().rect_filled(tile, 8.0, t.container_high);
+                        crate::app::phone::icon(
+                            ui.painter(),
+                            tile.center(),
+                            28.0,
+                            crate::app::phone::Ico::Play,
+                            t.on_surface_variant,
+                            1.8,
+                        );
+                    }
+                }
+                // Its length on the still's corner.
+                if let Some(secs) = video.as_ref().and_then(|v| whole_seconds(v.duration))
+                    && !skeleton
+                {
+                    let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
+                    let length = if h > 0 {
+                        format!("{h}:{m:02}:{s:02}")
+                    } else {
+                        format!("{m}:{s:02}")
+                    };
+                    let g = kit::label_galley(
+                        ui,
+                        &length,
+                        Type::LabelSmall.font_capped(1.3),
+                        egui::Color32::WHITE,
+                        THUMB_W,
+                    );
+                    let gs = g.size();
+                    let chip = egui::Rect::from_min_size(
+                        tile.max - egui::vec2(gs.x + 8.0 + 4.0, gs.y + 2.0 + 4.0),
+                        egui::vec2(gs.x + 8.0, gs.y + 2.0),
+                    );
+                    ui.painter()
+                        .rect_filled(chip, 4.0, egui::Color32::from_black_alpha(190));
+                    ui.painter()
+                        .galley(chip.min + egui::vec2(4.0, 1.0), g, egui::Color32::WHITE);
+                }
+                let tx = kit::start_x(card, text_x);
+                if skeleton {
+                    let l1 = Type::TitleMedium.line();
+                    kit::skeleton(
+                        ui,
+                        kit::from_start(tx, card.min.y + l1 * 0.2, text_w * 0.9, l1 * 0.6),
+                        4.0,
+                    );
+                    kit::skeleton(
+                        ui,
+                        kit::from_start(tx, card.min.y + l1 * 1.2, text_w * 0.6, l1 * 0.6),
+                        4.0,
+                    );
+                } else {
+                    let nh = name_g.size().y;
+                    kit::draw_from_start(ui, name_g, tx, card.min.y);
+                    kit::draw_from_start(ui, line_g, tx, card.min.y + nh + 4.0);
+                }
+                ui.add_space(8.0);
+                let mut picked = None;
+                if skeleton {
+                    // What it waits for, then the shape of the list to come.
+                    let g = kit::layout(
+                        ui,
+                        stage.label(),
+                        Type::BodyMedium.font(),
+                        t.on_surface_variant,
+                        w - 2.0 * kit::dp::MARGIN,
+                        0,
+                    );
+                    let (r, resp) = ui.allocate_exact_size(
+                        egui::vec2(w, g.size().y + 16.0),
+                        egui::Sense::hover(),
+                    );
+                    crate::winui::expose(&resp, egui::Role::Label, stage.label(), true, None);
+                    kit::draw_from_start(ui, g, kit::start_x(r, kit::dp::MARGIN), r.min.y + 8.0);
+                    for _ in 0..5 {
+                        kit::skeleton_row(ui, false);
+                    }
+                    return picked;
+                }
+                let mut rows = |ui: &mut Ui, header: &str, list: &[usize]| {
+                    if list.is_empty() {
+                        return;
+                    }
+                    kit::section_header(ui, header);
+                    for i in list {
+                        let c = &choices[*i];
+                        let title = crate::i18n::ltr(&phone_choice_title(c));
+                        let detail = phone_detail(c);
+                        let on = *i == chosen;
+                        let row = Row::new(&title)
+                            .summary(&detail)
+                            .trailing(Trailing::Radio(on));
+                        let resp = kit::row(ui, egui::Id::unique(("video-phone-choice", *i)), &row);
+                        // The choice made is in sight as the sheet opens (the list comes best
+                        // first, 1080p a few rows down): it isn't scrolled to, so the video's
+                        // card stays at the top.
+                        scrolled |= on;
+                        if resp.clicked() && !on {
+                            picked = Some(*i);
+                        }
+                    }
+                };
+                rows(ui, crate::i18n::t("Video"), &videos);
+                // i18n: the phone's Download video page: the choices that are the sound alone
+                rows(ui, crate::i18n::t("Audio only"), &sounds);
+                picked
+            },
+            SHEET_FOOTER,
+            |ui, foot| {
+                let b = egui::Rect::from_min_size(
+                    foot.min + egui::vec2(kit::dp::MARGIN, 16.0),
+                    egui::vec2(foot.width() - 2.0 * kit::dp::MARGIN, 48.0),
+                );
+                kit::button(
+                    ui,
+                    b,
+                    egui::Id::unique("video-phone-download"),
+                    &cta,
+                    kit::Style::Go,
+                    ready,
+                    skeleton,
+                )
+                .clicked()
+            },
+        );
+        self.sheet_scrolled = scrolled;
+        if let Some(i) = picked {
+            self.chosen = i;
+            self.name_from_choice();
+        }
+        if closed {
+            self.qualities = false;
+            return None;
+        }
+        if go && self.ready() {
+            kit::haptic();
+            self.qualities = false;
+            self.start_now = Some(true);
+            return Some(Outcome::Done(()));
+        }
+        None
     }
 }
 
@@ -2988,6 +3875,378 @@ mod tests {
         assert_eq!(page_title(&context, &known, frame), None);
     }
 
+    #[test]
+    fn a_browser_lookup_seeds_the_matching_choice_and_keeps_its_cache() {
+        const TALK: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"140","ext":"m4a","vcodec":"none","acodec":"mp4a"},
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"22","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a"}],
+            "subtitles":{"pt-PT":[{"name":"Portuguese"}]}}"#;
+        let video = tdm_tools::resolve::parse(TALK.as_bytes()).unwrap();
+        let page = url::Url::parse("https://video.example/talk").unwrap();
+        let context = tdm_ipc::Command {
+            referer: Some("https://browser.test/".into()),
+            ..Default::default()
+        };
+        let choices = tdm_tools::resolve::choices(&video, false);
+        for choice in [
+            choices.iter().find(|c| c.height == Some(360)).unwrap(),
+            choices
+                .iter()
+                .find(|c| tdm_tools::resolve::is_audio(c))
+                .unwrap(),
+        ] {
+            let folder = std::env::temp_dir().join("mdm-browser-video");
+            let slot = tdm_tools::video::InfoSlot::new(std::time::Instant::now());
+            let add = VideoAdd {
+                page: page.clone(),
+                selector: choice.selector.clone(),
+                dest: folder.join("custom.mp4"),
+                category: if tdm_tools::resolve::is_audio(choice) {
+                    Category::Music
+                } else {
+                    Category::Video
+                },
+                size: choice.size,
+                start_now: false,
+                context: context.clone(),
+                subs: Subs::default(),
+                remember: None,
+                preloaded: Some(tdm_tools::video::Preloaded {
+                    slot,
+                    selector: choice.selector.clone(),
+                    label: choice.label.clone(),
+                    merge: false,
+                }),
+                named: true,
+                duration: None,
+                part: None,
+            };
+            let (video_dir, music_dir) = dirs();
+            let saved = Subs {
+                langs: vec!["pt".into()],
+                automatic: false,
+                embed: true,
+            };
+            let d = VideoDialog::blank(video_dir)
+                .with_subs(saved.clone())
+                .with_music_folder(Some(music_dir))
+                .with_lookup(add, video.clone())
+                .unwrap();
+            assert_eq!(
+                d.video.as_ref().unwrap().1[d.chosen].selector,
+                choice.selector
+            );
+            if choice.height == Some(360) {
+                assert!(d.chosen > 0);
+            }
+            assert_eq!(d.page, page.as_str());
+            assert_eq!(d.context().referer, context.referer);
+            assert_eq!(d.folder, folder.display().to_string());
+            assert_eq!(d.pref, saved);
+            assert!(d.embed);
+            assert_eq!(d.chosen_subs().langs, vec!["pt-PT"]);
+            assert!(!d.auto_look);
+            assert!(d.lookup.is_none());
+            assert!(d.start_now.is_none());
+            assert_eq!(d.name, file_name(&video.title, choice));
+            let mut d = d;
+            d.name = "edited-name".into();
+            d.folder = std::env::temp_dir()
+                .join("edited-folder")
+                .display()
+                .to_string();
+            d.tools = Some((None, None, None, None));
+            d.refresh_video();
+            assert_eq!(
+                d.video.as_ref().unwrap().1[d.chosen].selector,
+                choice.selector
+            );
+            assert_eq!(d.name, "edited-name");
+            assert_eq!(
+                d.folder,
+                std::env::temp_dir()
+                    .join("edited-folder")
+                    .display()
+                    .to_string()
+            );
+            assert_eq!(d.pref, saved);
+            assert!(d.embed);
+            assert_eq!(d.chosen_subs().langs, vec!["pt-PT"]);
+            let VideoOut::One(out) = d.added().unwrap() else {
+                panic!("one video")
+            };
+            assert_eq!(out.dest.file_name().unwrap(), "edited-name");
+            assert_eq!(
+                out.dest.parent().unwrap(),
+                std::env::temp_dir().join("edited-folder")
+            );
+            assert!(out.preloaded.is_some());
+            if tdm_tools::resolve::is_audio(choice) {
+                assert!(out.subs.langs.is_empty());
+                assert!(!out.subs.embed);
+            } else {
+                assert_eq!(out.subs.langs, vec!["pt-PT"]);
+                assert!(out.subs.embed);
+            }
+            if tdm_tools::resolve::is_audio(choice) {
+                assert!(subs_for_choice(choice, &d.chosen_subs()).langs.is_empty());
+                let video_pick = d
+                    .video
+                    .as_ref()
+                    .unwrap()
+                    .1
+                    .iter()
+                    .position(|c| c.height == Some(360))
+                    .unwrap();
+                d.chosen = video_pick;
+                d.name_from_choice();
+                let VideoOut::One(switched) = d.added().unwrap() else {
+                    panic!("one video")
+                };
+                assert_eq!(switched.subs.langs, vec!["pt-PT"]);
+                assert!(switched.subs.embed);
+            }
+        }
+    }
+
+    #[test]
+    fn helper_refresh_disables_add_when_the_selected_selector_disappears() {
+        const WITH_720: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"22","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a"}]}"#;
+        const WITHOUT_720: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(WITH_720.as_bytes()).unwrap();
+        let refreshed = tdm_tools::resolve::parse(WITHOUT_720.as_bytes()).unwrap();
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        d.tools = Some((None, None, None, None));
+        d.set_video_with_merge(video, false);
+        let selected = d
+            .video
+            .as_ref()
+            .unwrap()
+            .1
+            .iter()
+            .position(|c| c.height == Some(720))
+            .unwrap();
+        d.chosen = selected;
+        d.quality_explicit = true;
+        d.name = "edited-name".into();
+        d.folder = "edited-folder".into();
+        let old_choices = d.video.as_ref().unwrap().1.clone();
+        d.video = Some((refreshed, old_choices));
+        d.refresh_video();
+        assert_eq!(d.chosen, d.video.as_ref().unwrap().1.len());
+        assert!(d.rows.selected.is_none());
+        assert!(
+            d.video
+                .as_ref()
+                .unwrap()
+                .1
+                .iter()
+                .any(|c| c.height == Some(360))
+        );
+        assert_eq!(d.name, "edited-name");
+        assert_eq!(d.folder, "edited-folder");
+        assert!(d.added().is_none());
+    }
+
+    #[test]
+    fn helper_refresh_promotes_the_automatic_default_and_renames_it() {
+        const SPLIT: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"},
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(SPLIT.as_bytes()).unwrap();
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        d.tools = Some((None, None, None, None));
+        d.set_video_with_merge(video, false);
+        let old = d.video.as_ref().unwrap().1[d.chosen].selector.clone();
+        assert!(!d.quality_explicit);
+        d.tools = Some((
+            None,
+            None,
+            Some(tdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d.refresh_video();
+        let (video, choices) = d.video.as_ref().unwrap();
+        assert_ne!(choices[d.chosen].selector, old);
+        assert_eq!(choices[d.chosen].height, Some(720));
+        assert_eq!(d.name, file_name(&video.title, &choices[d.chosen]));
+    }
+
+    #[test]
+    fn helper_refresh_keeps_an_explicit_quality_and_edited_name() {
+        const SPLIT: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"},
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(SPLIT.as_bytes()).unwrap();
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        d.tools = Some((None, None, None, None));
+        d.set_video_with_merge(video, false);
+        let selected = d
+            .video
+            .as_ref()
+            .unwrap()
+            .1
+            .iter()
+            .position(|c| c.height == Some(360))
+            .unwrap();
+        assert_eq!(d.chosen, selected, "the default is 360p before ffmpeg");
+        d.pick("360p");
+        assert!(
+            d.quality_explicit,
+            "selecting the default row is explicit too"
+        );
+        d.name = "mine.mp4".into();
+        d.tools = Some((
+            None,
+            None,
+            Some(tdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d.refresh_video();
+        let choices = &d.video.as_ref().unwrap().1;
+        assert_eq!(choices[d.chosen].height, Some(360));
+        assert_eq!(d.name, "mine.mp4");
+    }
+
+    #[test]
+    fn helper_refresh_prefers_exact_selector_over_earlier_compatible_row() {
+        let old = Choice {
+            selector: "18/old-fallback".into(),
+            label: String::from("360p MP4 · H.264"),
+            ext: "mp4".into(),
+            height: Some(360),
+            codec: Some("H.264".into()),
+            ..Default::default()
+        };
+        let compatible = Choice {
+            selector: "18/compatible-fallback".into(),
+            label: format!("{} · 360p MP4 · H.264", tdm_tools::resolve::COMPATIBLE),
+            ..old.clone()
+        };
+        let refreshed = vec![compatible, old.clone()];
+        assert_eq!(refreshed_choice_index(&old, &refreshed), Some(1));
+    }
+
+    #[test]
+    fn helper_refresh_keeps_the_automatic_filename_for_an_explicit_audio_choice() {
+        const SPLIT: &str = r#"{"title":"A talk","duration":100,"formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"},
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(SPLIT.as_bytes()).unwrap();
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        d.tools = Some((None, None, None, None));
+        d.set_video_with_merge(video, false);
+        let audio = d
+            .video
+            .as_ref()
+            .unwrap()
+            .1
+            .iter()
+            .position(tdm_tools::resolve::is_audio)
+            .unwrap();
+        d.chosen = audio;
+        d.quality_explicit = true;
+        d.name_from_choice();
+        let selected_name = d.name.clone();
+        d.tools = Some((
+            None,
+            None,
+            Some(tdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d.refresh_video();
+        let (video, choices) = d.video.as_ref().unwrap();
+        assert!(tdm_tools::resolve::is_audio(&choices[d.chosen]));
+        assert_eq!(d.name, selected_name);
+        assert_eq!(d.name, file_name(&video.title, &choices[d.chosen]));
+        let best_video = choices
+            .iter()
+            .find(|choice| choice.height == Some(720))
+            .unwrap();
+        assert_ne!(d.name, file_name(&video.title, best_video));
+    }
+
+    #[test]
+    fn helper_refresh_reapplies_part_times_to_its_automatic_filename() {
+        const SPLIT: &str = r#"{"title":"A talk","duration":100,"formats":[
+            {"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"},
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(SPLIT.as_bytes()).unwrap();
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        d.tools = Some((None, None, None, None));
+        d.set_video_with_merge(video, false);
+        d.quality_explicit = true;
+        d.part_on = true;
+        d.part_from = "0:15".into();
+        d.part_to = "0:45".into();
+        d.name_from_choice();
+        assert!(d.name.contains("15s-45s"));
+        d.tools = Some((
+            None,
+            None,
+            Some(tdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d.refresh_video();
+        let (video, choices) = d.video.as_ref().unwrap();
+        let expected = tdm_tools::part::named(
+            &file_name(&video.title, &choices[d.chosen]),
+            &d.part().unwrap().unwrap(),
+        );
+        assert_eq!(d.name, expected);
+    }
+
+    #[test]
+    fn browser_lookup_rejects_a_selector_absent_from_its_metadata() {
+        const TALK: &str = r#"{"title":"A talk","formats":[{"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"}]}"#;
+        let video = tdm_tools::resolve::parse(TALK.as_bytes()).unwrap();
+        let add = VideoAdd {
+            page: url::Url::parse("https://video.example/talk").unwrap(),
+            selector: "missing".into(),
+            dest: PathBuf::from("/tmp/talk.mp4"),
+            category: Category::Video,
+            size: None,
+            start_now: false,
+            context: Default::default(),
+            subs: Subs::default(),
+            remember: None,
+            preloaded: Some(tdm_tools::video::Preloaded {
+                slot: tdm_tools::video::InfoSlot::new(std::time::Instant::now()),
+                selector: "missing".into(),
+                label: String::new(),
+                merge: false,
+            }),
+            named: false,
+            duration: None,
+            part: None,
+        };
+        assert!(
+            VideoDialog::blank(PathBuf::from("."))
+                .with_lookup(add, video)
+                .is_none()
+        );
+    }
+
     /// #622: a Dropbox page is titled with the file's name, extension and all; the video named
     /// by it got the choice's extension once more (`Episode 31.mp4.mp4`).
     #[test]
@@ -3091,7 +4350,7 @@ mod tests {
         let mut d = VideoDialog::for_page(video, "https://video.example/talk", Default::default())
             .with_music_folder(music.then_some(music_dir));
         // No helpers looked for on this computer: no merged qualities.
-        d.tools = Some((None, None, None));
+        d.tools = Some((None, None, None, None));
         d.looked_up = d.page.clone();
         d.set_video(tdm_tools::resolve::parse(SAMPLE.as_bytes()).unwrap());
         d
@@ -3208,7 +4467,7 @@ mod tests {
             .unwrap();
         let (video, _) = dirs();
         let mut d = VideoDialog::blank(video);
-        d.tools = Some((None, None, None));
+        d.tools = Some((None, None, None, None));
         let detail = "no such page on the server ".repeat(40);
         d.error = Some(format!("The page could not be looked up: {detail}"));
         let ctx = first_frame(&mut d, rt.handle());
@@ -3393,7 +4652,7 @@ mod tests {
         };
         let (video, _) = dirs();
         let mut d = VideoDialog::for_page(video, "https://video.example/talk", cmd);
-        d.tools = Some((None, None, None));
+        d.tools = Some((None, None, None, None));
         d.looked_up = d.page.clone();
         d.set_video(
             tdm_tools::resolve::parse(
@@ -3532,13 +4791,88 @@ mod tests {
             version: "test".into(),
             exe: PathBuf::from("ffmpeg"),
         };
-        d.tools = Some((None, None, Some(ffmpeg)));
+        d.tools = Some((None, None, Some(ffmpeg), None));
         d.show_sample();
         d.pick("most");
         let (_, choices) = d.video.as_ref().unwrap();
         assert_eq!(d.chosen, 1);
         assert_eq!(choices[1].label, "Most compatible (H.264 + AAC) Â· 1080p");
         assert!(choices[1].selector.starts_with("299+140/"));
+    }
+
+    #[test]
+    fn browser_lookup_keeps_the_most_compatible_choice_through_helper_refresh() {
+        const TALK: &str = r#"{"title":"A talk","formats":[
+            {"format_id":"140","ext":"m4a","vcodec":"none","acodec":"mp4a.40.2"},
+            {"format_id":"701","ext":"mp4","height":2160,"vcodec":"av01.0.13M.10","acodec":"none"},
+            {"format_id":"299","ext":"mp4","height":1080,"vcodec":"avc1.64002A","acodec":"none"}]}"#;
+        let video = tdm_tools::resolve::parse(TALK.as_bytes()).unwrap();
+        let choices = tdm_tools::resolve::choices(&video, true);
+        let choice = choices
+            .iter()
+            .find(|choice| tdm_tools::resolve::is_compatible(choice))
+            .unwrap();
+        assert_eq!(choices[0].height, Some(2160));
+        assert_ne!(choices[0].selector, choice.selector);
+        assert!(choice.selector.starts_with("299+140/"));
+
+        let page = url::Url::parse("https://video.example/talk").unwrap();
+        let folder = std::env::temp_dir().join("mdm-browser-video");
+        let slot = tdm_tools::video::InfoSlot::new(std::time::Instant::now());
+        let add = VideoAdd {
+            page: page.clone(),
+            selector: choice.selector.clone(),
+            dest: folder.join("talk.mp4"),
+            category: Category::Video,
+            size: choice.size,
+            start_now: false,
+            context: Default::default(),
+            subs: Subs::default(),
+            remember: None,
+            preloaded: Some(tdm_tools::video::Preloaded {
+                slot,
+                selector: choice.selector.clone(),
+                label: choice.label.clone(),
+                merge: true,
+            }),
+            named: false,
+            duration: None,
+            part: None,
+        };
+        let ffmpeg = tdm_tools::Installed {
+            version: "test".into(),
+            exe: PathBuf::from("ffmpeg"),
+        };
+        let mut dialog = VideoDialog::blank(folder.clone());
+        dialog.tools = Some((None, None, Some(ffmpeg), None));
+        let mut dialog = dialog.with_lookup(add, video).unwrap();
+
+        let selected = &dialog.video.as_ref().unwrap().1[dialog.chosen];
+        assert_eq!(selected.selector, choice.selector);
+        assert_eq!(dialog.preloaded.as_ref().unwrap().selector, choice.selector);
+        assert!(dialog.preloaded.as_ref().unwrap().merge);
+
+        dialog.show_part("0:15", "0:45", true);
+        dialog.name = "My edited clip.mp4".into();
+        dialog.refresh_video();
+        let selected = &dialog.video.as_ref().unwrap().1[dialog.chosen];
+        assert_eq!(selected.selector, choice.selector);
+        assert_eq!(dialog.preloaded.as_ref().unwrap().selector, choice.selector);
+        assert!(dialog.preloaded.as_ref().unwrap().merge);
+        assert!(dialog.part_on);
+        assert_eq!(dialog.part_from, "0:15");
+        assert_eq!(dialog.part_to, "0:45");
+        assert!(dialog.part_exact);
+        assert_eq!(dialog.name, "My edited clip.mp4");
+
+        let VideoOut::One(out) = dialog.added().unwrap() else {
+            panic!("one video")
+        };
+        assert_eq!(out.selector, choice.selector);
+        let cache = out.preloaded.unwrap();
+        assert_eq!(cache.selector, choice.selector);
+        assert_eq!(cache.label, choice.label);
+        assert!(cache.merge);
     }
 
     /// #1961: a sound language by its own name, and English's when they differ; the original
@@ -3587,7 +4921,7 @@ mod tests {
             version: "test".into(),
             exe: PathBuf::from("ffmpeg"),
         };
-        d.tools = Some((None, None, Some(ffmpeg)));
+        d.tools = Some((None, None, Some(ffmpeg), None));
         d.show_sample_dubbed();
         let codes: Vec<&str> = d.sound_langs.iter().map(|l| l.code.as_str()).collect();
         assert_eq!(codes, ["en", "ar", "de", "es"]);
@@ -3609,5 +4943,135 @@ mod tests {
         d.show_sample();
         assert!(d.sound_langs.is_empty());
         assert_eq!(d.sound_row(), 0.0);
+    }
+
+    fn choice(height: Option<u32>, codec: Option<&str>, ext: &str, selector: &str) -> Choice {
+        Choice {
+            label: match height {
+                Some(h) => format!("{h}p {}", ext.to_uppercase()),
+                None => format!("Audio only {}", ext.to_uppercase()),
+            },
+            selector: selector.into(),
+            ext: ext.into(),
+            height,
+            codec: codec.map(str::to_owned),
+            ..Default::default()
+        }
+    }
+
+    /// The phone starts on 1080p or less, in H.264 when there is one: not YouTube's 4K in AV1
+    /// (689 MB, which most phones can't play smoothly), as the desktop does.
+    #[test]
+    fn a_phone_starts_on_1080p_in_h264() {
+        let list = vec![
+            choice(Some(2160), Some("AV1"), "mp4", "401+251"),
+            choice(Some(2160), Some("VP9"), "mp4", "315+251"),
+            choice(Some(1080), Some("AV1"), "mp4", "399+251"),
+            choice(Some(1080), Some("VP9"), "mp4", "248+251"),
+            choice(Some(1080), Some("H.264"), "mp4", "137+140"),
+            choice(Some(720), Some("H.264"), "mp4", "136+140"),
+            choice(None, None, "m4a", "140/ba"),
+        ];
+        assert_eq!(phone_default(&list, &[]), 4);
+        // No H.264: the best of 1080p or less.
+        let no_h264: Vec<Choice> = list
+            .iter()
+            .filter(|c| c.codec.as_deref() != Some("H.264"))
+            .cloned()
+            .collect();
+        assert_eq!(phone_default(&no_h264, &[]), 2);
+        // Only bigger ones: the nearest.
+        assert_eq!(phone_default(&list[..2], &[]), 0);
+        // Only the sound: it.
+        assert_eq!(phone_default(&list[6..], &[]), 0);
+        // The desktop's own default stays the best (#1240).
+        assert_eq!(
+            tdm_tools::resolve::pick(&list, None).map(|p| p.index),
+            Some(0)
+        );
+    }
+
+    /// An upright reel's 1080p is its width: its 1920-high picture is the phone's default, not
+    /// a smaller one.
+    #[test]
+    fn an_upright_reels_1080p_is_its_width() {
+        let list = vec![
+            choice(Some(1920), Some("H.264"), "mp4", "a"),
+            choice(Some(1280), Some("H.264"), "mp4", "b"),
+            choice(Some(640), Some("H.264"), "mp4", "c"),
+        ];
+        let upright = tdm_tools::resolve::Format {
+            video: true,
+            width: Some(1080),
+            height: Some(1920),
+            ..Default::default()
+        };
+        assert_eq!(phone_default(&list, std::slice::from_ref(&upright)), 0);
+        let wide = tdm_tools::resolve::Format {
+            width: Some(1920),
+            height: Some(1080),
+            ..upright
+        };
+        // Lying down, 1080 is its height: the 1280 and 1920 lines are past it.
+        assert_eq!(phone_default(&list, &[wide]), 2);
+    }
+
+    /// The phone's list: the videos, then the sound alone, a line just like another once, the
+    /// chosen one always.
+    #[test]
+    fn the_phone_lists_each_kind_once() {
+        let list = vec![
+            choice(Some(1080), Some("H.264"), "mp4", "137+140"),
+            choice(Some(1080), Some("H.264"), "mp4", "137+140/b"),
+            choice(Some(720), Some("H.264"), "mp4", "136+140"),
+            choice(None, None, "m4a", "140/ba"),
+            choice(None, None, "mp3", "ba/mp3"),
+        ];
+        assert_eq!(phone_rows(&list, 0), (vec![0, 2], vec![3, 4]));
+        assert_eq!(phone_rows(&list, 1), (vec![0, 1, 2], vec![3, 4]));
+    }
+
+    /// On a phone the qualities open as a sheet over the page, and closing it leaves the page's
+    /// options as they were: the choice, the name, the folder.
+    #[test]
+    fn the_phones_sheet_keeps_the_pages_options() {
+        let mut d = VideoDialog::blank(PathBuf::from("."));
+        let ffmpeg = tdm_tools::Installed {
+            version: "test".into(),
+            exe: PathBuf::from("ffmpeg"),
+        };
+        d.tools = Some((None, None, Some(ffmpeg), None));
+        d.show_qualities(true, false);
+        assert!(d.qualities);
+        let (_, choices) = d.video.as_ref().unwrap();
+        // The sample's 1080p H.264, not its 4K.
+        assert_eq!(choices[d.chosen].height, Some(1080));
+        assert_eq!(choices[d.chosen].codec.as_deref(), Some("H.264"));
+        let (name, folder) = (d.name.clone(), d.folder.clone());
+        d.qualities = false;
+        assert_eq!((d.name.clone(), d.folder.clone()), (name, folder));
+        assert!(d.ready());
+        // The desktop's: its best, as before.
+        let mut desk = VideoDialog::blank(PathBuf::from("."));
+        desk.show_qualities(false, false);
+        assert!(!desk.qualities);
+        assert_eq!(desk.chosen, 0);
+    }
+
+    /// #1102: a typed name too long for its folder (with the files saved beside it while it
+    /// downloads) holds Download Now as it is typed, not failing once started; shortened, it goes.
+    #[test]
+    fn a_typed_name_too_long_holds_download_now() {
+        let mut d = looked_up(false);
+        let (_, video) = rows(&d);
+        choose(&mut d, video);
+        assert!(d.name_problem().is_none());
+        assert!(d.ready());
+        d.name = format!("{}.mp4", "x".repeat(240));
+        assert!(d.name_problem().is_some());
+        assert!(!d.ready());
+        d.name = format!("{}.mp4", "x".repeat(100));
+        assert!(d.name_problem().is_none());
+        assert!(d.ready());
     }
 }

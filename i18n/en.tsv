@@ -1,4 +1,4 @@
-# Mister Download Manager: every English text of the interface (tools/i18n/extract.py).
+﻿# Mister Download Manager: every English text of the interface (tools/i18n/extract.py).
 # context	source	translation; a catalog for another language has the same rows.
 # A '#.' line is the translator note for the row under it.
 @id	language.name	English
@@ -120,7 +120,7 @@
 #. {n} = a number (keep the braces as they are)
 @plural	{n} peer|{n} peers	{n} peer|{n} peers
 #. count in the Options window
-#. Options → Archives: beside the Archive passwords button: how many are saved
+#. Options â†’ Archives: beside the Archive passwords button: how many are saved
 #. {n} = a number (keep the braces as they are)
 @plural	{n} saved|{n} saved	{n} saved|{n} saved
 #. count in the main window; count in phone.rs
@@ -179,7 +179,7 @@
 #. tooltip of "Don't show pop-ups while a full-screen app or presentation is running"
 	"Download complete" and the other windows MDM opens by itself wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when you're back. The windows you open yourself, and links from your browser, always show	"Download complete" and the other windows MDM opens by itself wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when you're back. The windows you open yourself, and links from your browser, always show
 #. text in the settings
-#. Options → DNS: a server address typed isn't an IP address; {what} is what was typed
+#. Options â†’ DNS: a server address typed isn't an IP address; {what} is what was typed
 	"{what}" isn't an IP address.	"{what}" isn't an IP address.
 #. text in the Scheduler window
 #. verb: save the changes
@@ -230,20 +230,20 @@
 #. tab in the main window
 	720p	720p
 #. text in the Options window
-#. Options → Archives: {path} is where 7-Zip's program is
+#. Options â†’ Archives: {path} is where 7-Zip's program is
 	7z and RAR archives are extracted by 7-Zip ({path}).	7z and RAR archives are extracted by 7-Zip ({path}).
 #. text in the Options window
-#. Options → Archives, when Extract in place with HatchZip (a program's name) is on: {path} is where its program is
+#. Options â†’ Archives, when Extract in place with HatchZip (a program's name) is on: {path} is where its program is
 	7z and RAR archives are extracted by HatchZip ({path}).	7z and RAR archives are extracted by HatchZip ({path}).
 #. text in the Options window
-#. Options → Archives, when 7-Zip isn't installed
+#. Options â†’ Archives, when 7-Zip isn't installed
 	7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.	7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.
 #. text in extracting archives (a download's log, the Archive password window)
 	7z and RAR archives need 7-Zip, which isn't installed	7z and RAR archives need 7-Zip, which isn't installed
 #. text in a download's progress window
 	<< Hide details	<< Hide details
 #. text in the Options window
-#. Options → Accounts: what these accounts are, and the services' rule against sharing
+#. Options â†’ Accounts: what these accounts are, and the services' rule against sharing
 	A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.	A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name ends with a period
@@ -263,7 +263,7 @@
 #. event log, at start: MDM was closed while this download was being moved to another folder; {folder} is where its file is now
 	A move was cut short when MDM closed: the download is in {folder}	A move was cut short when MDM closed: the download is in {folder}
 #. text in the settings
-#. Options → DNS: the NextDNS configuration ID typed isn't one
+#. Options â†’ DNS: the NextDNS configuration ID typed isn't one
 	A NextDNS configuration ID is six letters and digits (0-9, a-f).	A NextDNS configuration ID is six letters and digits (0-9, a-f).
 #. text in the Download video window
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
@@ -276,7 +276,7 @@
 #. message or event log entry in the main window
 	A private torrent: your own trackers aren't added	A private torrent: your own trackers aren't added
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
+#. Options â†’ Sites Logins â†’ Cookies for video sites: the tooltip of the profile box
 	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.
 #. text in whereis.rs
 #. the tooltip of where a download's server is, when a proxy carries the download
@@ -328,7 +328,7 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	about {size}	about {size}
 #. text in the Options window
-#. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
+#. Options â†’ Archives â†’ Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 	Accept Click'n'Load from web pages (port 9666)	Accept Click'n'Load from web pages (port 9666)
 #. checkbox in the Add torrent window
 #. Torrent settings: other peers may connect to this computer
@@ -337,7 +337,7 @@
 #. column title: the account's name at the service
 	Account	Account
 #. text in the Options window
-#. tab title: the user's debrid service accounts (Real-Debrid…)
+#. tab title: the user's debrid service accounts (Real-Debridâ€¦)
 	Accounts	Accounts
 #. text in remote.rs
 #. remote control page (on a phone): button: add the download
@@ -345,16 +345,16 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Add a download (Add URL)	Add a download (Add URL)
 #. message or event log entry in the main window
-#. title of the file dialog of View → Theme → Add a theme file
-#. title of the message when View → Theme → Add a theme file fails
+#. title of the file dialog of View â†’ Theme â†’ Add a theme file
+#. title of the message when View â†’ Theme â†’ Add a theme file fails
 	Add a theme file	Add a theme file
 #. window title in the Options window
-#. window title: adding a debrid service account (Real-Debrid…)
+#. window title: adding a debrid service account (Real-Debridâ€¦)
 	Add an account	Add an account
 #. text in the tray icon's menu
 	Add batch download	Add batch download
 #. message or event log entry in the main window; text in the tray icon's menu
-#. title of the note when Tasks → Add batch download from clipboard finds nothing to download
+#. title of the note when Tasks â†’ Add batch download from clipboard finds nothing to download
 	Add batch download from clipboard	Add batch download from clipboard
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
@@ -374,7 +374,7 @@
 #. link in the empty download list: opens Add URL
 	Add new download	Add new download
 #. text in the Options window
-#. Options → Accounts: in the empty list of accounts, under its title
+#. Options â†’ Accounts: in the empty list of accounts, under its title
 	Add one to download file-host links through it.	Add one to download file-host links through it.
 #. text in the Options window
 	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
@@ -445,7 +445,7 @@
 #. Link grabber: where the links came from: an address given on its own (typed or pasted in Add URL, given on the command line)
 	Address typed	Address typed
 #. text in the Options window; text in preview.rs; text in a download's Properties window
-#. Options → DNS over HTTPS: label before the server's https:// address
+#. Options â†’ DNS over HTTPS: label before the server's https:// address
 	Address:	Address:
 #. text in whereis.rs
 #. the tooltip of where a download's server is: its IP address
@@ -454,13 +454,13 @@
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	Addresses left to the browser
 #. text in extension.rs
-#. a check of Test browser integration (Options → General)
+#. a check of Test browser integration (Options â†’ General)
 	Advanced browser integration is on	Advanced browser integration is on
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Afghanistan	Afghanistan
 #. text in the Options window
-#. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
+#. Options â†’ Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 	After a few wrong passwords the service blocks this connection for some minutes.	After a few wrong passwords the service blocks this connection for some minutes.
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -479,7 +479,7 @@
 #. message or event log entry in the main window; text in standard windows
 	All files	All files
 #. text in helpers.rs
-	All set: on a page with a video, use Tasks → Download video from a page.	All set: on a page with a video, use Tasks → Download video from a page.
+	All set: on a page with a video, use Tasks â†’ Download video from a page.	All set: on a page with a video, use Tasks â†’ Download video from a page.
 #. text in the Download video window
 #. in the Subtitles list of Download video: every language the video's uploader gave
 	All the uploader's	All the uploader's
@@ -525,7 +525,7 @@
 #. button in a dialog box
 	Always for this site	Always for this site
 #. text in the Options window
-#. Options → Archives: where extracted files go
+#. Options â†’ Archives: where extracted files go
 	Always into a folder named after it	Always into a folder named after it
 #. checkbox in a dialog box
 	Always turn on Speed Limiter on Mister Download Manager startup	Always turn on Speed Limiter on Mister Download Manager startup
@@ -551,7 +551,7 @@
 #. a country's name (where a download's server is)
 	Anguilla	Anguilla
 #. text in the Options window
-#. Options → Connection → DNS: a DNS server the user types in
+#. Options â†’ Connection â†’ DNS: a DNS server the user types in
 #. the trailing ... means it is still going on: keep it
 	Another DNS...	Another DNS...
 #. text in torrent downloads
@@ -567,10 +567,10 @@
 #. Site rule: OK with a site another rule already has
 	Another rule is for this site already: change that one	Another rule is for this site already: change that one
 #. text in the Options window
-#. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
+#. Options â†’ Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 	Answered in {ms} ms. The internet sees {ip}.	Answered in {ms} ms. The internet sees {ip}.
 #. text in the Options window
-#. Options → DNS settings: the test's answer; {ms} milliseconds, {ip} the address found
+#. Options â†’ DNS settings: the test's answer; {ms} milliseconds, {ip} the address found
 	Answered in {ms} ms: {ip}	Answered in {ms} ms: {ip}
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -579,7 +579,7 @@
 #. a country's name (where a download's server is)
 	Antigua and Barbuda	Antigua and Barbuda
 #. text in the Options window
-#. Options → Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
+#. Options â†’ Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
 	Any (the system chooses)	Any (the system chooses)
 #. text in the Scheduler window
 	April	April
@@ -594,11 +594,11 @@
 #. the list of archive passwords in the system's keychain (Credential Manager, the keyring): its name there
 	archive passwords	archive passwords
 #. button in the Options window
-#. Options → Archives: button: edit the list of passwords tried on encrypted archives
+#. Options â†’ Archives: button: edit the list of passwords tried on encrypted archives
 #. the trailing ... means it opens a window: keep it
 	Archive passwords...	Archive passwords...
 #. group box title in the Options window; text in the Options window
-#. Options → Archives: group box title
+#. Options â†’ Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
 	Archives	Archives
 #. text in the Options window
@@ -619,7 +619,7 @@
 #. a country's name (where a download's server is)
 	Aruba	Aruba
 #. text in requestedit.rs
-#. a download's Connection settings → Proxy: the proxy set in Options → Proxy / Socks
+#. a download's Connection settings â†’ Proxy: the proxy set in Options â†’ Proxy / Socks
 	As in Options	As in Options
 #. option (radio button) in the Options window
 	As the system's region writes them	As the system's region writes them
@@ -629,22 +629,22 @@
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
 	Asked the trackers for peers again	Asked the trackers for peers again
 #. text in the Options window
-#. Options → Add an account: the sign-in is starting or being checked
+#. Options â†’ Add an account: the sign-in is starting or being checked
 #. the trailing ... means it is still going on: keep it
 	Asking the service...	Asking the service...
 #. text in the Options window
-#. Options → Proxy / Socks: Test is running
-#. Options → DNS settings: the test is running
+#. Options â†’ Proxy / Socks: Test is running
+#. Options â†’ DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	Asking...
 #. text in the Download video window
-#. a choice in the Download video window: only the sound; {type} is MP3, M4A…
+#. a choice in the Download video window: only the sound; {type} is MP3, M4Aâ€¦
 	Audio only {type}	Audio only {type}
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: only the sound, as the site has it (not converted)
 	Audio only, original	Audio only, original
 #. text in the Download video window
-#. a choice in the Download video window: only the sound, the site's own file as it is (not converted); {type} is WEBM, M4A…
+#. a choice in the Download video window: only the sound, the site's own file as it is (not converted); {type} is WEBM, M4Aâ€¦
 	Audio only, original {type}	Audio only, original {type}
 #. text in the Scheduler window
 	August	August
@@ -655,7 +655,7 @@
 #. a country's name (where a download's server is)
 	Austria	Austria
 #. checkbox in the Options window; text in the Options window
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
+#. Options â†’ Download panels â†’ Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
 	Automatic	Automatic
 #. text in remote.rs
@@ -770,7 +770,7 @@
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 	Busy, try later	Busy, try later
 #. text in the Options window
-#. Options → Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
+#. Options â†’ Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
 	Button size:	Button size:
 #. message or event log entry in the main window
 	by batch download	by batch download
@@ -836,13 +836,13 @@
 	Certificate (SHA-256)	Certificate (SHA-256)
 #. text in a dialog box; text in the Options window
 #. Certificate warning: the certificate's SHA-256 fingerprint
-#. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
+#. Options â†’ Remote â†’ Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 	Certificate (SHA-256): {fingerprint}	Certificate (SHA-256): {fingerprint}
 #. text in the Options window
-#. Options → DNS over TLS: label before the name the server's certificate shows
+#. Options â†’ DNS over TLS: label before the name the server's certificate shows
 	Certificate name:	Certificate name:
 #. text in the Options window
-#. Options → Sites Logins: button: opens the list of allowed HTTPS site certificates
+#. Options â†’ Sites Logins: button: opens the list of allowed HTTPS site certificates
 #. the trailing ... means it is still going on: keep it
 	Certificates...	Certificates...
 #. text in countries.rs
@@ -869,7 +869,7 @@
 #. text in errors.rs
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
-	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.
+	Check the proxy in Options â†’ {proxy}, or download {name} yourself and choose it in {helpers} â†’ {other}.	Check the proxy in Options â†’ {proxy}, or download {name} yourself and choose it in {helpers} â†’ {other}.
 #. text in helpers.rs
 	Check your connection, then try again, or get them later from the video window.	Check your connection, then try again, or get them later from the video window.
 #. text in the Options window
@@ -895,7 +895,11 @@
 #. Helpers: MDM is asking whether a newer version of a helper exists
 #. the trailing ... means it is still going on: keep it
 	Checking for updates...	Checking for updates...
-#. text in gallerydlg.rs
+#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
+#. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+#. the trailing ... means it is still going on: keep it
+	Checking helpers...	Checking helpers...
+#. text in gallerydlg.rs; text in galleryphone.rs
 #. in Download a gallery, while gallery-dl checks the address (offline)
 #. the trailing ... means it is still going on: keep it
 	Checking the address with gallery-dl...	Checking the address with gallery-dl...
@@ -931,8 +935,8 @@
 #. RSS feeds window: in the empty list of articles, under its title
 	Choose a feed to see its articles.	Choose a feed to see its articles.
 #. message or event log entry in the main window
-#. title of the file dialog of View → Font → Choose a font file
-#. title of the message when the font picked in View → Font can't be used
+#. title of the file dialog of View â†’ Font â†’ Choose a font file
+#. title of the message when the font picked in View â†’ Font can't be used
 	Choose a font file	Choose a font file
 #. text in helpers.rs
 #. file picker title: choose a JavaScript runtime's program (node.exe, deno.exe, qjs.exe, bun.exe)
@@ -945,7 +949,7 @@
 #. text in langpick.rs
 	Choose the language Mister Download Manager shows its windows in:	Choose the language Mister Download Manager shows its windows in:
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
+#. Options â†’ Sites Logins â†’ Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 	Choose the profile's folder	Choose the profile's folder
 #. text in helpers.rs; text in the Options window
 #. file picker title; {name} = yt-dlp or ffmpeg
@@ -973,13 +977,13 @@
 #. column title: the peer's torrent program
 	Client	Client
 #. message or event log entry in the main window
-#. Link grabber: where the links came from: the clipboard (Tasks → Add batch download from clipboard)
+#. Link grabber: where the links came from: the clipboard (Tasks â†’ Add batch download from clipboard)
 	Clipboard	Clipboard
 #. text in the Options window
 	Clock:	Clock:
 #. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
-#. tooltip of the × that closes the Categories pane
+#. tooltip of the Ã— that closes the Categories pane
 #. verb: closes this window
 #. verb: closes the filter box
 #. button that closes the torrent file list window
@@ -994,7 +998,7 @@
 #. remote control page (on a phone): label of the pairing code's box (8 digits)
 	Code	Code
 #. text in the Options window
-#. Options → Remote → Pair a device: label before the 8-digit code
+#. Options â†’ Remote â†’ Pair a device: label before the 8-digit code
 	Code:	Code:
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -1006,7 +1010,7 @@
 #. a country's name (where a download's server is)
 	Comoros	Comoros
 #. text in the Options window
-#. Options → Download panels → Button size: only the round button (the logo, the arrow, the close mark) over every video
+#. Options â†’ Download panels â†’ Button size: only the round button (the logo, the arrow, the close mark) over every video
 	Compact	Compact
 #. item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
 #. a download's status (state it is in, not a command)
@@ -1016,7 +1020,7 @@
 #. category name: compressed archives (zip, rar, 7z)
 	Compressed	Compressed
 #. text in the Options window
-#. Options → DNS settings: NextDNS's own configuration ID (optional)
+#. Options â†’ DNS settings: NextDNS's own configuration ID (optional)
 	Configuration ID:	Configuration ID:
 #. text in a download's progress window
 #. verb: button that saves the deferred rename in the progress window
@@ -1043,13 +1047,13 @@
 #. tab title: connection settings
 	Connection	Connection
 #. text in a download's Properties window
-#. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
+#. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties â†’ Connection...
 	Connection settings	Connection settings
 #. text in the Options window
-#. Options → Connection: beside the Site rules... button: what it sets (a User-Agent, request headers, a number of connections, a proxy, each for the sites a rule names)
+#. Options â†’ Connection: beside the Site rules... button: what it sets (a User-Agent, request headers, a number of connections, a proxy, each for the sites a rule names)
 	Connection settings by site	Connection settings by site
 #. message or event log entry in the main window
-#. event log: File Properties → Connection settings changed the download's own User-Agent, headers, proxy or connections
+#. event log: File Properties â†’ Connection settings changed the download's own User-Agent, headers, proxy or connections
 	Connection settings changed	Connection settings changed
 #. text in a download's Properties window
 #. File Properties button: opens the download's own request settings (User-Agent, headers, connections, proxy)
@@ -1073,7 +1077,7 @@
 #. a country's name (where a download's server is)
 	Cook Islands	Cook Islands
 #. group box title in the Options window
-#. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
+#. Options â†’ Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 	Cookies for video sites	Cookies for video sites
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Copied to the clipboard.	Copied to the clipboard.
@@ -1131,7 +1135,7 @@
 	Cuba	Cuba
 #. text in countries.rs
 #. a country's name (where a download's server is)
-	Curaçao	Curaçao
+	CuraÃ§ao	CuraÃ§ao
 #. text in the Options window
 	Customize "Download progress" dialog	Customize "Download progress" dialog
 #. text in the Options window
@@ -1148,19 +1152,19 @@
 	Czech Republic	Czech Republic
 #. text in countries.rs
 #. a country's name (where a download's server is)
-	Côte d'Ivoire	Côte d'Ivoire
+	CÃ´te d'Ivoire	CÃ´te d'Ivoire
 #. text in the Scheduler window; option (radio button) in the Scheduler window
 #. adverb: every day (the other choice is once, on a date)
 	Daily	Daily
 #. text in the download list (sizes, speeds, status)
-#. a download's status: its archive's test (Options → Archives) found it damaged. One short word: the list's Status column is narrow
+#. a download's status: its archive's test (Options â†’ Archives) found it damaged. One short word: the list's Status column is narrow
 	Damaged	Damaged
 #. window title in archtest.rs
 #. window title: an archive (zip, 7z, rar) that was downloaded is damaged
 	Damaged archive	Damaged archive
 #. text in the download list (sizes, speeds, status)
 #. a download's status, whole (the Status cell's tip): its archive's test found it damaged; "Redownload" is the right-click command
-	Damaged: its archive test found errors. Right-click → Redownload downloads it again	Damaged: its archive test found errors. Right-click → Redownload downloads it again
+	Damaged: its archive test found errors. Right-click â†’ Redownload downloads it again	Damaged: its archive test found errors. Right-click â†’ Redownload downloads it again
 #. text in the Options window
 	Date order:	Date order:
 #. page title in the Options window
@@ -1240,7 +1244,7 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 	DNS over TLS	DNS over TLS
 #. window title in the Options window
-#. window title: the settings of the DNS chosen in Options → Connection
+#. window title: the settings of the DNS chosen in Options â†’ Connection
 	DNS settings	DNS settings
 #. text in the Options window
 	DNS:	DNS:
@@ -1249,7 +1253,7 @@
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
 #. text in the download list (sizes, speeds, status)
-#. category name: documents (pdf, doc…)
+#. category name: documents (pdf, docâ€¦)
 	Documents	Documents
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -1263,7 +1267,7 @@
 #. option (radio button) in the Options window
 	Don't show	Don't show
 #. text in the Options window
-#. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
+#. checkbox, Options â†’ Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 	Don't show pop-ups while a full-screen app or presentation is running	Don't show pop-ups while a full-screen app or presentation is running
 #. checkbox in a dialog box
 	Don't show this dialog again	Don't show this dialog again
@@ -1323,7 +1327,7 @@
 #. window title: the download button the extension shows over videos
 	Download panels	Download panels
 #. window title in the Options window
-#. window title: Options → Downloads → Edit... (the progress window's settings)
+#. window title: Options â†’ Downloads â†’ Edit... (the progress window's settings)
 	Download progress dialog	Download progress dialog
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
@@ -1332,7 +1336,7 @@
 #. tab title: how the download is going
 	Download status	Download status
 #. checkbox in the Options window
-#. Options → Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
+#. Options â†’ Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Download the links in the clipboard (Add batch download from clipboard)	Download the links in the clipboard (Add batch download from clipboard)
@@ -1361,7 +1365,7 @@
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	Downloaded {size} ({bytes} Bytes)	Downloaded {size} ({bytes} Bytes)
 #. text in the download list (sizes, speeds, status)
-#. a download's status, whole (the Status cell's tip, Properties, the log, Download complete): it finished, but the checksum its server announced didn't match the file, which is kept. "Check it": the user can verify the file against a checksum they trust (right-click → Verify checksum...)
+#. a download's status, whole (the Status cell's tip, Properties, the log, Download complete): it finished, but the checksum its server announced didn't match the file, which is kept. "Check it": the user can verify the file against a checksum they trust (right-click â†’ Verify checksum...)
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	Downloaded, but the server's {algorithm} checksum didn't match; the file may still be fine. Check it if it matters	Downloaded, but the server's {algorithm} checksum didn't match; the file may still be fine. Check it if it matters
 #. item in the Categories tree in the download list; value in a column's filter list in the download list; text in remote.rs
@@ -1406,17 +1410,17 @@
 #. tab title: download settings
 	Downloads	Downloads
 #. text in the Scheduler window
-#. Scheduler → Files in the queue: in the empty list, under its title
+#. Scheduler â†’ Files in the queue: in the empty list, under its title
 	Downloads added to this queue show here.	Downloads added to this queue show here.
 #. window title in a dialog box
 #. title of the window that sums up downloads added together (a playlist, a batch) once all are done
 	Downloads complete	Downloads complete
 #. text in win32.rs
-#. Windows' Settings → Default apps: what Mister Download Manager is
+#. Windows' Settings â†’ Default apps: what Mister Download Manager is
 	Downloads files, videos and torrents	Downloads files, videos and torrents
 #. message or event log entry in the main window
 #. the notice shown once, the first time a download comes from a browser's private (incognito) window: it stays in MDM's list like any other, after a restart too; where to turn that off. {options} = the Options window, {general} = its General tab, {checkbox} = the checkbox "Keep private-window downloads in the list"
-	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.
+	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} â†’ {general} â†’ {checkbox}.	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} â†’ {general} â†’ {checkbox}.
 #. text in the Options window
 #. Site rules window: how the rules apply; *.example.com stays as it is
 	Downloads from these sites get these settings. Each one comes from the first rule in the list that names the site and sets it; * stands for any text: *.example.com	Downloads from these sites get these settings. Each one comes from the first rule in the list that names the site and sets it; * stands for any text: *.example.com
@@ -1455,13 +1459,13 @@
 #. window title: the question asked when an address added is already in the list of downloads
 	Duplicate download link	Duplicate download link
 #. text in the Options window
-#. Options → Network adapter: what "Any" means
+#. Options â†’ Network adapter: what "Any" means
 	Each connection takes the system's route.	Each connection takes the system's route.
 #. text in the Batch download window; text in the Link grabber window
-#. Link grabber, in the empty "Save to" box: each file goes to its category's folder (Options → Save to)
+#. Link grabber, in the empty "Save to" box: each file goes to its category's folder (Options â†’ Save to)
 	Each file's category folder	Each file's category folder
 #. text in the Options window
-#. Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
+#. Options â†’ Regional â†’ Videos' sound: the first choice, each video's own sound (the language it was made in), the default
 	Each video's original	Each video's original
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -1546,10 +1550,10 @@
 #. text in the Options window
 	Event	Event
 #. text in the Options window
-#. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
+#. Options â†’ Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 	Every connection goes through it, from {ip}.	Every connection goes through it, from {ip}.
 #. text in the Options window
-#. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
+#. Options â†’ Remote â†’ Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 	Every local network address	Every local network address
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Everything at its normal size (100%)	Everything at its normal size (100%)
@@ -1576,7 +1580,7 @@
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	Expected checksum set ({algorithm})	Expected checksum set ({algorithm})
 #. text in the Options window
-#. Options → Accounts: a note that the debrid services' support (Real-Debrid, AllDebrid, Premiumize) is new and not yet tried with real paid accounts
+#. Options â†’ Accounts: a note that the debrid services' support (Real-Debrid, AllDebrid, Premiumize) is new and not yet tried with real paid accounts
 	Experimental: built from the services' public API documentation, not yet confirmed with real accounts.	Experimental: built from the services' public API documentation, not yet confirmed with real accounts.
 #. text in the Options window
 #. Allowed certificates table: short reason label
@@ -1594,13 +1598,13 @@
 #. button: extract the archive with the password typed
 	Extract	Extract
 #. checkbox in the Options window
-#. Options → Archives check box (a Link grabber package has its own "Extract when done")
+#. Options â†’ Archives check box (a Link grabber package has its own "Extract when done")
 	Extract archives when their download completes	Extract archives when their download completes
 #. text in the Options window
-#. Options → Archives check box, greyed: HatchZip (a program's name, hatchzip.dev its site) isn't installed
+#. Options â†’ Archives check box, greyed: HatchZip (a program's name, hatchzip.dev its site) isn't installed
 	Extract in place with HatchZip (hatchzip.dev, not installed)	Extract in place with HatchZip (hatchzip.dev, not installed)
 #. text in the Options window
-#. Options → Archives check box: HatchZip (a program's name) removes the archive while extracting it, so only the extracted files need disk space
+#. Options â†’ Archives check box: HatchZip (a program's name) removes the archive while extracting it, so only the extracted files need disk space
 	Extract in place with HatchZip: only the files need room	Extract in place with HatchZip: only the files need room
 #. text in the Link grabber window
 #. Link grabber check box: extract the package's archives once they are downloaded
@@ -1702,7 +1706,7 @@
 #. verb: button that starts the search
 	Find	Find
 #. text in the Options window
-#. Options → Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
+#. Options â†’ Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
 	Find 7-Zip automatically	Find 7-Zip automatically
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Find a download	Find a download
@@ -1748,10 +1752,10 @@
 #. text in categories.rs
 	Folder:	Folder:
 #. text in the Options window
-#. Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
+#. Options â†’ Archives â†’ Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
 	Folders: {depth} levels deep, types: {types}	Folders: {depth} levels deep, types: {types}
 #. message or event log entry in the main window
-#. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
+#. the kind of file View â†’ Font â†’ Choose a font file lists: TrueType and OpenType font files
 	Font files	Font files
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window for this long
@@ -1766,7 +1770,7 @@
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	For example:  {address}
 #. text in the Options window
-#. Options → Regional → Videos' sound: a note under the language list
+#. Options â†’ Regional â†’ Videos' sound: a note under the language list
 	For videos whose sound comes in several languages (dubbed ones), and playlists. A video without it keeps its original sound.	For videos whose sound comes in several languages (dubbed ones), and playlists. A video without it keeps its original sound.
 #. text in the Add torrent window
 #. Torrent settings, under the switch that makes MDM open magnet links and .torrent files (macOS, Linux)
@@ -1788,7 +1792,7 @@
 #. a country's name (where a download's server is)
 	France	France
 #. text in debrid.rs
-#. Options → Accounts: a debrid account without premium (it can't unlock links)
+#. Options â†’ Accounts: a debrid account without premium (it can't unlock links)
 	free account: links need premium	free account: links need premium
 #. text in helpers.rs
 #. a promise in the helpers window: the helpers are free, official and checked
@@ -1812,7 +1816,7 @@
 #. message or event log entry in the main window
 	from a page (yt-dlp)	from a page (yt-dlp)
 #. message or event log entry in the main window
-#. where a download came from (its Properties): a phone or computer paired in Options → Remote
+#. where a download came from (its Properties): a phone or computer paired in Options â†’ Remote
 	from a paired device	from a paired device
 #. message or event log entry in the main window
 #. where a download came from, in its log: a playlist or channel, by yt-dlp
@@ -1821,12 +1825,12 @@
 #. tooltip of the mark (a mask) before a download's status in the list: it came from a browser's private (incognito) window, and it is in memory only, gone from the list when MDM closes
 	From a private window: in memory only, gone from the list when MDM closes	From a private window: in memory only, gone from the list when MDM closes
 #. text in the download list (sizes, speeds, status)
-#. tooltip of the mark (a mask) before a download's status in the list: it came from a browser's private (incognito) window, and MDM's list keeps it after a restart (Options → General → Keep private-window downloads in the list)
+#. tooltip of the mark (a mask) before a download's status in the list: it came from a browser's private (incognito) window, and MDM's list keeps it after a restart (Options â†’ General â†’ Keep private-window downloads in the list)
 	From a private window: kept in the list	From a private window: kept in the list
 #. message or event log entry in the main window
 	from a torrent file	from a torrent file
 #. option (radio button) in the Options window
-#. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
+#. Options â†’ Sites Logins â†’ Cookies for video sites: read the cookies of the browser chosen in the list after it
 	From browser:	From browser:
 #. text in the Batch download window
 #. why Batch download's OK is greyed
@@ -1843,10 +1847,10 @@
 #. checkbox in the Options window
 	ftp	ftp
 #. tooltip (why a control is greyed) in the Options window
-#. Options → Proxy / Socks: why the "ftp" box of an HTTP proxy is greyed
+#. Options â†’ Proxy / Socks: why the "ftp" box of an HTTP proxy is greyed
 	FTP downloads don't go through an HTTP proxy. Choose SOCKS5 or SOCKS4 to send them through the proxy.	FTP downloads don't go through an HTTP proxy. Choose SOCKS5 or SOCKS4 to send them through the proxy.
 #. text in the Options window
-#. Options → Download panels → Button size: the button with its words ("Download video", the quality) wherever they fit
+#. Options â†’ Download panels â†’ Button size: the button with its words ("Download video", the quality) wherever they fit
 	Full	Full
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2029,15 +2033,15 @@
 #. text in the Options window
 	If existing file is complete, show download complete dialog; otherwise resume it.	If existing file is complete, show download complete dialog; otherwise resume it.
 #. text in the Options window
-#. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
+#. Options â†’ DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 	If it can't be reached, use the system's DNS	If it can't be reached, use the system's DNS
 #. text in extension.rs
-#. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
-	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.
+#. under "macOS keeps Mister Download Manager out of â€¦'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings â†’ Privacy & Security â†’ Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
+	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings â†’ Privacy & Security â†’ Full Disk Access. Then press Set it up.	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings â†’ Privacy & Security â†’ Full Disk Access. Then press Set it up.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
-	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.
+	If you use a proxy, set it in Options â†’ {proxy}. Or download {name} yourself and choose it in {helpers} â†’ {other}.	If you use a proxy, set it in Options â†’ {proxy}. Or download {name} yourself and choose it in {helpers} â†’ {other}.
 #. checkbox in the Options window
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 #. message or event log entry in the main window; text in the Options window
@@ -2050,7 +2054,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the categories: the selected category's menu	In the categories: the selected category's menu
 #. text in the Options window
-#. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
+#. Options â†’ Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 	in the locked keyring	in the locked keyring
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the toolbar: open a button's menu	In the toolbar: open a button's menu
@@ -2105,12 +2109,12 @@
 #. the trailing ... means it is still going on: keep it
 	Installing the update...	Installing the update...
 #. text in the Options window
-#. Options → Archives: where extracted files go
+#. Options â†’ Archives: where extracted files go
 	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
 #. text in a dialog box
 	Invalid address	Invalid address
 #. text in the Options window
-#. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
+#. Options â†’ DNS over HTTPS: label before the server's IP addresses, which may be left empty
 	IP addresses (optional):	IP addresses (optional):
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2128,7 +2132,7 @@
 #. a country's name (where a download's server is)
 	Israel	Israel
 #. text in the Options window
-#. Options → Remote → Status: it could not start; {error} = the system's reason
+#. Options â†’ Remote â†’ Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 	It could not start: {error}	It could not start: {error}
 #. text in extracting archives (a download's log, the Archive password window)
@@ -2289,7 +2293,7 @@
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
 #. checkbox in the Options window
-#. Options → Remote check box (off by default)
+#. Options â†’ Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
@@ -2320,7 +2324,7 @@
 #. Site rule / a download's Connection settings: a header's name has a space or another character names can't have; {line} is the line's number
 	Line {line}: a header's name has letters, digits and dashes only	Line {line}: a header's name has letters, digits and dashes only
 #. text in requestedit.rs
-#. Site rule / a download's Connection settings: a header MDM sets itself for each request (Range, Host…) can't be typed; {line} is the line's number, {name} the header's name
+#. Site rule / a download's Connection settings: a header MDM sets itself for each request (Range, Hostâ€¦) can't be typed; {line} is the line's number, {name} the header's name
 #. {name} = a file name (keep the braces as they are)
 	Line {line}: Mister Download Manager sets {name} itself	Line {line}: Mister Download Manager sets {name} itself
 #. text in requestedit.rs
@@ -2330,7 +2334,7 @@
 #. Site rule / a download's Connection settings: a line of request headers isn't "Name: value"; {line} is its number
 	Line {line}: write a header as Name: value	Line {line}: write a header as Name: value
 #. message or event log entry in the main window; window title in the Link grabber window; group box title in the Options window
-#. Options → Archives: group box title
+#. Options â†’ Archives: group box title
 	Link grabber	Link grabber
 #. text in the Link grabber window
 #. what a screen reader calls Link grabber's list
@@ -2346,7 +2350,7 @@
 #. button in Download video: go on listing a playlist from where it stopped
 	List the rest	List the rest
 #. text in the Options window
-#. Options → Remote: label before the choice of the address MDM listens on
+#. Options â†’ Remote: label before the choice of the address MDM listens on
 	Listen on:	Listen on:
 #. text in playlistdlg.rs
 #. in Download video, yt-dlp stopped part-way through a playlist; {n} = how many were listed, {error} = why
@@ -2377,12 +2381,12 @@
 #. noun: the user name and password section
 	Login	Login
 #. checkbox in the Options window
-#. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
+#. Options â†’ Archives â†’ Link grabber check box (IDM's Download all links looks every link up)
 	Look links up when they arrive (name, size, online)	Look links up when they arrive (name, size, online)
 #. text in the Add torrent window; button in the Download video window
 	Look up	Look up
 #. text in the Options window
-#. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
+#. Options â†’ Proxy / Socks â†’ Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 	Look up site names through the proxy	Look up site names through the proxy
 #. tooltip (why a control is greyed) in the Download video window
 #. why Download Now is greyed: the page address was changed after the look-up
@@ -2397,7 +2401,7 @@
 	Looking for peers...	Looking for peers...
 #. text in crashui.rs
 #. crash report window: looking on GitHub for an issue about the same problem
-	Looking for this problem on GitHub…	Looking for this problem on GitHub…
+	Looking for this problem on GitHubâ€¦	Looking for this problem on GitHubâ€¦
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
 	Looking for your default browser...	Looking for your default browser...
@@ -2440,12 +2444,12 @@
 #. message or event log entry in the main window
 	Main download queue	Main download queue
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
-	Make everything larger / smaller (View → Interface size)	Make everything larger / smaller (View → Interface size)
+	Make everything larger / smaller (View â†’ Interface size)	Make everything larger / smaller (View â†’ Interface size)
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Make the selection longer or shorter	Make the selection longer or shorter
 #. text in crashui.rs
 #. crash report window: downloading the symbols that turn addresses into function names; {done} and {total} are megabytes
-	Making the report readable: fetching the symbols ({done} of {total} MB)…	Making the report readable: fetching the symbols ({done} of {total} MB)…
+	Making the report readable: fetching the symbols ({done} of {total} MB)â€¦	Making the report readable: fetching the symbols ({done} of {total} MB)â€¦
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Malawi	Malawi
@@ -2509,8 +2513,8 @@
 #. a country's name (where a download's server is)
 	Mayotte	Mayotte
 #. text in the Options window
-#. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
-	MDM can't be reached on the network now: Options → Remote says why.	MDM can't be reached on the network now: Options → Remote says why.
+#. Options â†’ Remote â†’ Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
+	MDM can't be reached on the network now: Options â†’ Remote says why.	MDM can't be reached on the network now: Options â†’ Remote says why.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 	MDM cannot download this address.	MDM cannot download this address.
@@ -2520,6 +2524,9 @@
 #. text in remote.rs
 #. remote control page (on a phone): an action failed
 	MDM could not do it.	MDM could not do it.
+#. text in videolookup.rs
+#. the browser's video menu, when MDM had just started and couldn't find out in time whether yt-dlp is installed
+	MDM couldn't check its helpers in time. Try again in a moment.	MDM couldn't check its helpers in time. Try again in a moment.
 #. text in torrent downloads
 #. question before starting/resuming a torrent that would modify files MDM did not create; Yes authorizes writes, No leaves files unchanged
 	MDM didn't create these files. Starting the torrent can resize them and replace their contents, including unticked files that share pieces. Use them for this torrent?	MDM didn't create these files. Starting the torrent can resize them and replace their contents, including unticked files that share pieces. Use them for this torrent?
@@ -2616,7 +2623,7 @@
 #. message or event log entry in the main window; window title in a dialog box; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
 	Mister Download Manager	Mister Download Manager
 #. text in unix.rs
-#. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0…), left as they are
+#. Linux, at start, on the terminal and in a message box: a library the window needs isn't installed; {libraries} = its file names (libxkbcommon-x11.so.0â€¦), left as they are
 	Tiya Download Manager can't open its window: this system lacks {libraries}.	Tiya Download Manager can't open its window: this system lacks {libraries}.
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone
@@ -2638,7 +2645,7 @@
 	Tiya Download Manager is running the queue "{queue}"	Tiya Download Manager is running the queue "{queue}"
 #. text in setup.rs
 #. the first start's setup window, under "Choose a language"
-	Tiya Download Manager shows every window in it. View → Language changes it later.	Tiya Download Manager shows every window in it. View → Language changes it later.
+	Tiya Download Manager shows every window in it. View â†’ Language changes it later.	Tiya Download Manager shows every window in it. View â†’ Language changes it later.
 #. text in crashui.rs
 #. crash report window heading: MDM's window doesn't answer (frozen)
 	Mister Download Manager stopped responding	Mister Download Manager stopped responding
@@ -2694,7 +2701,7 @@
 	Most compatible (H.264 + AAC)	Most compatible (H.264 + AAC)
 #. text in the Download video window
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
-	Most compatible (H.264 + AAC) · {height}	Most compatible (H.264 + AAC) · {height}
+	Most compatible (H.264 + AAC) Â· {height}	Most compatible (H.264 + AAC) Â· {height}
 #. button in a download's Properties window
 #. verb: move the file to another folder
 	Move	Move
@@ -2771,7 +2778,7 @@
 #. RSS feeds window, Download rules: the rule's name
 	Name:	Name:
 #. text in the Options window
-#. Options → DNS settings: what the DNS choice covers and what it doesn't
+#. Options â†’ DNS settings: what the DNS choice covers and what it doesn't
 	Names in your hosts file and local names (single words, .local, .lan) stay with the system's DNS. Video pages and torrent trackers use the system's DNS for now.	Names in your hosts file and local names (single words, .local, .lan) stay with the system's DNS. Video pages and torrent trackers use the system's DNS for now.
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2814,10 +2821,10 @@
 #. a country's name (where a download's server is)
 	New Caledonia	New Caledonia
 #. button in the Options window
-#. Options → Remote → Pair a device: button: show a new code
+#. Options â†’ Remote â†’ Pair a device: button: show a new code
 	New code	New code
 #. text in the Options window
-#. tooltip of Options → Save to → "Save every download in "General" category's folder"
+#. tooltip of Options â†’ Save to â†’ "Save every download in "General" category's folder"
 	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.
 #. text in the Options window
 	New exception	New exception
@@ -2851,12 +2858,12 @@
 #. button in a dialog box; text in a download's progress window
 	No	No
 #. text in the Options window
-#. Options → Accounts: the title in the empty list of debrid service accounts
+#. Options â†’ Accounts: the title in the empty list of debrid service accounts
 	No accounts yet	No accounts yet
 #. text in a dialog box
 	No addresses yet	No addresses yet
 #. text in the Options window
-#. Options → Proxy / Socks: Test got no answer in time
+#. Options â†’ Proxy / Socks: Test got no answer in time
 	No answer within 20 seconds.	No answer within 20 seconds.
 #. text in rssdlg.rs
 #. RSS feeds window: the title in the empty list of articles of a feed that has none
@@ -2903,7 +2910,7 @@
 #. RSS feeds window: the title in the empty list of feeds
 	No feeds yet	No feeds yet
 #. text in the Scheduler window
-#. Scheduler → Files in the queue: the title in the empty list
+#. Scheduler â†’ Files in the queue: the title in the empty list
 	No files in this queue	No files in this queue
 #. text in a dialog box
 	No folders yet	No folders yet
@@ -2922,7 +2929,7 @@
 #. Link grabber: the title in its empty list
 	No links yet	No links yet
 #. text in the Options window
-#. Options → Remote → Status: on, but the computer has no local network address now
+#. Options â†’ Remote â†’ Status: on, but the computer has no local network address now
 	No local network now: it starts when the computer joins one.	No local network now: it starts when the computer joins one.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Tell a friend: Email found no mail program
@@ -2939,7 +2946,7 @@
 #. a magnet link's lookup, after 30 seconds without a peer
 	No peers yet. Few people may share this torrent, or a firewall, a VPN or the network may be blocking BitTorrent.	No peers yet. Few people may share this torrent, or a firewall, a VPN or the network may be blocking BitTorrent.
 #. text in requestedit.rs
-#. a download's Connection settings → Proxy: straight to the server, no proxy
+#. a download's Connection settings â†’ Proxy: straight to the server, no proxy
 	No proxy	No proxy
 #. text in the Options window
 	No proxy/socks	No proxy/socks
@@ -2947,7 +2954,7 @@
 #. Site rules window: the title in the empty list of rules
 	No site rules yet	No site rules yet
 #. text in the Options window
-#. Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+#. Options â†’ Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 	No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.	No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.
 #. text in the Add torrent window
 #. Add torrent: the title in the empty list of files, before a torrent is read
@@ -3025,19 +3032,19 @@
 #. button in the Click'n'Load window: refuse these links, ask again next time
 	Not now	Not now
 #. text in helpers.rs
-	Not now? Get them later from Tasks → Download video from a page.	Not now? Get them later from Tasks → Download video from a page.
+	Not now? Get them later from Tasks â†’ Download video from a page.	Not now? Get them later from Tasks â†’ Download video from a page.
 #. text in a download's Properties window
 	not one server (peers, or a helper's)	not one server (peers, or a helper's)
 #. text in debrid.rs
-#. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
+#. Options â†’ Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 	not supported by this service	not supported by this service
 #. text in archtest.rs
 #. in a download's log and the Test archive message: a split archive is tested only once every volume is downloaded; {name} is its file name, {why} which volume is missing
 #. {name} = a file name (keep the braces as they are)
 	Not tested yet: {name} isn't complete ({why})	Not tested yet: {name} isn't complete ({why})
 #. text in archtest.rs
-#. in a download's log: an archive larger than Options → Archives' limit for its test wasn't tested; {limit} like "4.00 GB"; "Test archive" is the right-click command
-	Not tested: it is larger than {limit} (Options → Archives). Right-click → Test archive tests it	Not tested: it is larger than {limit} (Options → Archives). Right-click → Test archive tests it
+#. in a download's log: an archive larger than Options â†’ Archives' limit for its test wasn't tested; {limit} like "4.00 GB"; "Test archive" is the right-click command
+	Not tested: it is larger than {limit} (Options â†’ Archives). Right-click â†’ Test archive tests it	Not tested: it is larger than {limit} (Options â†’ Archives). Right-click â†’ Test archive tests it
 #. text in the Options window
 #. Allowed certificates table: short reason label
 	Not trusted	Not trusted
@@ -3058,7 +3065,7 @@
 #. text in the Options window
 	Number	Number
 #. text in requestedit.rs
-#. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
+#. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options â†’ Connection applies
 	Number of connections:	Number of connections:
 #. checkbox in the Scheduler window
 	Number of retries for each file if downloading failed :	Number of retries for each file if downloading failed :
@@ -3075,7 +3082,7 @@
 #. text in the Add torrent window
 	Off: a finished torrent stops, like any download.	Off: a finished torrent stops, like any download.
 #. text in the Options window
-#. Options → Remote → Status: the remote control is off
+#. Options â†’ Remote â†’ Status: the remote control is off
 	Off: nothing on the network can reach MDM.	Off: nothing on the network can reach MDM.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the rule's feeds; the rule was turned off because every feed it watched was removed
@@ -3102,13 +3109,13 @@
 #. remote control page (on a phone): how to pair; "Options", "Remote" and "Pair a device" are MDM's dialog, tab and button
 	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.
 #. text in the Options window
-#. Options → Remote → Pair a device: how to pair
+#. Options â†’ Remote â†’ Pair a device: how to pair
 	On the phone, scan this code with the camera, or open the address and enter the code.	On the phone, scan this code with the camera, or open the address and enter the code.
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites, a Chrome-like browser chosen on Windows
+#. Options â†’ Sites Logins â†’ Cookies for video sites, a Chrome-like browser chosen on Windows
 	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.
 #. text in the Options window
-#. Options → Remote → Status: on; the address follows in a box below
+#. Options â†’ Remote â†’ Status: on; the address follows in a box below
 	On. On the phone, open this address:	On. On the phone, open this address:
 #. text in the Scheduler window; option (radio button) in the Scheduler window
 	Once at	Once at
@@ -3125,7 +3132,7 @@
 #. Link grabber, a link's status: the server has the file
 	Online	Online
 #. text in the Options window
-#. Options → Archives → Link grabber: the hover tip of the types box in "Folders: {depth} levels deep, types: {types}": only a folder's files of these types go into Link grabber; written as the File types page writes them
+#. Options â†’ Archives â†’ Link grabber: the hover tip of the types box in "Folders: {depth} levels deep, types: {types}": only a folder's files of these types go into Link grabber; written as the File types page writes them
 	Only a folder's files of these types, written as on the File types page (ISO ZIP R0*). Empty: every type.	Only a folder's files of these types, written as on the File types page (ISO ZIP R0*). Empty: every type.
 #. text in the Download video window
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
@@ -3140,7 +3147,7 @@
 #. why "Put them into the video" is greyed: the chosen file type can't hold subtitles
 	Only MP4 and MKV videos can hold subtitles	Only MP4 and MKV videos can hold subtitles
 #. text in the Options window
-#. Options → Remote, at the bottom of the page
+#. Options â†’ Remote, at the bottom of the page
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.
 #. text in playlistdlg.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
@@ -3207,10 +3214,10 @@
 #. tab title: what happens when the download finishes
 	Options on completion	Options on completion
 #. text in the Options window
-#. Options → Add an account: label before the field for an API key the user made at the service (Mega-Debrid: My Account → API Key; the other way to sign in)
+#. Options â†’ Add an account: label before the field for an API key the user made at the service (Mega-Debrid: My Account â†’ API Key; the other way to sign in)
 	Or paste an application's API key:	Or paste an application's API key:
 #. text in the Options window
-#. Options → Add an account: label before the field for the service's API token (the other way to sign in)
+#. Options â†’ Add an account: label before the field for the service's API token (the other way to sign in)
 	Or paste your API token:	Or paste your API token:
 #. text in the Options window
 	Other	Other
@@ -3233,10 +3240,10 @@
 #. remote control page (on a phone): button: pair this phone with MDM
 	Pair	Pair
 #. window title in the Options window
-#. window title: Options → Remote → Pair a device...
+#. window title: Options â†’ Remote â†’ Pair a device...
 	Pair a device	Pair a device
 #. button in the Options window
-#. Options → Remote button: shows a code (and a QR code) that pairs a phone
+#. Options â†’ Remote button: shows a code (and a QR code) that pairs a phone
 #. the trailing ... means it opens a window: keep it
 	Pair a device...	Pair a device...
 #. text in remote.rs
@@ -3246,7 +3253,7 @@
 #. column title: when the device was paired
 	Paired	Paired
 #. text in the Options window
-#. Options → Remote: label above the list of paired phones and computers
+#. Options â†’ Remote: label above the list of paired phones and computers
 	Paired devices:	Paired devices:
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3273,7 +3280,7 @@
 	Password	Password
 #. text in the Link grabber window; text in the Options window; text in requestedit.rs
 #. Link grabber: the package's archives' password (a label before its box)
-#. Options → Add an account: label before the field for the password at the debrid service
+#. Options â†’ Add an account: label before the field for the password at the debrid service
 #. Site rule: label before the proxy's password, beside its user name
 	Password:	Password:
 #. text in the Add torrent window
@@ -3286,7 +3293,7 @@
 #. why Verify / OK is greyed in Verify checksum
 	Paste the checksum the download's page gives	Paste the checksum the download's page gives
 #. text in the Options window
-#. Options → Add an account: label before the field for the service's API key (Premiumize: the only way to sign in; the key is on the service's Account page)
+#. Options â†’ Add an account: label before the field for the service's API key (Premiumize: the only way to sign in; the key is on the service's Account page)
 	Paste your API key (from the service's Account page):	Paste your API key (from the service's Account page):
 #. text in the Link grabber window
 #. Link grabber: where links came from: the clipboard (pasted with Ctrl+V)
@@ -3340,23 +3347,23 @@
 #. label in the Options window
 	Port	Port
 #. text in the Options window
-#. Options → Remote → Status: another program uses the port; {port} = its number
+#. Options â†’ Remote â†’ Status: another program uses the port; {port} = its number
 	Port {port} is used by another program: choose another.	Port {port} is used by another program: choose another.
 #. text in the Options window; text in the Add torrent window
-#. Options → Remote: label before the port number box
+#. Options â†’ Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 	Port:	Port:
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	Portugal
 #. text in debrid.rs
-#. Options → Accounts: a debrid account with premium (no end date given)
+#. Options â†’ Accounts: a debrid account with premium (no end date given)
 	premium	premium
 #. text in debrid.rs
-#. Options → Accounts: a debrid account's state; {days} the days of premium left
+#. Options â†’ Accounts: a debrid account's state; {days} the days of premium left
 	premium, {days} days left	premium, {days} days left
 #. text in the Options window
-#. Options → General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
+#. Options â†’ General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
 #. the trailing ... means it is still going on: keep it
 	Press keys...	Press keys...
 #. button in a dialog box
@@ -3371,7 +3378,7 @@
 #. a private-window video's authentication failure: only cookies supplied by that private window may be used, even after restarting MDM
 	Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.	Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
+#. Options â†’ Sites Logins â†’ Cookies for video sites: label before the browser profile's name or folder (may stay empty)
 	Profile (optional):	Profile (optional):
 #. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
@@ -3381,7 +3388,7 @@
 #. text in a download's progress window
 	Property	Property
 #. text in the Options window
-#. Site rules: column title: the rule's proxy (empty: the one in Options → Proxy / Socks; "No proxy"; or its address)
+#. Site rules: column title: the rule's proxy (empty: the one in Options â†’ Proxy / Socks; "No proxy"; or its address)
 	Proxy	Proxy
 #. text in errors.rs; text in the Options window
 #. tab title
@@ -3415,7 +3422,7 @@
 #. a country's name (where a download's server is)
 	Qatar	Qatar
 #. text in the Download video window
-#. what a screen reader calls the list of a video's formats (1080p, 720p, audio only…)
+#. what a screen reader calls the list of a video's formats (1080p, 720p, audio onlyâ€¦)
 #. label before the quality chosen for all of a playlist's videos
 	Quality	Quality
 #. text in the Scheduler window
@@ -3436,11 +3443,11 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 	Quick cut, at keyframes	Quick cut, at keyframes
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites: a note under the choices
+#. Options â†’ Sites Logins â†’ Cookies for video sites: a note under the choices
 	Read on this computer only, and sent only to the video's site.	Read on this computer only, and sent only to the video's site.
 #. text in crashui.rs
 #. crash report window: shown while the crash dump is being read
-	Reading the crash data…	Reading the crash data…
+	Reading the crash dataâ€¦	Reading the crash dataâ€¦
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Reading the file list...	Reading the file list...
@@ -3452,7 +3459,7 @@
 #. the trailing ... means it is still going on: keep it
 	Reading the ZIP's list of files...	Reading the ZIP's list of files...
 #. message or event log entry in the main window
-#. the status strip while Tasks → Import reads a file; {file} is its name
+#. the status strip while Tasks â†’ Import reads a file; {file} is its name
 #. the trailing ... means it is still going on: keep it
 	Reading {file}...	Reading {file}...
 #. text in helpers.rs
@@ -3502,7 +3509,7 @@
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 	Regular expressions	Regular expressions
 #. text in extracting archives (a download's log, the Archive password window)
-#. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
+#. in Archive password: check box: keep the password typed in Options â†’ Archives â†’ Archive passwords, to try it on the next encrypted archives
 	Remember it for other archives	Remember it for other archives
 #. text in a download's progress window
 	Remember Speed Limiter settings for this file	Remember Speed Limiter settings for this file
@@ -3583,7 +3590,7 @@
 	Rwanda	Rwanda
 #. text in countries.rs
 #. a country's name (where a download's server is)
-	Réunion	Réunion
+	RÃ©union	RÃ©union
 #. text in the Scheduler window
 #. verb: stop the queue
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -3595,7 +3602,7 @@
 	Safari turns "Allow unsigned extensions" off each time it quits: do steps 1 to 6 again after restarting it.	Safari turns "Allow unsigned extensions" off each time it quits: do steps 1 to 6 again after restarting it.
 #. text in countries.rs
 #. a country's name (where a download's server is)
-	Saint Barthélemy	Saint Barthélemy
+	Saint BarthÃ©lemy	Saint BarthÃ©lemy
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Saint Helena, Ascension and Tristan da Cunha	Saint Helena, Ascension and Tristan da Cunha
@@ -3631,7 +3638,7 @@
 #. text in a dialog box
 	Save As	Save As
 #. text in the Options window
-#. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
+#. Options â†’ Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Save every download in "{category}" category's folder	Save every download in "{category}" category's folder
 #. text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
@@ -3707,7 +3714,7 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Send this to a friend:	Send this to a friend:
 #. text in the Options window
-#. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
+#. Options â†’ Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 	Send torrents and magnet links to the first account instead of to peers	Send torrents and magnet links to the first account instead of to peers
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3727,16 +3734,16 @@
 #. text in the Options window; text in a download's Properties window
 	Server:	Server:
 #. text in the Options window
-#. Options → DNS settings: label before the DNS servers' addresses, as IP addresses
+#. Options â†’ DNS settings: label before the DNS servers' addresses, as IP addresses
 	Servers:	Servers:
 #. text in the Options window
-#. column title: the debrid service (Real-Debrid…)
+#. column title: the debrid service (Real-Debridâ€¦)
 	Service	Service
 #. text in the Options window
 	Service:	Service:
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Use the proxy" is greyed in Torrent settings
-	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first
+	Set a SOCKS5 proxy in Options â†’ Proxy / Socks (Manual, Type SOCKS5) first	Set a SOCKS5 proxy in Options â†’ Proxy / Socks (Manual, Type SOCKS5) first
 #. checkbox in the Options window
 	Set file creation date as provided by the server	Set file creation date as provided by the server
 #. button in extension.rs; button in the Options window
@@ -3774,14 +3781,14 @@
 #. {time} = a time of day (keep the braces as they are)
 	Sharing stopped after sharing for {time}	Sharing stopped after sharing for {time}
 #. message or event log entry in the main window
-#. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
+#. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent Ã· received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 	Sharing stopped: the share ratio reached {ratio}	Sharing stopped: the share ratio reached {ratio}
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
 #. {error} = an error message (keep the braces as they are)
 	Sharing stopped: {error}	Sharing stopped: {error}
 #. text in the Options window
-#. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
+#. Options â†’ General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 	Shortcut to show or hide window:	Shortcut to show or hide window:
 #. text in the download list
 	Show	Show
@@ -3849,40 +3856,40 @@
 #. button: sign in to the debrid service in the browser, by typing a code there
 	Sign in in the browser	Sign in in the browser
 #. text in the Options window
-#. Options → Accounts (Android): where the debrid accounts' sign-ins and the other passwords are kept (encrypted with a key held by Android's keystore)
+#. Options â†’ Accounts (Android): where the debrid accounts' sign-ins and the other passwords are kept (encrypted with a key held by Android's keystore)
 	Sign-ins and passwords are kept encrypted with a key in Android's keystore.	Sign-ins and passwords are kept encrypted with a key in Android's keystore.
 #. text in the Options window
-#. Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (the macOS login keychain)
+#. Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (the macOS login keychain)
 	Sign-ins and passwords are kept in the macOS keychain.	Sign-ins and passwords are kept in the macOS keychain.
 #. text in the Options window
-#. Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Linux: GNOME Keyring, KeePassXC... through the Secret Service)
+#. Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Linux: GNOME Keyring, KeePassXC... through the Secret Service)
 	Sign-ins and passwords are kept in the system keyring (Secret Service).	Sign-ins and passwords are kept in the system keyring (Secret Service).
 #. text in the Options window
-#. Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Windows' own Credential Manager, in Control Panel)
+#. Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Windows' own Credential Manager, in Control Panel)
 	Sign-ins and passwords are kept in Windows Credential Manager.	Sign-ins and passwords are kept in Windows Credential Manager.
 #. text in the Options window
-#. Options → Add an account: signed in, the service gives no account name; {state} premium or not
+#. Options â†’ Add an account: signed in, the service gives no account name; {state} premium or not
 	Signed in ({state})	Signed in ({state})
 #. text in the Options window
-#. Options → Add an account: signed in; {user} the account's name, {state} premium or not
+#. Options â†’ Add an account: signed in; {user} the account's name, {state} premium or not
 	Signed in as {user} ({state})	Signed in as {user} ({state})
 #. text in the Options window
-#. Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
+#. Options â†’ Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
 	signed out: sign in again	signed out: sign in again
 #. message or event log entry in the main window
-#. View → Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
+#. View â†’ Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
 	Since {date}	Since {date}
 #. message or event log entry in the main window
-#. View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries it again once the graphics driver is updated
+#. View â†’ Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries it again once the graphics driver is updated
 	Since {date}: MDM tries it again after a driver update	Since {date}: MDM tries it again after a driver update
 #. message or event log entry in the main window
-#. View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries that graphics system again when it next starts
+#. View â†’ Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; MDM tries that graphics system again when it next starts
 	Since {date}: MDM tries it again at its next start	Since {date}: MDM tries it again at its next start
 #. message or event log entry in the main window
-#. View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again
+#. View â†’ Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again
 	Since {date}: MDM tries it again on {retry}	Since {date}: MDM tries it again on {retry}
 #. message or event log entry in the main window
-#. View → Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again, unless the graphics driver is updated before
+#. View â†’ Draw with: a greyed note under why a graphics system ("it": Direct3D, Vulkan, Metal or OpenGL) doesn't draw MDM; {date}: the day that was found; {retry}: the day MDM tries it again, unless the graphics driver is updated before
 	Since {date}: MDM tries it again on {retry}, or after a driver update	Since {date}: MDM tries it again on {retry}, or after a driver update
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3901,7 +3908,7 @@
 #. Site rules window: the list's name for screen readers
 	Site rules	Site rules
 #. text in the Options window
-#. Options → Connection: button: opens the per-site settings (User-Agent, headers, connections)
+#. Options â†’ Connection: button: opens the per-site settings (User-Agent, headers, connections)
 #. the trailing ... means it is still going on: keep it
 	Site rules...	Site rules...
 #. text in the Options window
@@ -3924,7 +3931,7 @@
 #. text in helpers.rs
 	Sites send their best quality as separate video and audio. ffmpeg puts them together into one file that plays anywhere.	Sites send their best quality as separate video and audio. ffmpeg puts them together into one file that plays anywhere.
 #. text in the Options window
-#. Options → Sites Logins: beside the Certificates... button
+#. Options â†’ Sites Logins: beside the Certificates... button
 	Sites whose certificate you chose to trust	Sites whose certificate you chose to trust
 #. text in the Options window
 #. Allowed certificates window: explanation
@@ -3977,7 +3984,7 @@
 #. text in the Options window
 	Sound file	Sound file
 #. text in the Options window
-#. Options → Regional → Videos' sound: label before the list of languages
+#. Options â†’ Regional â†’ Videos' sound: label before the list of languages
 	Sound language:	Sound language:
 #. page title in the Options window
 	Sound settings	Sound settings
@@ -4021,13 +4028,13 @@
 #. tip of a download's Transfer rate in the list: {limit} is the most all downloads together may take ("1024 KB/sec"), set in the Speed Limiter's settings
 	Speed Limiter: {limit} for all downloads together	Speed Limiter: {limit} for all downloads together
 #. text in the download list (sizes, speeds, status)
-#. the status bar and the tray icon's tip while Downloads → Speed Limiter is turned on: {limit} is the most each download may take ("512 KB/sec")
+#. the status bar and the tray icon's tip while Downloads â†’ Speed Limiter is turned on: {limit} is the most each download may take ("512 KB/sec")
 	Speed Limiter: {limit} per download	Speed Limiter: {limit} per download
 #. text in the download list (sizes, speeds, status)
 #. the status bar and the tray icon's tip while both Speed Limiter limits are on: {one} is the most each download may take ("512 KB/sec"), {all} the most all of them together may take ("1024 KB/sec")
 	Speed Limiter: {one} per download, {all} for all	Speed Limiter: {one} per download, {all} for all
 #. message or event log entry in the main window
-#. tooltip on the disabled Rename box when the file is one part of a split archive (.part1.rar, .7z.001…)
+#. tooltip on the disabled Rename box when the file is one part of a split archive (.part1.rar, .7z.001â€¦)
 	Split archive volumes keep their names for extraction	Split archive volumes keep their names for extraction
 #. text in the Download video window
 #. checkbox in Download video: split the video into one file per chapter (the whole video is kept too)
@@ -4123,7 +4130,7 @@
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 	Stop sharing after sharing for	Stop sharing after sharing for
 #. text in the Add torrent window
-#. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
+#. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent Ã· received) reaches the number in the box after it
 	Stop sharing at a share ratio of	Stop sharing at a share ratio of
 #. checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -4147,7 +4154,7 @@
 #. text in a download's progress window
 	Stops when the download finishes	Stops when the download finishes
 #. text in the Options window
-#. Options → Archives: where extracted files go
+#. Options â†’ Archives: where extracted files go
 	Straight into the archive's folder	Straight into the archive's folder
 #. text in the Scheduler window
 #. Sunday, as short as a calendar's column head (two letters in English)
@@ -4217,10 +4224,10 @@
 #. message or event log entry in the main window
 	Test archive	Test archive
 #. text in the Options window
-#. Options → Archives check box with a number box in it: {gb} is the box (a size in gigabytes, 4 at first); the words before it are the check box's caption, those after it follow the box, on one line. A test reads the archive back whole and checks it before its download counts as done
+#. Options â†’ Archives check box with a number box in it: {gb} is the box (a size in gigabytes, 4 at first); the words before it are the check box's caption, those after it follow the box, on one line. A test reads the archive back whole and checks it before its download counts as done
 	Test archives when their download completes, up to {gb} GB	Test archives when their download completes, up to {gb} GB
 #. window title in the Options window
-#. window title: Options → General → Test browser integration
+#. window title: Options â†’ General â†’ Test browser integration
 	Test browser integration	Test browser integration
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
@@ -4245,7 +4252,7 @@
 #. why Batch download's OK is greyed
 	That is more than 100,000 files: make the range smaller	That is more than 100,000 files: make the range smaller
 #. text in the Options window
-#. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
+#. Options â†’ Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 	That isn't 7-Zip's command line program (7z.exe).	That isn't 7-Zip's command line program (7z.exe).
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
@@ -4284,8 +4291,8 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).
 #. text in the settings
-#. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
-	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks
+#. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options â†’ Proxy / Socks â†’ Network adapter is where an adapter can be chosen
+	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options â†’ Proxy / Socks	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options â†’ Proxy / Socks
 #. text in extension.rs
 #. a check of Test browser integration: the browsers are pointed at a copy of MDM that was deleted (often one started from inside a zip); that copy's folder shows on the line under it
 	The browsers are set up for a copy that is gone:	The browsers are set up for a copy that is gone:
@@ -4296,7 +4303,7 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.
 #. text in the Options window
-#. Options → Remote → Status: the settings were changed; they apply on OK
+#. Options â†’ Remote â†’ Status: the settings were changed; they apply on OK
 	The changes apply when you click OK.	The changes apply when you click OK.
 #. message or event log entry in the main window
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	The clipboard holds no text. Copy some links, or a text with links in it, and try again.
@@ -4304,7 +4311,7 @@
 #. Tell a friend: Copy failed (another program holds the clipboard)
 	The clipboard is busy: try again.	The clipboard is busy: try again.
 #. text in debrid.rs
-#. Options → Accounts: the sign-in code ran out before it was used
+#. Options â†’ Accounts: the sign-in code ran out before it was used
 	the code expired: sign in again	the code expired: sign in again
 #. message or event log entry in the main window
 #. in the empty download list, under its title
@@ -4521,7 +4528,7 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): Alt+click the link to let the browser download it	the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): Alt+click the link to let the browser download it
 #. text in debrid.rs
-#. Options → Accounts: the service doesn't say whether the account is premium (Mega-Debrid, signed in with an API key); a free account's links are refused when downloading
+#. Options â†’ Accounts: the service doesn't say whether the account is premium (Mega-Debrid, signed in with an API key); a free account's links are refused when downloading
 	the service doesn't say whether it is premium	the service doesn't say whether it is premium
 #. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
@@ -4543,7 +4550,7 @@
 	The site's bot check (Cloudflare) refused yt-dlp, even with {browser}'s cookies. Use the Download video button over the video in {browser}, or try the page again later.	The site's bot check (Cloudflare) refused yt-dlp, even with {browser}'s cookies. Use the Download video button over the video in {browser}, or try the page again later.
 #. text in the Download video window
 #. the Download video window: the site's bot check (Cloudflare) turned yt-dlp away and no browser cookies were used
-	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options → Sites Logins → Cookies for video sites and look the page up again, or use the Download video button over the video.	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options → Sites Logins → Cookies for video sites and look the page up again, or use the Download video button over the video.
+	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options â†’ Sites Logins â†’ Cookies for video sites and look the page up again, or use the Download video button over the video.	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, choose that browser in Options â†’ Sites Logins â†’ Cookies for video sites and look the page up again, or use the Download video button over the video.
 #. text in the Download video window
 #. the Download video window: the site's certificate is trusted neither by yt-dlp nor by the computer (asked again with the computer's certificates, #955); usually an antivirus or a proxy that reads secure (HTTPS) connections signs sites with a certificate of its own
 	The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again.	The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again.
@@ -4577,13 +4584,13 @@
 #. crash report window: the symbols couldn't be downloaded; the report still works
 	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).
 #. text in the Options window
-#. Options → Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+#. Options â†’ Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 	The system keyring is locked and MDM doesn't unlock it, so sign-ins and passwords are kept in MDM's settings, which only you can read.	The system keyring is locked and MDM doesn't unlock it, so sign-ins and passwords are kept in MDM's settings, which only you can read.
 #. text in the Options window
-#. Options → Connection → DNS: the operating system's own DNS (the default)
+#. Options â†’ Connection â†’ DNS: the operating system's own DNS (the default)
 	The system's DNS	The system's DNS
 #. text in the Options window
-#. Options → Proxy / Socks: Test's server answered without saying the address it saw
+#. Options â†’ Proxy / Socks: Test's server answered without saying the address it saw
 	The test page didn't say the address it saw.	The test page didn't say the address it saw.
 #. text in whereis.rs
 #. the tooltip of where a download's server is: how the time shown is measured
@@ -4624,13 +4631,13 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
 #. message or event log entry in the main window
-#. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
+#. the kind of file View â†’ Theme â†’ Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 	Themes and colour schemes	Themes and colour schemes
 #. text in the Options window
-#. Options → Archives check box
+#. Options â†’ Archives check box
 	Then move the archives to the Recycle Bin	Then move the archives to the Recycle Bin
 #. text in the Options window
-#. Options → Archives check box (Linux and macOS)
+#. Options â†’ Archives check box (Linux and macOS)
 	Then move the archives to the Trash	Then move the archives to the Trash
 #. text in categories.rs
 	There is already a category with this name	There is already a category with this name
@@ -4658,7 +4665,7 @@
 #. text in a download's progress window
 	This character is not allowed in a file name	This character is not allowed in a file name
 #. text in the Options window
-#. Options → Remote → Pair a device: the code ran out (10 minutes, or 5 wrong tries)
+#. Options â†’ Remote â†’ Pair a device: the code ran out (10 minutes, or 5 wrong tries)
 	This code can't be used any more.	This code can't be used any more.
 #. text in whereis.rs
 	this computer	this computer
@@ -4672,7 +4679,7 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer has no clock chip with a wake alarm that Linux shows
 	This computer has no wake alarm that programs can set	This computer has no wake alarm that programs can set
 #. text in the Options window
-#. Options → Remote → Listen on: only programs on this computer can connect (127.0.0.1)
+#. Options â†’ Remote â†’ Listen on: only programs on this computer can connect (127.0.0.1)
 	This computer only (127.0.0.1)	This computer only (127.0.0.1)
 #. text in extension.rs
 #. a check of Test browser integration: MDM was started from inside a zip (or from the temporary folder), which is deleted after it quits, so it can't be connected to the browsers
@@ -4687,7 +4694,7 @@
 #. RSS feeds window: in the empty list of articles of a feed that has none
 	This feed has no articles right now.	This feed has no articles right now.
 #. message or event log entry in the main window
-#. the message when a file picked in View → Font isn't a TrueType or OpenType font MDM can read
+#. the message when a file picked in View â†’ Font isn't a TrueType or OpenType font MDM can read
 	This file can't be used as a font.	This file can't be used as a font.
 #. message or event log entry in the main window
 #. {error} is why, in English (a file that isn't a theme or a colour scheme, a colour missing)
@@ -4700,7 +4707,7 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP no longer holds it
 	this file is no longer in the ZIP on the server	this file is no longer in the ZIP on the server
 #. text in errors.rs
-#. why a file can't be taken out of a ZIP on its server (#1775): it is compressed with a method MDM doesn't unpack there; {method} is the method's name (BZIP2, LZMA, Deflate64…)
+#. why a file can't be taken out of a ZIP on its server (#1775): it is compressed with a method MDM doesn't unpack there; {method} is the method's name (BZIP2, LZMA, Deflate64â€¦)
 	this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive	this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
@@ -4740,7 +4747,7 @@
 #. a magnet link's lookup, after 30 seconds: it can't find any peer at all
 	This magnet link names no trackers and the DHT is off, so no peer can be found.	This magnet link names no trackers and the DHT is off, so no peer can be found.
 #. text in a download's progress window
-#. reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1…)
+#. reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1â€¦)
 	This name is reserved by Windows	This name is reserved by Windows
 #. tooltip (why a control is greyed) in the Download video window
 #. why "Embed chapters" is greyed: ffmpeg (a helper program) is not installed
@@ -4753,20 +4760,20 @@
 #. tooltip of the greyed "Create a folder for this torrent" checkbox: debrid downloads cannot use it
 	This option is available for direct BitTorrent downloads	This option is available for direct BitTorrent downloads
 #. text in the Options window
-#. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
+#. Options â†’ Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 	This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.	This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.
 #. text in the Options window
-#. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings folder, which only the user's account may read
+#. Options â†’ Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings folder, which only the user's account may read
 	This portable copy keeps sign-ins and passwords in its own settings, which only you can read.	This portable copy keeps sign-ins and passwords in its own settings, which only you can read.
 #. text in errors.rs
 #. error: a program chosen as yt-dlp or ffmpeg didn't answer as one; {name} = yt-dlp or ffmpeg
 #. {name} = a file name (keep the braces as they are)
 	this program isn't {name}	this program isn't {name}
 #. text in requestedit.rs
-#. a download's Connection settings → Proxy: the proxy typed in the box beside
+#. a download's Connection settings â†’ Proxy: the proxy typed in the box beside
 	This proxy:	This proxy:
 #. text in the Options window
-#. Options → General: shown when the chosen global shortcut is already registered by another program (#558)
+#. Options â†’ General: shown when the chosen global shortcut is already registered by another program (#558)
 	This shortcut is already in use	This shortcut is already in use
 #. text in errors.rs
 #. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
@@ -4800,7 +4807,7 @@
 	This video is protected (DRM): no tool can save it.	This video is protected (DRM): no tool can save it.
 #. text in the Download video window
 #. the Download video window: the video needs the user to be signed in
-	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.
+	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options â†’ Sites Logins â†’ Cookies for video sites.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options â†’ Sites Logins â†’ Cookies for video sites.
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 	this ZIP is split over several files, so its files can't be downloaded one by one: download every part	this ZIP is split over several files, so its files can't be downloaded one by one: download every part
@@ -4880,7 +4887,7 @@
 #. message or event log entry in the main window; window title in the Add torrent window
 	Torrent settings	Torrent settings
 #. text in torrent downloads
-#. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
+#. an error: Torrent settings ask for the proxy, and Options â†’ Proxy / Socks has no SOCKS5 one
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy
 #. text in the download list (sizes, speeds, status)
 #. category name: torrent downloads (BitTorrent)
@@ -4910,13 +4917,13 @@
 #. text in errors.rs
 #. what to do when a helper couldn't be downloaded because its server limits requests; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
-	Try again in an hour, or download {name} yourself and choose it in {helpers} → {other}.	Try again in an hour, or download {name} yourself and choose it in {helpers} → {other}.
+	Try again in an hour, or download {name} yourself and choose it in {helpers} â†’ {other}.	Try again in an hour, or download {name} yourself and choose it in {helpers} â†’ {other}.
 #. text in the Link grabber window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site (Hugging Face, GitHub) whose limit of requests without an account is reached. The sentence is the cell's hover tip
 	Try again later	Try again later
 #. text in errors.rs
 #. {name} = a file name (keep the braces as they are)
-	Try again later, or download {name} yourself and choose it in {helpers} → {other}.	Try again later, or download {name} yourself and choose it in {helpers} → {other}.
+	Try again later, or download {name} yourself and choose it in {helpers} â†’ {other}.	Try again later, or download {name} yourself and choose it in {helpers} â†’ {other}.
 #. text in extracting archives (a download's log, the Archive password window)
 #. the trailing ... means it is still going on: keep it
 	Trying the saved archive passwords...	Trying the saved archive passwords...
@@ -4960,7 +4967,7 @@
 #. the headline of the window that shows how to turn on the Safari extension
 	Turn on the extension in Safari	Turn on the extension in Safari
 #. tooltip (why a control is greyed) in the Options window
-#. why Options → Remote → Pair a device... is greyed
+#. why Options â†’ Remote â†’ Pair a device... is greyed
 	Turn on the remote control first.	Turn on the remote control first.
 #. text in the Add torrent window
 #. Torrent settings, under the public tracker list's address: turning the switch off doesn't take away the trackers it added to torrents
@@ -4971,7 +4978,7 @@
 #. text in helpers.rs
 	Two free helpers make it work. Get them now, and saving a video is one click away when you find one.	Two free helpers make it work. Get them now, and saving a video is one click away when you find one.
 #. label in the Options window; text in the Options window
-#. Options → Proxy / Socks → Manual: label before the kind of proxy (HTTP, HTTPS, SOCKS5, SOCKS4)
+#. Options â†’ Proxy / Socks â†’ Manual: label before the kind of proxy (HTTP, HTTPS, SOCKS5, SOCKS4)
 	Type	Type
 #. text in rssdlg.rs
 #. RSS feeds window: shown when there are no feeds yet
@@ -4986,7 +4993,7 @@
 #. Site rule: OK with no site, or one with a space in it
 	Type a site, such as example.com or *.example.com	Type a site, such as example.com or *.example.com
 #. text in the settings
-#. Options → DNS: no server address was typed
+#. Options â†’ DNS: no server address was typed
 	Type at least one server address.	Type at least one server address.
 #. tooltip (why a control is greyed) in categories.rs
 #. why OK is greyed in the category dialog
@@ -4995,7 +5002,7 @@
 #. why Start Download is greyed in Download File Info
 	Type the file's name in Save As	Type the file's name in Save As
 #. text in the settings
-#. Options → DNS over TLS: the server's name (as its certificate shows it) is missing
+#. Options â†’ DNS over TLS: the server's name (as its certificate shows it) is missing
 	Type the name the server's certificate shows.	Type the name the server's certificate shows.
 #. text in requestedit.rs
 #. a download's Connection settings: the proxy typed isn't an address MDM takes; the examples stay as they are
@@ -5010,7 +5017,7 @@
 #. why Download Now is greyed in Download video: a Part box holds something that isn't a time
 	Type the times as 1:30 or 1:02:03	Type the times as 1:30 or 1:02:03
 #. text in the Options window
-#. Options → Add an account: waiting while the user types the code at the service's page; {page} its address, {time} minutes:seconds left
+#. Options â†’ Add an account: waiting while the user types the code at the service's page; {page} its address, {time} minutes:seconds left
 #. {time} = a time of day (keep the braces as they are)
 	Type this code at {page} and allow MDM; waiting for you (the code expires in {time}).	Type this code at {page} and allow MDM; waiting for you (the code expires in {time}).
 #. tooltip (why a control is greyed) in the Find window
@@ -5020,7 +5027,7 @@
 	Type:	Type:
 #. text in countries.rs
 #. a country's name (where a download's server is)
-	Türkiye	Türkiye
+	TÃ¼rkiye	TÃ¼rkiye
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Uganda	Uganda
@@ -5104,7 +5111,7 @@
 	Use another program for {name}...	Use another program for {name}...
 #. text in errors.rs; button in helpers.rs; text in the Options window
 #. Video helpers: button: pick a program (yt-dlp or ffmpeg) already on the computer
-#. Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
+#. Options â†’ Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
 #. the trailing ... means it opens a window: keep it
 	Use another program...	Use another program...
 #. text in the Batch download window; checkbox in the Batch download window; text in a dialog box; checkbox in a dialog box
@@ -5124,7 +5131,7 @@
 #. {name} = a file name (keep the braces as they are)
 	Use MDM's own copy of {name}	Use MDM's own copy of {name}
 #. checkbox in the Options window
-#. Options → Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
+#. Options â†’ Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
 	Use my yt-dlp config file	Use my yt-dlp config file
 #. text in the Batch download window
 #. why Batch download's OK is greyed
@@ -5137,8 +5144,8 @@
 #. text in the Options window
 	Use system settings	Use system settings
 #. checkbox in the Add torrent window
-#. Torrent settings: use the SOCKS5 proxy set in Options → Proxy / Socks
-	Use the proxy (Options → Proxy / Socks, SOCKS5)	Use the proxy (Options → Proxy / Socks, SOCKS5)
+#. Torrent settings: use the SOCKS5 proxy set in Options â†’ Proxy / Socks
+	Use the proxy (Options â†’ Proxy / Socks, SOCKS5)	Use the proxy (Options â†’ Proxy / Socks, SOCKS5)
 #. button in the Options window
 #. button: sign in with the token typed in
 	Use the token	Use the token
@@ -5153,7 +5160,7 @@
 #. column title: the user name
 	User	User
 #. text in the Options window
-#. Options → Add an account: label before the field for the user name at the debrid service
+#. Options â†’ Add an account: label before the field for the user name at the debrid service
 	User name:	User name:
 #. page title in the Options window; text in the Options window
 	User names and passwords for servers/sites	User names and passwords for servers/sites
@@ -5224,7 +5231,7 @@
 #. what a screen reader calls the list of a playlist's videos
 	Videos	Videos
 #. group box title in the Options window
-#. Options → Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
+#. Options â†’ Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
 	Videos' sound	Videos' sound
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -5264,7 +5271,7 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 	Waiting for a new address from the browser	Waiting for a new address from the browser
 #. text in the Options window
-#. Options → Remote → Pair a device: how long the code stays valid; {time} = minutes:seconds ("9:58")
+#. Options â†’ Remote â†’ Pair a device: how long the code stays valid; {time} = minutes:seconds ("9:58")
 #. {time} = a time of day (keep the braces as they are)
 	Waiting for the device. The code works for {time}.	Waiting for the device. The code works for {time}.
 #. message or event log entry in the main window
@@ -5293,7 +5300,7 @@
 #. a country's name (where a download's server is)
 	Western Sahara	Western Sahara
 #. text in the Options window
-#. Options → Archives: a label before the list of where extracted files go
+#. Options â†’ Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
 #. text in crashui.rs
 #. crash report window: label of the box where the user describes what they did
@@ -5311,13 +5318,13 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): "Allow wake timers" is on when plugged in, off on battery
 	Windows allows wake timers only while plugged in	Windows allows wake timers only while plugged in
 #. text in the Options window
-#. Options → General → Shortcut to show or hide window: shown in the disabled shortcut box on Linux (#558)
+#. Options â†’ General â†’ Shortcut to show or hide window: shown in the disabled shortcut box on Linux (#558)
 	Windows and macOS	Windows and macOS
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Windows
 	Windows checks the files marked this way: SmartScreen before a program first runs, Office's Protected View before a document opens. Unticked, or under Windows' policy "Do not preserve zone information in file attachments", no download is marked.	Windows checks the files marked this way: SmartScreen before a program first runs, Office's Protected View before a document opens. Unticked, or under Windows' policy "Do not preserve zone information in file attachments", no download is marked.
 #. text in the Options window
-#. Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
+#. Options â†’ Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
 	Windows Credential Manager didn't answer, so sign-ins and passwords are kept in MDM's settings, encrypted for your Windows account.	Windows Credential Manager didn't answer, so sign-ins and passwords are kept in MDM's settings, encrypted for your Windows account.
 #. text in a dialog box
 #. why the computer could not be put to sleep (fills {error})
@@ -5388,7 +5395,7 @@
 #. tooltip; {browser} is a browser and its version, e.g. "Brave 157"
 	Your default browser's User-Agent: {browser}	Your default browser's User-Agent: {browser}
 #. text in the settings
-#. Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
+#. Options â†’ DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
 	your DNS ({how})	your DNS ({how})
 #. text in errors.rs
 #. a download's error: the signed-in Google account may not download this Drive file
@@ -5413,11 +5420,11 @@
 #. in Download video and the browser's video menu: yt-dlp had no JavaScript runtime, so YouTube listed only some qualities (often only the sound); Node.js and Deno are program names
 	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again
 #. text in the Options window
-#. Options → Sites Logins → Use my yt-dlp config file: its tooltip
+#. Options â†’ Sites Logins â†’ Use my yt-dlp config file: its tooltip
 	yt-dlp also reads its own config files (on Windows %APPDATA%\\yt-dlp\\config.txt, on Linux and macOS ~/.config/yt-dlp/config). Most of what MDM chooses, the folder, the name and the quality, still wins, but options there that skip or filter videos apply too.	yt-dlp also reads its own config files (on Windows %APPDATA%\\yt-dlp\\config.txt, on Linux and macOS ~/.config/yt-dlp/config). Most of what MDM chooses, the folder, the name and the quality, still wins, but options there that skip or filter videos apply too.
 #. text in the Download video window
 #. the Download video window: yt-dlp couldn't read the cookies of the browser chosen in Options (Chrome, Edge...), which holds them while it runs; {browser} = its name
-	yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options → Sites Logins.	yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options → Sites Logins.
+	yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options â†’ Sites Logins.	yt-dlp can't read {browser}'s cookies while {browser} is open. Close {browser} and look the page up again, or choose Firefox in Options â†’ Sites Logins.
 #. text in the Download video window
 #. the Download video window (Linux, macOS): the key to the browser's cookies is in the system's keyring (GNOME Keyring, KWallet, the macOS keychain), which didn't give it; {browser} = its name
 	yt-dlp couldn't get the key to {browser}'s cookies from the system's keyring. Unlock the keyring and look the page up again.	yt-dlp couldn't get the key to {browser}'s cookies from the system's keyring. Unlock the keyring and look the page up again.
@@ -5442,11 +5449,11 @@
 	yt-dlp downloads it itself: {protocol}	yt-dlp downloads it itself: {protocol}
 #. text in the Download video window
 #. the Download video window: the browser chosen in Options has no cookies on this computer (not installed, or another profile); {browser} = its name
-	yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options → Sites Logins.	yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options → Sites Logins.
+	yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options â†’ Sites Logins.	yt-dlp found no cookies of {browser} on this computer. Check the browser and its profile in Options â†’ Sites Logins.
 #. message or event log entry in the main window
-	yt-dlp is not installed (Tasks → Download video from a page installs it)	yt-dlp is not installed (Tasks → Download video from a page installs it)
+	yt-dlp is not installed (Tasks â†’ Download video from a page installs it)	yt-dlp is not installed (Tasks â†’ Download video from a page installs it)
 #. text in the Options window
-#. Options → Sites Logins → Cookies for video sites: the tooltip of its choices
+#. Options â†’ Sites Logins â†’ Cookies for video sites: the tooltip of its choices
 	yt-dlp signs in to video sites with this browser's cookies, read from its files on this computer only. Used when the browser's extension didn't pass the page's own: a pasted address, a playlist.	yt-dlp signs in to video sites with this browser's cookies, read from its files on this computer only. Used when the browser's extension didn't pass the page's own: a pasted address, a playlist.
 #. text in helpers.rs
 #. helper name and what it does (yt-dlp is a program's name)
@@ -5464,10 +5471,10 @@
 #. \\n starts a new line: break lines where they fit the translation
 	ZIP, 7Z, RAR, TAR, GZ and XZ; a split archive (.part1.rar, .7z.001) once\nevery volume is in. A file there already is kept: the new one is numbered.	ZIP, 7Z, RAR, TAR, GZ and XZ; a split archive (.part1.rar, .7z.001) once\nevery volume is in. A file there already is kept: the new one is numbered.
 #. text in the Options window
-#. Options → Network adapter: an adapter with no address now (a VPN switched off, a cable out); {adapter} its name
+#. Options â†’ Network adapter: an adapter with no address now (a VPN switched off, a cable out); {adapter} its name
 	{adapter} (not connected)	{adapter} (not connected)
 #. text in the Options window
-#. Options → Network adapter: the chosen adapter has no address now; nothing is sent until it's back; {adapter} its name
+#. Options â†’ Network adapter: the chosen adapter has no address now; nothing is sent until it's back; {adapter} its name
 	{adapter} is not connected: nothing is downloaded until it is back.	{adapter} is not connected: nothing is downloaded until it is back.
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
@@ -5477,7 +5484,7 @@
 	{algorithm}: checked when the download finishes	{algorithm}: checked when the download finishes
 #. text in the Download video window
 #. the Download video window: Chrome 127 and later (and Edge, Brave) on Windows encrypt their cookies so only they can read them; {browser} = its name
-	{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options → Sites Logins, or use the Download video button over the video in {browser}.	{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options → Sites Logins, or use the Download video button over the video in {browser}.
+	{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options â†’ Sites Logins, or use the Download video button over the video in {browser}.	{browser} keeps its cookies locked to itself on Windows, so yt-dlp can't read them. Choose Firefox in Options â†’ Sites Logins, or use the Download video button over the video in {browser}.
 #. text in extension.rs
 #. a check of Test browser integration: {browser} is a browser's name
 	{browser}: the extension connected	{browser}: the extension connected
@@ -5486,7 +5493,7 @@
 #. {version} = a version number (keep the braces as they are)
 	{browser}: the extension {version} connected	{browser}: the extension {version} connected
 #. text in whereis.rs
-#. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
+#. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflareâ€¦)
 	{cdn} serves this file: the place is its server's, often near you, not the site owner's.	{cdn} serves this file: the place is its server's, often near you, not the site owner's.
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
@@ -5496,7 +5503,7 @@
 #. {count} = a number (keep the braces as they are)
 	{count}, {speed}	{count}, {speed}
 #. text in the Options window
-#. Options → Remote → Pair a device: done; {device} = the name it was given
+#. Options â†’ Remote â†’ Pair a device: done; {device} = the name it was given
 	{device} is paired. It can control MDM now.	{device} is paired. It can control MDM now.
 #. text in remote.rs; text in traypanel.rs
 #. remote control page (on a phone): progress; {done} and {size} are sizes ("1.2 MB of 7.5 MB")
@@ -5510,7 +5517,7 @@
 #. {error} = an error message (keep the braces as they are)
 	{error} (left as {path}: {rollback_error})	{error} (left as {path}: {rollback_error})
 #. text in a download's Properties window
-#. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
+#. a kind of file, by its extension: {ext} = "ZIP", "PDF"â€¦
 	{ext} File	{ext} File
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
@@ -5637,7 +5644,7 @@
 #. {name} = a file name (keep the braces as they are)
 	{name} is protected by a password:	{name} is protected by a password:
 #. text in the settings
-#. Options → DNS: this service can't be asked this way; {how} is e.g. "plain DNS"
+#. Options â†’ DNS: this service can't be asked this way; {how} is e.g. "plain DNS"
 #. {name} = a file name (keep the braces as they are)
 	{name} isn't offered as {how}.	{name} isn't offered as {how}.
 #. message or event log entry in the main window
@@ -5672,8 +5679,8 @@
 #. {n} = a number (keep the braces as they are)
 	{n} of {total} selected	{n} of {total} selected
 #. text in the Link grabber window
-#. Link grabber's Source line: a gated Hugging Face repository ({package}: "owner/name"), whose files download only for an account that accepted its terms: where to give the account's access token (Options → Sites Logins, keep the names as the Options window shows them)
-	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)
+#. Link grabber's Source line: a gated Hugging Face repository ({package}: "owner/name"), whose files download only for an account that accepted its terms: where to give the account's access token (Options â†’ Sites Logins, keep the names as the Options window shows them)
+	{package} is gated: accept its terms on Hugging Face, then add your access token in Options â†’ Sites Logins (site huggingface.co, the token as its password)	{package} is gated: accept its terms on Hugging Face, then add your access token in Options â†’ Sites Logins (site huggingface.co, the token as its password)
 #. text in the download list (sizes, speeds, status)
 #. a torrent's status while the user's debrid service downloads it, before MDM gets its files; {service} the service ("Real-Debrid"), {percent} how far it is ("45%")
 	{percent} at {service}	{percent} at {service}
@@ -5725,8 +5732,8 @@
 #. a debrid service's error: it won't give this file (not allowed)
 	{service} won't give this file	{service} won't give this file
 #. text in errors.rs
-#. a download's error through a debrid account (Real-Debrid…): its sign-in no longer works
-	{service}: sign in again (Options → Accounts)	{service}: sign in again (Options → Accounts)
+#. a download's error through a debrid account (Real-Debridâ€¦): its sign-in no longer works
+	{service}: sign in again (Options â†’ Accounts)	{service}: sign in again (Options â†’ Accounts)
 #. text in errors.rs
 #. a debrid service's error: the account is locked, banned or not activated
 	{service}: the account is locked or not activated	{service}: the account is locked or not activated
@@ -5871,7 +5878,7 @@ extension	Add it from addons.mozilla.org	Add it from addons.mozilla.org
 #. link after popup_by_hand in the toolbar button's popup: opens the extension's page in the Chrome Web Store, whose copy the browser keeps up to date; keep the name Chrome Web Store as it is
 extension	Add it from the Chrome Web Store	Add it from the Chrome Web Store
 #. text in the browser extension
-#. on the download button (green) over a video after the app added and started the download; a quality may follow ('· 1080p') and a 'Show' button; MDM is the app's short name, keep it; short
+#. on the download button (green) over a video after the app added and started the download; a quality may follow ('Â· 1080p') and a 'Show' button; MDM is the app's short name, keep it; short
 extension	Added to MDM	Added to MDM
 #. text in the browser extension
 #. shown briefly on the download button over a video after a quality was picked: the download was added to the app's download queue, to start later
@@ -5897,7 +5904,7 @@ extension	Audio only	Audio only
 #. toolbar button's popup: said for a moment after Reset: the download button over videos is in its usual corner again and its menu lists every quality, on every web site
 extension	Back in its corner, its menu showing everything, on every site	Back in its corner, its menu showing everything, on every site
 #. text in the browser extension
-#. after the best quality in the menu of the download button over a video, after a star (★ best); lower case; one word
+#. after the best quality in the menu of the download button over a video, after a star (â˜… best); lower case; one word
 extension	best	best
 #. text in the browser extension
 #. the name this browser gets in the other MDM's list of paired devices
@@ -5907,7 +5914,7 @@ extension	Browser extension	Browser extension
 #. the trailing ... means it is still going on: keep it
 extension	Button settings...	Button settings...
 #. text in the browser extension
-#. on the download button over a copy-protected video, after 'Protected video ·': it can't be downloaded; short, lower case
+#. on the download button over a copy-protected video, after 'Protected video Â·': it can't be downloaded; short, lower case
 extension	can't be saved	can't be saved
 #. text in the browser extension
 #. in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the browser can't reach the app (why is said below it); keep the name Mister Download Manager as it is
@@ -5923,7 +5930,7 @@ extension	Can't tell which video this is: open its own page and try there	Can't 
 extension	Cancel	Cancel
 #. text in the browser extension
 #. in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the other Mister Download Manager (a server) doesn't answer; Settings, Send downloads to and Open it are the names of a tab, a section and a button of the popup
-extension	Check that it's running, and that this browser accepts its certificate (Settings → Send downloads to → Open it).	Check that it's running, and that this browser accepts its certificate (Settings → Send downloads to → Open it).
+extension	Check that it's running, and that this browser accepts its certificate (Settings â†’ Send downloads to â†’ Open it).	Check that it's running, and that this browser accepts its certificate (Settings â†’ Send downloads to â†’ Open it).
 #. text in the browser extension
 #. button of the question in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): takes the finished downloads off the list; verb
 extension	Clear	Clear
@@ -5949,7 +5956,7 @@ extension	Connected to Mister Download Manager {version}	Connected to Mister Dow
 #. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser reaches the app; its version follows; short
 #. {version} = a version number (keep the braces as they are)
-extension	Connected · {version}	Connected · {version}
+extension	Connected Â· {version}	Connected Â· {version}
 #. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) after Copy file
 extension	Copied {file}. Paste it into a folder, a chat or a message.	Copied {file}. Paste it into a folder, a chat or a message.
@@ -6008,7 +6015,7 @@ extension	Download video	Download video
 #. command in the browser's right-click menu on a link, picture, video or sound; keep the name Mister Download Manager as it is
 extension	Download with Mister Download Manager	Download with Mister Download Manager
 #. text in the browser extension
-#. first line of the tooltip of the download button over a video: what one click downloads; $what$ is a quality, a file type and a size, e.g. '1080p MP4 · 412 MB'
+#. first line of the tooltip of the download button over a video: what one click downloads; $what$ is a quality, a file type and a size, e.g. '1080p MP4 Â· 412 MB'
 extension	Download {what}	Download {what}
 #. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) after Download again
@@ -6096,19 +6103,19 @@ extension	It shows no code now: click Pair a device there first.	It shows no cod
 extension	It's a torrent, and Open magnet links and .torrent files with Mister Download Manager is off in Torrent settings.	It's a torrent, and Open magnet links and .torrent files with Mister Download Manager is off in Torrent settings.
 #. text in the browser extension
 #. why a download stayed with the browser: the file is smaller than the app's minimum size setting
-extension	It's smaller than the minimum size in Options → File types.	It's smaller than the minimum size in Options → File types.
+extension	It's smaller than the minimum size in Options â†’ File types.	It's smaller than the minimum size in Options â†’ File types.
 #. text in the browser extension
 #. why a download stayed with the browser: its address matches the app's list of addresses not to take
-extension	Its address is in Options → File types, addresses left to the browser.	Its address is in Options → File types, addresses left to the browser.
+extension	Its address is in Options â†’ File types, addresses left to the browser.	Its address is in Options â†’ File types, addresses left to the browser.
 #. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 extension	Its file is no longer where it was saved (moved or deleted).	Its file is no longer where it was saved (moved or deleted).
 #. text in the browser extension
 #. why a download stayed with the browser: its web site is on the app's list of sites not to take downloads from
-extension	Its site is in Options → File types, sites left to the browser.	Its site is in Options → File types, sites left to the browser.
+extension	Its site is in Options â†’ File types, sites left to the browser.	Its site is in Options â†’ File types, sites left to the browser.
 #. text in the browser extension
 #. why a download stayed with the browser: its file type isn't on the app's list; Options and File types are the app's window and its page, as the app names them
-extension	Its type isn't in Options → File types.	Its type isn't in Options → File types.
+extension	Its type isn't in Options â†’ File types.	Its type isn't in Options â†’ File types.
 #. text in the browser extension
 #. a finished download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): it finished less than a minute ago; lower case where the language allows
 extension	just now	just now
@@ -6148,7 +6155,7 @@ extension	Live	Live
 extension	Looking for downloads...	Looking for downloads...
 #. text in the browser extension
 #. in the menu that opens from the download button over a video, while the app finds which qualities (resolutions, formats) the video can be downloaded in
-extension	Looking up the qualities…	Looking up the qualities…
+extension	Looking up the qualitiesâ€¦	Looking up the qualitiesâ€¦
 #. text in the browser extension
 #. in the menu under the download button over a video: the app took more than a minute to find the video's qualities, so the menu stopped waiting
 extension	Looking up took too long	Looking up took too long
@@ -6199,10 +6206,10 @@ extension	Mister Download Manager then downloads through the same proxy as this 
 #. tooltip of the switch Send downloads through this browser's proxy or VPN extension in Chrome, Edge and the other Chromium browsers (they ask for no permission at the switch); keep the name Mister Download Manager as it is
 extension	Mister Download Manager then downloads through the same proxy as this browser. While this is off, the extension doesn't read the browser's proxy.	Mister Download Manager then downloads through the same proxy as this browser. While this is off, the extension doesn't read the browser's proxy.
 #. text in the browser extension
-#. tooltip of the ⋯ button of a download in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): opens its menu
+#. tooltip of the â‹¯ button of a download in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): opens its menu
 extension	More actions	More actions
 #. text in the browser extension
-#. screen readers' name of the ⋯ button of a download in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
+#. screen readers' name of the â‹¯ button of a download in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 extension	More actions for {file}	More actions for {file}
 #. text in the browser extension
 #. the small arrow next to the Download video button that opens its menu (read aloud by screen readers)
@@ -6223,7 +6230,7 @@ extension	Never take downloads from {site}	Never take downloads from {site}
 extension	No capturable links ({left} left out)	No capturable links ({left} left out)
 #. text in the browser extension
 #. in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when no download matches the search; the words searched for follow
-extension	No download's name or address has “{words}”.	No download's name or address has “{words}”.
+extension	No download's name or address has â€œ{words}â€.	No download's name or address has â€œ{words}â€.
 #. text in the browser extension
 #. in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app has no downloads
 extension	No downloads yet	No downloads yet
@@ -6280,7 +6287,7 @@ extension	Options in Mister Download Manager	Options in Mister Download Manager
 #. the trailing ... means it is still going on: keep it
 extension	Options...	Options...
 #. text in the browser extension
-#. in the list under the download button over a video, after a sound-only line's bitrate: the sound as the site sends it, not converted (e.g. '128 kbps · original'); lower case; one word
+#. in the list under the download button over a video, after a sound-only line's bitrate: the sound as the site sends it, not converted (e.g. '128 kbps Â· original'); lower case; one word
 extension	original	original
 #. text in the browser extension
 #. button among the picture types (JPEG, PNG, WEBP...) in the This page tab of the toolbar button's popup: the pictures of any other or unknown type; short
@@ -6397,7 +6404,7 @@ extension	Size not given, kept: {n}	Size not given, kept: {n}
 #. what a screen reader says for the box of the smallest height of the pictures to keep, in the This page tab of the toolbar button's popup
 extension	Smallest height, in pixels	Smallest height, in pixels
 #. text in the browser extension
-#. in the This page tab of the toolbar button's popup, before two boxes for the smallest width and height of the pictures to keep: 'Smallest size, in pixels [ ] × [ ]'; pictures smaller than that are left out; short
+#. in the This page tab of the toolbar button's popup, before two boxes for the smallest width and height of the pictures to keep: 'Smallest size, in pixels [ ] Ã— [ ]'; pictures smaller than that are left out; short
 extension	Smallest size, in pixels	Smallest size, in pixels
 #. text in the browser extension
 #. what a screen reader says for the box of the smallest width of the pictures to keep, in the This page tab of the toolbar button's popup
@@ -6454,7 +6461,7 @@ extension	The {count} finished downloads go off the list. Their files stay where
 extension	These are the downloads of the Mister Download Manager at {server}. Open their files there.	These are the downloads of the Mister Download Manager at {server}. Open their files there.
 #. text in the browser extension
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)
-extension	This browser isn't ticked in Options → General.	This browser isn't ticked in Options → General.
+extension	This browser isn't ticked in Options â†’ General.	This browser isn't ticked in Options â†’ General.
 #. text in the browser extension
 #. choice under Send downloads to: the Mister Download Manager on this computer
 extension	This computer	This computer
@@ -6494,7 +6501,7 @@ extension	Update Mister Download Manager	Update Mister Download Manager
 extension	Update Mister Download Manager to use everything this extension offers	Update Mister Download Manager to use everything this extension offers
 #. text in the browser extension
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
-extension	Use advanced browser integration is off in Options → General.	Use advanced browser integration is off in Options → General.
+extension	Use advanced browser integration is off in Options â†’ General.	Use advanced browser integration is off in Options â†’ General.
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 extension	Video	Video
@@ -6637,11 +6644,11 @@ menu	&About Mister Download Manager	&About Mister Download Manager
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Add new download	&Add new download
 #. menu command in the main window
-#. View → Window system: MDM chooses the window system itself at each start
+#. View â†’ Window system: MDM chooses the window system itself at each start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Automatic	&Automatic
 #. menu command in the main window
-#. View → Text: letters drawn the classic way, hinted to whole pixels (crisp, coarse on a dense screen)
+#. View â†’ Text: letters drawn the classic way, hinted to whole pixels (crisp, coarse on a dense screen)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Classic	&Classic
 #. menu command in the main window
@@ -6721,7 +6728,7 @@ menu	&Scheduler and queues	&Scheduler and queues
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Show hidden tabs	&Show hidden tabs
 #. menu command in the main window
-#. View → Text: letters drawn smooth, as Windows' modern apps draw them, anti-aliased at any size
+#. View â†’ Text: letters drawn smooth, as Windows' modern apps draw them, anti-aliased at any size
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Smooth	&Smooth
 #. menu command in the main window
@@ -6731,7 +6738,7 @@ menu	&Stop All	&Stop All
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Stop Download	&Stop Download
 #. menu command in the main window
-#. View → Font: the computer's own font, the default (Segoe UI on Windows)
+#. View â†’ Font: the computer's own font, the default (Segoe UI on Windows)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&System font	&System font
 #. menu command in the main window
@@ -6747,7 +6754,7 @@ menu	&Undo	&Undo
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Video downloads	&Video downloads
 #. menu command in the main window
-#. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
+#. View â†’ Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Wayland	&Wayland
 #. menu command in the main window
@@ -6755,7 +6762,7 @@ menu	&Wayland	&Wayland
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Window system	&Window system
 #. menu command in the main window
-#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. View â†’ Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
@@ -6770,8 +6777,8 @@ menu	Add &magnet link...	Add &magnet link...
 #. the trailing ... means it opens a window: keep it
 menu	Add &new download...	Add &new download...
 #. menu command in the main window
-#. View → Theme: picks a theme file or a Base16 or pywal colour scheme, copies it into the themes folder and uses it
-menu	Add a theme file…	Add a theme file…
+#. View â†’ Theme: picks a theme file or a Base16 or pywal colour scheme, copies it into the themes folder and uses it
+menu	Add a theme fileâ€¦	Add a theme fileâ€¦
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Add batch download from &clipboard	Add batch download from &clipboard
@@ -6781,21 +6788,21 @@ menu	Add category	Add category
 #. the trailing ... means it opens a window: keep it
 menu	Add trackers...	Add trackers...
 #. menu command in the main window
-#. View → Theme: a style theme's name (GNOME's look, the Linux desktop), a name: keep "Adwaita" as written
+#. View â†’ Theme: a style theme's name (GNOME's look, the Linux desktop), a name: keep "Adwaita" as written
 menu	Adwaita	Adwaita
 #. menu command in the main window
-#. View → Theme: a style theme's name (Windows 7's glassy look), a name: keep "Aero" as written
+#. View â†’ Theme: a style theme's name (Windows 7's glassy look), a name: keep "Aero" as written
 menu	Aero	Aero
 #. menu command in the main window
-#. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
+#. View â†’ Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
 menu	Applies the next time MDM starts	Applies the next time MDM starts
 #. menu command in the main window
-#. View → Theme: a style theme's name (Mac OS X's look), a name: keep "Aqua" as written
+#. View â†’ Theme: a style theme's name (Mac OS X's look), a name: keep "Aqua" as written
 menu	Aqua	Aqua
 #. menu command in the main window
 menu	Arrange files	Arrange files
 #. menu command in the main window
-#. View → Theme: a style theme's name (KDE Plasma's look, the Linux desktop), a name: keep "Breeze" as written
+#. View â†’ Theme: a style theme's name (KDE Plasma's look, the Linux desktop), a name: keep "Breeze" as written
 menu	Breeze	Breeze
 #. menu command in the main window
 #. verb: opens this category's download folder
@@ -6845,12 +6852,12 @@ menu	C&ustomize URL List...	C&ustomize URL List...
 #. the trailing ... means it opens a window: keep it
 menu	Check for &updates...	Check for &updates...
 #. menu command in the main window
-#. View → Font: a TrueType or OpenType font file on disk to draw the interface's text in
+#. View â†’ Font: a TrueType or OpenType font file on disk to draw the interface's text in
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	Choose a font &file...	Choose a font &file...
 #. menu command in the main window
-#. View → Theme: MDM's own look, the default (IDM's layout, Windows 11's controls)
+#. View â†’ Theme: MDM's own look, the default (IDM's layout, Windows 11's controls)
 menu	Classic	Classic
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -6871,26 +6878,26 @@ menu	Delete	Delete
 #. menu command in the main window
 menu	Delete from queue	Delete from queue
 #. menu command in the main window
-#. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
+#. View â†’ Draw with: a graphics system's name (Microsoft's), usually kept as is
 menu	Direct3D	Direct3D
 #. menu command in the main window
-#. View → Draw with: a greyed note; what draws the windows and why: Direct3D 12 through Windows' own software renderer (WARP, keep the name), because this computer's graphics card has no Direct3D 12 driver
+#. View â†’ Draw with: a greyed note; what draws the windows and why: Direct3D 12 through Windows' own software renderer (WARP, keep the name), because this computer's graphics card has no Direct3D 12 driver
 menu	Direct3D 12 (WARP): this graphics card has no Direct3D 12 driver	Direct3D 12 (WARP): this graphics card has no Direct3D 12 driver
 #. menu command in the main window
-#. View → Draw with: a greyed note; Direct3D failed on this computer, so OpenGL draws the windows
+#. View â†’ Draw with: a greyed note; Direct3D failed on this computer, so OpenGL draws the windows
 menu	Direct3D didn't start here: OpenGL draws	Direct3D didn't start here: OpenGL draws
 #. menu command in the main window
-#. View → Draw with: a greyed note; Direct3D draws the windows through Windows' own software renderer (WARP) instead of a graphics card
+#. View â†’ Draw with: a greyed note; Direct3D draws the windows through Windows' own software renderer (WARP) instead of a graphics card
 menu	Direct3D draws with Windows' software renderer (WARP)	Direct3D draws with Windows' software renderer (WARP)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	Download &video from a page...	Download &video from a page...
 #. menu command in the main window
-#. right-click → Torrent, a choice with a check mark: download the torrent's files from their start, to watch a video while it downloads
+#. right-click â†’ Torrent, a choice with a check mark: download the torrent's files from their start, to watch a video while it downloads
 menu	Download in order	Download in order
 #. menu command in the main window
-#. View → Draw with: opens a window offering to download Mesa's software renderer (llvmpipe, keep the name), which draws MDM's windows with far less of the processor than Windows' own (WARP)
+#. View â†’ Draw with: opens a window offering to download Mesa's software renderer (llvmpipe, keep the name), which draws MDM's windows with far less of the processor than Windows' own (WARP)
 #. the trailing ... means it opens a window: keep it
 menu	Download Mesa's software renderer (llvmpipe)...	Download Mesa's software renderer (llvmpipe)...
 #. menu command in the main window
@@ -6903,13 +6910,13 @@ menu	E&xport	E&xport
 #. menu command in the main window
 menu	Edit queue	Edit queue
 #. menu command in the main window
-#. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
+#. View â†’ Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 menu	Extract	Extract
 #. menu command in the main window
-#. right-click → Torrent submenu: open the selected torrent's file list
+#. right-click â†’ Torrent submenu: open the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
 menu	Files...	Files...
 #. menu command in the main window
@@ -6917,7 +6924,7 @@ menu	Find (Ctrl-F)	Find (Ctrl-F)
 #. menu command in the main window
 menu	Find Next (F3)	Find Next (F3)
 #. menu command in the main window
-#. right-click → Torrent, a choice with a check mark (with Download in order): each file's first and last pieces first, which a video player needs to start
+#. right-click â†’ Torrent, a choice with a check mark (with Download in order): each file's first and last pieces first, which a video player needs to start
 menu	First and last pieces first	First and last pieces first
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -6933,37 +6940,37 @@ menu	H&elp contents	H&elp contents
 #. menu command in the main window
 menu	Hide drop target	Hide drop target
 #. menu command in the main window
-#. View → Theme: black and white with strong edges, for low vision
+#. View â†’ Theme: black and white with strong edges, for low vision
 menu	High contrast	High contrast
 #. menu command in the main window
-#. View → Window system: a greyed note; MDM's windows are Wayland's now
+#. View â†’ Window system: a greyed note; MDM's windows are Wayland's now
 menu	In use: Wayland	In use: Wayland
 #. menu command in the main window
-#. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now
+#. View â†’ Window system: a greyed note; MDM's windows are X11's (through XWayland) now
 menu	In use: X11 (XWayland)	In use: X11 (XWayland)
 #. menu command in the main window
-#. View → Draw with: a greyed note under "… didn't start here"; why: another error, written in MDM's log
+#. View â†’ Draw with: a greyed note under "â€¦ didn't start here"; why: another error, written in MDM's log
 menu	It couldn't start: the log says why	It couldn't start: the log says why
 #. menu command in the main window
-#. View → Draw with: a greyed note under "… didn't start here"; why: the window stayed empty, so MDM started again with OpenGL
+#. View â†’ Draw with: a greyed note under "â€¦ didn't start here"; why: the window stayed empty, so MDM started again with OpenGL
 menu	Its first frame didn't show within 10 seconds	Its first frame didn't show within 10 seconds
 #. menu command in the main window
-#. View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
+#. View â†’ Draw with: a greyed note under "â€¦ didn't start here"; why: MDM crashed or was closed while starting with it
 menu	Its last start ended before its first frame	Its last start ended before its first frame
 #. menu command in the main window
-#. View → Theme: a style theme's name (Windows XP's look), a name: keep "Luna" as written
+#. View â†’ Theme: a style theme's name (Windows XP's look), a name: keep "Luna" as written
 menu	Luna	Luna
 #. menu command in the main window
-#. View → Draw with: a graphics system's name (Apple's), usually kept as is
+#. View â†’ Draw with: a graphics system's name (Apple's), usually kept as is
 menu	Metal	Metal
 #. menu command in the main window
-#. View → Draw with: a greyed note; Metal failed on this computer, so OpenGL draws the windows
+#. View â†’ Draw with: a greyed note; Metal failed on this computer, so OpenGL draws the windows
 menu	Metal didn't start here: OpenGL draws	Metal didn't start here: OpenGL draws
 #. menu command in the main window
-#. View → Draw with: a greyed note; Metal draws the windows through a software renderer instead of a graphics card
+#. View â†’ Draw with: a greyed note; Metal draws the windows through a software renderer instead of a graphics card
 menu	Metal draws with a software renderer	Metal draws with a software renderer
 #. menu command in the main window
-#. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
+#. View â†’ Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -6971,16 +6978,16 @@ menu	Mister Download Manager &Home Page	Mister Download Manager &Home Page
 #. menu command in the main window
 menu	Move/Rename (Ctrl-M)	Move/Rename (Ctrl-M)
 #. menu command in the main window
-#. View → Theme: the system's own colours (its accent colour, its high contrast)
+#. View â†’ Theme: the system's own colours (its accent colour, its high contrast)
 menu	Native	Native
 #. menu command in the main window
-#. View → Draw with: a greyed note under "… didn't start here"; why: no graphics card here has a driver for that graphics system ("it")
+#. View â†’ Draw with: a greyed note under "â€¦ didn't start here"; why: no graphics card here has a driver for that graphics system ("it")
 menu	No graphics card here has a driver for it	No graphics card here has a driver for it
 #. menu command in the main window
 menu	On Double click	On Double click
 #. menu command in the main window
 #. verb: opens the downloaded file
-#. what double-clicking a download does — verb: open the file
+#. what double-clicking a download does â€” verb: open the file
 menu	Open	Open
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -6989,49 +6996,49 @@ menu	Open &torrent file...	Open &torrent file...
 #. menu command in the main window
 menu	Open folder	Open folder
 #. menu command in the main window
-#. View → Theme: opens the folder where theme files go (TOML or JSON)
+#. View â†’ Theme: opens the folder where theme files go (TOML or JSON)
 menu	Open themes folder	Open themes folder
 #. menu command in the main window
 #. the trailing ... means it opens a window: keep it
 menu	Open with...	Open with...
 #. menu command in the main window
-#. View → Draw with: a graphics system's name, usually kept as is
+#. View â†’ Draw with: a graphics system's name, usually kept as is
 menu	OpenGL	OpenGL
 #. menu command in the main window
-#. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed inside the graphics card's driver while OpenGL drew ("its": OpenGL's)
+#. View â†’ Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed inside the graphics card's driver while OpenGL drew ("its": OpenGL's)
 menu	OpenGL crashed inside its driver here	OpenGL crashed inside its driver here
 #. menu command in the main window
-#. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: it couldn't start on this computer
+#. View â†’ Draw with: a greyed note; why MDM no longer draws with OpenGL: it couldn't start on this computer
 menu	OpenGL didn't start here	OpenGL didn't start here
 #. menu command in the main window
-#. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: its window froze inside the graphics card's driver while OpenGL drew
+#. View â†’ Draw with: a greyed note; why MDM no longer draws with OpenGL: its window froze inside the graphics card's driver while OpenGL drew
 menu	OpenGL froze inside the graphics driver here	OpenGL froze inside the graphics driver here
 #. menu command in the main window
-#. View → Draw with: a greyed note; this computer's OpenGL (its graphics driver) is too old, so MDM doesn't draw with it
+#. View â†’ Draw with: a greyed note; this computer's OpenGL (its graphics driver) is too old, so MDM doesn't draw with it
 menu	OpenGL here is too old to draw MDM	OpenGL here is too old to draw MDM
 #. menu command in the main window
-#. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: its window stayed empty for 10 seconds, so MDM started again another way
+#. View â†’ Draw with: a greyed note; why MDM no longer draws with OpenGL: its window stayed empty for 10 seconds, so MDM started again another way
 menu	OpenGL's first frame didn't show within 10 seconds	OpenGL's first frame didn't show within 10 seconds
 #. menu command in the main window
-#. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
+#. View â†’ Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
 menu	OpenGL's last start ended before its first frame	OpenGL's last start ended before its first frame
 #. menu command in the main window; menu command in a download's progress window
-#. what double-clicking a download does — noun: show its properties
+#. what double-clicking a download does â€” noun: show its properties
 #. noun: opens the download's Properties window
 #. noun: opens the category's properties
 menu	Properties	Properties
 #. menu command in the main window
-#. View → Theme: the colours of pywal (a program making colour schemes from the wallpaper), followed as they change; a name: keep "pywal" as written
+#. View â†’ Theme: the colours of pywal (a program making colour schemes from the wallpaper), followed as they change; a name: keep "pywal" as written
 menu	pywal	pywal
 #. menu command in the main window
 #. verb: download the file again from the start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	R&edownload	R&edownload
 #. menu command in the main window
-#. right-click → Torrent: ask the torrent's trackers for peers again now
+#. right-click â†’ Torrent: ask the torrent's trackers for peers again now
 menu	Reannounce	Reannounce
 #. menu command in the main window
-#. right-click → Torrent: read every piece of the torrent's files again and check it
+#. right-click â†’ Torrent: read every piece of the torrent's files again and check it
 menu	Recheck files	Recheck files
 #. menu command in the main window
 #. verb: download the file again from the start
@@ -7076,13 +7083,13 @@ menu	Show &drop target	Show &drop target
 #. menu command in the main window
 menu	Show Mister Download Manager	Show Mister Download Manager
 #. menu command in the main window
-#. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
+#. View â†’ Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
 menu	Software (llvmpipe) didn't start here: WARP draws	Software (llvmpipe) didn't start here: WARP draws
 #. menu command in the main window
-#. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) is downloaded and draws the windows from MDM's next start
+#. View â†’ Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) is downloaded and draws the windows from MDM's next start
 menu	Software (llvmpipe) draws from the next start	Software (llvmpipe) draws from the next start
 #. menu command in the main window
-#. View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
+#. View â†’ Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
 menu	Software (llvmpipe): no graphics card here has a driver for MDM	Software (llvmpipe): no graphics card here has a driver for MDM
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -7111,10 +7118,10 @@ menu	Tell a &friend	Tell a &friend
 #. verb: read the downloaded archive (zip, 7z, rar) back and check that none of its files is damaged
 menu	Test archive	Test archive
 #. menu command in the main window
-#. View → Draw with: a greyed note under "… didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
+#. View â†’ Draw with: a greyed note under "â€¦ didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
 menu	The graphics card was lost twice in 10 minutes	The graphics card was lost twice in 10 minutes
 #. menu command in the main window
-#. View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Native…
+#. View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Nativeâ€¦
 menu	Theme	Theme
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -7144,13 +7151,13 @@ menu	Turn of&f	Turn of&f
 #. the trailing ... means it opens a window: keep it
 menu	Verify checksum...	Verify checksum...
 #. menu command in the main window
-#. View → Draw with: a graphics system's name (Khronos', used on Linux), usually kept as is
+#. View â†’ Draw with: a graphics system's name (Khronos', used on Linux), usually kept as is
 menu	Vulkan	Vulkan
 #. menu command in the main window
-#. View → Draw with: a greyed note; Vulkan failed on this computer, so OpenGL draws the windows
+#. View â†’ Draw with: a greyed note; Vulkan failed on this computer, so OpenGL draws the windows
 menu	Vulkan didn't start here: OpenGL draws	Vulkan didn't start here: OpenGL draws
 #. menu command in the main window
-#. View → Draw with: a greyed note; Vulkan draws the windows through a software renderer instead of a graphics card
+#. View â†’ Draw with: a greyed note; Vulkan draws the windows through a software renderer instead of a graphics card
 menu	Vulkan draws with a software renderer	Vulkan draws with a software renderer
 #. menu bar title in the main window (menus, toolbar, Categories pane)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

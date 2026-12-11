@@ -1,4 +1,4 @@
-//! The yt-dlp and ffmpeg the person chose instead of MDM's own copies (#51: one copy of each
+﻿//! The yt-dlp and ffmpeg the person chose instead of MDM's own copies (#51: one copy of each
 //! for every program that uses them). `<tools>/programs.json` holds them; `installed` and
 //! `ffmpeg::installed` read it first, so the app and the command line agree, and MDM's own
 //! updates leave a chosen program alone (`install_latest`). The app's Video helpers window
@@ -77,7 +77,11 @@ fn read(dir: &Path) -> Programs {
 fn write(dir: &Path, p: &Programs) -> Result<(), Error> {
     tdm_ipc::private_dir(dir)?;
     let text = serde_json::to_vec_pretty(p).map_err(|e| Error::BadRelease(e.to_string()))?;
-    tdm_ipc::private_write(&dir.join(FILE), &text)?;
+    let tmp = dir.join(format!("{FILE}.tmp"));
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, dir.join(FILE))?;
+    // A program chosen or forgotten: what the helpers are has changed (the app reads them again).
+    crate::autoupdate::bump();
     Ok(())
 }
 
@@ -162,7 +166,7 @@ fn version_of(h: Helper, exe: &Path) -> Result<String, Error> {
 }
 
 /// yt-dlp and gallery-dl print their version alone (`2026.10.26`, `1.32.19`; gallery-dl 1.30.0
-/// after an empty line, #236); ffmpeg starts with `ffmpeg version 8.0 …`.
+/// after an empty line, #236); ffmpeg starts with `ffmpeg version 8.0 â€¦`.
 fn parse_version(h: Helper, out: &str) -> Option<String> {
     let first = out.lines().map(str::trim).find(|l| !l.is_empty())?;
     let v = match h {
