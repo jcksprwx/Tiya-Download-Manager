@@ -48,6 +48,8 @@ themed! {
     /// white text and a dotted focus outline in its inverse, #ff9933.
     SELECTED => selection;
     TEXT => text;
+    /// Dimmed text for completed downloads whose file is missing from disk (#2574).
+    MUTED => muted;
     /// A filtered column's funnel.
     FILTER_ON => accent;
 }
@@ -499,6 +501,8 @@ pub struct Row {
     /// From a private (incognito) window (#1581): the Status cell starts with a mask, and its
     /// tip, and what a screen reader says of the row, with this (whether the list keeps it).
     pub private: Option<String>,
+    /// Completed download whose file is missing from disk while its save folder still exists (#2574).
+    pub missing: bool,
 }
 
 /// An inline quick-action clicked on a row.
@@ -515,6 +519,8 @@ pub struct ListResponse {
     /// The rows' area (under the header, inside the scroll bars), English: where an empty
     /// list's message goes.
     pub body: Option<Rect>,
+    /// Indices of rows visible in the current viewport (used for lazy missing-file checks, #2574).
+    pub visible_rows: std::ops::Range<usize>,
     /// How the selection changes (a click, a key, a selection box).
     pub pick: Option<Pick>,
     /// Double-click on this row.
@@ -1038,6 +1044,7 @@ pub fn show(
     let first = (shown_scroll / row_h()).floor() as usize;
     let offset = 0.0;
     let visible = (body.height() / row_h()).ceil() as usize + 1;
+    out.visible_rows = first.min(rows.len())..(first + visible).min(rows.len());
     let last_right = cols.last().map_or(cl, |s| s.2);
     let mut cut_under_pointer = None;
     let keys_in_use = winui::keyboard_in_use(ui.ctx());
@@ -1071,6 +1078,11 @@ pub fn show(
                 _ => row.cells[*c].clone(),
             })
             .chain(row.private.clone())
+            .chain(
+                row.missing
+                    // i18n: spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+                    .then(|| crate::i18n::t("File is missing").to_owned()),
+            )
             .filter(|t| !t.is_empty())
             .collect::<Vec<_>>()
             .join(", ");
@@ -1234,7 +1246,13 @@ pub fn show(
                     // A private window's download (#1581): a mask before its status, in the
                     // row's text colour, kept to the cell.
                     if row.private.is_some() {
-                        let ink = if sel { winui::SELECTION_TEXT() } else { TEXT() };
+                        let ink = if sel {
+                            winui::SELECTION_TEXT()
+                        } else if row.missing {
+                            MUTED()
+                        } else {
+                            TEXT()
+                        };
                         crate::chrome::paint_image(
                             ui,
                             &clip,
@@ -1379,6 +1397,7 @@ pub fn show(
                     .map(english)
                     .is_some_and(|h| cell.contains(h))
                 {
+<<<<<<< HEAD
                     let tip = if let Some((_, _, _, qtip)) = quick_rects
                         .iter()
                         .find(|(rc, ..)| rc.contains(english(resp.hover_pos().unwrap_or_default())))
@@ -1386,15 +1405,30 @@ pub fn show(
                         crate::i18n::t(qtip).to_owned()
                     } else if *c == STATUS {
                         // Private window's mark first (#1581), the whole status, the events.
+=======
+                    let tip = if *c == STATUS {
+                        // Private window's mark first (#1581), missing notice (#2574), the whole status, the events.
+                        let missing_note = row
+                            .missing
+                            .then(|| crate::i18n::t("File is missing").to_owned());
+>>>>>>> afcce06b (Dim missing downloads and add Delete Missing cleanup (#2586))
                         let events = status_tip(idx);
                         row.private
                             .iter()
+                            .chain(missing_note.as_ref())
                             .chain(&row.status_whole)
                             .chain(Some(&events))
                             .filter(|t| !t.is_empty())
                             .cloned()
                             .collect::<Vec<_>>()
                             .join("\n")
+                    } else if *c == 0 && row.missing {
+                        let note = crate::i18n::t("File is missing");
+                        if s != value {
+                            format!("{}\n{}", row.cells[*c], note)
+                        } else {
+                            note.to_owned()
+                        }
                     } else if *c == RATE && !row.cells[*c].is_empty() {
                         row.rate_tip.clone().unwrap_or_default()
                     } else {
@@ -1411,6 +1445,8 @@ pub fn show(
                 let failed = row.status_group == "Error" && (*c == 3 || *c == 7);
                 let ink = if sel {
                     winui::SELECTION_TEXT()
+                } else if row.missing {
+                    MUTED()
                 } else if failed {
                     winui::ERROR()
                 } else {
@@ -2246,6 +2282,7 @@ mod tests {
             cells,
             status_whole: None,
             private: None,
+            missing: false,
             rate_tip: None,
             progress: None,
         }
@@ -2552,6 +2589,7 @@ mod tests {
                 }),
                 status_whole: None,
                 private: None,
+                missing: false,
                 rate_tip: None,
                 progress: None,
             })
