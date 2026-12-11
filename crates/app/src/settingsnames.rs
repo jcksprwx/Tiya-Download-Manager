@@ -348,18 +348,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
-        "delete_unfinished_files",
-        // i18n: Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
-        crate::i18n::mark("Delete unfinished parts from the disk too"),
-        How::Plain,
-    ),
-    (
-        "phone_delete_files",
-        // i18n: Import settings: the phone's delete sheet's last answer: the finished files are deleted too
-        crate::i18n::mark("Phone: delete the finished files too"),
-        How::Plain,
-    ),
-    (
         "preview_pane",
         // i18n: Import settings: View → Preview pane, shown or not
         crate::i18n::mark("Preview pane"),
@@ -436,11 +424,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "close_to_tray",
         crate::i18n::mark("Keep running when closing the window"),
-        How::Plain,
-    ),
-    (
-        "hide_dock_on_close",
-        crate::i18n::mark("Hide the Dock icon when closing the main window"),
         How::Plain,
     ),
     (
@@ -767,35 +750,8 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Words(LISTEN_ON, true),
     ),
     (
-        "aria2_on",
-        crate::i18n::mark("Answer aria2 RPC calls"),
-        How::Plain,
-    ),
-    (
-        "aria2_port",
-        // i18n: Import settings: Options → Remote → aria2 RPC: its port
-        crate::i18n::mark("aria2 RPC port"),
-        How::Unit(Unit::Port, None),
-    ),
-    (
-        "aria2_network",
-        crate::i18n::mark("Also from the local network (Remote's Listen on)"),
-        How::Plain,
-    ),
-    (
-        "aria2_pages",
-        // i18n: Import settings: Options → Remote → aria2 RPC: web pages of other sites may call it (AriaNg in a browser tab)
-        crate::i18n::mark("Let web pages use aria2 RPC (AriaNg in a browser tab)"),
-        How::Plain,
-    ),
-    (
         "torrent_keep_sharing",
         crate::i18n::mark("Keep sharing torrents after they finish"),
-        How::Plain,
-    ),
-    (
-        "torrent_save_file",
-        crate::i18n::mark("Save .torrent links as a normal download"),
         How::Plain,
     ),
     (
@@ -1020,12 +976,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "extract_auto",
         crate::i18n::mark("Extract archives when their download completes"),
-        How::Plain,
-    ),
-    (
-        "hide_auto_7zip_notice",
-        // i18n: Import settings: the reminder that 7-Zip is missing after an automatic extraction is skipped
-        crate::i18n::mark("Don't remind me that 7-Zip is missing"),
         How::Plain,
     ),
     (
