@@ -4466,7 +4466,7 @@ fn forced_gap(force: bool, took: Duration) -> Duration {
 /// already spent, which some servers then forget, others call gone), 412 (FileHippo's answer
 /// to whatever isn't a browser). A site's bot check stays the site's call (#376).
 fn link_refused(e: &Error) -> bool {
-    matches!(e, Error::Status(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410 | 412))
+    matches!(e, Error::Status(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410 | 412 | 500..=599))
         // The site's page where the browser got the file (#701): its link spent, or bound to
         // the browser's visit. So is an answer far smaller than the browser's file (#1460).
         || matches!(e, Error::GotWebPage | Error::NotTheFile { .. })
