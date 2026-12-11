@@ -3364,7 +3364,7 @@ mod tests {
         let e = pick_quality(&av1, &offered, compatible, true, true).unwrap_err();
         let n = e.downcast_ref::<NoFormat>().expect("the formats said");
         assert!(n.why.contains("no H.264 video with AAC sound"), "{}", n.why);
-        assert!(n.to_string().contains("1080p MP4 Â· AV1"), "{n}");
+        assert!(n.to_string().contains("1080p MP4 · AV1"), "{n}");
     }
 
     #[test]
