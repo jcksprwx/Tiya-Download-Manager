@@ -914,11 +914,54 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "auto_update_mode",
         crate::i18n::mark("Automatic updates"),
-        How::Plain,
+        How::Words(
+            &[
+                ("0", crate::i18n::mark("Notify only")),
+                ("1", crate::i18n::mark("Download automatically")),
+                ("2", crate::i18n::mark("Download and install on restart")),
+            ],
+            false,
+        ),
     ),
     (
         "update_channel",
         crate::i18n::mark("Update channel"),
+        How::Words(
+            &[
+                ("0", crate::i18n::mark("Stable")),
+                ("1", crate::i18n::mark("Beta")),
+            ],
+            false,
+        ),
+    ),
+    (
+        "accent_color",
+        crate::i18n::mark("Accent color"),
+        How::Text(crate::i18n::mark("Theme default")),
+    ),
+    (
+        "density",
+        crate::i18n::mark("List density"),
+        How::Plain,
+    ),
+    (
+        "exit_when_all_done",
+        crate::i18n::mark("Exit TDM when all downloads finish"),
+        How::Plain,
+    ),
+    (
+        "progress_details",
+        crate::i18n::mark("Show details in download progress window"),
+        How::Plain,
+    ),
+    (
+        "show_search_bar",
+        crate::i18n::mark("Show search bar"),
+        How::Plain,
+    ),
+    (
+        "toolbar",
+        crate::i18n::mark("Toolbar buttons"),
         How::Plain,
     ),
     (

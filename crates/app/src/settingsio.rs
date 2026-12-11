@@ -50,7 +50,6 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     // Secrets: in the system's keychain on disk (secrets.rs), never in an export.
     ("proxy_pass", Left::Secret),
     ("archive_passwords", Left::Secret),
-    ("aria2_token", Left::Secret),
     ("site_logins", Left::Secret),
     ("debrid_accounts", Left::Secret),
     // The windows as they were left on this computer's screens.
@@ -810,9 +809,6 @@ const RISKY: &[(&str, Risk)] = &[
     ("remote_on", Risk::Listens),
     ("remote_port", Risk::Listens),
     ("remote_listen", Risk::Listens),
-    ("aria2_on", Risk::Listens),
-    ("aria2_port", Risk::Listens),
-    ("aria2_network", Risk::Listens),
     ("automation_api", Risk::Listens),
     ("torrent_incoming", Risk::Listens),
     ("torrent_upnp", Risk::Listens),
