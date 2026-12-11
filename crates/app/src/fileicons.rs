@@ -452,6 +452,11 @@ static TANGO: &[Tango] = tango!(
     "x-office-spreadsheet-template",
 );
 
+/// The Tango kind icon name for a file's extension.
+pub fn kind_name(name: &str) -> &'static str {
+    tango_name(&What::of(Kind::File(name)))
+}
+
 /// Tango's icon for `what`: by the type's kind, the plain page when it is none of them.
 fn tango_name(what: &What) -> &'static str {
     let ext = match what {
