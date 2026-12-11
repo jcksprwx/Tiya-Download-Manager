@@ -634,6 +634,9 @@ enum Cmd {
     TorrentInOrder,
     TorrentEndsFirst,
     TorrentAddTrackers,
+    /// Right-click → Torrent → Share limits... (#2738): its own share limits and what happens
+    /// when one is reached.
+    TorrentShareLimits,
     TorrentFiles,
     /// Right-click → Torrent → Details... (#2800): the torrent's window (its progress window), finished
     /// or not.
@@ -1631,6 +1634,8 @@ pub struct App {
     torrent_settings: Option<crate::torrentdlg::TorrentSettings>,
     /// Right-click → Torrent → Add trackers… (#39).
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
+    /// Right-click → Torrent → Share limits... (#2738).
+    share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
     /// RSS feeds and their download rules (#39, rss.rs), kept in rss.json; the window; the
     /// feeds being fetched; what the fetches and look-ups sent back (`rss_tick`).
@@ -2734,6 +2739,7 @@ impl App {
             torrent_closed: false,
             torrent_settings: None,
             add_trackers: None,
+            share_limits: None,
             torrent_files: None,
             rss: Default::default(),
             rss_dlg: None,
@@ -3780,6 +3786,9 @@ impl App {
         };
         let limits = self.settings.sharing_limits();
         let mut sharing_now = Vec::new();
+        // Finished torrents whose own share limit takes them off the list (#2738): id, with
+        // their files, and the limit.
+        let mut share_removals: Vec<(u64, bool, crate::torrents::Reached)> = Vec::new();
         let mut changed = false;
         let mut hashes = std::collections::HashSet::new();
         // Torrents that just went without data long enough: noted after the loop (#2738).
@@ -3813,6 +3822,8 @@ impl App {
                 .then_some((st.checked.unwrap_or(st.done), st.total));
             let sent = self.accountant.sent(&spec.hash, st.uploaded);
             if sent > 0 {
+                // Sending again: its time without uploading starts over (#2738).
+                spec.idle_secs = 0;
                 spec.uploaded += sent;
                 self.upload_sent += sent;
                 changed = true;
@@ -3838,6 +3849,9 @@ impl App {
             }
             if st.phase == tdm_torrent::Phase::Finished && dt > 0 {
                 spec.seeded_secs += dt;
+                if sent == 0 {
+                    spec.idle_secs += dt;
+                }
                 changed = true;
             }
             // Torrent settings' seeding limits: a finished torrent over one stops being shared
@@ -3846,10 +3860,20 @@ impl App {
             if st.phase == tdm_torrent::Phase::Finished
                 && let Some(why) = crate::torrents::sharing_limit_reached(spec, st.done, limits)
             {
-                let (t2, hash) = (t.clone(), spec.hash.clone());
-                self.rt.spawn(async move {
-                    let _ = t2.release(&hash).await;
-                });
+                // Its own choice (#2738): off the list (its files too, as chosen and asked
+                // then), after this pass; else sharing stops and it stays.
+                match crate::torrents::share_end(spec) {
+                    crate::torrents::ShareEnd::Stop => {
+                        let (t2, hash) = (t.clone(), spec.hash.clone());
+                        self.rt.spawn(async move {
+                            let _ = t2.release(&hash).await;
+                        });
+                    }
+                    crate::torrents::ShareEnd::Remove => share_removals.push((i.id, false, why)),
+                    crate::torrents::ShareEnd::RemoveWithFiles => {
+                        share_removals.push((i.id, true, why));
+                    }
+                }
                 stopped = Some(why);
                 self.metered_gate.forget(&spec.hash);
                 changed = true;
@@ -3867,7 +3891,7 @@ impl App {
                 tdm_torrent::Phase::Finished => {
                     sharing_now.push(spec.hash.clone());
                     ShareNow::On {
-                        stops_at: limits.ratio,
+                        stops_at: spec.share.map_or(limits.ratio, |s| s.limits().ratio),
                     }
                 }
                 tdm_torrent::Phase::Paused if self.metered_gate.holds(&spec.hash) => {
@@ -3936,6 +3960,24 @@ impl App {
                 "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile",
                 "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile",
             ));
+        }
+        for (id, files, why) in share_removals {
+            // Busy with an action, it stays until the next pass.
+            let hash = self
+                .items
+                .iter()
+                .find(|i| i.id == id)
+                .and_then(|i| i.torrent.as_ref())
+                .map(|t| t.hash.clone())
+                .unwrap_or_default();
+            if self.torrent_host.busy(&hash) {
+                continue;
+            }
+            tracing::info!(
+                "torrents: a share limit ({why:?}) takes {id} off the list{}",
+                if files { " with its files" } else { "" }
+            );
+            self.remove_downloads(&[id], files);
         }
         if changed && self.account_saved.elapsed() >= Duration::from_secs(10) {
             self.account_saved = now;
@@ -4468,6 +4510,8 @@ impl App {
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
+            // The first download's Torrent → Share limits... (a torrent).
+            "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
             "torrent-files" if first.is_some() => self.run(Cmd::TorrentFiles, first, ctx),
             // rss:rules opens it on its Download rules tab.
@@ -8497,6 +8541,8 @@ impl App {
                 ends_first: true,
                 public_list,
                 priorities: add.priorities.clone(),
+                share: None,
+                idle_secs: 0,
             });
         }
         if let Some(item) = self.items.iter().find(|i| i.id == id)
@@ -10714,6 +10760,17 @@ impl App {
                         Some(crate::torrentdlg::AddTrackers::new(i.id, &i.file_name));
                 }
             }
+            Cmd::TorrentShareLimits => {
+                let found = target.and_then(|id| self.items.iter().find(|i| i.id == id));
+                if let Some((i, spec)) = found.and_then(|i| Some(i).zip(i.torrent.as_ref())) {
+                    self.share_limits = Some(crate::sharelimits::ShareLimits::new(
+                        i.id,
+                        &i.file_name,
+                        spec.share,
+                        self.settings.sharing_limits(),
+                    ));
+                }
+            }
             Cmd::TorrentFiles => {
                 if let Some(item) = target.and_then(|id| self.items.iter().find(|i| i.id == id)) {
                     self.torrent_files =
@@ -12662,6 +12719,8 @@ impl App {
                         // i18n: right-click → Torrent: ask the torrent's trackers for peers again now
                         I("Reannounce", Cmd::TorrentReannounce, !busy && going, false),
                         I("Add trackers...", Cmd::TorrentAddTrackers, !busy, false),
+                        // i18n: right-click → Torrent: a window for the torrent's own share limits (share ratio, time shared) and what happens when one is reached
+                        I("Share limits...", Cmd::TorrentShareLimits, true, false),
                         Sep,
                         // i18n: right-click → Torrent, a choice with a check mark: download the torrent's files from their start, to watch a video while it downloads
                         I(
@@ -16197,6 +16256,17 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.share_limits {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.share_limits = None,
+                Outcome::Done(share) => {
+                    let id = d.id;
+                    self.share_limits = None;
+                    self.set_share_limits(id, share);
+                }
+            }
+        }
         if let Some(d) = &mut self.add_trackers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -16563,7 +16633,10 @@ impl App {
                     it.status == Status::Complete,
                     self.settings.shares_finished(),
                     self.settings.torrent_share_asked,
-                    self.settings.sharing_limits().ratio,
+                    it.torrent
+                        .as_ref()
+                        .and_then(|t| t.share)
+                        .map_or(self.settings.sharing_limits().ratio, |s| s.limits().ratio),
                 );
             }
             if p.host.is_none() {
@@ -17502,6 +17575,45 @@ fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
             crate::i18n::t("Sharing stopped after sharing for {time}"),
             &[("time", &model::time(s as f64))],
         ),
+        crate::torrents::Reached::Idle(s) => crate::i18n::fmt(
+            // i18n: event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in its Share limits; {time} = e.g. 30 min
+            crate::i18n::t("Sharing stopped after sending nothing for {time}"),
+            &[("time", &model::time(s as f64))],
+        ),
+    }
+}
+
+impl App {
+    /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
+    /// limits). The tick stops it once over one; raised, a finished torrent under them again is
+    /// shared again (when finished torrents are shared).
+    fn set_share_limits(&mut self, id: u64, share: Option<crate::torrents::OwnShare>) {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        let Some(spec) = item.torrent.as_mut() else {
+            return;
+        };
+        if spec.share == share {
+            return;
+        }
+        spec.share = share;
+        tracing::info!("torrents: share limits of {id}: {share:?}");
+        item.note(match share {
+            // i18n: event log entry: the torrent's share limits are Torrent settings' for all torrents again
+            None => crate::i18n::t("Share limits: those in Torrent settings").to_owned(),
+            // i18n: event log entry: the torrent got share limits of its own (Share limits...)
+            Some(_) => crate::i18n::t("Share limits: its own").to_owned(),
+        });
+        self.dirty = true;
+        if self.settings.shares_finished() {
+            self.torrent_host.set_sharing(
+                &self.rt,
+                self.session_hashes(),
+                self.complete_torrents(),
+                true,
+            );
+        }
     }
 }
 
@@ -19274,6 +19386,8 @@ mod deferred_rename_guard_tests {
             ends_first: true,
             public_list: 0,
             priorities: Vec::new(),
+            share: None,
+            idle_secs: 0,
         });
         assert!(
             !can_move(&item),
@@ -19333,6 +19447,8 @@ mod deferred_rename_guard_tests {
             ends_first: false,
             public_list: 0,
             priorities: Vec::new(),
+            share: None,
+            idle_secs: 0,
         });
 
         let pack_dir = downloads.join("PackFolder");
@@ -19353,6 +19469,8 @@ mod deferred_rename_guard_tests {
             ends_first: false,
             public_list: 0,
             priorities: Vec::new(),
+            share: None,
+            idle_secs: 0,
         });
 
         let items = vec![part1, standalone_rar, single_torrent, folder_torrent];
@@ -22275,6 +22393,8 @@ mod move_unfinished_tests {
             ends_first: false,
             public_list: 0,
             priorities: Vec::new(),
+            share: None,
+            idle_secs: 0,
         });
         assert!(torrent.move_refused().unwrap().starts_with("A torrent"));
         let file = stopped(3, &dir.path().join("f.bin"));
@@ -22518,6 +22638,8 @@ mod finished_torrent_files_tests {
             ends_first: true,
             public_list: 0,
             priorities: Vec::new(),
+            share: None,
+            idle_secs: 0,
         });
         item
     }
