@@ -201,6 +201,29 @@ pub fn save_torrent(hash: &str, bytes: &[u8]) -> std::io::Result<()> {
     tdm_ipc::private_write(&path, bytes)
 }
 
+/// Torrent → Save .torrent file as... (#2738): the .torrent kept for `hash` written to `to`.
+pub fn export_torrent(hash: &str, to: &Path) -> std::io::Result<()> {
+    let kept = torrent_file(hash)
+        .ok_or_else(|| std::io::Error::other(crate::i18n::t("no data folder").to_owned()))?;
+    copy_kept(&kept, to)
+}
+
+/// `from`'s bytes written to `to`: read whole first, so a `to` that is `from` itself (the data
+/// folder chosen in the Save dialog) is rewritten with the same bytes, never emptied.
+fn copy_kept(from: &Path, to: &Path) -> std::io::Result<()> {
+    let bytes = std::fs::read(from)?;
+    std::fs::write(to, bytes)
+}
+
+/// The name Save .torrent file as... suggests for the torrent named `name`: one plain file
+/// name ending in `.torrent`.
+pub fn torrent_file_name(name: &str) -> String {
+    let name = tdm_engine::naming::sanitize(name);
+    let stem = name.trim_end_matches(".torrent");
+    let stem = if stem.is_empty() { "download" } else { stem };
+    format!("{stem}.torrent")
+}
+
 /// A change of a torrent's kept files, beside the window.
 type Change = Box<dyn FnOnce() + Send>;
 

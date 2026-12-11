@@ -636,6 +636,9 @@ enum Cmd {
     TorrentAddTrackers,
     TorrentFiles,
     TorrentCopyMagnet,
+    /// Right-click → Torrent → Save .torrent file as...: a copy of the .torrent TDM keeps for it
+    /// (a magnet's once its file list is known).
+    TorrentSaveFile,
     /// Tasks → RSS feeds… (also the Add Torrent button's arrow), #39: true opens it on its
     /// Download rules tab.
     RssFeeds(bool),
@@ -1430,6 +1433,9 @@ pub struct App {
     list_view: View,
     /// The download Move/Rename's dialog is for (winui::start_pick answers later).
     move_rename_for: Option<u64>,
+    /// The torrent (its info hash) whose .torrent Save .torrent file as... saves (winui::start_pick
+    /// answers later).
+    save_torrent_for: Option<String>,
     /// The downloads Move/Rename's folder dialog is for, several selected (#333).
     move_many_for: Vec<u64>,
     /// The Categories tree has the keys (else the list or the toolbar; Tab moves between them).
@@ -2559,6 +2565,7 @@ impl App {
             menubar_at: 0,
             toolbar_at: 0,
             move_rename_for: None,
+            save_torrent_for: None,
             move_many_for: Vec::new(),
             list_view: view,
             add_url: None,
@@ -7641,6 +7648,7 @@ impl App {
                 remote,
                 self.torrent_host.clone(),
                 self.session_hashes(),
+                self.torrent_hashes(),
                 self.downloads.clone(),
                 self.settings.category_dirs.clone(),
                 &self.rt,
@@ -10180,6 +10188,12 @@ impl App {
                     crate::copy_text(ctx, link);
                 }
             }
+            Cmd::TorrentSaveFile => {
+                let found = target.and_then(|id| self.items.iter().find(|i| i.id == id));
+                if let Some((item, spec)) = found.and_then(|i| Some(i).zip(i.torrent.as_ref())) {
+                    self.save_torrent_file(item.file_name.clone(), spec.hash.clone());
+                }
+            }
             Cmd::OpenTorrentFile => {
                 let kind = crate::i18n::t("Torrent files").to_owned();
                 let title = crate::i18n::t("Open torrent file").to_owned();
@@ -12068,6 +12082,8 @@ impl App {
                         tdm_torrent::Phase::Downloading | tdm_torrent::Phase::Finished
                     )
                 });
+            // A magnet's .torrent is kept once its file list is known: greyed before.
+            let kept = crate::torrents::torrent_file(&spec.hash).is_some_and(|f| f.is_file());
             let at = entries
                 .iter()
                 .position(|e| matches!(e, I(_, Cmd::VerifyChecksum, _, _)))
@@ -12109,6 +12125,13 @@ impl App {
                         ),
                         Sep,
                         I("Copy magnet link", Cmd::TorrentCopyMagnet, true, false),
+                        // i18n: right-click → Torrent: save a copy of the torrent's .torrent file (its list of files and pieces) where the user chooses
+                        I(
+                            "Save .torrent file as...",
+                            Cmd::TorrentSaveFile,
+                            kept,
+                            false,
+                        ),
                     ],
                 ),
             );
@@ -14055,6 +14078,39 @@ impl App {
             let ids = std::mem::take(&mut self.move_many_for);
             self.move_many_to(ids, dir);
         }
+        if let Some(to) = winui::picked(ctx, "app-save-torrent")
+            && let Some(hash) = self.save_torrent_for.take()
+            && let Err(e) = crate::torrents::export_torrent(&hash, &to)
+        {
+            tracing::warn!("save the .torrent of {hash} to {}: {e}", to.display());
+            self.notice = Some((
+                // i18n: a message's window title: saving a torrent's .torrent file failed
+                crate::i18n::mark("Save .torrent file"),
+                crate::i18n::fmt(
+                    // i18n: a message: the torrent's .torrent file could not be written where the user chose; {error} is the system's reason
+                    crate::i18n::t("The .torrent file could not be saved: {error}"),
+                    &[("error", &e.to_string())],
+                ),
+            ));
+        }
+    }
+
+    /// Right-click → Torrent → Save .torrent file as... (#2738): the system's Save dialog, named
+    /// after the torrent, in the Downloads folder; the copy is written when it is answered
+    /// (`poll_picks`).
+    fn save_torrent_file(&mut self, name: String, hash: String) {
+        let title = crate::i18n::t("Save .torrent file").to_owned();
+        let dir = self.downloads.clone();
+        self.save_torrent_for = Some(hash);
+        winui::start_pick(&self.ui_ctx, "app-save-torrent", move || {
+            // Off-screen test runs have no Save dialog to answer: that file.
+            if let Some(file) = std::env::var_os("MDM_TEST_SAVE_AS") {
+                return Some(PathBuf::from(file));
+            }
+            let file = crate::torrents::torrent_file_name(&name);
+            let picked = crate::winui::save_dialog(&title, &dir, &file).save_file()?;
+            Some(crate::winui::saved_name(&file, &picked))
+        });
     }
 
     /// View → Theme → Add a theme file, answered: the file copied into the themes folder and
@@ -15613,6 +15669,18 @@ impl App {
                     true
                 }
             };
+            // In the list already: Add trackers gives it the new ones (#2738).
+            let give = self.torrent_dlg.as_mut().and_then(|t| t.take_trackers());
+            if let Some((hash, list)) = give
+                && let Some(id) = self
+                    .items
+                    .iter()
+                    .find(|i| i.torrent.as_ref().is_some_and(|s| s.hash == hash))
+                    .map(|i| i.id)
+            {
+                tracing::info!("add torrent: {} new trackers for {hash}", list.len());
+                self.torrent_act(id, crate::torrents::Act::AddTrackers(list));
+            }
             if closed {
                 self.torrent_dlg = None;
                 self.torrent_closed = true;

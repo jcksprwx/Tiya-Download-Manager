@@ -144,6 +144,61 @@ pub fn in_magnet(magnet: &str) -> Vec<String> {
     out
 }
 
+/// A magnet link's info hash (`xt=urn:btih:`, 40 hex digits or 32 Base32 letters), as 40
+/// lowercase hex digits: the form the list keeps. None without one.
+pub fn magnet_hash(magnet: &str) -> Option<String> {
+    let url = magnet_url(magnet)?;
+    url.query_pairs().find_map(|(k, v)| {
+        let v = v.trim();
+        let id = v
+            .get(..9)
+            .filter(|p| k.eq_ignore_ascii_case("xt") && p.eq_ignore_ascii_case("urn:btih:"))
+            .map(|_| &v[9..])?;
+        match id.len() {
+            40 if id.bytes().all(|b| b.is_ascii_hexdigit()) => Some(id.to_ascii_lowercase()),
+            32 => base32_hex(id),
+            _ => None,
+        }
+    })
+}
+
+/// 32 RFC 4648 Base32 letters (either case) as the 20 bytes' 40 hex digits.
+fn base32_hex(id: &str) -> Option<String> {
+    let mut bits: u64 = 0;
+    let mut n = 0;
+    let mut out = String::with_capacity(40);
+    for b in id.bytes() {
+        let v = match b.to_ascii_uppercase() {
+            c @ b'A'..=b'Z' => c - b'A',
+            c @ b'2'..=b'7' => c - b'2' + 26,
+            _ => return None,
+        };
+        bits = (bits << 5) | u64::from(v);
+        n += 5;
+        if n >= 8 {
+            n -= 8;
+            out.push_str(&format!("{:02x}", (bits >> n) & 0xff));
+        }
+    }
+    (out.len() == 40).then_some(out)
+}
+
+/// The trackers of `offered` that `have` lacks and TDM may contact ([`allowed`]), each once, in
+/// their order: what a torrent added again brings to the list's copy.
+pub fn missing(have: &[String], offered: &[String], proxied: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for u in offered.iter().map(|u| u.trim()) {
+        if !u.is_empty()
+            && allowed(u, proxied)
+            && !have.iter().any(|h| h.trim() == u)
+            && !out.iter().any(|o| o == u)
+        {
+            out.push(u.to_owned());
+        }
+    }
+    out
+}
+
 /// The parts of a magnet link MDM reads (BEP 9): its hash (`xt`), its name (`dn`) and its
 /// trackers (`tr`). The rest isn't passed on: the files are chosen in Add torrent, not by the
 /// link (`so=`).
@@ -287,6 +342,61 @@ pub fn listed(bytes: &[u8]) -> Vec<String> {
         let u = String::from_utf8_lossy(u).trim().to_owned();
         if !u.is_empty() && !out.contains(&u) {
             out.push(u);
+        }
+    }
+    out
+}
+
+/// A magnet link's info hash (`xt=urn:btih:`, 40 hex digits or 32 Base32 letters), as 40
+/// lowercase hex digits: the form the list keeps. None without one.
+pub fn magnet_hash(magnet: &str) -> Option<String> {
+    let url = magnet_url(magnet)?;
+    url.query_pairs().find_map(|(k, v)| {
+        let v = v.trim();
+        let id = v
+            .get(..9)
+            .filter(|p| k.eq_ignore_ascii_case("xt") && p.eq_ignore_ascii_case("urn:btih:"))
+            .map(|_| &v[9..])?;
+        match id.len() {
+            40 if id.bytes().all(|b| b.is_ascii_hexdigit()) => Some(id.to_ascii_lowercase()),
+            32 => base32_hex(id),
+            _ => None,
+        }
+    })
+}
+
+/// 32 RFC 4648 Base32 letters (either case) as the 20 bytes' 40 hex digits.
+fn base32_hex(id: &str) -> Option<String> {
+    let mut bits: u64 = 0;
+    let mut n = 0;
+    let mut out = String::with_capacity(40);
+    for b in id.bytes() {
+        let v = match b.to_ascii_uppercase() {
+            c @ b'A'..=b'Z' => c - b'A',
+            c @ b'2'..=b'7' => c - b'2' + 26,
+            _ => return None,
+        };
+        bits = (bits << 5) | u64::from(v);
+        n += 5;
+        if n >= 8 {
+            n -= 8;
+            out.push_str(&format!("{:02x}", (bits >> n) & 0xff));
+        }
+    }
+    (out.len() == 40).then_some(out)
+}
+
+/// The trackers of `offered` that `have` lacks and TDM may contact ([`allowed`]), each once, in
+/// their order: what a torrent added again brings to the list's copy.
+pub fn missing(have: &[String], offered: &[String], proxied: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for u in offered.iter().map(|u| u.trim()) {
+        if !u.is_empty()
+            && allowed(u, proxied)
+            && !have.iter().any(|h| h.trim() == u)
+            && !out.iter().any(|o| o == u)
+        {
+            out.push(u.to_owned());
         }
     }
     out
