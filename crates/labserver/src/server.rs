@@ -460,6 +460,7 @@ impl LabServer {
             .route("/formpage", get(pages::formpage))
             .route("/cookie", get(pages::cookie))
             .route("/jump", get(jump))
+            .route("/dl/{tok}", get(one_time_dl))
             .route("/assets/{file}", get(pages::asset))
             .route("/hls/master.m3u8", get(streams::hls_master))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
@@ -1136,6 +1137,30 @@ async fn redirect(RawQuery(q): RawQuery) -> Response {
         .filter(StatusCode::is_redirection)
         .unwrap_or(StatusCode::FOUND);
     (code, [(header::LOCATION, to)]).into_response()
+}
+
+/// `/dl/{tok}?to=URL[&spent=STATUS]`: a one-time redirect (`302` on first request, then `spent`
+/// status, defaulting to `410`).
+async fn one_time_dl(
+    State(shared): State<Arc<Shared>>,
+    axum::extract::Path(tok): axum::extract::Path<String>,
+    RawQuery(q): RawQuery,
+) -> Response {
+    let m = q
+        .and_then(|q| serde_urlencoded::from_str::<HashMap<String, String>>(&q).ok())
+        .unwrap_or_default();
+    let Some(to) = m.get("to") else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let spent = m
+        .get("spent")
+        .and_then(|s| s.parse::<u16>().ok())
+        .and_then(|c| StatusCode::from_u16(c).ok())
+        .unwrap_or(StatusCode::GONE);
+    if !shared.used_once.lock().unwrap().insert(format!("/dl/{tok}")) {
+        return spent.into_response();
+    }
+    (StatusCode::FOUND, [(header::LOCATION, to.clone())]).into_response()
 }
 
 /// `/jump?to=URL&set=SET-COOKIE` (`set` repeatable): a redirect (302) to `URL` that sets each
