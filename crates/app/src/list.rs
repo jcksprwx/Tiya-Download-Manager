@@ -181,7 +181,6 @@ const DEFAULT_ORDER: [usize; COLS] = [
     SOURCE, 0, FILE_TYPE, 2, DOWNLOADED, PROGRESS, 5, 4, DURATION, AVG_SPEED, 3, SAVE_TO, 1,
     UPLOAD, PEERS, RATIO, 6, ADDED, 7,
 ];
-];
 /// Default visibility by data slot: every column shown except Download duration (#2116) and
 /// Average speed (#2433).
 const DEFAULT_VISIBLE: [bool; COLS] = [
@@ -2422,9 +2421,11 @@ mod tests {
     fn a_layout_saved_before_average_speed_gets_it_hidden_after_duration() {
         let mut st = ListState::default();
         st.apply(Layout {
-            order: vec![
-                SOURCE, 0, 1, 2, 3, 4, DURATION, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7, SAVE_TO,
-            ],
+            order: DEFAULT_ORDER
+                .iter()
+                .copied()
+                .filter(|&c| c != AVG_SPEED)
+                .collect(),
             widths: DEFAULT_WIDTHS[..AVG_SPEED].to_vec(),
             visible: vec![true; AVG_SPEED],
             sort: Some((DURATION, true)),

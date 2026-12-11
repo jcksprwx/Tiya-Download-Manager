@@ -1134,7 +1134,7 @@ pub fn sub_notice(p: &tdm_tools::video::SubProblem, site: &str) -> String {
 
 /// A video download's choice (from "Download video from a page"): the page and yt-dlp's
 /// format selector.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VideoSpec {
     pub selector: String,
     /// The subtitles saved with it (#68; none in a list saved before them).

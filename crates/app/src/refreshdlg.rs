@@ -209,7 +209,7 @@ impl RefreshDialog {
         ctx: &egui::Context,
         page: Url,
         headers: HeaderMap,
-        opts: mdm_engine::Options,
+        opts: tdm_engine::Options,
         same: impl Fn(&Url) -> bool + Send + 'static,
     ) {
         self.error = None;
@@ -222,7 +222,7 @@ impl RefreshDialog {
             self.gone.clone(),
         );
         let handle = rt.spawn(async move {
-            let found = mdm_engine::fresh_link_on_page(at, &old, headers, &opts, same).await;
+            let found = tdm_engine::fresh_link_on_page(at, &old, headers, &opts, same).await;
             let outcome = match found {
                 Ok(Some(url)) => CheckOutcome::Matched {
                     url,
@@ -236,7 +236,7 @@ impl RefreshDialog {
                     )
                     .to_owned(),
                 ),
-                Err(mdm_engine::Error::Cancelled) => return,
+                Err(tdm_engine::Error::Cancelled) => return,
                 Err(e) => CheckOutcome::Rejected(crate::i18n::fmt(
                     // i18n: in the Refresh download address window, when MDM couldn't read the video's page to look for its new address; {error} = the reason
                     crate::i18n::t("Could not read its page: {error}"),

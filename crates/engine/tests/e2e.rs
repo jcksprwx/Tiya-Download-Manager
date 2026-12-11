@@ -4746,12 +4746,12 @@ async fn a_resume_after_an_edit_refuses_a_changed_file() {
 /// already exists on disk.
 #[tokio::test]
 async fn check_fresh_address_verifies_size_validators_and_web_pages() {
-    use mdm_engine::{FreshCheck, FreshExpect, FreshMismatch, check_fresh_address};
+    use tdm_engine::{FreshCheck, FreshExpect, FreshMismatch, check_fresh_address};
     use reqwest::{Url, header::HeaderMap};
 
     let s = server("rate=1M").await;
     let (dir, state) = paused(&s, "/gen/8M/file.bin?seed=1744").await;
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let saved = tdm_engine::state::ResumeState::load(&state).unwrap();
     let expect = FreshExpect {
         state_file: Some(state.clone()),
         size: Some(saved.size),

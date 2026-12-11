@@ -7357,7 +7357,7 @@ impl App {
         } = self.request_parts(&url, login, &context, direct);
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
-        let state_file = Some(mdm_engine::state::state_path(&item.dest));
+        let state_file = Some(tdm_engine::state::state_path(&item.dest));
         let expected_type = item.context.mime.clone();
         let rt = self.rt.clone();
         if let Some(dlg) = self.refresh_addrs.iter_mut().find(|d| d.id == id) {
@@ -7390,7 +7390,7 @@ impl App {
         &mut self,
         id: u64,
         url: url::Url,
-        kept: Option<mdm_engine::KeptAnswer>,
+        kept: Option<tdm_engine::KeptAnswer>,
         source: crate::refreshdlg::Source,
     ) -> bool {
         let Some(item) = self.item(id) else {
@@ -7411,9 +7411,6 @@ impl App {
                     .as_deref()
                     .filter(|p| !p.is_empty())
                     .map(str::to_owned);
-                if let Some(name) = captured_name(&cmd) {
-                    item.browser_file_name = Some(name.to_owned());
-                }
                 item.context = *cmd;
                 item.set_referer(item.context.referer.clone());
                 if let Some(page) = page {
@@ -18673,7 +18670,7 @@ fn maybe_same_file(item: &Item, url: &url::Url) -> bool {
     let page = item.web_page().and_then(|p| url::Url::parse(p).ok());
     same_site(url, &item.url)
         || page.is_some_and(|p| same_site(url, &p))
-        || mdm_engine::naming::file_name(None, url) == item.file_name
+        || tdm_engine::naming::file_name(None, url) == item.file_name
 }
 
 #[cfg(test)]
@@ -21157,12 +21154,12 @@ mod parity_tests {
     #[test]
     fn arrange_by_referer_and_page_sorts_downloads() {
         let app = test_app();
-        let k1_ref = sort_key(&app.items[0], SORT_REFERER, false);
-        let k2_ref = sort_key(&app.items[1], SORT_REFERER, false);
+        let k1_ref = sort_key(&app.items[0], SORT_REFERER, false, true);
+        let k2_ref = sort_key(&app.items[1], SORT_REFERER, false, true);
         assert!(k2_ref < k1_ref, "{k2_ref:?} should precede {k1_ref:?}");
 
-        let k1_page = sort_key(&app.items[0], SORT_PAGE, false);
-        let k2_page = sort_key(&app.items[1], SORT_PAGE, false);
+        let k1_page = sort_key(&app.items[0], SORT_PAGE, false, true);
+        let k2_page = sort_key(&app.items[1], SORT_PAGE, false, true);
         assert!(k2_page < k1_page, "{k2_page:?} should precede {k1_page:?}");
     }
 
@@ -24579,12 +24576,6 @@ mod torrent_path_tests {
     }
 }
 
-            folder: dir.join("set"),
-        });
-        item
-    }
-}
-
 #[cfg(test)]
 mod duration_column_tests {
     use super::*;
@@ -24786,10 +24777,10 @@ mod duration_column_tests {
             dir.path().join("bad.bin"),
             Category::General,
         );
-        item.checksum = Some(mdm_engine::verify::Hash {
-            algo: mdm_engine::verify::Algo::Sha256,
+        item.checksum = Some(tdm_engine::verify::Hash {
+            algo: tdm_engine::verify::Algo::Sha256,
             value: vec![0; 32],
-            origin: mdm_engine::verify::Origin::User,
+            origin: tdm_engine::verify::Origin::User,
         });
         let mut app = app_with(rt, vec![item]);
         let ctx = egui::Context::default();
@@ -24866,28 +24857,28 @@ mod duration_column_tests {
         app.stop(1);
         until(&mut app, |i| i.live.is_none());
     }
+}
 
-    /// #2116: a completed torrent started again to seed does not increase its download duration.
-    #[test]
-    fn seeding_a_completed_torrent_does_not_increase_duration() {
-        let rt = runtime();
-        let dir = tempfile::tempdir().unwrap();
+#[cfg(test)]
+mod finished_torrent_files_tests {
+    use super::start_disk_tests::app_with;
+    use super::*;
+
+    fn finished(dir: &std::path::Path) -> Item {
+        let hash = "ab".repeat(20);
         let mut item = Item::new(
             1,
-            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=seed"
+            format!("magnet:?xt=urn:btih:{hash}&dn=set")
                 .parse()
                 .unwrap(),
-            dir.path().join("seed"),
+            dir.join("set"),
             Category::Torrents,
         );
-        item.size = Some(1024);
-        item.downloaded = 1024;
-        item.status = Status::Complete;
-        item.active_ms = Some(42_000);
+        (item.status, item.size, item.downloaded) = (Status::Complete, Some(100), 100);
         item.torrent = Some(crate::torrents::TorrentSpec {
-            hash: "0123456789abcdef0123456789abcdef01234567".into(),
-            files: None,
-            folder: dir.path().join("seed"),
+            hash,
+            files: Some(vec![0]),
+            folder: dir.join("set"),
             create_subfolder: true,
             ownership: None,
             uploaded: 0,
