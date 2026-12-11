@@ -495,7 +495,7 @@ pub struct Settings {
     pub video_panel: bool,
     pub video_panel_sites: String,
     /// General → Download panels → Button size (#1278): Compact shows the button as its round
-    /// form (the logo, the arrow, the âœ•) over every video. The host reads it too.
+    /// form (the logo, the arrow, the ✕) over every video. The host reads it too.
     pub video_panel_compact: bool,
     /// The same, Full: its words wherever they fit, the round form only on a small video (as
     /// before Automatic). Neither (the default, and what settings saved before it say):

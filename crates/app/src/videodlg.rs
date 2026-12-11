@@ -1,4 +1,4 @@
-﻿//! Tasks â†’ Download video from a pageâ€¦ (M9, ours: IDM's video panel is fed by its browser
+﻿//! Tasks → Download video from a page… (M9, ours: IDM's video panel is fed by its browser
 //! module, which comes with M8). Paste a page, look it up with yt-dlp, pick a quality, choose
 //! where it goes. yt-dlp is installed (verified, D-011) from here on first use, and ffmpeg (the
 //! LGPL build) when the best qualities need merging. It follows the app's mode, like Add torrent.
@@ -1469,7 +1469,7 @@ impl VideoDialog {
             }
         };
         // Under Embed chapters, and under Split into chapters when it has a row of its own.
-        let buttons_y = self.buttons_y() + self.grown;
+        let buttons_y = self.buttons_y();
         // A part whose times can't be (#1662): said on Download Now.
         let part_problem = self.part().err();
         let ready = chosen && !busy && !stale && part_problem.is_none();
@@ -2473,7 +2473,7 @@ pub(crate) fn choice_size(c: &Choice) -> (String, String) {
 }
 
 /// A sound language's name (#1961): in its own words, then in English when they differ and the
-/// interface isn't in that language ("Deutsch Â· German", "à¤¹à¤¿à¤¨à¥à¤¦à¥€ Â· Hindi", "English"); the
+/// interface isn't in that language ("Deutsch · German", "à¤¹à¤¿à¤¨à¥à¤¦à¥€ · Hindi", "English"); the
 /// original marked, and an audio description said. A code MDM's table of languages doesn't know
 /// is shown as it is.
 pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
@@ -3239,7 +3239,6 @@ mod tests {
         d.grown = 200.0;
         let (x, w) = bottom_buttons(&ctx.layer_painter(egui::LayerId::background()), &ctx)[2];
         assert_eq!(x, x_least + 260.0, "Cancel follows the right edge");
-        let at = pos2(x + w / 2.0, d.buttons_y() + d.grown + 10.5);
         let input = |events| egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 Pos2::ZERO,
@@ -3248,13 +3247,14 @@ mod tests {
             events,
             ..Default::default()
         };
+        body_frame(&ctx, &mut d, rt.handle(), input(Vec::new()));
+        let at = pos2(x + w / 2.0, d.buttons_y() + d.grown + 10.5);
         let button = |pressed| egui::Event::PointerButton {
             pos: at,
             button: egui::PointerButton::Primary,
             pressed,
             modifiers: egui::Modifiers::default(),
         };
-        body_frame(&ctx, &mut d, rt.handle(), input(Vec::new()));
         let press = vec![egui::Event::PointerMoved(at), button(true)];
         assert!(matches!(
             body_frame(&ctx, &mut d, rt.handle(), input(press)),

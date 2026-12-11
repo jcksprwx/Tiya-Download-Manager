@@ -1643,7 +1643,7 @@ mod tests {
             (pre.selector.as_str(), pre.label.as_str(), pre.merge),
             (
                 "hls-2500/b[height=720][vcodec^=avc1]/b[height=720]",
-                "720p MP4 Â· H.264",
+                "720p MP4 · H.264",
                 false
             )
         );

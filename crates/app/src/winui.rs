@@ -28,7 +28,7 @@ crate::theme::themed! {
     pub SELECTION_TEXT => selection_text;
 }
 
-/// Tahoma âˆ’11 ("MS Shell Dlg 2", 8 pt): every dialog body text.
+/// Tahoma −11 ("MS Shell Dlg 2", 8 pt): every dialog body text.
 pub fn tahoma() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_dialog),
@@ -36,7 +36,7 @@ pub fn tahoma() -> FontId {
     )
 }
 
-/// Tahoma Bold âˆ’13: the Options pages' header titles.
+/// Tahoma Bold −13: the Options pages' header titles.
 pub fn tahoma_bold() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_dialog_bold),
@@ -44,7 +44,7 @@ pub fn tahoma_bold() -> FontId {
     )
 }
 
-/// Tahoma Bold âˆ’16: a window's headline (the browser extension's, the helpers').
+/// Tahoma Bold −16: a window's headline (the browser extension's, the helpers').
 pub fn tahoma_title() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_title),
@@ -176,7 +176,7 @@ pub fn lead(rc: Rect) -> f32 {
     if rtl() { rc.right() } else { rc.left() }
 }
 
-/// The reading direction along x: +1, or âˆ’1 in RTL.
+/// The reading direction along x: +1, or −1 in RTL.
 pub fn fwd() -> f32 {
     if rtl() { -1.0 } else { 1.0 }
 }
@@ -489,7 +489,7 @@ fn name_from_caption(resp: &Response) {
     }
 }
 
-/// Segoe UI âˆ’12: menu bar, toolbar labels; Tahoma where the theme's menus take it (Luna:
+/// Segoe UI −12: menu bar, toolbar labels; Tahoma where the theme's menus take it (Luna:
 /// `[controls] ui-font = "tahoma"`).
 pub fn segoe() -> FontId {
     let size = crate::theme::font_size(crate::theme::metrics().font_ui);
@@ -509,7 +509,7 @@ pub fn system_font() -> FontId {
     )
 }
 
-/// Arial Bold âˆ’13: the Categories close "x".
+/// Arial Bold −13: the Categories close "x".
 pub fn arial_bold() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_ui_bold),
@@ -862,7 +862,7 @@ mod reflow_tests {
             super::reflow("one two\nthree\n\nnew"),
             "one two three\n\nnew"
         );
-        assert_eq!(super::reflow("æ—¥æœ¬èªžã®\næ–‡ç« "), "æ—¥æœ¬èªžã®æ–‡ç« ");
+        assert_eq!(super::reflow("日本語の\n文章"), "日本語の文章");
     }
 }
 
@@ -1423,7 +1423,7 @@ mod name_lines_tests {
     #[test]
     fn a_name_in_another_script_keeps_its_letters_and_marks() {
         // Arabic letters with their marks, no separator: broken between whole characters.
-        let name = "Ù…ÙÙ„ÙŽÙÙŒÙ‘Ø·ÙŽÙˆÙÙŠÙ„ÙŒØ¬ÙØ¯Ù‹Ù‘Ø§.pdf";
+        let name = "مِلَفٌّطَوِيلٌجِدًّا.pdf";
         let l = name_lines(name, 6.0, 4, |s| {
             use unicode_segmentation::UnicodeSegmentation;
             s.graphemes(true).count() as f32
@@ -3039,7 +3039,7 @@ fn edit_text_with(
     color: Color32,
     align: egui::Align,
 ) -> Response {
-    // Tahoma âˆ’11: ascent 11, so the text cell top is baseline âˆ’ 10 (top + 3 in a 21 px box),
+    // Tahoma −11: ascent 11, so the text cell top is baseline − 10 (top + 3 in a 21 px box),
     // the line centred in the box at any height (baseline_in).
     let base = baseline_in(rc.top(), rc.height());
     let inner = Rect::from_min_max(
@@ -3220,7 +3220,7 @@ fn without_alt_text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
                         modifiers,
                         ..
                     } => {
-                        // Ctrl+Alt is AltGr on Windows, which types (@, â‚¬...).
+                        // Ctrl+Alt is AltGr on Windows, which types (@, €...).
                         with_alt = modifiers.alt && !modifiers.ctrl && !modifiers.command;
                         i.events.push(e);
                     }
@@ -4358,7 +4358,7 @@ pub fn combo_icon(
     }
 }
 
-/// Editable combo (Add URL "Address", Save As): frame + edit child at +3,+3 .. rightâˆ’20 (the
+/// Editable combo (Add URL "Address", Save As): frame + edit child at +3,+3 .. right−20 (the
 /// arrow zone at the trailing edge).
 /// Its blue focus border while its box has the keyboard focus.
 pub fn combo_edit(ui: &mut Ui, rc: Rect, value: &mut String) -> Response {
@@ -5059,7 +5059,7 @@ pub fn spin_box(
 
 /// A spin box's frame and arrows round `content` (its text, drawn in the room left of the
 /// arrows: given that rect): the one look of every box with arrows (numbers, a letter, a
-/// time). Returns the content's response and the arrows' step (+1, âˆ’1, 0).
+/// time). Returns the content's response and the arrows' step (+1, −1, 0).
 pub fn spin_frame(
     ui: &mut Ui,
     rc: Rect,
@@ -5354,8 +5354,8 @@ pub fn multiline_light(
     resp
 }
 
-/// The baseline (last row of the capitals) of Tahoma âˆ’11 text centred in a control `height` tall
-/// at `top`: its 8-row capitals start at `top + floor((height âˆ’ 8) / 2)`. At 21 px that is the
+/// The baseline (last row of the capitals) of Tahoma −11 text centred in a control `height` tall
+/// at `top`: its 8-row capitals start at `top + floor((height − 8) / 2)`. At 21 px that is the
 /// measured `top + 13` of Windows' controls; every painter that centres a line of text in its box
 /// (buttons, text boxes, read-only fields) uses it, so they agree at any height (a fixed `+ 13`
 /// put text 1–3 px high in the 22–26 px ones).
@@ -6260,8 +6260,8 @@ pub fn row_check_mixed(p: &Painter, glyph: Pos2) {
     );
 }
 
-/// A tree row's expander at English point `at`: â–¸ when closed (pointing into the row: â—‚ in
-/// RTL), â–¾ when open (Add torrent's folders, Link grabber's packages).
+/// A tree row's expander at English point `at`: ▸ when closed (pointing into the row: ◂ in
+/// RTL), ▾ when open (Add torrent's folders, Link grabber's packages).
 pub fn tree_expander(p: &Painter, at: Pos2, open: bool) {
     let c = MUTED();
     let pts = if open {
@@ -7551,7 +7551,7 @@ pub fn tab_row(
         .collect()
 }
 
-/// The largest whole width `c` with Î£ min(wáµ¢, c) â‰¤ `room` (infinite when everything fits): the
+/// The largest whole width `c` with Σ min(wᵢ, c) ≤ `room` (infinite when everything fits): the
 /// narrow ones keep their width, the wide ones share what is left.
 pub fn width_cap(widths: &[f32], room: f32) -> f32 {
     let mut sorted = widths.to_vec();
@@ -7589,7 +7589,7 @@ pub fn tabs_light(
     let p = ui.painter().clone();
     let border = HEADER_LINE();
     let shadow = TAB_UNSELECTED();
-    // Pane: x rc.left ..= right âˆ’ 3, y top + 20 ..= bottom âˆ’ 2, then a 2 px / 1 px shadow.
+    // Pane: x rc.left ..= right − 3, y top + 20 ..= bottom − 2, then a 2 px / 1 px shadow.
     let (l, t, rr, b) = (
         rc.left(),
         rc.top() + 20.0,
@@ -8116,7 +8116,7 @@ pub fn menu_button_width(p: &Painter, label: &str, min: f32, max: f32) -> f32 {
 
 /// A spin box's arrows in `zone` ([`spin_zone`]): up and down halves inside the box, without
 /// borders of their own, tinted under the pointer and pressed as the box's other parts are.
-/// Returns +1 / âˆ’1 for a click (held: repeats), 0 otherwise.
+/// Returns +1 / −1 for a click (held: repeats), 0 otherwise.
 pub fn spin_arrows(ui: &mut Ui, rc: Rect, enabled: bool, id: &str) -> i32 {
     let p = ui.painter().clone();
     let half = (rc.height() / 2.0).floor();
@@ -9357,9 +9357,9 @@ mod tests {
             // line breaks (a site's title). A cut says the whole original is shown on hover.
             let cases = [
                 "W".repeat(2000),
-                "æ—¥æœ¬èªž".repeat(500),
-                "Ù…Ø±Ø­Ø¨Ø§ Ø¨Ø§Ù„Ø¹Ø§Ù„Ù… ".repeat(100),
-                "ðŸŽ¬".repeat(500),
+                "日本語".repeat(500),
+                "مرحبا بالعالم ".repeat(100),
+                "🎬".repeat(500),
                 "Short\ntitle".to_owned(),
                 "Short\rtitle".to_owned(),
                 "Long title\r\nwith more than one line\nand a third".to_owned(),
@@ -9549,7 +9549,7 @@ mod tests {
                 vec!["Konfiguration"]
             );
             // Chinese breaks between its characters.
-            assert_eq!(fit_lines(p, font, "ä»£ç†æœåŠ¡å™¨é…ç½®", 10.0).len(), 2);
+            assert_eq!(fit_lines(p, font, "代理服务器配置", 10.0).len(), 2);
         });
     }
 
@@ -11121,7 +11121,7 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(b.value, "x");
     }
 
-    /// An item's letter in another script (Arabic's "&Ù„ØµÙ‚", Russian's "&Ð’ÑÑ‚Ð°Ð²Ð¸Ñ‚ÑŒ") is the text
+    /// An item's letter in another script (Arabic's "&لصق", Russian's "&Ð’ÑÑ‚Ð°Ð²Ð¸Ñ‚ÑŒ") is the text
     /// its key types; egui names the key by the Latin letter in its place (egui-winit's
     /// fallback), which no item has.
     #[test]
@@ -11161,7 +11161,7 @@ example.org"; // values typed in, not texts to translate
         };
         assert_eq!(pass(Vec::new()), None);
         assert_eq!(pass(Vec::new()), None);
-        // On an Arabic keyboard "Ù„" (U+0644) is on G's key.
+        // On an Arabic keyboard "ل" (U+0644) is on G's key.
         let chosen = pass(vec![
             egui::Event::Key {
                 key: egui::Key::G,
@@ -11328,7 +11328,7 @@ example.org"; // values typed in, not texts to translate
     }
 
     /// An access letter of another script, typed with Alt held as X11 sends it (on an Arabic
-    /// layout "Ù„" is on G's key): Alt is let go in the same pass, so the pass's own modifiers no
+    /// layout "ل" is on G's key): Alt is let go in the same pass, so the pass's own modifiers no
     /// longer hold it and only the key that typed the letter says it was held. Main pressed
     /// nothing.
     #[test]
@@ -11352,7 +11352,7 @@ example.org"; // values typed in, not texts to translate
             key(Key::G, true, none),
             egui::Event::Text("\u{644}".into()),
         ]];
-        // "&Ù„ØµÙ‚" (Paste): Ù„ is its access letter.
+        // "&لصق" (Paste): ل is its access letter.
         let label = "&\u{644}\u{635}\u{642}";
         let mac = cfg!(target_os = "macos");
         assert_eq!(button_by_keys(label, ButtonKind::Normal, x11).0, !mac);
@@ -11653,8 +11653,8 @@ example.org"; // values typed in, not texts to translate
         );
         // Right to left, the words in the sentence's own logical order.
         assert_eq!(
-            sentence_names("ØªÙ†Ø²ÙŠÙ„ {files} Ù…Ù„ÙØ§ ÙÙŠ Ø§Ù„ÙˆÙ‚Øª Ù†ÙØ³Ù‡", &["files"]),
-            vec!["ØªÙ†Ø²ÙŠÙ„ Ù…Ù„ÙØ§ ÙÙŠ Ø§Ù„ÙˆÙ‚Øª Ù†ÙØ³Ù‡".to_owned()]
+            sentence_names("تنزيل {files} Ù…Ù„ÙØ§ ÙÙŠ الوقت Ù†ÙØ³Ù‡", &["files"]),
+            vec!["تنزيل Ù…Ù„ÙØ§ ÙÙŠ الوقت Ù†ÙØ³Ù‡".to_owned()]
         );
     }
 

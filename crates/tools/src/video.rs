@@ -354,7 +354,7 @@ fn faststart_once_args(ours: &[String], chapters: usize) -> Vec<String> {
 /// the system's limits (a name's, a whole path's: `Limits::here`, as #1107) leave after the
 /// folder, the stem, the number (` - 000`: a hundred chapters or more), the extension (up to
 /// `.webm`) and a margin. yt-dlp cuts the title to that many bytes before it swaps the characters
-/// a name can't hold for look-alikes (`/` becomes `â§¸`, three bytes), and the ` - ` before the
+/// a name can't hold for look-alikes (`/` becomes `⧸`, three bytes), and the ` - ` before the
 /// title counts in it. 0 (no title, only the number) where fewer than 10 bytes are left: a deep
 /// folder.
 fn chapter_title_room(folder: &Path, stem: &str) -> usize {

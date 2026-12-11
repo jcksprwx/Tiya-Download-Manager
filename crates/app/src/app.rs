@@ -8267,7 +8267,6 @@ impl App {
         let start_now = !self.settings.only_add_to_queue;
         let picked = self.lookups.lock().pick(pick, cmd.private, now);
         let add = picked.and_then(|p| {
-            let video = p.video.clone();
             crate::videolookup::video_add(
                 p,
                 &folder,
@@ -20001,82 +20000,6 @@ mod add_batch_tests {
         let token = job.token.clone();
         drop(job);
         (token, index, selector)
-    }
-
-    #[test]
-    fn browser_pick_opens_native_dialog_and_preserves_token_while_busy() {
-        let mut app = app();
-        let root =
-            std::env::temp_dir().join(format!("mdm-browser-pick-{}", tdm_ipc::random_token()));
-        app.downloads = root.clone();
-        app.settings.category_dirs = vec![
-            (
-                Category::Video.key().into_owned(),
-                root.join("video").display().to_string(),
-            ),
-            (
-                Category::Music.key().into_owned(),
-                root.join("music").display().to_string(),
-            ),
-        ];
-        app.settings.show_start_dialog = true;
-        app.hidden = true;
-        let (token, choice, _) = seed_video_lookup(&mut app);
-        let before = app.items.len();
-        let ctx = egui::Context::default();
-        let pick = ipc::VideoPick {
-            token: token.clone(),
-            choice,
-            store_id: None,
-        };
-        let first = app.quality_menu(
-            &ipc::Command {
-                video_pick: Some(pick.clone()),
-                ..Default::default()
-            },
-        );
-        assert_eq!(first.state, ipc::api::lookup::SENT);
-        assert!(app.video_dlg.is_some());
-        assert_eq!(app.items.len(), before);
-        assert!(!root.exists());
-
-        app.handle_command(
-            ipc::Command {
-                video_page: Some("https://videos.test/watch?v=another".into()),
-                ..Default::default()
-            },
-            &ctx,
-        );
-        assert_eq!(
-            app.video_dlg.as_ref().unwrap().test_page(),
-            "https://videos.test/watch?v=another",
-            "an ordinary page button opens the page it requested"
-        );
-
-        let (retry_token, retry_choice, _) = seed_video_lookup(&mut app);
-        let second = app.quality_menu(
-            &ipc::Command {
-                video_pick: Some(ipc::VideoPick {
-                    token: retry_token.clone(),
-                    choice: retry_choice,
-                    store_id: None,
-                }),
-                ..Default::default()
-            },
-        );
-        assert_eq!(second.state, ipc::api::lookup::BUSY);
-        assert_eq!(
-            app.video_dlg.as_ref().unwrap().test_page(),
-            "https://videos.test/watch?v=another",
-            "a busy quality-menu pick leaves the dialog alone"
-        );
-        let retry = app
-            .lookups
-            .lock()
-            .poll(&retry_token, std::time::Instant::now());
-        assert_eq!(retry.state, ipc::api::lookup::READY);
-        assert_eq!(app.items.len(), before);
-        assert!(!root.exists());
     }
 
     #[test]

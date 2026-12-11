@@ -1103,7 +1103,7 @@ mod tests {
                 let long = "https://long.example/".to_owned() + &"a/".repeat(5000);
                 let texts = [
                     "https://first.example/a.zip".to_owned(),
-                    "https://ä¾‹å­.example/ä¸‹è½½.zip".to_owned(),
+                    "https://ä¾‹å­.example/下载.zip".to_owned(),
                     long,
                     "x".to_owned(),
                 ];

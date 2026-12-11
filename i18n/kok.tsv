@@ -1613,9 +1613,6 @@
 #. window title in a dialog box
 #, machine
 	Delete category	वर्ग काडून उडोवचो
-<<<<<<< HEAD
-#. message or event log entry in the main window; text in the Scheduler window
-=======
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 #, machine
@@ -1626,7 +1623,6 @@
 	Delete missing	फायल मेळना अशे डाउनलोड काडून उडयात
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
->>>>>>> afcce06b (Dim missing downloads and add Delete Missing cleanup (#2586))
 #, machine
 	Delete queue	रांग काडून उडोवची
 #. text in a dialog box

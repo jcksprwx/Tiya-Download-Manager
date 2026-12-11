@@ -252,7 +252,7 @@ fn screen_room(ctx: &egui::Context) -> Option<egui::Vec2> {
 
 /// A window's whole client, `size` points laid out from the origin `body` gets, drawn in what
 /// the window has: scrolled when that is smaller ([`shown_size`]; scale::pane). Interface size
-/// keys (Ctrl + / Ctrl âˆ’ / Ctrl 0) pressed in the window are taken here too.
+/// keys (Ctrl + / Ctrl − / Ctrl 0) pressed in the window are taken here too.
 pub fn scroll<R>(
     ui: &mut Ui,
     id: egui::Id,
@@ -2721,7 +2721,7 @@ impl FileInfo {
                 let cancel =
                     winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, Some(0));
 
-                // Right column, centred on x â‰ˆ 516 (+ cx): file icon, size, Preview.
+                // Right column, centred on x ≈ 516 (+ cx): file icon, size, Preview.
                 // The shell's own 32 px icon for this file type, as IDM shows.
                 let ext = Path::new(&self.save_as)
                     .extension()
@@ -2961,18 +2961,18 @@ impl FileInfoLayout {
         let label = |x, y| LabelAt { x, y, right: true };
         FileInfoLayout {
             client: [570.0 + wide, 234.0 + dy],
-            url_label: label(88.0, 18.0),
+            url_label: label(88.0, 19.0),
             url: r(o, 96.0, 5.0, 366.0 + g, 23.0),
-            category_label: label(88.0, 46.0),
+            category_label: label(88.0, 49.0),
             category: r(o, 96.0, 36.0, 174.0, 21.0),
             new_category: r(o, 276.0, 35.0, 22.0, 21.0),
-            save_label: label(88.0, 77.0),
+            save_label: label(88.0, 76.0),
             save: r(o, 96.0, 63.0, 335.0 + g, 21.0),
             browse: r(o, 439.0 + g, 64.0, 22.0, 21.0),
             group: Some(r(o, 96.0, 97.0, 366.0 + g, 45.0)),
             remember: vec2(104.0, 90.0),
             folder: r(o, 104.0, 112.0, 348.0 + g, 23.0),
-            description_label: label(87.0, 161.0),
+            description_label: label(88.0, 162.0),
             description: r(o, 96.0, 148.0, 366.0 + g, 23.0),
             through: vec2(96.0, 186.0),
             server_label: label(88.0, 193.0 + dy),
@@ -4084,7 +4084,7 @@ pub fn grow_to(ctx: &egui::Context, key: &str, lines: usize, planned: usize) {
 /// A notice with OK, sized to its text (crate::i18n::t("Cannot find …")): one line when it
 /// fits, wrapped and taller when it doesn't (a long path or reason is never cut off).
 pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcome<()> {
-    // Tahoma âˆ’11 averages about 5.5 px a character; the box is kept between 260 and 480 px.
+    // Tahoma −11 averages about 5.5 px a character; the box is kept between 260 and 480 px.
     let width = (text.chars().count() as f32 * 5.6 + 40.0).clamp(260.0, 480.0);
     let extra = grow_extra(ctx, id);
     window(

@@ -1310,6 +1310,45 @@ impl Scheduler {
         } else {
             self.files_box = None;
         }
+        // Dragging a file (or the picked group) reorders it in the queue.
+        if let Some(i) = ev.drag_started {
+            let id = rows[i].id;
+            self.files_dragged = Some(id);
+            if !self.files_marked.contains(&id) {
+                self.files_marked = [id].into();
+                self.files_anchor = Some(i);
+            }
+        }
+        if let Some(before) = ev.dropped_before
+            && let Some(dragged) = self.files_dragged.take()
+            && rows.iter().any(|r| r.id == dragged)
+        {
+            let marks: Vec<bool> = rows
+                .iter()
+                .map(|r| self.files_marked.contains(&r.id))
+                .collect();
+            let q = &mut self.queues[self.selected];
+            let pos: Vec<usize> = rows
+                .iter()
+                .filter_map(|r| q.items.iter().position(|x| *x == r.id))
+                .collect();
+            if pos.len() == rows.len() {
+                let before = before.min(marks.len());
+                let before_unmarked = marks[..before].iter().filter(|&&m| !m).count();
+                let unmarked: Vec<usize> = (0..marks.len()).filter(|&j| !marks[j]).collect();
+                let marked_idx: Vec<usize> = (0..marks.len()).filter(|&j| marks[j]).collect();
+                let mut moved = Vec::with_capacity(marks.len());
+                moved.extend_from_slice(&unmarked[..before_unmarked]);
+                moved.extend_from_slice(&marked_idx);
+                moved.extend_from_slice(&unmarked[before_unmarked..]);
+                for (p, j) in pos.iter().zip(&moved) {
+                    q.items[*p] = rows[*j].id;
+                }
+                let at = |r: Option<usize>| r.and_then(|r| moved.iter().position(|j| *j == r));
+                self.files_rows.selected = at(self.files_rows.selected);
+                self.files_anchor = at(self.files_anchor);
+            }
+        }
         // Delete on a file: Remove from the queue.
         let delete_key = ev.delete.is_some();
         if ev.focused {
@@ -1737,7 +1776,7 @@ fn time_picker(
         // i18n: after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
         crate::i18n::t("PM")
     };
-    // IDM's box holds "12:00:00 PM"; an AM/PM longer than the English ("Ù…Ø³Ø§Ø¡") widens it by the
+    // IDM's box holds "12:00:00 PM"; an AM/PM longer than the English ("مساء") widens it by the
     // difference at its trailing edge, into the room after it.
     let rtl = winui::rtl();
     let w2 = winui::text_width(&p, "00");
