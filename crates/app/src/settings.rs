@@ -646,9 +646,24 @@ pub struct Settings {
     /// Where it listens: "" every local network address, `127.0.0.1` this computer only, or
     /// one address (`tdm_remote::addrs::chosen`).
     pub remote_listen: String,
-    /// Torrents keep sharing after they finish (D-018: off; a finished torrent stops, like any
-    /// download).
+    /// Torrents keep sharing after they finish (D-018, as changed in #2577: on, with guard
+    /// rails: a share ratio of 1.00, at most half the measured upload, never on a metered
+    /// connection). It applies once the person was asked ([`Self::shares_finished`]).
     pub torrent_keep_sharing: bool,
+    /// The question "Keep sharing?" was answered, or sharing was switched in Torrent settings
+    /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
+    /// in lists saved before it too, so everyone is asked once.
+    pub torrent_share_asked: bool,
+    /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
+    /// torrents together stays under half the connection's measured upload speed
+    /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
+    pub torrent_upload_auto: bool,
+    /// The upload speeds measured, one per network (`crate::sharecap::Measured`), so a known
+    /// network isn't measured again for a day.
+    pub torrent_upload_measured: Vec<crate::sharecap::Measured>,
+    /// Torrent settings → "Pause sharing on metered connections" (#2577): mobile data, a phone's
+    /// hotspot, a Wi-Fi marked as metered. On by default.
+    pub torrent_metered_pause: bool,
     /// Torrent settings' "Open magnet links and .torrent files with Tiya Download Manager":
     /// the system opens them with MDM (D-018: opt-in, current user), and the browser hands a
     /// .torrent download over (#1058: off, it stays with the browser for the user's own torrent
@@ -940,7 +955,11 @@ impl Default for Settings {
             remote_on: false,
             remote_port: tdm_remote::PORT,
             remote_listen: String::new(),
-            torrent_keep_sharing: false,
+            torrent_keep_sharing: true,
+            torrent_share_asked: false,
+            torrent_upload_auto: true,
+            torrent_upload_measured: Vec::new(),
+            torrent_metered_pause: true,
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_incoming: true,
@@ -957,8 +976,8 @@ impl Default for Settings {
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
-            torrent_stop_ratio_on: false,
-            torrent_stop_ratio: 200,
+            torrent_stop_ratio_on: true,
+            torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
             update_check: true,
@@ -1578,6 +1597,13 @@ impl Settings {
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
         }
+    }
+
+    /// A finished torrent shares now when "Keep sharing" is on and the person was
+    /// asked (#2577), or chose it in Torrent settings. Until then a finished torrent waits for the
+    /// answer, not shared.
+    pub fn shares_finished(&self) -> bool {
+        self.torrent_keep_sharing && self.torrent_share_asked
     }
 
     /// Torrent settings' upload limit for all torrents together, bytes/s (None: off).
@@ -3222,5 +3248,45 @@ pub(crate) mod sealed {
             );
             assert_eq!(s.speed_limit(), Some(u64::MAX));
         }
+    }
+
+    /// #2577: sharing after a torrent finishes is on, with its guard rails, for a new list; a
+    /// list saved before keeps its own switches; and everyone is asked once, sharing nothing by
+    /// itself until then.
+    #[test]
+    fn sharing_defaults_and_everyone_asked_once() {
+        let new = crate::settings::Settings::default();
+        assert!(new.torrent_keep_sharing);
+        assert!(new.torrent_stop_ratio_on);
+        assert_eq!(new.torrent_stop_ratio, 100);
+        assert_eq!(new.sharing_limits().ratio, Some(1.0));
+        assert!(new.torrent_upload_auto && new.torrent_metered_pause);
+        assert!(!new.torrent_share_asked);
+        assert!(!new.shares_finished(), "not shared before the answer");
+
+        // A list from before #2577, sharing off (its default then): kept so, asked too.
+        let old: crate::settings::Settings = serde_json::from_str(
+            r#"{"torrent_keep_sharing": false, "torrent_stop_ratio_on": false, "torrent_stop_ratio": 200}"#,
+        )
+        .unwrap();
+        assert!(!old.torrent_keep_sharing && !old.torrent_stop_ratio_on);
+        assert_eq!(old.torrent_stop_ratio, 200);
+        assert!(!old.torrent_share_asked, "asked once too");
+        assert!(
+            old.torrent_upload_auto && old.torrent_metered_pause,
+            "the guard rails apply"
+        );
+        // One that had it on: kept on, but not shared until the answer.
+        let on: crate::settings::Settings =
+            serde_json::from_str(r#"{"torrent_keep_sharing": true}"#).unwrap();
+        assert!(on.torrent_keep_sharing && !on.shares_finished());
+
+        // Answered: saved and read back, never asked again.
+        let mut yes = old.clone();
+        yes.torrent_keep_sharing = true;
+        yes.torrent_share_asked = true;
+        let again: crate::settings::Settings =
+            serde_json::from_str(&serde_json::to_string(&yes).unwrap()).unwrap();
+        assert!(again.torrent_share_asked && again.shares_finished());
     }
 }

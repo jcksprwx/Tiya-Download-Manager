@@ -5809,6 +5809,138 @@ impl Confirm {
     }
 }
 
+/// A question a novice answers once, knowing what each answer does (#2577's "Keep sharing?"):
+/// a headline, what it means in a short paragraph and a few plain points, and two big buttons
+/// that say what they do, the recommended one first. `Done(true)` on Yes, `Done(false)` on No,
+/// `Closed` when it is closed unanswered (Escape, the window's X): the caller takes that as no
+/// for now and asks again another time.
+pub struct Choice {
+    /// The window's id and title (English, marked: translated where shown).
+    pub id: &'static str,
+    pub title: &'static str,
+    /// The headline, the paragraph under it and its points, translated.
+    pub heading: String,
+    pub body: String,
+    pub points: Vec<String>,
+    /// The buttons' labels (English, marked: `winui::button` translates them).
+    pub yes: &'static str,
+    pub no: &'static str,
+    /// Clicked or activated once: it no longer stays above other programs' windows. It comes
+    /// up as a notice (above them, never taking the keyboard from the one being typed in), as
+    /// Download complete: nothing waits on the answer but the torrent.
+    pub seen: bool,
+}
+
+/// [`Choice`]'s client width.
+const CHOICE_W: f32 = 470.0;
+/// [`Choice`]'s client height before its texts are measured (the window grows to them).
+const CHOICE_H: f32 = 236.0;
+
+impl Choice {
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        let key = format!("choice-{}", self.id);
+        let extra = grow_extra(ctx, &key);
+        self.seen |= notice_seen(ctx, self.id);
+        notice(
+            ctx,
+            self.id,
+            self.title,
+            [CHOICE_W, CHOICE_H + extra],
+            false,
+            winui::BG(),
+            !self.seen,
+            |ui, o| {
+                let p = ui.painter().clone();
+                let right = o.x + CHOICE_W - 20.0;
+                // The headline, bold and larger, wrapped.
+                let mut y = 34.0;
+                let heads = winui::wrap_lines_font(
+                    &p,
+                    winui::tahoma_title(),
+                    &self.heading,
+                    right - (o.x + 20.0),
+                );
+                for line in &heads {
+                    winui::text_font(
+                        &p,
+                        winui::tahoma_title(),
+                        o.x + 20.0,
+                        o.y + y,
+                        line,
+                        winui::TEXT(),
+                    );
+                    y += 22.0;
+                }
+                winui::readable(
+                    ui,
+                    r(o, 20.0, 14.0, CHOICE_W - 40.0, y - 14.0),
+                    (self.id, "heading"),
+                    &self.heading,
+                );
+                y += 4.0;
+                let n = winui::readable_paragraph(
+                    ui,
+                    &p,
+                    o.x + 20.0,
+                    o.y + y,
+                    &self.body,
+                    winui::TEXT(),
+                    right,
+                    16.0,
+                    (self.id, "body"),
+                );
+                y += 16.0 * n as f32 + 8.0;
+                for (k, point) in self.points.iter().enumerate() {
+                    winui::separator_dot(&p, o.x + 25.0, o.y + y, winui::TEXT());
+                    let n = winui::readable_paragraph(
+                        ui,
+                        &p,
+                        o.x + 36.0,
+                        o.y + y,
+                        point,
+                        winui::TEXT(),
+                        right,
+                        16.0,
+                        (self.id, "point", k),
+                    );
+                    y += 16.0 * n as f32 + 4.0;
+                }
+                // The buttons under the texts, two big ones across the window.
+                let top = (y + 10.0).max(CHOICE_H - 52.0 + extra.min(0.0));
+                grow_px(ui.ctx(), &key, top - (CHOICE_H - 52.0));
+                let bw = (CHOICE_W - 40.0 - 12.0) / 2.0;
+                let yes = winui::button(
+                    ui,
+                    r(o, 20.0, top, bw, 32.0),
+                    self.yes,
+                    ButtonKind::Accent,
+                    false,
+                    None,
+                )
+                .clicked();
+                let no = winui::button(
+                    ui,
+                    r(o, 20.0 + bw + 12.0, top, bw, 32.0),
+                    self.no,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(true)
+                } else if no {
+                    Outcome::Done(false)
+                } else if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
 /// Delete category (#93): what happens to its downloads is asked each time. Moving them to
 /// General is the default; or they leave the list (a running one can't, so it moves). Files on
 /// disk stay either way.

@@ -48,6 +48,7 @@ mod launch;
 mod linkparts;
 mod list;
 mod lookwatch;
+mod metered;
 mod model;
 mod native;
 mod netwatch;
@@ -76,6 +77,7 @@ mod scrollbar;
 mod secrets;
 mod selection;
 mod settings;
+mod sharecap;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
 mod setup;
