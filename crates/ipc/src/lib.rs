@@ -9,6 +9,7 @@ pub mod browsers;
 pub mod capture;
 pub mod extension;
 pub mod siterules;
+pub mod writable;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
