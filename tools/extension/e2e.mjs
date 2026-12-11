@@ -1,4 +1,4 @@
-// The whole browser integration in real browsers, with nothing on the screen: each browser runs
+﻿// The whole browser integration in real browsers, with nothing on the screen: each browser runs
 // headless with its own new profile and loads the extension (target/extension, from pack.ps1);
 // the native messaging host (target/release) hands what it sends to a separate Mister Download
 // Manager instance (its own data folder, MDM_DATA_DIR; off the screens, MDM_OFFSCREEN). Each case
@@ -60,7 +60,7 @@
 // picked downloads with its progress window only, MDM's main window hidden), page (the menu on a
 // real video page, E2E_VIDEO_PAGE, and the line E2E_VIDEO_PICK downloaded: off by default), video (shown,
 // clicked, dragged, kept; "never on the site" in the last browser; the button's clicks go through
-// its menu's "Open in…" to the Download video window, as in csp, hls, streams, sniffed and
+// its menu's "Open inâ€¦" to the Download video window, as in csp, hls, streams, sniffed and
 // inplace), panelOptions (the button follows Options in an open tab: off, on, its size, the site
 // listed; #532, #1278), videoFocus (mouse idle/fullscreen and keyboard focus, #480), fullscreen (one
 // button over a video in full screen, the page's or the player's, and after the extension was
@@ -75,7 +75,7 @@
 // exclude (the toolbar button's "Never take downloads from <site>" says it worked, and is switched
 // off again, #404), recent (the popup's Downloads tab: MDM's downloads with their icons, states and
 // actions, the toolbar button's count, #1496),
-// remote (Send downloads to → Another MDM, #157: paired from the popup, a link downloaded by a
+// remote (Send downloads to â†’ Another MDM, #157: paired from the popup, a link downloaded by a
 // headless MDM; E2E_REMOTE_URL for one running elsewhere, such as the Docker image: remoteServer),
 // remotelinks (Download all links and Download selected links to that other MDM: the types MDM
 // takes, 100 at most, the toolbar button's tip, a server stopped ending the batch, #1596),
@@ -358,8 +358,8 @@ const PILL_STYLE = `function () {
 // The qualities' menu the button's click opens (video.js), in the same closed shadow root: null
 // while closed; else whether it is still looking, its message, its tabs (none when the video has one
 // kind of quality only: name, selected), its rows (name, size; the selected tab's) and "Open
-// in…", each with its middle on the page (where a click lands). `reveal` ("row": the first row,
-// "open": "Open in…") scrolls that into the menu's view first (the menu scrolls past 300 px).
+// inâ€¦", each with its middle on the page (where a click lands). `reveal` ("row": the first row,
+// "open": "Open inâ€¦") scrolls that into the menu's view first (the menu scrolls past 300 px).
 const PICKS = (reveal = "") => `function () {
   const m = this.querySelector ? this.querySelector(".menu") : null;
   if (!m || !m.classList.contains("open")) return null;
@@ -423,7 +423,7 @@ async function clickArrow(session) {
   return at;
 }
 // The button's state (ready, looking, sending, sent, warn, err, off, drm), its words and its
-// buttons ("Show", "Retry"…), each with where a click lands.
+// buttons ("Show", "Retry"â€¦), each with where a click lands.
 const PILL_STATE = `function () {
   const p = this.querySelector(".pill");
   const at = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -1526,9 +1526,9 @@ async function hover(session, v) {
   return null;
 }
 
-// The button's menu opened with its arrow, and its "All qualities and subtitles…" clicked, as a
+// The button's menu opened with its arrow, and its "All qualities and subtitlesâ€¦" clicked, as a
 // user does, which opens the app's Download video window (#703: what the button's click did
-// before). Once the video's look-up ended (its rows came): then "All qualities…" stays where it
+// before). Once the video's look-up ended (its rows came): then "All qualitiesâ€¦" stays where it
 // is. "menu" once the window opened.
 async function openInMdm(session, pid, b = null) {
   // The button again first, when it faded meanwhile (1.5 s after the pointer rests): the pointer
@@ -1541,7 +1541,7 @@ async function openInMdm(session, pid, b = null) {
   await clickArrow(session);
   for (let i = 0; i < 5; i += 1) {
     // Its look-up ended (the lines below "Download best" came), or, while it still runs (a site
-    // yt-dlp takes long over), as it is: "All qualities…" stays where it is until it ends.
+    // yt-dlp takes long over), as it is: "All qualitiesâ€¦" stays where it is until it ends.
     const m = await until("the menu, its look-up ended", 30000, async () => {
       const p = await session.picks("open");
       return p && !p.busy ? p : null;
@@ -1552,7 +1552,7 @@ async function openInMdm(session, pid, b = null) {
     if (opened) return "menu";
     if (!(await session.picks())) await clickArrow(session);
   }
-  throw new Error(`"All qualities and subtitles…" opened no window`);
+  throw new Error(`"All qualities and subtitlesâ€¦" opened no window`);
 }
 
 // Where the button's main part is (its .go, read through its closed shadow root: at its left
@@ -1564,10 +1564,14 @@ const GO_AT = `function () {
 }`;
 const mainPart = async (session, b) => {
   const go = session.pill ? await session.pill(GO_AT).catch(() => null) : null;
-  return go && go.w ? go.x : b.l + 14;
+  return go && go.w ? go.x : b.l + 28;
 };
+const gripAt = (session) => until("the drag grip", 5000, () => session.pill(`function () {
+  const r = this.querySelector(".grip")?.getBoundingClientRect();
+  return JSON.stringify(r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+}`));
 
-// The button's menu, then "All qualities and subtitles…" in it (openInMdm): the app's Download
+// The button's menu, then "All qualities and subtitlesâ€¦" in it (openInMdm): the app's Download
 // video window opens; the address it shows.
 // `shot`: a picture of that window first (PrintWindow: off the screens too), for a PR's body.
 // `open`: the window is left open (closed otherwise).
@@ -1587,7 +1591,7 @@ async function clickButton(session, b, shot = "", open = false) {
 }
 
 // Point at a video, see the button at its top right, click it (its qualities' menu, then "Open
-// in…": the app's video window opens), drag it to the bottom left (it stays there after a
+// inâ€¦": the app's video window opens), drag it to the bottom left (it stays there after a
 // reload; a drag opens neither); `never`: its menu's "Never on this site" by keyboard, then it no
 // longer shows and the app lists the site.
 async function videoButton(session, never) {
@@ -1621,16 +1625,18 @@ async function videoButton(session, never) {
   await session.mouse(5, 5);
   await sleep(300);
   b = await hover(session, v);
-  // Its menu's "All qualities and subtitles…": the app's Download video window for the file.
+  // Its menu's "All qualities and subtitlesâ€¦": the app's Download video window for the file.
   const address = await clickButton(session, b);
   if (address !== `${LAB}/gen/1M/clip.mp4`) throw new Error(`the video window got ${address}`);
   // Drag it to the bottom left: it snaps to that corner. (Shown again first: it fades 1.5 s after
   // the pointer rests, #741, and the window's steps take longer.)
   b = await hover(session, v);
-  await session.mouse(b.l + 14, (b.t + b.b) / 2, "down");
-  await session.mouse(b.l + 30, (b.t + b.b) / 2 + 20);
-  await session.mouse(v.l + 40, v.b - 30);
-  await session.mouse(v.l + 40, v.b - 30, "up");
+  const grip = await gripAt(session);
+  await session.mouse(grip.x, grip.y, "down");
+  await session.mouse(grip.x + 16, grip.y + 20);
+  const drop = { x: v.l + 8 + grip.x - b.l, y: v.b - 8 - (b.b - grip.y) };
+  await session.mouse(drop.x, drop.y);
+  await session.mouse(drop.x, drop.y, "up");
   await sleep(300);
   b = await rect(session, "mdm-video-button");
   near(b.l, v.l + 8, "dragged: left edge");
@@ -1644,7 +1650,20 @@ async function videoButton(session, never) {
   if (!b) throw new Error("no button after a reload");
   near(b.l, v.l + 8, "after a reload: left edge");
   near(b.b, v.b - 8, "after a reload: bottom");
-  if (!never) return "shown, clicked (its file downloaded, Show), its menu's window, dragged, kept";
+  // #2635: only its grip moves it: pressed on its main part and moved, it stays where it is.
+  {
+    const at = { x: await mainPart(session, b), y: (b.t + b.b) / 2 };
+    await session.mouse(at.x, at.y, "down");
+    await session.mouse(at.x + 30, at.y - 30);
+    await session.mouse(at.x + 60, at.y - 60);
+    await session.mouse(at.x + 60, at.y - 60, "up");
+    await sleep(300);
+    const still = await rect(session, "mdm-video-button");
+    near(still.l, v.l + 8, "its main part pressed and moved: left edge");
+    near(still.b, v.b - 8, "its main part pressed and moved: bottom");
+    if (appWindows(appPid()).includes(VIDEO_WINDOW)) throw new Error("a press on its main part let go off it opened the video window");
+  }
+  if (!never) return "shown, clicked (its file downloaded, Show), its menu's window, dragged by its grip (not its main part), kept";
   const listed = () => {
     try {
       const s = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^\uFEFF/, "")).settings;
@@ -1732,7 +1751,7 @@ const samplePage = (kind, clip) => `(() => {
     const thumbs = ["Mountain lake at dawn", "City at night, time-lapse", "How bread rises", "A walk by the sea"]
       .map((t) => '<div class="thumb"><i></i><div><b>' + t + '</b><span>Sample channel</span></div></div>').join("");
     document.body.innerHTML = top + '<div class="watch"><div class="main"><video id="player" controls preload="metadata" src="' + clip + '"></video>' +
-      '<h1>Sample clip: a calm minute</h1><div class="when">Sample channel · 1,204 views</div></div><div class="side">' + thumbs + '</div></div>';
+      '<h1>Sample clip: a calm minute</h1><div class="when">Sample channel Â· 1,204 views</div></div><div class="side">' + thumbs + '</div></div>';
   }
   return document.querySelectorAll("video").length;
 })()`;
@@ -1764,9 +1783,9 @@ async function calmButton(session) {
     await sleep(300);
   };
   const form = () => session.pill(PILL_STATE);
-  // A drag of the button's main part from where it is to (x, y), as a person makes it.
-  const drag = async (b, x, y) => {
-    const from = { x: await mainPart(session, b), y: (b.t + b.b) / 2 };
+  // A drag of the button's grip to (x, y), as a person makes it.
+  const drag = async (x, y) => {
+    const from = await gripAt(session);
     await session.mouse(from.x, from.y, "down");
     await session.mouse(from.x + 6, from.y + 6);
     await session.mouse((from.x + x) / 2, (from.y + y) / 2);
@@ -1798,7 +1817,7 @@ async function calmButton(session) {
   // The video case's "Never on the site" (in the last browser) leaves the lab's site listed.
   const listed = () => {
     try {
-      const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^﻿/, "")).settings;
+      const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^ï»¿/, "")).settings;
       return (saved.video_panel_sites || "").split(" ").includes("127.0.0.1");
     } catch {
       return false;
@@ -1873,7 +1892,7 @@ async function calmButton(session) {
     // pointer goes to it across the gap.
     b = await hover(session, v);
     const corner = rtl ? v.l + 20 : v.r - 20;
-    b = await drag(b, corner, v.t - 30);
+    b = await drag(corner, v.b + 30);
     if (!b) throw new Error("the button went with the drag");
     near(b.b, v.t - 6, "outside: its bottom, 6 px above the player");
     if (rtl) near(b.l, v.l, "outside: at the player's left end");
@@ -1909,7 +1928,7 @@ async function calmButton(session) {
     // snaps to), and there after a reload; its menu puts it back in its corner again.
     {
       const mx = (v.l + v.r) / 2, my = (v.t + v.b) / 2;
-      b = await drag(b, mx + (b.r - b.l) / 2 - 10, my);
+      b = await drag(mx + (b.r - b.l) / 2 - 10, my);
       if (!b) throw new Error("the button went with the drag to the middle");
       const cx = (b.l + b.r) / 2, cy = (b.t + b.b) / 2;
       if (Math.abs(cy - my) > 40 || b.t < v.t + 30 || b.b > v.b - 30 || b.l < v.l + 30 || b.r > v.r - 30) throw new Error(`dropped in the middle, it went to ${JSON.stringify(b)} (player ${JSON.stringify(v)})`);
@@ -1951,9 +1970,10 @@ async function calmButton(session) {
       b = await hover(session, v);
     }
 
-    // 6. Outside again, then the popup's Reset: back in its corner in the open tab, no reload.
-    b = await drag(b, corner, v.t - 30);
-    near(b.b, v.t - 6, "outside again");
+    // 6. Over the player's middle again, then the popup's Reset: back in its own place in the
+    // open tab, no reload.
+    b = await drag((v.l + v.r) / 2 + (b.r - b.l) / 2 - 10, (v.t + v.b) / 2);
+    if (!b || b.t < v.t + 30 || b.b > v.b - 30) throw new Error(`dropped in the middle again, it went to ${JSON.stringify(b)}`);
     await session.mouse(5, 5);
     const popup = await session.tab(`${session.base}popup.html`);
     try {
@@ -2124,7 +2144,7 @@ async function feedVideos(t) {
 // background.js PANEL_KEEP_MS), with room for the question.
 const PANEL_KEPT_MS = 5000 + 1500;
 
-// Options → General → Download panels, changed as its OK does: the settings saved in
+// Options â†’ General â†’ Download panels, changed as its OK does: the settings saved in
 // downloads.json, which the host reads at each question. Changed with the app stopped, so its own
 // next save doesn't put them back.
 // The extension holding Options' excluded sites with localhost in them or not (it asks them
@@ -2147,13 +2167,13 @@ async function localhostListed(t, listed) {
 async function panelSettings(change) {
   await stopApp();
   const file = path.join(data, "downloads.json");
-  const saved = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, ""));
+  const saved = JSON.parse(fs.readFileSync(file, "utf8").replace(/^ï»¿/, ""));
   Object.assign(saved.settings, change);
   fs.writeFileSync(file, JSON.stringify(saved));
   await startApp();
 }
 
-// Whether the button's pill is its round form (`compact`: the logo, the arrow, the ✕), and its width.
+// Whether the button's pill is its round form (`compact`: the logo, the arrow, the âœ•), and its width.
 const PILL_COMPACT = `function () {
   const p = this.querySelector ? this.querySelector(".pill") : null;
   return p ? JSON.stringify({ compact: p.classList.contains("compact"), w: p.getBoundingClientRect().width }) : null;
@@ -2729,7 +2749,7 @@ async function surveyButton(s) {
   return null;
 }
 
-// Where the button is over the video `v` (both on the tab): "inside top right", "outside left"…
+// Where the button is over the video `v` (both on the tab): "inside top right", "outside left"â€¦
 function surveyWhere(b, v) {
   const cx = (b.l + b.r) / 2;
   const cy = (b.t + b.b) / 2;
@@ -2865,7 +2885,7 @@ async function surveySite(t, site, shots, index) {
     return rec;
   }
   if (site.handoff === false) return rec;
-  // Its menu, then "All qualities and subtitles…": the Download video window's address. The
+  // Its menu, then "All qualities and subtitlesâ€¦": the Download video window's address. The
   // button's frame found again for each question (a busy page's DOM changes its nodes' ids).
   const pill = async (fn) => {
     for (let i = 0; i < 3; i++) {
@@ -3062,7 +3082,7 @@ const CASES = {
   },
 
   // #208: Firefox set to ask what to do with each new type (Waterfox's default): the download is
-  // caught from the answer before the browser's "What should … do with this file?" dialog, which
+  // caught from the answer before the browser's "What should â€¦ do with this file?" dialog, which
   // never opens, and the browser doesn't download the file behind it. Firefox's family only.
   async ask(t) {
     if (!t.session.inBrowser) throw new Skip("Firefox's family only");
@@ -3173,7 +3193,7 @@ const CASES = {
   // Names from Content-Disposition: filename= and filename*= (UTF-8).
   async names(t) {
     const plain = `e2e-report-${t.name}.zip`;
-    const star = `报告-e2e-${t.name}.zip`;
+    const star = `æŠ¥å‘Š-e2e-${t.name}.zip`;
     await clickLink(t, `/gen/1M/download.php?cd=${encodeURIComponent(plain)}`);
     await arrived(plain, 1 << 20);
     await keptNothing(t.dl);
@@ -3181,7 +3201,7 @@ const CASES = {
     await arrived(star, 1 << 20);
     await keptNothing(t.dl);
     // #447: raw UTF-8 in filename=, no filename* (Firefox gives extensions its bytes).
-    const raw = `تقرير-e2e-${t.name}.zip`;
+    const raw = `ØªÙ‚Ø±ÙŠØ±-e2e-${t.name}.zip`;
     await clickLink(t, `/gen/1M/raw.php?cd=${encodeURIComponent(raw)}`);
     await arrived(raw, 1 << 20);
     await keptNothing(t.dl);
@@ -3375,14 +3395,14 @@ const CASES = {
     const enc = encodeURIComponent;
     const star = (n) => `attachment; filename="fallback.bin"; filename*=UTF-8''${enc(n)}`;
     const cases = [
-      ["both", `e2e Report – both ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/${f}`)}`],
-      ["star only", `e2e Report – star ${t.name}.zip`, (n) => `attachment; filename*=UTF-8''${enc(n)}`, (f) => `/redirect?to=${enc(`/${f}`)}`],
+      ["both", `e2e Report â€“ both ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/${f}`)}`],
+      ["star only", `e2e Report â€“ star ${t.name}.zip`, (n) => `attachment; filename*=UTF-8''${enc(n)}`, (f) => `/redirect?to=${enc(`/${f}`)}`],
       ["plain %20", `e2e Report plain ${t.name}.zip`, (n) => `attachment; filename="${n.replaceAll(" ", "%20")}"`, (f) => `/redirect?to=${enc(`/${f}`)}`],
-      ["relative", `e2e Report – relative ${t.name}.zip`, star, (f) => `/redirect?to=${enc(f)}`],
-      ["two", `e2e Report – two ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/redirect?to=${enc(`/${f}`)}`)}`],
-      ["pdf", `e2e Report – pdf ${t.name}.pdf`, star, (f) => `/redirect?to=${enc(`/${f}`)}`],
+      ["relative", `e2e Report â€“ relative ${t.name}.zip`, star, (f) => `/redirect?to=${enc(f)}`],
+      ["two", `e2e Report â€“ two ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/redirect?to=${enc(`/${f}`)}`)}`],
+      ["pdf", `e2e Report â€“ pdf ${t.name}.pdf`, star, (f) => `/redirect?to=${enc(`/${f}`)}`],
       // Files the browser would show or play, named inline (#948's rule makes them downloads).
-      ["pdf inline", `e2e Report – inline ${t.name}.pdf`, (n) => `inline; filename*=UTF-8''${enc(n)}`, (f) => `/redirect?to=${enc(`/${f}&type=application%2Fpdf`)}`],
+      ["pdf inline", `e2e Report â€“ inline ${t.name}.pdf`, (n) => `inline; filename*=UTF-8''${enc(n)}`, (f) => `/redirect?to=${enc(`/${f}&type=application%2Fpdf`)}`],
       ["mp4 inline %20", `e2e Clip inline ${t.name}.mp4`, (n) => `inline; filename="${n.replaceAll(" ", "%20")}"`, (f) => `/redirect?to=${enc(`/${f}&type=video%2Fmp4`)}`],
     ];
     const folder = (n) => (n.endsWith(".pdf") ? "Documents" : n.endsWith(".mp4") ? "Video" : "Compressed");
@@ -3510,7 +3530,7 @@ const CASES = {
   async sites(t) {
     const file = `e2e-sites-${t.name}.zip`;
     const p = `/gen/1M/${file}`;
-    const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^﻿/, ""));
+    const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^ï»¿/, ""));
     const was = saved.settings.excluded_sites;
     await panelSettings({ excluded_sites: "localhost" });
     try {
@@ -3726,7 +3746,7 @@ const CASES = {
     // A listed site's frame (#1049): the browser shows it, MDM untouched.
     {
       const file = `e2e-listed-${t.name}.pdf`;
-      const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^﻿/, ""));
+      const saved = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^ï»¿/, ""));
       const was = saved.settings.excluded_sites;
       await panelSettings({ excluded_sites: "localhost" });
       try {
@@ -4240,7 +4260,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (state !== "done") throw new Error(`the page's ${kind} player: ${state}`);
       const page = await t.session.evaluate("location.href");
       const v = await rect(t.session, "#player");
-      // The button over the player: its menu, then "All qualities and subtitles…" (openInMdm).
+      // The button over the player: its menu, then "All qualities and subtitlesâ€¦" (openInMdm).
       done.push(await named(`${kind} button`, () => streamLookedUp(async () => {
         const b = await hover(t.session, v);
         if (!b) throw new Error("no button over the stream's player");
@@ -4313,8 +4333,8 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       await sleep(500);
       const all = await rows();
       const want = [
-        ["HLS", "playlist", "720p · 360p"],
-        ["DASH", "manifest", "720p · 360p · 0:12"],
+        ["HLS", "playlist", "720p Â· 360p"],
+        ["DASH", "manifest", "720p Â· 360p Â· 0:12"],
       ];
       for (const [tag, name, meta] of want) {
         const r = all.find((x) => x.tag === tag && x.name === name);
@@ -4356,8 +4376,8 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       await sleep(500);
       const all = await rows();
       const want = [
-        ["HLS", "master.m3u8", "720p · 360p", true],
-        ["DASH", "manifest.mpd", "720p · 360p · 0:12", true],
+        ["HLS", "master.m3u8", "720p Â· 360p", true],
+        ["DASH", "manifest.mpd", "720p Â· 360p Â· 0:12", true],
         ["DASH", "protected.mpd", "", false],
         ["MP4", file, "", true],
         ["MP3", "sound.mp3", "", true],
@@ -4641,7 +4661,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (JSON.stringify(states) !== JSON.stringify(Object.fromEntries(Object.keys(states).map((k) => [k, want[k]])))) throw new Error(`states: ${JSON.stringify(states)}`);
       if (all[0].name !== files.running) throw new Error(`not newest first: ${all.map((r) => r.name).join(", ")}`);
       const running = all.find((r) => r.name === files.running);
-      if (!/ of .* left/.test(running.status) && !/·/.test(running.status)) throw new Error(`the running one says "${running.status}"`);
+      if (!/ of .* left/.test(running.status) && !/Â·/.test(running.status)) throw new Error(`the running one says "${running.status}"`);
       if (running.bar === null) throw new Error("the running one has no bar");
       const counts = JSON.parse(await p.evaluate(`JSON.stringify([...document.querySelectorAll("#dl-filters .chip")].map((c) => c.querySelector(".n").textContent))`));
       if (counts.join() !== "4,1,2,1") throw new Error(`the filters' counts: ${counts}`);
@@ -4922,8 +4942,8 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
 
   // #695, #800: a video a server's program sends (/remote_control.php, /stream.php as video/mp4,
   // no Content-Disposition), on a page titled "Lab lecture: week N". The toolbar button's list
-  // names it after the page with its type ("Lab lecture week 1.mp4 · MP4", never
-  // "remote_control.php · PHP"), and MDM saves it so from there; the button over its player (a
+  // names it after the page with its type ("Lab lecture week 1.mp4 Â· MP4", never
+  // "remote_control.php Â· PHP"), and MDM saves it so from there; the button over its player (a
   // plain file) saves "Lab lecture week 2.mp4"; with yt-dlp, the Download video window lists a
   // `stream.php?file=` video as MP4 and saves an .mp4 (yt-dlp refused a .php). E2E_SHOTS:
   // <lang>-media-list.png (the popup's list) and <lang>-video-window.png (that window, Windows).
@@ -5092,7 +5112,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (lookupsLogged().length !== asked + 1) throw new Error(`${lookupsLogged().length - asked} look-ups, not the rest's one shared by the arrow's click`);
       if (restMs > 500) throw new Error(`the look-up came ${restMs} ms after the pointer rested on the button, not about 200 ms`);
       if (!m.rows.some((r) => r.size)) throw new Error(`no row has a size: ${JSON.stringify(m.rows.map((r) => [r.name, r.size]))}`);
-      if (!m.open.text) throw new Error("no \"All qualities and subtitles…\" under the qualities");
+      if (!m.open.text) throw new Error("no \"All qualities and subtitlesâ€¦\" under the qualities");
       // The arrows move through the menu, and the page's shortcuts don't hear them.
       await t.session.key("ArrowDown");
       await t.session.key("ArrowUp");
@@ -5173,7 +5193,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (!green.acts.some((a) => a.act === "show")) throw new Error(`no "Show": ${JSON.stringify(green)}`);
       if (appWindows(pid).includes(VIDEO_WINDOW)) throw new Error("the click opened the Download video window");
       const list = (rs) => rs.map((r) => `${r.name}${r.size ? ` ${r.size}` : ""}`).join(", ");
-      return `chip "${chipped.chip}"; ${filtered}; the click: ${best.file} (${green.text} · Show); ${looked ? "looking, then " : ""}VIDEO ${pictures.rows.length} (${list(pictures.rows)}), AUDIO ${sounds.rows.length} (${list(sounds.rows)}); "${row.name}" picked: ${item.file} (${item.status}) with its progress window "${opened}" only, the main window hidden; click to rows ${rowsMs} ms, pick to first progress ${startMs} ms; a pass over the button asked nothing, resting on it asked ${restMs} ms later, once`;
+      return `chip "${chipped.chip}"; ${filtered}; the click: ${best.file} (${green.text} Â· Show); ${looked ? "looking, then " : ""}VIDEO ${pictures.rows.length} (${list(pictures.rows)}), AUDIO ${sounds.rows.length} (${list(sounds.rows)}); "${row.name}" picked: ${item.file} (${item.status}) with its progress window "${opened}" only, the main window hidden; click to rows ${rowsMs} ms, pick to first progress ${startMs} ms; a pass over the button asked nothing, resting on it asked ${restMs} ms later, once`;
     } finally {
       // The next case starts MDM as usual.
       await stopApp();
@@ -5318,8 +5338,8 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
         }
         return { p, m };
       };
-      // A size of `n` MB in the browser's language ("2 MB", "2 م.ب").
-      const megabytes = (size, n) => new RegExp(`^(${n}|${"٠١٢٣٤٥٦٧٨٩"[n]})\\s?\\S+$`).test(size.replace(/\u00a0/g, " "));
+      // A size of `n` MB in the browser's language ("2 MB", "2 Ù….Ø¨").
+      const megabytes = (size, n) => new RegExp(`^(${n}|${"Ù Ù¡Ù¢Ù£Ù¤Ù¥Ù¦Ù§Ù¨Ù©"[n]})\\s?\\S+$`).test(size.replace(/\u00a0/g, " "));
       const rows = (m) => m.rows.map((r) => `${r.name}${r.size ? ` ${r.size}` : ""}`).join(", ");
       // The first post: its file (2 MB, 360p MP4), its only line; the next video's (3 MB) never.
       const one = await menuOver("#feed1", "360p", "played-file");
@@ -6138,7 +6158,7 @@ body{margin:0;font:16px system-ui}
     return `started by the host (pid ${pids[0]})${WIN ? ", off the screens" : ""}, stopped`;
   },
 
-  // #157: Send downloads to → Another Mister Download Manager. The popup pairs with a server (its
+  // #157: Send downloads to â†’ Another Mister Download Manager. The popup pairs with a server (its
   // address and a code); a link clicked then downloads there, into the server's folders, the
   // browser's cookies not sent: neither the browser nor this computer's MDM keeps it. The popup
   // goes back to This computer at the end.
@@ -6237,7 +6257,7 @@ body{margin:0;font:16px system-ui}
       });
       await sleep(3000);
       const all = await served();
-      if (JSON.stringify(all) !== JSON.stringify([...expected].sort())) throw new Error(`${page}: the other MDM asked for ${all.length} files, not the ${expected.length} expected: ${all.slice(0, 5).join(", ")}…`);
+      if (JSON.stringify(all) !== JSON.stringify([...expected].sort())) throw new Error(`${page}: the other MDM asked for ${all.length} files, not the ${expected.length} expected: ${all.slice(0, 5).join(", ")}â€¦`);
       const said = await until(`${page}: the tip`, 5000, async () => {
         const b = await button();
         tips.add(b.title);

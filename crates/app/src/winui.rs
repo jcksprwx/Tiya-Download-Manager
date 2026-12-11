@@ -1,4 +1,4 @@
-//! Windows dark-dialog controls, painted to IDM 6.42's measured pixels
+﻿//! Windows dark-dialog controls, painted to IDM 6.42's measured pixels
 //! (notes/ui-spec/dialogs.md "Dark dialog control styles"). Coordinates are client pixels;
 //! "baseline" is the last pixel row of cap glyphs, as in the spec.
 
@@ -28,7 +28,7 @@ crate::theme::themed! {
     pub SELECTION_TEXT => selection_text;
 }
 
-/// Tahoma −11 ("MS Shell Dlg 2", 8 pt): every dialog body text.
+/// Tahoma âˆ’11 ("MS Shell Dlg 2", 8 pt): every dialog body text.
 pub fn tahoma() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_dialog),
@@ -36,7 +36,7 @@ pub fn tahoma() -> FontId {
     )
 }
 
-/// Tahoma Bold −13: the Options pages' header titles.
+/// Tahoma Bold âˆ’13: the Options pages' header titles.
 pub fn tahoma_bold() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_dialog_bold),
@@ -44,7 +44,7 @@ pub fn tahoma_bold() -> FontId {
     )
 }
 
-/// Tahoma Bold −16: a window's headline (the browser extension's, the helpers').
+/// Tahoma Bold âˆ’16: a window's headline (the browser extension's, the helpers').
 pub fn tahoma_title() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_title),
@@ -85,11 +85,11 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
 // Persian, Hebrew, Urdu, Uyghur) each window's client area is a mirrored *surface*: what is made
 // for it is made at its mirrored place, so it is drawn and hit-tested there.
 //
-// - `r` and the rect helpers (`rect`) give a rect where it is on screen: `x → L + R − x − w`.
+// - `r` and the rect helpers (`rect`) give a rect where it is on screen: `x â†’ L + R âˆ’ x âˆ’ w`.
 //   Everything that takes a `Rect` takes such a rect, and puts its insides by their leading
 //   (start) and trailing (end) edges (`lead`, `trail`, `fwd`).
 // - Text helpers take an English pen x: the *start* of the text. In RTL the text box is placed
-//   with its start at the mirrored edge — right-aligned there; a right-aligned text
+//   with its start at the mirrored edge â€” right-aligned there; a right-aligned text
 //   (`text_right`) ends left-aligned; a centred one stays centred. Text itself is never
 //   mirrored, and is laid out in the interface's direction (`direction`), so a mixed line reads in
 //   order; data goes in as isolates (`i18n::ltr`, `i18n::isolate`).
@@ -176,7 +176,7 @@ pub fn lead(rc: Rect) -> f32 {
     if rtl() { rc.right() } else { rc.left() }
 }
 
-/// The reading direction along x: +1, or −1 in RTL.
+/// The reading direction along x: +1, or âˆ’1 in RTL.
 pub fn fwd() -> f32 {
     if rtl() { -1.0 } else { 1.0 }
 }
@@ -285,7 +285,7 @@ pub const STEPS_H: f32 = 36.0;
 /// current one the accent's circle with its number and its name in bold, the ones to come an
 /// outline in the muted colour: the accent button's colours (one blue, Windows 11's stepper, in
 /// both modes; a theme's own accent button where it has one, its text readable on it). A screen reader
-/// reads "Step 2 of 3: …" (`step_of`: that sentence, translated by the caller).
+/// reads "Step 2 of 3: â€¦" (`step_of`: that sentence, translated by the caller).
 #[allow(clippy::too_many_arguments)]
 pub fn steps(
     ui: &Ui,
@@ -401,8 +401,8 @@ pub fn steps(
     readable(ui, r(o, 0.0, y, w, STEPS_H), "steps", step_of);
 }
 
-/// A separator dot between two parts of a line ("Germany · about 35 ms"), at English `x`: a
-/// round 3 px dot on the middle of the lowercase letters. The font's "·" is a thin tick sitting
+/// A separator dot between two parts of a line ("Germany Â· about 35 ms"), at English `x`: a
+/// round 3 px dot on the middle of the lowercase letters. The font's "Â·" is a thin tick sitting
 /// high at small sizes, which reads as an apostrophe. Its rect on screen.
 pub fn separator_dot(p: &Painter, x: f32, baseline: f32, color: Color32) -> Rect {
     let rc = rect(Rect::from_center_size(
@@ -480,7 +480,7 @@ fn name_from_caption(resp: &Response) {
     }
 }
 
-/// Segoe UI −12: menu bar, toolbar labels; Tahoma where the theme's menus take it (Luna:
+/// Segoe UI âˆ’12: menu bar, toolbar labels; Tahoma where the theme's menus take it (Luna:
 /// `[controls] ui-font = "tahoma"`).
 pub fn segoe() -> FontId {
     let size = crate::theme::font_size(crate::theme::metrics().font_ui);
@@ -490,7 +490,7 @@ pub fn segoe() -> FontId {
     }
 }
 
-/// The computer's own interface font (Segoe UI on Windows), whatever View → Font chose: the
+/// The computer's own interface font (Segoe UI on Windows), whatever View â†’ Font chose: the
 /// "System font" menu item is drawn in it, so it stays readable when a chosen file isn't
 /// (#1489).
 pub fn system_font() -> FontId {
@@ -500,7 +500,7 @@ pub fn system_font() -> FontId {
     )
 }
 
-/// Arial Bold −13: the Categories close "x".
+/// Arial Bold âˆ’13: the Categories close "x".
 pub fn arial_bold() -> FontId {
     FontId::new(
         crate::theme::font_size(crate::theme::metrics().font_ui_bold),
@@ -815,7 +815,7 @@ pub fn label_into(
 }
 
 /// `s` with its single line breaks joined (a space, or nothing between letters of scripts
-/// written without spaces: Chinese, Japanese, Thai…), blank lines kept as paragraph breaks.
+/// written without spaces: Chinese, Japanese, Thaiâ€¦), blank lines kept as paragraph breaks.
 fn reflow(s: &str) -> String {
     let spaceless = |c: char| {
         matches!(c as u32,
@@ -853,7 +853,7 @@ mod reflow_tests {
             super::reflow("one two\nthree\n\nnew"),
             "one two three\n\nnew"
         );
-        assert_eq!(super::reflow("日本語の\n文章"), "日本語の文章");
+        assert_eq!(super::reflow("æ—¥æœ¬èªžã®\næ–‡ç« "), "æ—¥æœ¬èªžã®æ–‡ç« ");
     }
 }
 
@@ -868,7 +868,7 @@ fn cjk(c: char) -> bool {
 
 /// Closing punctuation that a line broken between characters must not start with.
 fn no_line_start(c: char) -> bool {
-    "、。，．・：；？！ー）」』】〕｝〉》々ゝゞぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;?!)]}%"
+    "ã€ã€‚ï¼Œï¼Žãƒ»ï¼šï¼›ï¼Ÿï¼ãƒ¼ï¼‰ã€ã€ã€‘ã€•ï½ã€‰ã€‹ã€…ã‚ã‚žããƒã…ã‡ã‰ã£ã‚ƒã‚…ã‚‡ã‚¡ã‚£ã‚¥ã‚§ã‚©ãƒƒãƒ£ãƒ¥ãƒ§,.:;?!)]}%"
         .contains(c)
 }
 
@@ -1041,7 +1041,7 @@ pub fn scroll_text(
 /// A paragraph from `x` to `right`, first baseline at `baseline`, `line_h` apart; returns the
 /// lines drawn. English keeps its line breaks (broken where IDM breaks it); a translation's
 /// copy of them is flowed again (`reflow`). A line too long for the room wraps at spaces, or
-/// between any two characters in scripts written without spaces (Chinese, Japanese, Thai…).
+/// between any two characters in scripts written without spaces (Chinese, Japanese, Thaiâ€¦).
 /// (Data, whose line breaks are its own: [`data_paragraph`].)
 pub fn paragraph(
     p: &Painter,
@@ -1386,7 +1386,7 @@ mod name_lines_tests {
     #[test]
     fn a_name_in_another_script_keeps_its_letters_and_marks() {
         // Arabic letters with their marks, no separator: broken between whole characters.
-        let name = "مِلَفٌّطَوِيلٌجِدًّا.pdf";
+        let name = "Ù…ÙÙ„ÙŽÙÙŒÙ‘Ø·ÙŽÙˆÙÙŠÙ„ÙŒØ¬ÙØ¯Ù‹Ù‘Ø§.pdf";
         let l = name_lines(name, 6.0, 4, |s| {
             use unicode_segmentation::UnicodeSegmentation;
             s.graphemes(true).count() as f32
@@ -1454,7 +1454,7 @@ pub fn sentence_pieces<'a>(template: &'a str, slots: &[&str]) -> Vec<Vec<Piece<'
 }
 
 /// Each input box's name for screen readers (#1407): the words around it in the translated
-/// sentence, in the sentence's own order — "Download {files} files at the same time" names
+/// sentence, in the sentence's own order â€” "Download {files} files at the same time" names
 /// its box "Download files at the same time", so a reader says what a box's number is,
 /// whatever language the sentence is translated into (a box first on its line is named by the
 /// words after it, as the Japanese catalog runs it). Where a line holds two boxes ("from
@@ -1689,6 +1689,51 @@ pub struct RowList {
     pending: bool,
     /// Wheel travel not yet a whole row.
     wheel: f32,
+    /// `Some(right)`: rows can also be picked with a box ([`RowEvents::boxed`]), dragged from
+    /// where no row's grip is ([`RowLook::grips`]): below the rows, right of them or the empty
+    /// part of a row, as in Explorer's details view. `right` is where the rows' columns end
+    /// (English): a box wholly right of it touches no row. A drag on a grip still moves the
+    /// row ([`Self::reorderable`]).
+    pub box_select: Option<f32>,
+    /// Where the primary button went down in the list (screen), whether on a row's grip, and
+    /// whether Ctrl was held (kept while it is down, with [`Self::box_select`] only).
+    press: Option<(Pos2, bool, bool)>,
+    /// The selection box being dragged.
+    boxing: Option<RowBox>,
+}
+
+/// A selection box in a [`row_list`]: where it started (screen x; y in the list's own rows, 0
+/// at the first row's top, so it stays put as the list scrolls), whether it adds to the rows
+/// picked before (Ctrl), and when holding it past an edge may next scroll a row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RowBox {
+    x: f32,
+    y: f32,
+    add: bool,
+    scroll_at: f64,
+}
+
+/// A selection box's rows this frame ([`RowList::box_select`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxPick {
+    /// The rows the box touches.
+    pub rows: std::ops::Range<usize>,
+    /// Ctrl was held as it started: the rows add to those picked before it.
+    pub add: bool,
+    /// It started this frame (the owner keeps what was picked before it).
+    pub started: bool,
+}
+
+/// The rows a box from `y0` to `y1` touches, in a list's own y (0 at its first row's top) of
+/// `n` rows `row_h` high.
+fn rows_in_box(y0: f32, y1: f32, n: usize, row_h: f32) -> std::ops::Range<usize> {
+    let (y0, y1) = (y0.min(y1).max(0.0), y0.max(y1));
+    if n == 0 || y1 < 0.0 {
+        return 0..0;
+    }
+    let first = (y0 / row_h).floor() as usize;
+    let last = ((y1 / row_h).floor() as usize).min(n - 1);
+    first.min(last + 1)..last + 1
 }
 
 impl RowList {
@@ -1740,6 +1785,8 @@ pub struct RowEvents {
     pub context: Option<(usize, Pos2)>,
     /// The list has the keys (a tree adds Left / Right).
     pub focused: bool,
+    /// A selection box is being dragged ([`RowList::box_select`]).
+    pub boxed: Option<BoxPick>,
 }
 
 /// How [`row_list`] drew a row's background: the row's text goes in `ink`.
@@ -1749,6 +1796,10 @@ pub struct RowLook {
     /// What a screen reader says for the row: the row's painter sets it (its text, e.g. a
     /// file's name and size). Left empty, the row is read without a name.
     pub name: String,
+    /// In a list with [`RowList::box_select`], the parts of the row (English rects) a drag
+    /// takes the row by (a file's name); a drag from elsewhere in it draws a selection box.
+    /// None given: the whole row.
+    pub grips: Vec<Rect>,
 }
 
 /// Rows of a virtual list a screen reader reaches (#111): every row of a list up to
@@ -1856,7 +1907,9 @@ pub fn take_keys_with(ctx: &egui::Context) -> Option<egui::Id> {
 /// Up, Down, Home, End, Page Up, Page Down move the selection; Enter, Space and Delete are
 /// reported. `rc` is where the box is on screen ([`r`]); `paint` draws row `i`'s contents in
 /// its English rect, after its background, and may put controls in it (they take their own
-/// clicks).
+/// clicks). With [`RowList::box_select`], a drag from where no row's grip is draws a selection
+/// box: the rows it touches are reported, the list takes the keys, and held past the top or
+/// bottom it scrolls.
 pub fn row_list(
     ui: &mut Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
@@ -1892,6 +1945,54 @@ pub fn row_list(
         st.wheel -= whole;
         st.first = (st.first as f32 + whole).max(0.0) as usize;
     }
+    // A selection box held past the top or bottom scrolls a row at a time.
+    if let Some(b) = &mut st.boxing
+        && let Some(pp) = ui.input(|i| i.pointer.interact_pos())
+    {
+        let step = if pp.y < inner.top() {
+            -1
+        } else if pp.y > inner.bottom() {
+            1
+        } else {
+            0
+        };
+        if step != 0 {
+            let now = ui.input(|i| i.time);
+            if now >= b.scroll_at {
+                st.first = st.first.saturating_add_signed(step).min(max_first);
+                b.scroll_at = now + 0.05;
+            }
+            ui.ctx().request_repaint();
+        }
+    }
+    // A press in the list, for a box: where, and with Ctrl or not (the press's own, as a quick
+    // Ctrl-click's key may be up by the next frame).
+    let pressed = if st.box_select.is_some() {
+        ui.input(|i| {
+            let at = i
+                .pointer
+                .press_origin()
+                .filter(|_| i.pointer.primary_pressed())?;
+            let ctrl = i
+                .events
+                .iter()
+                .find_map(|e| match e {
+                    egui::Event::PointerButton {
+                        button: egui::PointerButton::Primary,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => Some(modifiers.command),
+                    _ => None,
+                })
+                .unwrap_or(i.modifiers.command);
+            Some((at, ctrl))
+        })
+    } else {
+        None
+    };
+    let mut pressed_here = None;
+    let mut row_dragged = None;
     if focused && n > 0 {
         let at = st.selected.map_or(-1, |s| s as isize);
         let last = n as isize - 1;
@@ -1991,7 +2092,12 @@ pub fn row_list(
         let in_view = shown.contains(&i);
         let top = inner.top() + 1.0 + row_h * (i as f32 - st.first as f32);
         let row = Rect::from_min_max(pos2(inner.left(), top), pos2(right, top + row_h));
-        let r = rows_ui.interact(rect(row), id.with(i), pointer_only());
+        let sense = if st.reorderable {
+            pointer_drag()
+        } else {
+            pointer_only()
+        };
+        let r = rows_ui.interact(rect(row), id.with(i), sense);
         let selected = st.selected == Some(i);
         let fill = if !in_view {
             None
@@ -1999,6 +2105,9 @@ pub fn row_list(
             Some(ROW_SELECTED())
         } else if selected {
             Some(SELECTED_INACTIVE())
+        } else if st.boxing.is_some() {
+            // No row is hot or pressed under a box.
+            None
         } else {
             // Hot, and pressed lighter still on a dark field (subtle_fill's pressed grey was the
             // dark field's own).
@@ -2045,6 +2154,7 @@ pub fn row_list(
                 TEXT()
             },
             name: String::new(),
+            grips: Vec::new(),
         };
         // What the painter puts in the row (a tree's check box) belongs to the row: the row's
         // node made first (named below, once its painter has said what it shows), so those
@@ -2056,6 +2166,17 @@ pub fn row_list(
                 .accessibility_parent(r.id),
         );
         paint(&mut row_ui, &clip, i, row, &mut look);
+        // Pressed on this row: on a grip (the whole row when its painter named none), or where
+        // a drag draws a box.
+        if let Some((at, ctrl)) = pressed
+            && r.is_pointer_button_down_on()
+        {
+            let grip = look.grips.is_empty() || look.grips.iter().any(|g| rect(*g).contains(at));
+            pressed_here = Some((at, grip, ctrl));
+        }
+        if r.drag_started_by(egui::PointerButton::Primary) {
+            row_dragged = Some(i);
+        }
         // Named by what its painter drew (#95: rows were read as blank items, and alike rows
         // couldn't be told apart by UI Automation).
         expose(&r, egui::Role::ListBoxOption, &look.name, true, None);
@@ -2071,6 +2192,143 @@ pub fn row_list(
         });
         if selected && focused && in_view {
             focus_ring(&clip, rect(row));
+        }
+    }
+    if let Some((at, ctrl)) = pressed {
+        // Below or beside the rows is no grip.
+        st.press = pressed_here.or_else(|| {
+            (resp.is_pointer_button_down_on() && rect(area).contains(at))
+                .then_some((at, false, ctrl))
+        });
+    }
+    let (down, decided, now) = ui.input(|i| {
+        (
+            i.pointer.primary_down(),
+            i.pointer.is_decidedly_dragging(),
+            i.time,
+        )
+    });
+    let on_grip = st.press.is_none_or(|(_, grip, _)| grip);
+    if let Some(i) = row_dragged
+        && (st.box_select.is_none() || on_grip)
+    {
+        ev.drag_started = Some(i);
+        st.drag_scroll_at = Some(now + 0.2);
+        resp.request_focus();
+    }
+    // A drag from where no grip is: a selection box, and the list takes the keys (Shift and
+    // the arrows go on from it).
+    let mut box_started = false;
+    if let Some((at, false, ctrl)) = st.press
+        && st.boxing.is_none()
+        && st.drag_scroll_at.is_none()
+        && down
+        && (decided || row_dragged.is_some())
+    {
+        st.boxing = Some(RowBox {
+            x: at.x,
+            y: at.y - (inner.top() + 1.0) + st.first as f32 * row_h,
+            add: ctrl,
+            scroll_at: now,
+        });
+        box_started = true;
+        resp.request_focus();
+    }
+    if let Some(b) = st.boxing {
+        if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
+            let top = inner.top() + 1.0;
+            let scroll = st.first as f32 * row_h;
+            let end = pp.y - top + scroll;
+            let (x0, x1) = (b.x.min(pp.x), b.x.max(pp.x));
+            // Its English span (the screen's, mirrored back in RTL) against the columns'.
+            let span = rect(Rect::from_x_y_ranges(x0..=x1, 0.0..=0.0));
+            let columns_right = st.box_select.unwrap_or(f32::INFINITY);
+            let rows = if span.left() <= columns_right && span.right() >= inner.left() {
+                rows_in_box(b.y, end, n, row_h)
+            } else {
+                0..0
+            };
+            if !rows.is_empty() {
+                st.selected = Some(rows.start);
+            } else if !b.add {
+                st.selected = None;
+            }
+            ev.boxed = Some(BoxPick {
+                rows,
+                add: b.add,
+                started: box_started,
+            });
+            let shown = Rect::from_min_max(
+                pos2(x0, b.y.min(end) + top - scroll),
+                pos2(x1, b.y.max(end) + top - scroll),
+            );
+            let colors = crate::theme::colors();
+            clip.rect_filled(shown, 0.0, colors.marquee);
+            clip.rect_stroke(
+                shown,
+                0.0,
+                Stroke::new(1.0, colors.marquee_border),
+                egui::StrokeKind::Inside,
+            );
+        }
+        if !down {
+            st.boxing = None;
+        }
+    }
+    if !down {
+        st.press = None;
+    }
+    if let Some(next_scroll) = st.drag_scroll_at {
+        let (down, released, pos, now) = ui.input(|i| {
+            (
+                i.pointer.primary_down(),
+                i.pointer.primary_released(),
+                i.pointer.interact_pos(),
+                i.time,
+            )
+        });
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            st.drag_scroll_at = None;
+        } else if let Some(pos) =
+            pos.filter(|p| rect(area).contains(*p) && ui.rect_contains_pointer(rect(area)))
+        {
+            let top = area.top() + 1.0;
+            let slot = (st.first + ((pos.y - top) / row_h).round().max(0.0) as usize).min(n);
+            if released {
+                ev.dropped_before = Some(slot);
+            } else if down {
+                let y = (top + (slot.saturating_sub(st.first)) as f32 * row_h)
+                    .clamp(area.top(), area.bottom());
+                let rc = rect(area);
+                clip.line_segment(
+                    [pos2(rc.left(), y), pos2(rc.right(), y)],
+                    Stroke::new(2.0, accent()),
+                );
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                // Keep the drop position that was drawn on this frame. Scroll the next frame.
+                let step = if pos.y < top + row_h && st.first > 0 {
+                    -1
+                } else if pos.y > area.bottom() - row_h && st.first < max_first {
+                    1
+                } else {
+                    0
+                };
+                if step != 0 {
+                    if now >= next_scroll {
+                        st.first = st.first.saturating_add_signed(step);
+                        st.drag_scroll_at = Some(now + 0.1);
+                        ui.ctx().request_repaint();
+                    } else {
+                        ui.ctx()
+                            .request_repaint_after(std::time::Duration::from_secs_f64(
+                                next_scroll - now,
+                            ));
+                    }
+                }
+            }
+        }
+        if !down {
+            st.drag_scroll_at = None;
         }
     }
     if focused
@@ -2265,7 +2523,7 @@ pub fn text_right_within(
 }
 
 /// Fill an exact pixel rect with no anti-aliasing (egui feathers `rect_filled` by half a pixel,
-/// which erases 1 × 1 rects and softens 1 px lines).
+/// which erases 1 Ã— 1 rects and softens 1 px lines).
 pub fn solid(p: &Painter, rc: Rect, c: Color32) {
     let mut mesh = egui::Mesh::default();
     mesh.add_colored_rect(snap(p.pixels_per_point(), rc), c);
@@ -2757,7 +3015,7 @@ fn edit_text_with(
     color: Color32,
     align: egui::Align,
 ) -> Response {
-    // Tahoma −11: ascent 11, so the text cell top is baseline − 10 (top + 3 in a 21 px box),
+    // Tahoma âˆ’11: ascent 11, so the text cell top is baseline âˆ’ 10 (top + 3 in a 21 px box),
     // the line centred in the box at any height (baseline_in).
     let base = baseline_in(rc.top(), rc.height());
     let inner = Rect::from_min_max(
@@ -2922,7 +3180,7 @@ fn overflows(ui: &Ui, value: &str, masked: bool, width: f32) -> bool {
 /// typed the "s". The text stays in the input for the access keys read after the box
 /// ([`mnemonic_pressed`] takes a letter of another script by it).
 fn without_alt_text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    // Not on macOS: Option (its Alt) is how its keyboards type letters (Option+S is "ß",
+    // Not on macOS: Option (its Alt) is how its keyboards type letters (Option+S is "ÃŸ",
     // Option+E an accent), which a box there takes as Mac boxes do.
     let held: Vec<egui::Event> = if cfg!(target_os = "macos") {
         Vec::new()
@@ -2938,7 +3196,7 @@ fn without_alt_text<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
                         modifiers,
                         ..
                     } => {
-                        // Ctrl+Alt is AltGr on Windows, which types (@, €...).
+                        // Ctrl+Alt is AltGr on Windows, which types (@, â‚¬...).
                         with_alt = modifiers.alt && !modifiers.ctrl && !modifiers.command;
                         i.events.push(e);
                     }
@@ -3433,7 +3691,7 @@ fn combo_zone(rc: Rect) -> Rect {
     }
 }
 
-/// A combo's chevron: 8 × 6 "v" at the arrow zone's left + 6, top + 8.
+/// A combo's chevron: 8 Ã— 6 "v" at the arrow zone's left + 6, top + 8.
 fn combo_chevron(p: &Painter, rc: Rect) {
     let arrow_left = if rtl() {
         rc.left() + 1.0
@@ -3511,7 +3769,7 @@ pub fn combo_icon(
     }
 }
 
-/// Editable combo (Add URL "Address", Save As): frame + edit child at +3,+3 .. right−20 (the
+/// Editable combo (Add URL "Address", Save As): frame + edit child at +3,+3 .. rightâˆ’20 (the
 /// arrow zone at the trailing edge).
 /// Its blue focus border while its box has the keyboard focus.
 pub fn combo_edit(ui: &mut Ui, rc: Rect, value: &mut String) -> Response {
@@ -3893,7 +4151,7 @@ pub fn button_row_from_left(
     to: f32,
     max: f32,
 ) -> Vec<(f32, f32)> {
-    // The same row seen in a mirror (x → −x): its left end becomes the right one.
+    // The same row seen in a mirror (x â†’ âˆ’x): its left end becomes the right one.
     let mirrored: Vec<(f32, f32, f32)> = buttons
         .iter()
         .rev()
@@ -4014,7 +4272,7 @@ fn fit_label(p: &Painter, label: &str, rc: Rect) -> (String, bool) {
     }
 }
 
-/// Classic sunken 13 × 13 checkbox with its caption 5 px to the right (baseline box top + 10).
+/// Classic sunken 13 Ã— 13 checkbox with its caption 5 px to the right (baseline box top + 10).
 pub fn checkbox(
     ui: &mut Ui,
     box_min: Pos2,
@@ -4108,7 +4366,7 @@ pub fn group_box(p: &Painter, rc: Rect, gap: Option<(f32, f32)>) {
     hline(p, l, rr, b, GROUP_LINE());
 }
 
-/// The 22 × 21 "+" / "..." buttons.
+/// The 22 Ã— 21 "+" / "..." buttons.
 pub fn small_button(ui: &mut Ui, rc: Rect, glyph: &str) -> Response {
     button(ui, rc, glyph, ButtonKind::Normal, false, None)
 }
@@ -4117,7 +4375,7 @@ pub fn small_button(ui: &mut Ui, rc: Rect, glyph: &str) -> Response {
 // notes/ui-spec/scheduler-and-misc.md "Light dialog control styles".
 
 crate::theme::themed! {
-    /// The "light dialogs" (Options, Scheduler, File Properties…): IDM draws them light in both
+    /// The "light dialogs" (Options, Scheduler, File Propertiesâ€¦): IDM draws them light in both
     /// modes; here they follow the mode, dark the dark dialogs' colours.
     pub LIGHT_BG => window;
     pub LIGHT_TEXT => text;
@@ -4212,7 +4470,7 @@ pub fn spin_box(
 
 /// A spin box's frame and arrows round `content` (its text, drawn in the room left of the
 /// arrows: given that rect): the one look of every box with arrows (numbers, a letter, a
-/// time). Returns the content's response and the arrows' step (+1, −1, 0).
+/// time). Returns the content's response and the arrows' step (+1, âˆ’1, 0).
 pub fn spin_frame(
     ui: &mut Ui,
     rc: Rect,
@@ -4507,11 +4765,11 @@ pub fn multiline_light(
     resp
 }
 
-/// The baseline (last row of the capitals) of Tahoma −11 text centred in a control `height` tall
-/// at `top`: its 8-row capitals start at `top + floor((height − 8) / 2)`. At 21 px that is the
+/// The baseline (last row of the capitals) of Tahoma âˆ’11 text centred in a control `height` tall
+/// at `top`: its 8-row capitals start at `top + floor((height âˆ’ 8) / 2)`. At 21 px that is the
 /// measured `top + 13` of Windows' controls; every painter that centres a line of text in its box
 /// (buttons, text boxes, read-only fields) uses it, so they agree at any height (a fixed `+ 13`
-/// put text 1–3 px high in the 22–26 px ones).
+/// put text 1â€“3 px high in the 22â€“26 px ones).
 pub fn baseline_in(top: f32, height: f32) -> f32 {
     top + ((height - 8.0) / 2.0).floor() + 7.0
 }
@@ -4879,10 +5137,10 @@ fn cues_on_alt(ui: &Ui) {
 }
 
 /// Alt+`letter` was pressed (and is taken): Latin letters as egui keys, other scripts (Cyrillic,
-/// Greek, Arabic…) as the text typed with Alt held.
+/// Greek, Arabicâ€¦) as the text typed with Alt held.
 ///
 /// Never on macOS: its apps have no access keys (the menu bar there takes no Alt+letter either,
-/// app.rs), and Option, its Alt, types letters (Option+C is "ç"), which the focused box takes
+/// app.rs), and Option, its Alt, types letters (Option+C is "Ã§"), which the focused box takes
 /// (`without_alt_text`): the same keys must not also press a button.
 pub fn mnemonic_pressed(ui: &Ui, letter: char) -> bool {
     if cfg!(target_os = "macos") {
@@ -5039,7 +5297,7 @@ pub fn focus_ring_round(p: &Painter, rc: Rect, radius: f32) {
     }
 }
 
-/// Win11 light checkbox glyph (13 × 13) with its label at glyph.x + 16 (baseline glyph top + 10).
+/// Win11 light checkbox glyph (13 Ã— 13) with its label at glyph.x + 16 (baseline glyph top + 10).
 pub fn checkbox_light(
     ui: &mut Ui,
     glyph: Pos2,
@@ -5119,9 +5377,9 @@ crate::theme::themed! {
     CHEVRON_DISABLED => chevron_disabled;
 }
 
-/// A Windows 11 check box's 13 × 13 box in `rc`, ticked or not, in `state`: the one look of
-/// check boxes and of the check lists (Options → Browsers, Sounds).
-/// A check box in a list's row ([`row_list`]): its 13 × 13 box at English `at`, ticked by a
+/// A Windows 11 check box's 13 Ã— 13 box in `rc`, ticked or not, in `state`: the one look of
+/// check boxes and of the check lists (Options â†’ Browsers, Sounds).
+/// A check box in a list's row ([`row_list`]): its 13 Ã— 13 box at English `at`, ticked by a
 /// click (hot and pressed as any check box), not a Tab stop of its own (the list is: Space
 /// ticks the selected row). `id` names the item, so the box stays its own while the list
 /// scrolls. True when clicked.
@@ -5148,7 +5406,7 @@ pub fn row_check(
     resp.clicked()
 }
 
-/// An era theme's check box (or, `round`, radio button) in `rc` (13 × 13), `on` when checked:
+/// An era theme's check box (or, `round`, radio button) in `rc` (13 Ã— 13), `on` when checked:
 /// Windows XP's, Windows 7's or Mac OS X's (`palette::CheckLook`). False, drawing nothing, for
 /// the other looks.
 fn era_check(p: &Painter, rc: Rect, on: bool, state: State, round: bool) -> bool {
@@ -5413,8 +5671,8 @@ pub fn row_check_mixed(p: &Painter, glyph: Pos2) {
     );
 }
 
-/// A tree row's expander at English point `at`: ▸ when closed (pointing into the row: ◂ in
-/// RTL), ▾ when open (Add torrent's folders, Link grabber's packages).
+/// A tree row's expander at English point `at`: â–¸ when closed (pointing into the row: â—‚ in
+/// RTL), â–¾ when open (Add torrent's folders, Link grabber's packages).
 pub fn tree_expander(p: &Painter, at: Pos2, open: bool) {
     let c = MUTED();
     let pts = if open {
@@ -5491,7 +5749,7 @@ fn fluent_box_in(state: State, c: &crate::palette::Palette) -> (Option<Color32>,
     }
 }
 
-/// Win11 light radio glyph (13 × 13) with its label at glyph.x + 16. The caller sets the
+/// Win11 light radio glyph (13 Ã— 13) with its label at glyph.x + 16. The caller sets the
 /// choice when the response is clicked.
 pub fn radio_light(
     ui: &mut Ui,
@@ -5913,7 +6171,7 @@ pub fn readable(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, t
 }
 
 /// A [`readable`] Label that is also a polite live region: a screen reader speaks its text as
-/// it changes, without waiting for the focus to reach it. For rare news such as a failure —
+/// it changes, without waiting for the focus to reach it. For rare news such as a failure â€”
 /// never for progress or percentages, which would interrupt endlessly (#1407).
 pub fn readable_live(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, text: &str) {
     let resp = ui.interact(rc, widget_id(ui, ("readable", id)), Sense::hover());
@@ -5926,7 +6184,7 @@ pub fn readable_live(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Deb
 
 /// The window's own node in the accessibility tree carries the window's title: egui leaves the
 /// root Window node unnamed, so a screen reader met `[frame] ''` where it looks for the window's
-/// name (#1407). The title is passed in, not read back from the OS window — on X11 winit's
+/// name (#1407). The title is passed in, not read back from the OS window â€” on X11 winit's
 /// `Window::title()` is a stub that returns `""`. Call once a frame on each window's root ui.
 pub fn name_window(ui: &Ui, title: &str) {
     if title.is_empty() {
@@ -6072,12 +6330,12 @@ pub fn expose_value(resp: &Response, role: egui::Role, value: &str, enabled: boo
 }
 
 /// A download's progress as a progress bar of its own (#1190, #1406): UI Automation reads it
-/// through the RangeValue pattern, so a reader's own progress reporting — its beeps and
-/// percentages — follows it without anyone moving the focus.
+/// through the RangeValue pattern, so a reader's own progress reporting â€” its beeps and
+/// percentages â€” follows it without anyone moving the focus.
 ///
 /// An AccessKit node of its own rather than [`expose`]: egui's `WidgetInfo` carries a value but no
 /// range (`Response::widget_info` sets the numeric value alone), and what a reader follows is a
-/// value inside a range, 0–100 here. Unnamed on purpose: a name is read in place of the value.
+/// value inside a range, 0â€“100 here. Unnamed on purpose: a name is read in place of the value.
 /// `frac` is the download's own fraction, 0..=1.
 pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
     ui.interact(rc, id, Sense::hover());
@@ -6085,7 +6343,7 @@ pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
         n.set_role(egui::Role::ProgressIndicator);
         // Its rectangle, as egui gives one to every control it makes a node of (response.rs,
         // fill_accesskit_node_common): without it UI Automation reports the node without any
-        // bounds, so a reader's review keys have nowhere on the bar to land — only its value,
+        // bounds, so a reader's review keys have nowhere on the bar to land â€” only its value,
         // through the RangeValue pattern, would reach them.
         n.set_bounds(egui::accesskit::Rect {
             x0: f64::from(rc.min.x),
@@ -6099,7 +6357,7 @@ pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
     });
 }
 
-/// [`expose_progress`]'s value as UI Automation reads it, 0–100: a figure that outran its own
+/// [`expose_progress`]'s value as UI Automation reads it, 0â€“100: a figure that outran its own
 /// size (a rounded-up byte count, a file that grew under it) stays inside the range, since one
 /// outside it is dropped by the reader rather than clamped by it.
 fn progress_value(frac: f64) -> f64 {
@@ -6590,7 +6848,7 @@ pub fn radio_keys(ui: &Ui, group: &[Response]) -> Option<usize> {
     Some(next)
 }
 
-/// Etched horizontal separator in English rect `x, y, w × 2`: `#a0a0a0` over `#ffffff`, the
+/// Etched horizontal separator in English rect `x, y, w Ã— 2`: `#a0a0a0` over `#ffffff`, the
 /// white line 1 px longer so it covers the far end.
 pub fn etched_h(p: &Painter, x: f32, y: f32, w: f32) {
     let x = rect(Rect::from_min_size(pos2(x, y), vec2(w, 2.0))).left();
@@ -6599,7 +6857,7 @@ pub fn etched_h(p: &Painter, x: f32, y: f32, w: f32) {
     hline(p, x, x + w - 1.0, y + 1.0, ETCH_LIGHT());
 }
 
-/// Etched vertical separator in English rect `x, y, 2 × h`.
+/// Etched vertical separator in English rect `x, y, 2 Ã— h`.
 pub fn etched_v(p: &Painter, x: f32, y: f32, h: f32) {
     let x = rect(Rect::from_min_size(pos2(x, y), vec2(2.0, h))).left();
     vline(p, x, y, y + h - 2.0, ETCH_SHADOW());
@@ -6704,7 +6962,7 @@ pub fn tab_row(
         .collect()
 }
 
-/// The largest whole width `c` with Σ min(wᵢ, c) ≤ `room` (infinite when everything fits): the
+/// The largest whole width `c` with Î£ min(wáµ¢, c) â‰¤ `room` (infinite when everything fits): the
 /// narrow ones keep their width, the wide ones share what is left.
 pub fn width_cap(widths: &[f32], room: f32) -> f32 {
     let mut sorted = widths.to_vec();
@@ -6742,7 +7000,7 @@ pub fn tabs_light(
     let p = ui.painter().clone();
     let border = HEADER_LINE();
     let shadow = TAB_UNSELECTED();
-    // Pane: x rc.left ..= right − 3, y top + 20 ..= bottom − 2, then a 2 px / 1 px shadow.
+    // Pane: x rc.left ..= right âˆ’ 3, y top + 20 ..= bottom âˆ’ 2, then a 2 px / 1 px shadow.
     let (l, t, rr, b) = (
         rc.left(),
         rc.top() + 20.0,
@@ -6777,7 +7035,7 @@ pub fn tabs_light(
     };
     let mut clicked = None;
     // The strip as a tab list in the accessibility tree, the tabs its children: UI Automation
-    // and AT-SPI read a tab's "of n" from its container, never from the tab itself — so the
+    // and AT-SPI read a tab's "of n" from its container, never from the tab itself â€” so the
     // count is the strip's, as the download list carries its rows' (list.rs, #1407).
     let mut strip_ui = ui.new_child(
         egui::UiBuilder::new()
@@ -6944,7 +7202,7 @@ mod tab_list_tests {
     }
 }
 
-/// The 8 × 5 "v" of drop-downs, its top-left at `at`.
+/// The 8 Ã— 5 "v" of drop-downs, its top-left at `at`.
 pub fn chevron_light(p: &Painter, at: Pos2, enabled: bool) {
     let c = if enabled {
         CHEVRON()
@@ -7269,7 +7527,7 @@ pub fn menu_button_width(p: &Painter, label: &str, min: f32, max: f32) -> f32 {
 
 /// A spin box's arrows in `zone` ([`spin_zone`]): up and down halves inside the box, without
 /// borders of their own, tinted under the pointer and pressed as the box's other parts are.
-/// Returns +1 / −1 for a click (held: repeats), 0 otherwise.
+/// Returns +1 / âˆ’1 for a click (held: repeats), 0 otherwise.
 pub fn spin_arrows(ui: &mut Ui, rc: Rect, enabled: bool, id: &str) -> i32 {
     let p = ui.painter().clone();
     let half = (rc.height() / 2.0).floor();
@@ -7328,7 +7586,7 @@ pub fn spin_arrows(ui: &mut Ui, rc: Rect, enabled: bool, id: &str) -> i32 {
     step
 }
 
-/// A flat 19 × 21 button with a 16 × 16 icon (the Scheduler's move up / down / remove), its
+/// A flat 19 Ã— 21 button with a 16 Ã— 16 icon (the Scheduler's move up / down / remove), its
 /// `tip` (English, translated here) on hover.
 pub fn icon_button_light(ui: &mut Ui, rc: Rect, id: &str, enabled: bool, tip: &str) -> Response {
     let sense = if enabled {
@@ -7367,7 +7625,7 @@ pub fn to_tray_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     resp
 }
 
-/// The flat icon button with a × drawn in the text ink: closes a borderless window of ours that
+/// The flat icon button with a Ã— drawn in the text ink: closes a borderless window of ours that
 /// has no title bar (the tray icon's panel, #1365). `tip` is English, translated here.
 pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     let resp = icon_button_light(ui, rc, id, true, tip);
@@ -7385,7 +7643,7 @@ pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
 }
 
 /// Our "minimize it away to the notification area" glyph (#63; our own drawing): Minimize's dash
-/// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45° arrow
+/// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45Â° arrow
 /// (shaft about 5.7 px, open head) down towards the screen's corner where the tray is. No
 /// vertical arrow and no tray box, so it reads neither as "download" nor as "restore". Right to
 /// left it is mirrored, pointing down to the left: Windows in a right-to-left language mirrors its
@@ -7402,7 +7660,7 @@ fn to_tray_glyph_sized(p: &Painter, c: Pos2, ink: Stroke, rtl: bool, size: f32) 
     let at = |x: f32, y: f32| c + vec2(s * x, size * y);
     // The dash, where Minimize's is (y + 0.5 keeps a 1 px line on the pixel grid).
     p.line_segment([at(-5.0, 0.5), at(1.0, 0.5)], ink);
-    // The arrow from the dash's end, down to the end side at 45°, and its open head; the head's
+    // The arrow from the dash's end, down to the end side at 45Â°, and its open head; the head's
     // strokes on half pixels, so they stay one pixel wide at 100 %.
     p.line_segment([at(1.0, 0.5), at(4.5, 4.0)], ink);
     p.add(egui::Shape::line(
@@ -7829,7 +8087,7 @@ pub mod caption {
         ui.ctx().accesskit_node_builder(resp.id, |n| n.set_hidden());
     }
 
-    /// One caption button: Windows 11's 46 × 32, a hover and a pressed tint (Close turns red, its
+    /// One caption button: Windows 11's 46 Ã— 32, a hover and a pressed tint (Close turns red, its
     /// glyph white), greyed when `enabled` is false, its glyph grey while the window is inactive.
     /// Exposed as a button with its name; a tooltip only for ours (the system's have none).
     fn caption_button(
@@ -8510,9 +8768,9 @@ mod tests {
             // line breaks (a site's title). A cut says the whole original is shown on hover.
             let cases = [
                 "W".repeat(2000),
-                "日本語".repeat(500),
-                "مرحبا بالعالم ".repeat(100),
-                "🎬".repeat(500),
+                "æ—¥æœ¬èªž".repeat(500),
+                "Ù…Ø±Ø­Ø¨Ø§ Ø¨Ø§Ù„Ø¹Ø§Ù„Ù… ".repeat(100),
+                "ðŸŽ¬".repeat(500),
                 "Short\ntitle".to_owned(),
                 "Short\rtitle".to_owned(),
                 "Long title\r\nwith more than one line\nand a third".to_owned(),
@@ -8702,7 +8960,7 @@ mod tests {
                 vec!["Konfiguration"]
             );
             // Chinese breaks between its characters.
-            assert_eq!(fit_lines(p, font, "代理服务器配置", 10.0).len(), 2);
+            assert_eq!(fit_lines(p, font, "ä»£ç†æœåŠ¡å™¨é…ç½®", 10.0).len(), 2);
         });
     }
 
@@ -8827,7 +9085,7 @@ mod tests {
     fn a_path_is_shortened_in_the_middle_and_keeps_its_file_name() {
         let ctx = egui::Context::default();
         let font = FontId::proportional(11.0);
-        let path = r"C:\Users\Someone\Downloads\Video\Ştirile PRO TV - 4 Noiembrie 2026 _ Cutremur politic după alegerile din Statele Unite.mp4";
+        let path = r"C:\Users\Someone\Downloads\Video\Åžtirile PRO TV - 4 Noiembrie 2026 _ Cutremur politic dupÄƒ alegerile din Statele Unite.mp4";
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let p = ui.painter();
             let width = |s: &str| text_width_font(p, font.clone(), s);
@@ -8857,6 +9115,170 @@ mod tests {
         st: RowList,
         events: RowEvents,
         took: std::time::Duration,
+    }
+
+    #[test]
+    fn a_reorderable_list_drops_at_an_insertion_line_only_inside_its_rows() {
+        use egui::{Event, PointerButton};
+        let start = pos2(50.0, 22.0);
+        for (end, expected) in [(pos2(50.0, 66.0), Some(3)), (pos2(240.0, 66.0), None)] {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let btn = |pos, pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let st = RowList {
+                reorderable: true,
+                ..Default::default()
+            };
+            let idle = draw_list(&ctx, 8, st, vec![]);
+            let press = draw_list(
+                &ctx,
+                8,
+                idle.st,
+                vec![Event::PointerMoved(start), btn(start, true)],
+            );
+            let drag = draw_list(
+                &ctx,
+                8,
+                press.st,
+                vec![Event::PointerMoved(pos2(50.0, 42.0))],
+            );
+            assert_eq!(drag.events.drag_started, Some(0));
+            let moved = draw_list(&ctx, 8, drag.st, vec![Event::PointerMoved(end)]);
+            let drop = draw_list(&ctx, 8, moved.st, vec![btn(end, false)]);
+            assert_eq!(drop.events.dropped_before, expected);
+            assert!(drop.st.drag_scroll_at.is_none());
+        }
+    }
+
+    /// A selection box picks the rows it touches, either way it is dragged; one from below the
+    /// last row up picks from the last row up.
+    #[test]
+    fn a_selection_box_picks_the_rows_it_touches() {
+        assert_eq!(rows_in_box(5.0, 40.0, 10, 17.0), 0..3);
+        assert_eq!(rows_in_box(40.0, 5.0, 10, 17.0), 0..3);
+        assert_eq!(rows_in_box(300.0, 40.0, 5, 17.0), 2..5);
+        assert_eq!(rows_in_box(-20.0, 10.0, 5, 17.0), 0..1);
+        assert!(
+            rows_in_box(100.0, 300.0, 5, 17.0).is_empty(),
+            "below the rows"
+        );
+        assert!(rows_in_box(-30.0, -5.0, 5, 17.0).is_empty(), "above them");
+        assert!(rows_in_box(0.0, 50.0, 0, 17.0).is_empty(), "no rows");
+    }
+
+    /// A list with a box (columns ending at x 150), whose rows are taken by their left part only
+    /// (a file's name, x up to 60), drawn headless: each frame's events and state, after an idle
+    /// first frame.
+    fn box_frames(boxes: bool, frames: Vec<Vec<egui::Event>>) -> Vec<(RowEvents, RowList)> {
+        let ctx = egui::Context::default();
+        let mut st = RowList {
+            reorderable: true,
+            box_select: boxes.then_some(150.0),
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        for events in std::iter::once(vec![]).chain(frames) {
+            let mut ev = RowEvents::default();
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                events,
+                ..Default::default()
+            };
+            let mut drawn = ctx.run_ui(input, |ui| {
+                let rc = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(200.0, 102.0));
+                ev = row_list(
+                    ui,
+                    "box-rows",
+                    rc,
+                    8,
+                    20.0,
+                    &mut st,
+                    |_, _, _, row, look| {
+                        look.grips
+                            .push(Rect::from_x_y_ranges(row.left()..=60.0, row.y_range()));
+                    },
+                );
+            });
+            drawn.textures_delta.clear();
+            out.push((ev, st));
+        }
+        out.remove(0);
+        out
+    }
+
+    /// A press and a drag to `to` (in two steps), then the release, with `mods` held.
+    fn box_drag(from: Pos2, to: Pos2, mods: egui::Modifiers) -> Vec<Vec<egui::Event>> {
+        let btn = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: mods,
+        };
+        vec![
+            vec![egui::Event::PointerMoved(from), btn(from, true)],
+            vec![egui::Event::PointerMoved(from.lerp(to, 0.5))],
+            vec![egui::Event::PointerMoved(to)],
+            vec![btn(to, false)],
+        ]
+    }
+
+    /// As in Explorer's details view: a drag on a row's grip moves the row; one from the rest of
+    /// a row, or from beside the rows, draws a box that picks the rows it touches (with Ctrl, as
+    /// an addition) and gives the list the keys; a list without boxes moves the row from anywhere.
+    #[test]
+    fn a_box_starts_where_no_row_is_gripped_and_picks_the_rows_it_touches() {
+        let none = egui::Modifiers::NONE;
+        // Rows are 20 high from y 12: row 0 is 12..32, row 2 is 52..72.
+        let on_grip = box_frames(true, box_drag(pos2(40.0, 22.0), pos2(40.0, 62.0), none));
+        assert_eq!(on_grip[1].0.drag_started, Some(0), "the grip moves the row");
+        assert!(on_grip.iter().all(|(e, _)| e.boxed.is_none()));
+
+        let in_row = box_frames(true, box_drag(pos2(100.0, 22.0), pos2(100.0, 62.0), none));
+        assert!(in_row.iter().all(|(e, _)| e.drag_started.is_none()));
+        let (started, st) = &in_row[1];
+        let b = started
+            .boxed
+            .as_ref()
+            .expect("a box from the row's empty part");
+        assert!(b.started && !b.add);
+        assert_eq!(b.rows, 0..2);
+        assert_eq!(st.selected, Some(0));
+        let (moved, _) = &in_row[2];
+        assert_eq!(
+            moved.boxed.as_ref().map(|b| (b.rows.clone(), b.started)),
+            Some((0..3, false))
+        );
+        assert!(moved.focused, "a box gives the list the keys");
+        assert!(in_row[3].1.boxing.is_none() && in_row[3].1.press.is_none());
+
+        // From right of the columns, with Ctrl: it picks rows once it reaches the columns.
+        let ctrl = egui::Modifiers::COMMAND;
+        let beside = box_frames(true, box_drag(pos2(170.0, 62.0), pos2(100.0, 22.0), ctrl));
+        let b = beside[2]
+            .0
+            .boxed
+            .as_ref()
+            .expect("a box from beside the rows");
+        assert!(b.add);
+        assert_eq!(b.rows, 0..3);
+        let right_only = box_frames(true, box_drag(pos2(170.0, 22.0), pos2(180.0, 62.0), none));
+        let b = right_only[2]
+            .0
+            .boxed
+            .as_ref()
+            .expect("a box right of the columns");
+        assert!(b.rows.is_empty());
+        assert_eq!(right_only[2].1.selected, None);
+
+        // Without boxes, the same drag moves the row.
+        let plain = box_frames(false, box_drag(pos2(100.0, 22.0), pos2(100.0, 62.0), none));
+        assert_eq!(plain[1].0.drag_started, Some(0));
+        assert!(plain.iter().all(|(e, _)| e.boxed.is_none()));
     }
 
     fn draw_list(ctx: &egui::Context, n: usize, st: RowList, events: Vec<egui::Event>) -> Drawn {
@@ -9198,7 +9620,7 @@ mod tests {
                 if code.starts_with("//") || code.contains("fn no_let_in_an_if") {
                     continue;
                 }
-                // `let <name> = <expr> &&…` / `||…` after an `if` or `&&` on the same line.
+                // `let <name> = <expr> &&â€¦` / `||â€¦` after an `if` or `&&` on the same line.
                 for lead in ["if let ", "&& let "] {
                     if let Some(at) = code.find(lead) {
                         let rest = &code[at + lead.len()..];
@@ -9237,7 +9659,7 @@ mod tests {
     fn lines_land_on_whole_pixels_at_any_scaling() {
         let r = Rect::from_min_max(pos2(10.0, 3.0), pos2(11.0, 4.0));
         assert_eq!(snap(1.0, r), r);
-        // 125 %: a 1 pt line at x 10 → pixels 12.5..13.75: one whole pixel, on the grid.
+        // 125 %: a 1 pt line at x 10 â†’ pixels 12.5..13.75: one whole pixel, on the grid.
         let s = snap(1.25, r);
         assert_eq!(
             ((s.min.x * 1.25).fract(), (s.max.x * 1.25).fract()),
@@ -9570,7 +9992,7 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(b.value, "x");
     }
 
-    /// An item's letter in another script (Arabic's "&لصق", Russian's "&Вставить") is the text
+    /// An item's letter in another script (Arabic's "&Ù„ØµÙ‚", Russian's "&Ð’ÑÑ‚Ð°Ð²Ð¸Ñ‚ÑŒ") is the text
     /// its key types; egui names the key by the Latin letter in its place (egui-winit's
     /// fallback), which no item has.
     #[test]
@@ -9610,7 +10032,7 @@ example.org"; // values typed in, not texts to translate
         };
         assert_eq!(pass(Vec::new()), None);
         assert_eq!(pass(Vec::new()), None);
-        // On an Arabic keyboard "ل" (U+0644) is on G's key.
+        // On an Arabic keyboard "Ù„" (U+0644) is on G's key.
         let chosen = pass(vec![
             egui::Event::Key {
                 key: egui::Key::G,
@@ -9638,7 +10060,7 @@ example.org"; // values typed in, not texts to translate
             Primary,
         );
         b.typed(egui::Key::S, "s", egui::Modifiers::ALT);
-        // macOS: Option+letter types a letter (Option+S is "ß"), which its boxes take, and
+        // macOS: Option+letter types a letter (Option+S is "ÃŸ"), which its boxes take, and
         // presses nothing (no access keys there).
         #[cfg(not(target_os = "macos"))]
         {
@@ -9777,7 +10199,7 @@ example.org"; // values typed in, not texts to translate
     }
 
     /// An access letter of another script, typed with Alt held as X11 sends it (on an Arabic
-    /// layout "ل" is on G's key): Alt is let go in the same pass, so the pass's own modifiers no
+    /// layout "Ù„" is on G's key): Alt is let go in the same pass, so the pass's own modifiers no
     /// longer hold it and only the key that typed the letter says it was held. Main pressed
     /// nothing.
     #[test]
@@ -9801,7 +10223,7 @@ example.org"; // values typed in, not texts to translate
             key(Key::G, true, none),
             egui::Event::Text("\u{644}".into()),
         ]];
-        // "&لصق" (Paste): ل is its access letter.
+        // "&Ù„ØµÙ‚" (Paste): Ù„ is its access letter.
         let label = "&\u{644}\u{635}\u{642}";
         let mac = cfg!(target_os = "macos");
         assert_eq!(button_by_keys(label, ButtonKind::Normal, x11).0, !mac);
@@ -9968,7 +10390,7 @@ example.org"; // values typed in, not texts to translate
     }
 
     fn limits_lines() -> [SentenceLine; 2] {
-        // Options → Connection's Download limits, as IDM places them.
+        // Options â†’ Connection's Download limits, as IDM places them.
         let line = |lead_baseline: f32, y: f32, gap: f32, baseline: f32| SentenceLine {
             lead: Lead::Right(170.0),
             lead_baseline,
@@ -10097,13 +10519,13 @@ example.org"; // values typed in, not texts to translate
     fn real_translations_name_their_boxes_in_their_own_words() {
         // Box first, as the Japanese catalog runs it.
         assert_eq!(
-            sentence_names("{files}個のファイルを同時にダウンロード", &["files"]),
-            vec!["個のファイルを同時にダウンロード".to_owned()]
+            sentence_names("{files}å€‹ã®ãƒ•ã‚¡ã‚¤ãƒ«ã‚’åŒæ™‚ã«ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰", &["files"]),
+            vec!["å€‹ã®ãƒ•ã‚¡ã‚¤ãƒ«ã‚’åŒæ™‚ã«ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰".to_owned()]
         );
         // Right to left, the words in the sentence's own logical order.
         assert_eq!(
-            sentence_names("تنزيل {files} ملفا في الوقت نفسه", &["files"]),
-            vec!["تنزيل ملفا في الوقت نفسه".to_owned()]
+            sentence_names("ØªÙ†Ø²ÙŠÙ„ {files} Ù…Ù„ÙØ§ ÙÙŠ Ø§Ù„ÙˆÙ‚Øª Ù†ÙØ³Ù‡", &["files"]),
+            vec!["ØªÙ†Ø²ÙŠÙ„ Ù…Ù„ÙØ§ ÙÙŠ Ø§Ù„ÙˆÙ‚Øª Ù†ÙØ³Ù‡".to_owned()]
         );
     }
 
@@ -10159,7 +10581,7 @@ example.org"; // values typed in, not texts to translate
         let _s = mirrored();
         assert!(rtl());
         let o = pos2(100.0, 50.0);
-        // x → L + R − x − w: 10 px from the left edge, 30 wide → ends 10 px from the right.
+        // x â†’ L + R âˆ’ x âˆ’ w: 10 px from the left edge, 30 wide â†’ ends 10 px from the right.
         let rc = r(o, 10.0, 5.0, 30.0, 8.0);
         assert_eq!(rc, Rect::from_min_size(pos2(460.0, 55.0), vec2(30.0, 8.0)));
         // Made twice is where it was: `rect` turns a screen rect back into its English one.
@@ -10238,14 +10660,14 @@ example.org"; // values typed in, not texts to translate
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let p = ui.painter();
             let long_caption =
-                "Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist:";
+                "Anzahl der Wiederholungsversuche fÃ¼r jede Datei, wenn der Download fehlgeschlagen ist:";
             let drawn = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
             note_caption(p, long_caption, drawn);
             let control_rect = Rect::from_min_size(pos2(120.0, 10.0), vec2(50.0, 20.0));
             let name = caption_for(ui.ctx(), control_rect);
             assert_eq!(
                 name,
-                Some("Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist".to_owned())
+                Some("Anzahl der Wiederholungsversuche fÃ¼r jede Datei, wenn der Download fehlgeschlagen ist".to_owned())
             );
         });
         out.textures_delta.clear();
