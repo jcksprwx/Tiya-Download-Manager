@@ -145,6 +145,8 @@ fn languages(root: &std::path::Path) {
 fn commit() {
     println!("cargo:rerun-if-changed=../../.git/HEAD");
     println!("cargo:rerun-if-changed=../../.git/logs/HEAD");
+    println!("cargo:rerun-if-changed=../../.git/refs/tags");
+    println!("cargo:rerun-if-env-changed=GITHUB_REF_NAME");
     let hash = std::process::Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])
         .output()
@@ -154,4 +156,21 @@ fn commit() {
         .filter(|h| !h.is_empty())
         .unwrap_or_else(|| "unknown".into());
     println!("cargo:rustc-env=MDM_COMMIT={hash}");
+
+    let tag_version = std::env::var("GITHUB_REF_NAME")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| s.starts_with('v') && s.len() > 1)
+        .or_else(|| {
+            std::process::Command::new("git")
+                .args(["describe", "--tags", "--exact-match", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+                .filter(|s| s.starts_with('v') && s.len() > 1)
+        })
+        .map(|s| s.trim_start_matches('v').to_owned())
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+    println!("cargo:rustc-env=TDM_DISPLAY_VERSION={tag_version}");
 }
