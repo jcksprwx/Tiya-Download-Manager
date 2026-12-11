@@ -9,12 +9,22 @@ use crate::{
 
 type FileRow = (usize, tdm_torrent::FileEntry, bool, u64);
 
+/// What Torrent → Files... changed, applied once a change: the files chosen (files, all of
+/// them, bytes), and the files' priorities (#2738; `TorrentSpec::priorities`).
+#[derive(Debug, Default, PartialEq)]
+pub struct FilesChange {
+    pub chosen: Option<(Vec<usize>, bool, u64)>,
+    pub priorities: Option<Vec<u8>>,
+}
+
 pub struct TorrentFiles {
     pub id: u64,
     rows: Vec<FileRow>,
     base: PathBuf,
     complete: bool,
-    pending: Option<(Vec<usize>, bool, u64)>,
+    pending: Option<FilesChange>,
+    /// The files' priorities as saved (`TorrentSpec::priorities`), for the tree when it is made.
+    levels: Vec<u8>,
     /// The torrent's name, and how many files and bytes it holds (the window's first line).
     heading: String,
     /// The files as a folder tree with search (filetreeview.rs), made once they are drawn.
@@ -87,15 +97,16 @@ impl TorrentFiles {
             base: root,
             complete,
             pending: None,
+            levels: spec.priorities.clone(),
             view: None,
         })
     }
 
-    pub fn take_selection(&mut self) -> Option<(Vec<usize>, bool, u64)> {
+    pub fn take_selection(&mut self) -> Option<FilesChange> {
         self.pending.take()
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Option<(Vec<usize>, bool, u64)>> {
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Option<FilesChange>> {
         let mut changed = None;
         let outcome = dialogs::window(
             ctx,
@@ -130,10 +141,11 @@ impl TorrentFiles {
                 let id = self.id;
                 let view = self.view.get_or_insert_with(|| {
                     let mut view = crate::filetreeview::FileTreeView::new(
-                        build_tree(&self.rows),
+                        build_tree(&self.rows, &self.levels),
                         format!("torrent-files-{id}"),
                     );
                     view.tree.open_to(2);
+                    view.priorities = true;
                     view
                 });
                 view.double_click_opens = self.complete;
@@ -147,7 +159,7 @@ impl TorrentFiles {
                     cell: &cell,
                 };
                 let list = r(o, 18.0, 67.0, 510.0, 293.0);
-                let body = crate::filetreeview::FileTreeView::frame(ui, list, Some(&done));
+                let body = crate::filetreeview::FileTreeView::frame(ui, list, Some(&done), true);
                 let opened = view.list(ui, body, Some(&done));
                 let end = view.buttons(ui, o, 18.0, 368.0, true);
                 // What an action had to keep (one file stays chosen).
@@ -244,14 +256,16 @@ impl TorrentFiles {
     }
 }
 
-/// The tree of `rows` (padding files are left out when the rows are read); one file always stays chosen.
-fn build_tree(rows: &[FileRow]) -> crate::filetree::FileTree {
+/// The tree of `rows` (padding files are left out when the rows are read), each chosen file
+/// with its priority level from `levels`; one file always stays chosen.
+fn build_tree(rows: &[FileRow], levels: &[u8]) -> crate::filetree::FileTree {
     crate::filetree::FileTree::new(
         rows.iter().map(|(i, f, on, _)| crate::filetree::Entry {
             index: *i,
             path: f.path.to_string_lossy().into_owned(),
             size: f.size,
             chosen: *on,
+            level: levels.get(*i).copied().unwrap_or(0),
             padding: f.padding,
         }),
         true,
@@ -279,22 +293,24 @@ fn file_state(rows: &[FileRow], index: usize, on: bool) -> String {
     }
 }
 
-/// What the tree's last action chose, as the one update it sends (files, all of them, bytes),
-/// with `rows` following it; None when nothing changed.
+/// What the tree's last action changed, as the one update it sends: what is chosen (files,
+/// all of them, bytes), with `rows` following it, and the priorities; None when nothing
+/// changed.
 fn update_from_tree(
     tree: &mut crate::filetree::FileTree,
     rows: &mut [FileRow],
-) -> Option<(Vec<usize>, bool, u64)> {
-    if !tree.take_changed() {
-        return None;
-    }
-    for row in rows.iter_mut() {
-        row.2 = tree.is_chosen(row.0);
-    }
-    let files = tree.chosen_files();
-    let all = files.len() == rows.len();
-    let size = tree.chosen().1;
-    Some((files, all, size))
+) -> Option<FilesChange> {
+    let chosen = tree.take_changed().then(|| {
+        for row in rows.iter_mut() {
+            row.2 = tree.is_chosen(row.0);
+        }
+        let files = tree.chosen_files();
+        let all = files.len() == rows.len();
+        let size = tree.chosen().1;
+        (files, all, size)
+    });
+    let priorities = tree.take_priorities_changed().then(|| tree.priorities());
+    (chosen.is_some() || priorities.is_some()).then_some(FilesChange { chosen, priorities })
 }
 
 /// What each file has, from the torrent's saved piece map at `map` (`tdm_torrent::piece_map_file`):

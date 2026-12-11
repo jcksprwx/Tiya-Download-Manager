@@ -442,6 +442,48 @@ pub struct FileEntry {
     pub padding: bool,
 }
 
+/// A file's priority (#2738): Skip leaves it out (it isn't one of the chosen files); of the
+/// others, a higher one's pieces are asked for first (each peer for the highest it has), so
+/// Maximum files come before High ones, High before Normal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FilePriority {
+    Skip,
+    #[default]
+    Normal,
+    High,
+    Maximum,
+}
+
+impl FilePriority {
+    /// From the highest down, as menus list them.
+    pub const ALL: [FilePriority; 4] = [
+        FilePriority::Maximum,
+        FilePriority::High,
+        FilePriority::Normal,
+        FilePriority::Skip,
+    ];
+
+    /// A chosen file's level as saved and as the engine takes it: Normal 0, High 1, Maximum 2
+    /// (Skip has none: the file isn't chosen).
+    pub fn level(self) -> u8 {
+        match self {
+            FilePriority::Skip | FilePriority::Normal => 0,
+            FilePriority::High => 1,
+            FilePriority::Maximum => 2,
+        }
+    }
+
+    /// A chosen file's priority from its saved level (an unknown one reads as Maximum, the
+    /// highest there is).
+    pub fn of_level(level: u8) -> FilePriority {
+        match level {
+            0 => FilePriority::Normal,
+            1 => FilePriority::High,
+            _ => FilePriority::Maximum,
+        }
+    }
+}
+
 /// What a torrent holds, before anything is downloaded.
 #[derive(Clone, Debug)]
 pub struct Meta {
@@ -769,6 +811,10 @@ pub struct Torrents {
     /// Serializes lifecycle operations per info hash so background releases and user actions
     /// cannot race on `<hash>.bitv`.
     ops: std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Each torrent's file priorities ([`Torrents::set_priorities`]) by info hash (lowercase):
+    /// every add of it (a start, a re-add, an attach) hands them to the engine, so they hold
+    /// from its first piece.
+    priorities: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
 }
 
 pub(crate) type Handle = Arc<librqbit::ManagedTorrent>;
@@ -1228,6 +1274,7 @@ impl Torrents {
             readding,
             budget,
             ops: Default::default(),
+            priorities: Default::default(),
         })
     }
 
@@ -1355,6 +1402,7 @@ impl Torrents {
         let opts = AddTorrentOptions {
             paused,
             only_files: files,
+            file_priorities: self.priorities_of(&wanted),
             output_folder: Some(folder.to_string_lossy().into_owned()),
             // Resuming after a restart finds our own partial files there.
             overwrite: true,
@@ -1543,6 +1591,42 @@ impl Torrents {
         Ok(())
     }
 
+    /// Each file's priority level ([`FilePriority::level`] by its index in the torrent; a file
+    /// past the end is Normal), kept for every later add of it and applied now if the session
+    /// has it: the next piece each peer is asked for follows them. Which files are downloaded
+    /// at all is [`Self::choose`]'s. Never waits, as [`Self::seen`].
+    pub fn set_priorities(&self, hash: &str, levels: Vec<u8>) {
+        let mut levels = levels;
+        while levels.last() == Some(&0) {
+            levels.pop();
+        }
+        if let Some(h) = self.handle(hash) {
+            h.set_file_priorities(levels.clone());
+        }
+        let mut all = self.priorities.lock().unwrap();
+        if levels.is_empty() {
+            all.remove(&hash.to_ascii_lowercase());
+        } else {
+            all.insert(hash.to_ascii_lowercase(), levels);
+        }
+    }
+
+    /// Each file's priority level as the engine has them (empty: all Normal).
+    pub fn priorities(&self, hash: &str) -> Vec<u8> {
+        match self.handle(hash) {
+            Some(h) => h.file_priorities(),
+            None => self.priorities_of(hash).unwrap_or_default(),
+        }
+    }
+
+    fn priorities_of(&self, hash: &str) -> Option<Vec<u8>> {
+        self.priorities
+            .lock()
+            .unwrap()
+            .get(&hash.to_ascii_lowercase())
+            .cloned()
+    }
+
     /// Change which files are downloaded.
     pub async fn choose(&self, hash: &str, files: &HashSet<usize>) -> Result<(), TorrentError> {
         let h = self.session.get(id(hash)?).ok_or(TorrentError::Unknown)?;
@@ -1667,6 +1751,10 @@ impl Torrents {
         let lock = self.op_lock(hash);
         let _guard = lock.lock().await;
         self.readding
+            .lock()
+            .unwrap()
+            .remove(&hash.to_ascii_lowercase());
+        self.priorities
             .lock()
             .unwrap()
             .remove(&hash.to_ascii_lowercase());
@@ -6944,5 +7032,41 @@ mod tests {
 
         t.remove(&hash, false).await.unwrap();
         t.stop().await;
+    }
+
+    /// #2738: a torrent's file priorities hold from its add, are changed while it runs, and are
+    /// kept when it is added again (Add trackers, Recheck); trailing Normal ones are dropped.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn file_priorities_are_set_and_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = Torrents::start(offline(&tmp.path().join("state")))
+            .await
+            .unwrap();
+        let bytes = torrent_naming("fine.bin");
+        let hash = torrent_hash(&bytes).unwrap();
+        t.set_priorities(&hash, vec![2, 0, 0]);
+        let hash = t
+            .add(&bytes, &tmp.path().join("out"), None, Vec::new(), true)
+            .await
+            .unwrap();
+        assert_eq!(t.priorities(&hash), [2], "from the add on");
+        t.set_priorities(&hash.to_ascii_uppercase(), vec![1]);
+        assert_eq!(t.priorities(&hash), [1]);
+        t.readd(&hash, &bytes, false).await.unwrap();
+        assert_eq!(t.priorities(&hash), [1], "kept");
+        t.set_priorities(&hash, vec![0]);
+        assert!(t.priorities(&hash).is_empty());
+        t.readd(&hash, &bytes, true).await.unwrap();
+        assert!(t.priorities(&hash).is_empty(), "all Normal again");
+        t.stop().await;
+        assert_eq!(
+            FilePriority::of_level(FilePriority::High.level()),
+            FilePriority::High
+        );
+        assert_eq!(
+            FilePriority::of_level(FilePriority::Maximum.level()),
+            FilePriority::Maximum
+        );
+        assert_eq!(FilePriority::Skip.level(), FilePriority::Normal.level());
     }
 }

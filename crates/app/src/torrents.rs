@@ -66,6 +66,12 @@ pub struct TorrentSpec {
     /// list never twice. A private torrent records it too: it was looked at, and gets nothing.
     #[serde(default)]
     pub public_list: u64,
+    /// Each file's download priority (#2738) by its index in the torrent
+    /// (`tdm_torrent::FilePriority::level`: 0 Normal, 1 High, 2 Maximum), trailing Normal ones
+    /// left out; empty: all Normal. A file not chosen ([`files`](Self::files)) is Skip,
+    /// whatever this says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub priorities: Vec<u8>,
 }
 
 fn subfolder_by_default() -> bool {
@@ -860,6 +866,8 @@ impl Host {
                     None => None,
                 };
                 if let Some(t) = running {
+                    // The files' priorities go with the files chosen (#2738).
+                    t.set_priorities(hash, spec.priorities.clone());
                     if !t.has(hash) {
                         let bytes = read_kept(hash).await?;
                         // Its ticked files are made (or checked) and handed over as at Start,
@@ -1733,6 +1741,31 @@ fn lab_peers() -> Vec<std::net::SocketAddr> {
         .collect()
 }
 
+/// A starting [`Run`] is in the session (added or resumed as `t`): Ready, and what was set
+/// while it started handed to the engine. Under the limit's, the order's and the priorities'
+/// locks, each taken before the state's as its setter does (`Run::set_speed_limit`,
+/// `Run::set_order`, `Run::set_priorities`), so a change made meanwhile is either seen here or
+/// applied there once it is Ready. librqbit keeps a torrent's limits only while the session
+/// runs: set them each start.
+fn become_ready(
+    t: &Arc<Torrents>,
+    hash: &str,
+    state: &Mutex<RunState>,
+    own: &Mutex<(Option<u64>, Option<u64>)>,
+    order: &Mutex<tdm_torrent::PieceOrder>,
+    priorities: &Mutex<Vec<u8>>,
+) {
+    let own = own.lock().unwrap();
+    let order = order.lock().unwrap();
+    let priorities = priorities.lock().unwrap();
+    *state.lock().unwrap() = RunState::Ready(t.clone());
+    let _ = t.set_torrent_limits(hash, own.0, own.1);
+    // Added just now: still checking its files, no piece asked for yet.
+    let _ = t.set_order(hash, *order);
+    // Set before the add (or resume) too; a change since reaches the engine only now (#2738).
+    t.set_priorities(hash, priorities.clone());
+}
+
 /// A running torrent download.
 pub struct Run {
     state: Arc<Mutex<RunState>>,
@@ -1754,6 +1787,9 @@ pub struct Run {
     /// The order its pieces are downloaded in (`TorrentSpec::order`): set once it is in the
     /// session, and again on each change.
     order: Arc<Mutex<tdm_torrent::PieceOrder>>,
+    /// Its files' priorities (`TorrentSpec::priorities`, #2738): handed to the session before
+    /// it is added or resumed, and again on each change.
+    priorities: Arc<Mutex<Vec<u8>>>,
     /// The torrents an action is busy with (`Host::act`): while this one is, it shows as
     /// checking, with the bytes last seen (`last`: done, total), not as gone or stopped.
     busy: Arc<Mutex<HashSet<String>>>,
@@ -1808,6 +1844,8 @@ impl Run {
         let state = Arc::new(Mutex::new(RunState::Starting));
         let own = Arc::new(Mutex::new((limit, spec.upload_limit)));
         let order = Arc::new(Mutex::new(spec.order()));
+        let priorities = Arc::new(Mutex::new(spec.priorities.clone()));
+        let priorities2 = priorities.clone();
         let busy = host.busy.clone();
         let (out, host, spec2, own2) = (state.clone(), host.clone(), spec.clone(), own.clone());
         let order2 = order.clone();
@@ -1815,6 +1853,9 @@ impl Run {
             let res = async {
                 let swapped = prepare_storage(&host, &spec2, &dest, protected).await?;
                 let t = host.session(known).await?;
+                // Its files' priorities before it asks any peer for a piece: the add below
+                // hands them to the engine, a resume finds them set.
+                t.set_priorities(&spec2.hash, priorities2.lock().unwrap().clone());
                 if swapped {
                     if t.has(&spec2.hash) {
                         // A file was replaced while it was stopped: the engine still writes to
@@ -1853,17 +1894,7 @@ impl Run {
             }
             .await;
             match res {
-                Ok(t) => {
-                    // Under the limit's lock, so a change made meanwhile (set_speed_limit) is
-                    // either seen here or applied there once it is Ready. librqbit keeps a
-                    // torrent's limits only while the session runs: set them each start.
-                    let own = own2.lock().unwrap();
-                    let order = order2.lock().unwrap();
-                    *out.lock().unwrap() = RunState::Ready(t.clone());
-                    let _ = t.set_torrent_limits(&spec2.hash, own.0, own.1);
-                    // Added just now: still checking its files, no piece asked for yet.
-                    let _ = t.set_order(&spec2.hash, *order);
-                }
+                Ok(t) => become_ready(&t, &spec2.hash, &out, &own2, &order2, &priorities2),
                 Err(e) => *out.lock().unwrap() = RunState::Failed(e),
             }
         });
@@ -1878,6 +1909,7 @@ impl Run {
             marked: Arc::new(std::sync::atomic::AtomicU8::new(0)),
             limit: own,
             order,
+            priorities,
             busy,
             last: Mutex::new((0, None)),
             releasing: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -2045,6 +2077,15 @@ impl Run {
         *own = order;
         if let Some(t) = self.session() {
             let _ = t.set_order(&self.hash, order);
+        }
+    }
+
+    /// Its files' priorities (#2738): now if it is in the session, else once it is.
+    pub fn set_priorities(&self, levels: Vec<u8>) {
+        let mut own = self.priorities.lock().unwrap();
+        own.clone_from(&levels);
+        if let Some(t) = self.session() {
+            t.set_priorities(&self.hash, levels);
         }
     }
 
@@ -2352,7 +2393,83 @@ mod tests {
             in_order: false,
             ends_first: true,
             public_list: 0,
+            priorities: Vec::new(),
         }
+    }
+
+    /// #2738: priorities set while a torrent starts (its start read them before the add, and
+    /// it isn't Ready yet) reach the engine once it is in the session, not at the next change
+    /// or start; once Ready, a change reaches it at once.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn priorities_set_while_it_starts_reach_the_engine() {
+        use tdm_torrent::librqbit;
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), b"abc").unwrap();
+        std::fs::write(source.join("b.bin"), b"defg").unwrap();
+        let spawner = librqbit::spawn_utils::BlockingSpawner::new(1);
+        let made = librqbit::create_torrent(
+            &source,
+            librqbit::CreateTorrentOptions {
+                name: Some("Set"),
+                trackers: Vec::new(),
+                piece_length: Some(16384),
+            },
+            &spawner,
+        )
+        .await
+        .unwrap();
+        let bytes = made.as_bytes().unwrap().to_vec();
+        let session = Arc::new(
+            Torrents::start(Config {
+                offline: true,
+                dht: false,
+                require_authorization: false,
+                ..Config::new(tmp.path().join("session"))
+            })
+            .await
+            .unwrap(),
+        );
+        let hash = session
+            .add(&bytes, &tmp.path().join("out"), None, Vec::new(), true)
+            .await
+            .unwrap();
+        // A run being started, with the priorities its start read before the add: none.
+        let run = Run {
+            state: Arc::new(Mutex::new(RunState::Starting)),
+            rt: tokio::runtime::Handle::current(),
+            hash: hash.clone(),
+            url: magnet_url(&hash, "Set"),
+            stopped: Arc::new(Mutex::new(false)),
+            keep_sharing: false,
+            folder: tmp.path().join("out"),
+            marked: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            limit: Arc::new(Mutex::new((None, None))),
+            order: Arc::new(Mutex::new(tdm_torrent::PieceOrder::RarestFirst)),
+            priorities: Arc::new(Mutex::new(Vec::new())),
+            busy: Arc::default(),
+            last: Mutex::new((0, None)),
+            releasing: Arc::default(),
+        };
+        session.set_priorities(&hash, run.priorities.lock().unwrap().clone());
+        // Set (Maximum on the second file) while it starts: kept with the run only.
+        run.set_priorities(vec![0, 2]);
+        assert!(session.priorities(&hash).is_empty(), "not Ready yet");
+        // In the session now: the engine has what was set meanwhile.
+        become_ready(
+            &session,
+            &hash,
+            &run.state,
+            &run.limit,
+            &run.order,
+            &run.priorities,
+        );
+        assert_eq!(session.priorities(&hash), [0, 2]);
+        // Ready: a change reaches the engine at once.
+        run.set_priorities(vec![1]);
+        assert_eq!(session.priorities(&hash), [1]);
+        session.stop().await;
     }
 
     #[test]
@@ -2783,6 +2900,7 @@ mod tests {
             in_order: false,
             ends_first: true,
             public_list: 0,
+            priorities: Vec::new(),
         };
         let off = SharingLimits::default();
         let ratio2 = SharingLimits {
