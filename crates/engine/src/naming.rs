@@ -574,15 +574,7 @@ pub fn sanitize(name: &str) -> String {
             }
         })
         .collect();
-    let cleaned = clamp(cleaned.trim().trim_end_matches(['.', ' ']));
-    if cleaned.is_empty() {
-        return "download".to_owned();
-    }
-    if is_windows_reserved(&cleaned) {
-        format!("_{cleaned}")
-    } else {
-        cleaned
-    }
+    clamp(cleaned.trim())
 }
 
 /// Whether `name` (with or without an extension) names one of Windows' reserved DOS devices
@@ -785,12 +777,18 @@ fn fit_stem_in(dir: &Path, name: &str, limits: Limits) -> Option<String> {
     if room < MIN_NAME {
         return None;
     }
+    let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
     let (stem, ext) = stem_and_ext(name);
-    if limits.len(stem) <= room {
-        return Some(name.to_owned());
+    let mut stem = if limits.len(stem) <= room {
+        stem.to_owned()
+    } else {
+        cut(stem, room, limits)
+    };
+    if stem.is_empty() {
+        stem = "download".to_owned();
+    } else if is_windows_reserved(&stem) {
+        stem = cut(&format!("_{stem}"), room, limits);
     }
-    let stem = cut(stem, room, limits);
-    let stem = if stem.is_empty() { "download" } else { &stem };
     Some(format!("{stem}{ext}"))
 }
 
@@ -940,9 +938,21 @@ fn clamp(name: &str) -> String {
     clamp_to(name, MAX_NAME, Limits::here())
 }
 
-/// `name` within `max` ([`Limits`]' units), its extension kept, without a trailing dot or space.
+/// `name` within `max` ([`Limits`]' units), its extension kept, without a trailing dot or space,
+/// never empty and never a Windows reserved device name.
 fn clamp_to(name: &str, max: usize, limits: Limits) -> String {
-    let name = name.trim_end_matches(['.', ' ']);
+    let out = clamp_raw(name, max, limits);
+    if out.is_empty() {
+        return cut("download", max, limits);
+    }
+    if is_windows_reserved(&out) {
+        return clamp_raw(&format!("_{out}"), max, limits);
+    }
+    out
+}
+
+fn clamp_raw(name: &str, max: usize, limits: Limits) -> String {
+    let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
     let len = |s: &str| limits.len(s);
     if len(name) <= max {
         return name.to_owned();
@@ -952,7 +962,7 @@ fn clamp_to(name: &str, max: usize, limits: Limits) -> String {
             if i > 0
                 && len(&name[i..]) > 1
                 && len(&name[i..]) <= 16
-                && !name[i + 1..].contains(' ') =>
+                && !name[i + 1..].contains(char::is_whitespace) =>
         {
             (&name[..i], &name[i..])
         }
@@ -960,10 +970,17 @@ fn clamp_to(name: &str, max: usize, limits: Limits) -> String {
     };
     let kept = cut(stem, max.saturating_sub(len(ext)), limits);
     if kept.is_empty() {
-        return cut(name, max, limits);
+        let whole = cut(name, max, limits);
+        if !whole.is_empty() {
+            return whole;
+        }
+        if !ext.is_empty() && len("download") + len(ext) <= max {
+            return format!("download{ext}");
+        }
+        return String::new();
     }
     format!("{kept}{ext}")
-        .trim_end_matches(['.', ' '])
+        .trim_end_matches(|c: char| c == '.' || c.is_whitespace())
         .to_owned()
 }
 

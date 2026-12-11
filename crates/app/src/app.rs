@@ -1990,6 +1990,62 @@ fn torrent_file_path(s: &str) -> bool {
     }
 }
 
+/// The most of a .url file read: Explorer's own are a few lines, so a file grown past this is
+/// not one, and is not read on the window's thread.
+const SHORTCUT_LIMIT: u64 = 64 * 1024;
+
+/// The address a Windows Internet Shortcut (.url) dropped on TDM names (#2684): read from its
+/// `[InternetShortcut]` section, to go the way a dropped link does. `None`: not a .url file,
+/// one that can't be read, or one with no address in it, so the file itself goes on as before.
+fn shortcut_address(s: &str) -> Option<String> {
+    use std::io::Read as _;
+    let path = std::path::Path::new(s.trim().trim_matches('"'));
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("url"))
+    {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(SHORTCUT_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > SHORTCUT_LIMIT {
+        return None;
+    }
+    let url = internet_shortcut_url(&String::from_utf8_lossy(&bytes))?;
+    // Only an address TDM downloads (http, https, ftp, a magnet link). Anything else in a
+    // shortcut (a `file://` link, a path on this computer) is ignored, as before (#2684): a
+    // shortcut never stands in for a local list or .torrent file nobody dropped.
+    let downloadable = url::Url::parse(&url).is_ok_and(|u| tdm_engine::supported(&u))
+        || tdm_torrent::Source::magnet(&url).is_some();
+    downloadable.then_some(url)
+}
+
+/// The `URL=` line of a Windows Internet Shortcut's text: the first one in its
+/// `[InternetShortcut]` section, as Explorer writes it, trimmed; `None` when the section or the
+/// line isn't there. Sections and keys are taken without case, as Windows reads them.
+fn internet_shortcut_url(text: &str) -> Option<String> {
+    let mut section = "";
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            section = name.trim();
+        } else if section.eq_ignore_ascii_case("InternetShortcut")
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().eq_ignore_ascii_case("URL")
+        {
+            let url = value.trim();
+            if !url.is_empty() {
+                return Some(url.to_owned());
+            }
+        }
+    }
+    None
+}
+
 /// The Google Drive file whose player the browser's video button was clicked over (#34, #758):
 /// the page itself when it is a Drive file's (`video_page`), or, when the button sent the player's
 /// own stream (on Google's hosts), the file identified by `driveid` / `docid` or the page it came from
@@ -13960,9 +14016,16 @@ impl App {
     }
 
     /// Links or files dropped (on the main window, on the drop target): one address, a magnet
-    /// link or a .torrent file goes the usual way (Download File Info, Add torrent); several
-    /// addresses, or a list file (.txt, .ef2, .htm, .csv), show in Import to tick first.
+    /// link, a .torrent file or a Windows Internet Shortcut (.url) naming one goes the usual
+    /// way (Download File Info, Add torrent); several addresses, or a list file (.txt, .ef2,
+    /// .htm, .csv), show in Import to tick first.
     fn dropped(&mut self, items: Vec<String>, ctx: &egui::Context) {
+        // A .url dragged off the desktop or out of Favorites names its address inside (#2684):
+        // go on as if that address itself had been dropped.
+        let items: Vec<String> = items
+            .into_iter()
+            .map(|s| shortcut_address(&s).unwrap_or(s))
+            .collect();
         let list_file = |s: &str| {
             let p = std::path::Path::new(s);
             p.is_file()
