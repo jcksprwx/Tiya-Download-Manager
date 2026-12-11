@@ -1,7 +1,7 @@
-//! One download: probe, parallel connections driven by the planner, positional writes, progress.
+﻿//! One download: probe, parallel connections driven by the planner, positional writes, progress.
 //!
-//! The first connection is also the probe: a plain `GET` (no Range, as IDM does Ã¢â‚¬â€ D-007) that
-//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Ã‚Â§1).
+//! The first connection is also the probe: a plain `GET` (no Range, as IDM does ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â D-007) that
+//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Ãƒâ€šÃ‚Â§1).
 //! Range support is learned from the first range answer: 206 confirms it; 200 means the server
 //! ignores ranges, so the file goes back to the probe connection alone.
 //! One HTTP/1.1 client per download, shared by its connections: one pool (keep-alive sockets
@@ -92,10 +92,10 @@ pub struct Options {
     /// address once each proved to be the same file (crate::mirrors). Empty: none, and the
     /// download goes as it always did.
     pub mirrors: Vec<Url>,
-    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Ã‚Â§4). Read through
+    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Ãƒâ€šÃ‚Â§4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
-    /// Smallest half a split may leave. IDM split pieces down to Ã¢â€°Â¤ 12.6 KB (lab S4, D-007).
+    /// Smallest half a split may leave. IDM split pieces down to ÃƒÂ¢Ã¢â‚¬Â°Ã‚Â¤ 12.6 KB (lab S4, D-007).
     pub min_split: u64,
     pub connect_timeout: Duration,
     /// Max silence on a connection before it is considered dead.
@@ -152,16 +152,16 @@ pub struct Options {
     /// 403 over the other one (#1660, a link signed for one family's address). The download's
     /// own: every client it makes follows it, and no other download does. Set by the engine.
     pub family: Vec<(String, bool)>,
-    /// Options Ã¢â€ â€™ Connection Ã¢â€ â€™ DNS: who answers the names (#36).
+    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Connection ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ DNS: who answers the names (#36).
     pub dns: crate::dns::DnsChoice,
-    /// Options Ã¢â€ â€™ Proxy / Socks Ã¢â€ â€™ Network adapter (#35): the adapter every connection goes
+    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Network adapter (#35): the adapter every connection goes
     /// through, or none at all.
     pub route: crate::net::Route,
     /// A service account that unlocks this download's link first (#44, `crate::unlock`): asked
     /// before the first request and when the direct link dies. Not in the resume state (like
     /// the headers): whoever resumes gives it again.
     pub unlocker: Option<Arc<dyn crate::unlock::Unlocker>>,
-    /// Options Ã¢â€ â€™ Proxy / Socks.
+    /// Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks.
     pub proxy: Proxy,
     /// A limit shared by every download using the same limiter (a global speed cap), on top
     /// of the download's own.
@@ -204,8 +204,8 @@ pub struct Options {
     /// Called with the part file's path right after the engine creates it, before any data
     /// is written: once per new download (`Download::start`, `fetch`), never by a resume, which
     /// writes into the part file it finds. The part file is renamed (never copied) to the final
-    /// name, so whatever the hook attaches to it Ã¢â‚¬â€ Windows' Mark of the Web stream, macOS'
-    /// quarantine attribute Ã¢â‚¬â€ stays with the finished file.
+    /// name, so whatever the hook attaches to it ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Windows' Mark of the Web stream, macOS'
+    /// quarantine attribute ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â stays with the finished file.
     pub on_file_created: Option<FileHook>,
     /// From the browser: the MIME type its own download had. A web page where it had another
     /// type is the server refusing MDM (a firewall's "The requested URL was rejected"), an error
@@ -269,7 +269,7 @@ impl std::fmt::Debug for FileHook {
     }
 }
 
-/// Which proxy downloads go through (Options Ã¢â€ â€™ Proxy / Socks).
+/// Which proxy downloads go through (Options ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Proxy / Socks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Proxy {
     /// "No proxy/socks" (IDM's default): direct connections. yt-dlp and gallery-dl are given no
@@ -281,7 +281,7 @@ pub enum Proxy {
     Direct,
     /// "Use system settings": Windows' proxy (and the environment's).
     System,
-    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://Ã¢â‚¬Â¦`), with an
+    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦`), with an
     /// optional login, for the listed schemes.
     Manual {
         url: String,
@@ -417,7 +417,7 @@ impl Destination {
 #[derive(Clone, Debug)]
 pub struct Request {
     pub url: Url,
-    /// Extra headers sent on every request (Referer, Cookie, Authorization Ã¢â‚¬Â¦).
+    /// Extra headers sent on every request (Referer, Cookie, Authorization ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦).
     pub headers: HeaderMap,
     pub dest: Destination,
 }
@@ -647,7 +647,7 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
 }
 
 /// A network error in words a user can act on, with its deepest cause ("connection refused",
-/// "dns error: Ã¢â‚¬Â¦") but not the address, which the dialog already shows.
+/// "dns error: ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦") but not the address, which the dialog already shows.
 fn describe_http(e: &reqwest::Error) -> String {
     let what = if e.is_timeout() {
         "the server did not answer in time"
@@ -687,7 +687,7 @@ fn describe_net(kind: NetKind, cause: &str) -> String {
     }
 }
 
-/// "Ã¢â‚¬Â¦ refused it. (os error 10061)" Ã¢â€ â€™ "Ã¢â‚¬Â¦ refused it".
+/// "ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ refused it. (os error 10061)" ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ "ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ refused it".
 pub(crate) fn strip_os_error_code(s: &str) -> String {
     let s = match s.rfind(" (os error ") {
         Some(i) if s.ends_with(')') => &s[..i],
@@ -755,7 +755,7 @@ impl From<disk::Refusal> for Error {
 
 /// The request headers to send to `to` when they were given for `from`: credentials
 /// (cookies, authorization) never follow a redirect to another host or from https down to
-/// http Ã¢â‚¬â€ as reqwest does while it follows the redirect itself Ã¢â‚¬â€ except between one site's own
+/// http ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â as reqwest does while it follows the redirect itself ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â except between one site's own
 /// hosts (`sites::same_party`: a Drive link's cookies go to Drive's file host).
 pub(crate) fn scoped_headers(headers: &HeaderMap, from: &Url, to: &Url) -> HeaderMap {
     let mut h = headers.clone();
@@ -4104,8 +4104,8 @@ const SYNC_BYTES_MIN: u64 = 1 << 20;
 const SYNC_EVERY: Duration = Duration::from_secs(30);
 /// What the first progress flush is guessed to write per second before one has been measured: a
 /// hard disk's speed, fast enough that an on-time first tick (up to 2 s of a 1 Gbit/s link into
-/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that Ã¢â‚¬â€ added to whatever
-/// time the start-up state's `fsync` already spent waiting for the disk Ã¢â‚¬â€ a late first flush on a
+/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â added to whatever
+/// time the start-up state's `fsync` already spent waiting for the disk ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â a late first flush on a
 /// busy disk (#1633, whether 660 MiB filled the cache or ~200 MiB on a slower link still left
 /// `HOLD_MAX` free) isn't taken to cost less than the ~5 s backlog still ahead of it.
 const FIRST_SYNC_RATE: u64 = 150 << 20;
@@ -4141,8 +4141,8 @@ impl Synced {
     }
 
     /// How long a flush of `new` bytes (written since the last one began) should take: as long
-    /// as that one took for each byte it caught up with, or Ã¢â‚¬â€ before any progress flush has
-    /// measured the disk (`covered == 0` or `took` zero, #1633) Ã¢â‚¬â€ `new` at `FIRST_SYNC_RATE` plus
+    /// as that one took for each byte it caught up with, or ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â before any progress flush has
+    /// measured the disk (`covered == 0` or `took` zero, #1633) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `new` at `FIRST_SYNC_RATE` plus
     /// whatever time `took` recorded for the start-up state's `fsync` waiting on any work already
     /// in the disk's queue. What waits in the cache is what came since (above), by bytes, not by
     /// time: what the connections kept in memory while the last flush held their writes reaches the
@@ -4633,7 +4633,7 @@ fn agent_refused(e: &Error) -> bool {
 
 /// A first answer that refuses MDM's connection for not being a browser's (#668): the site's bot
 /// check (`Error::BotCheck`, Cloudflare's), or 412 Precondition Failed, which MDM's first
-/// request, sent without any precondition (no `If-Ã¢â‚¬Â¦` header), can only get as such a refusal
+/// request, sent without any precondition (no `If-ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦` header), can only get as such a refusal
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
@@ -5245,7 +5245,7 @@ pub async fn page_videos(
 }
 
 /// Where a page leads on to and after how long, from its `Refresh` value or a meta refresh's
-/// `content` (`5; url=next.html`, `0;URL='https://Ã¢â‚¬Â¦'`, `3, https://Ã¢â‚¬Â¦`), relative to `base`.
+/// `content` (`5; url=next.html`, `0;URL='https://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦'`, `3, https://ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦`), relative to `base`.
 /// None unless it leads to another http(s) address: a page that only reloads itself is the
 /// answer.
 fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
@@ -5279,7 +5279,7 @@ fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
     })
 }
 
-/// The redirect a page's `<meta http-equiv="refresh" content="Ã¢â‚¬Â¦">` makes (`refresh_target`).
+/// The redirect a page's `<meta http-equiv="refresh" content="ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦">` makes (`refresh_target`).
 fn meta_refresh(page: &[u8], base: &Url) -> Option<(Duration, Url)> {
     let page = String::from_utf8_lossy(page);
     html::tags(&page, "meta").find_map(|(_, tag)| {
@@ -5681,7 +5681,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     .with_planner(|p| (p.active_workers(), p.receiving_workers()));
                 let others = working > 0;
                 // An extra connection refused while others work: the host's connection limit.
-                // Once learned (twice seen), this connection retires instead of retrying Ã¢â‚¬â€ if the
+                // Once learned (twice seen), this connection retires instead of retrying ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â if the
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
@@ -6323,7 +6323,7 @@ fn same_file(ctx: &Ctx, resp: &Head) -> bool {
 /// download, so the next request validates with the date (and the overlap check).
 fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
-    // Sent with an ETag (dates never start with a quote) Ã¢â‚¬â€ possibly one another connection has
+    // Sent with an ETag (dates never start with a quote) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â possibly one another connection has
     // just dropped, so don't compare it with the current one.
     let sent_etag = sent.is_some_and(|s| s.as_bytes().starts_with(b"\""));
     // Another node's ETag differs from the one sent. The same ETag is that too only from a
@@ -6587,6 +6587,84 @@ pub(crate) fn is_web_page(h: &HeaderMap) -> bool {
     h.get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(is_web_page_type)
+}
+
+/// Computes `Sec-Fetch-Site` (`same-origin`, `same-site`, `cross-site`, or `none`) by comparing
+/// the `Referer` / page URL against `target`.
+pub fn sec_fetch_site(origin: Option<&Url>, target: &Url) -> &'static str {
+    let Some(from) = origin else {
+        return "none";
+    };
+    let (Some(fh), Some(th)) = (from.host_str(), target.host_str()) else {
+        return "cross-site";
+    };
+    let fh = fh.to_ascii_lowercase();
+    let th = th.to_ascii_lowercase();
+    if from.scheme() == target.scheme()
+        && fh == th
+        && from.port_or_known_default() == target.port_or_known_default()
+    {
+        return "same-origin";
+    }
+    if matches!(from.scheme(), "http" | "https")
+        && from.scheme() == target.scheme()
+        && registrable_domain(&fh) == registrable_domain(&th)
+    {
+        return "same-site";
+    }
+    "cross-site"
+}
+
+/// Best-effort registrable domain (`eTLD+1`): for `Sec-Fetch-Site` comparison, and the site a
+/// video look-up remembers its User-Agent for (`tdm_tools::agents`).
+pub fn registrable_domain(host: &str) -> &str {
+    let host = host.trim_end_matches('.');
+    let mut parts = host.rsplit('.');
+    let Some(tld) = parts.next() else {
+        return host;
+    };
+    let Some(sld) = parts.next() else {
+        return host;
+    };
+    let two_part_tld =
+        tld.len() == 2 && matches!(sld, "co" | "com" | "org" | "net" | "edu" | "gov" | "ac");
+    let keep = if two_part_tld { 3 } else { 2 };
+    let mut dots = 0;
+    for (idx, b) in host.bytes().enumerate().rev() {
+        if b == b'.' {
+            dots += 1;
+            if dots == keep {
+                return &host[idx + 1..];
+            }
+        }
+    }
+    host
+}
+
+/// Clones `headers` and adds browser `Sec-Fetch-*` headers for a media/subresource request.
+fn with_media_sec_fetch(headers: &HeaderMap, page: Option<&Url>, target: &Url) -> HeaderMap {
+    let mut out = headers.clone();
+    let referer = header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok());
+    let site = sec_fetch_site(referer.as_ref().or(page), target);
+    if !out.contains_key("sec-fetch-site") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-site"),
+            HeaderValue::from_static(site),
+        );
+    }
+    if !out.contains_key("sec-fetch-mode") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-mode"),
+            HeaderValue::from_static("no-cors"),
+        );
+    }
+    if !out.contains_key("sec-fetch-dest") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-dest"),
+            HeaderValue::from_static("video"),
+        );
+    }
+    out
 }
 
 fn is_web_page_type(content_type: &str) -> bool {
@@ -7793,7 +7871,7 @@ fn write_all_at(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// `Content-Range: bytes a-b/total` Ã¢â€ â€™ `(a, b, total)`; `total` is `None` for `*`.
+/// `Content-Range: bytes a-b/total` ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ `(a, b, total)`; `total` is `None` for `*`.
 pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64>), Error> {
     let raw = h
         .get(header::CONTENT_RANGE)
@@ -8029,8 +8107,8 @@ mod tests {
         // first flush starts.
         assert!(!fresh.due(64 * mb, 45 * gb, s(2), 0));
         // When writing the initial state took 5 s on a busy disk, a first flush on a ~40 MiB/s
-        // link still has HOLD_MAX free (185Ã¢â‚¬â€œ228 MiB in 5.1 s), so counting only new bytes at
-        // 150 MiB/s makes it look cheap (~1.2Ã¢â‚¬â€œ1.5 s) even though the disk's ~5 s backlog runs
+        // link still has HOLD_MAX free (185ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“228 MiB in 5.1 s), so counting only new bytes at
+        // 150 MiB/s makes it look cheap (~1.2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“1.5 s) even though the disk's ~5 s backlog runs
         // before it. With the initial sync duration included, both skip, and flush once slower.
         let busy_start = Synced {
             took: s(5),

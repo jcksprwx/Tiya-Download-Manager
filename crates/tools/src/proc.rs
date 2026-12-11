@@ -1,4 +1,4 @@
-//! Supervised helper processes (yt-dlp, gallery-dl): every child is in a Windows Job Object of
+﻿//! Supervised helper processes (yt-dlp, gallery-dl): every child is in a Windows Job Object of
 //! its own that kills it when we exit (even on a crash), or on Linux and macOS in a process group
 //! of its own that MDM's end kills ([`end_all`]), runs without a console window, gets its
 //! arguments in fixed layers (the user's extras, ours, then the fixed ones and `--` before the
@@ -37,10 +37,10 @@ pub enum ProcError {
     PathTooLong(std::path::PathBuf),
 }
 
-/// Options → Proxy / Socks → Network adapter (#35) for the helpers and the media-server checks;
+/// Options â†’ Proxy / Socks â†’ Network adapter (#35) for the helpers and the media-server checks;
 /// the app shares it as it changes ([`set_route`]).
 static ROUTE: std::sync::RwLock<tdm_engine::Route> = std::sync::RwLock::new(tdm_engine::Route::Any);
-/// Options → Connection → DNS (#36): what the relay looks the helpers' servers up with.
+/// Options â†’ Connection â†’ DNS (#36): what the relay looks the helpers' servers up with.
 static DNS: std::sync::RwLock<Option<tdm_engine::DnsChoice>> = std::sync::RwLock::new(None);
 /// The relay the helpers go through while an adapter is chosen, started when first needed.
 static RELAY: Mutex<Option<Arc<crate::relay::Relay>>> = Mutex::new(None);
@@ -87,7 +87,7 @@ pub fn cookie_browsers() -> Vec<&'static str> {
         .collect()
 }
 
-/// Options → Sites Logins → Cookies for video sites (#229): the browser whose cookies yt-dlp
+/// Options â†’ Sites Logins â†’ Cookies for video sites (#229): the browser whose cookies yt-dlp
 /// reads on this computer, and its profile (a name, or a profile folder: a Chromium fork's
 /// `chromium:<its profile folder>`), for the runs the browser's extension passed no cookies to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,7 +120,7 @@ impl BrowserCookies {
 /// The browser yt-dlp reads cookies from, as the app shares it ([`set_browser_cookies`]).
 static BROWSER_COOKIES: std::sync::RwLock<Option<BrowserCookies>> = std::sync::RwLock::new(None);
 
-/// Options → Sites Logins → Cookies for video sites (the app's setting; None: off).
+/// Options â†’ Sites Logins â†’ Cookies for video sites (the app's setting; None: off).
 pub fn set_browser_cookies(chosen: Option<BrowserCookies>) {
     if *BROWSER_COOKIES.read().unwrap() != chosen {
         *BROWSER_COOKIES.write().unwrap() = chosen;
@@ -181,7 +181,7 @@ fn with_cookies(ours: &[String], chosen: Option<&BrowserCookies>) -> bool {
 }
 
 /// Does a run of yt-dlp with arguments `ours` send cookies: the browser's extension's (a cookie
-/// file), or those of the browser Options → Sites Logins names?
+/// file), or those of the browser Options â†’ Sites Logins names?
 pub fn has_cookies(ours: &[String]) -> bool {
     with_cookies(ours, browser_cookies().as_ref())
 }
@@ -347,7 +347,7 @@ pub(crate) fn quick_first<T>(
 }
 
 /// Does yt-dlp's error say the network failed it, as its own retries would have tried again: a
-/// server that didn't answer in time ("Read timed out. (read timeout=5.0)", "Connection to …
+/// server that didn't answer in time ("Read timed out. (read timeout=5.0)", "Connection to â€¦
 /// timed out. (connect timeout=5.0)", "The read operation timed out"), a connection that broke,
 /// or a server's error (HTTP 5xx)?
 pub(crate) fn network_failure(message: &str) -> bool {
@@ -426,7 +426,17 @@ pub fn set_proxy(proxy: tdm_engine::Proxy) {
     }
 }
 
-/// The site rules that set a proxy (#1960, Options → Connection → Site rules): a helper's run for
+/// MDM's own engine as the helpers' connection is set (the app's proxy, DNS and adapter), for
+/// what MDM fetches for them itself (the browsers' User-Agent list, `crate::agents`).
+pub(crate) fn helper_net() -> tdm_engine::Options {
+    tdm_engine::Options {
+        dns: dns(),
+        route: ROUTE.read().unwrap().clone(),
+        ..crate::net(PROXY.read().unwrap().clone())
+    }
+}
+
+/// The site rules that set a proxy (#1960, Options â†’ Connection â†’ Site rules): a helper's run for
 /// a page they name goes through the rule's proxy (or straight to the site) instead of
 /// [`PROXY`], as that page's downloads do.
 static SITE_PROXIES: std::sync::RwLock<Vec<tdm_ipc::siterules::SiteRule>> =
@@ -582,7 +592,7 @@ fn through_proxy(cmd: &mut Command, helper: Helper, url: Option<&str>) -> Vec<St
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if said.as_ref() != Some(&proxy) {
             tracing::info!(
-                "Options → Proxy / Socks: the manual proxy isn't ticked for {scheme}, so yt-dlp and gallery-dl go straight to {scheme} addresses"
+                "Options â†’ Proxy / Socks: the manual proxy isn't ticked for {scheme}, so yt-dlp and gallery-dl go straight to {scheme} addresses"
             );
             *said = Some(proxy.clone());
         }
@@ -747,7 +757,7 @@ pub fn safe(s: &str) -> Result<&str, ProcError> {
 /// What the browser's request for a page carried, so yt-dlp asks as the browser did: the page
 /// that embeds a player (Referer), the browser's User-Agent, and the page's cookies, which sign a
 /// member's or a site's own videos in: each with its domain and flags (`jar`), or, from an older
-/// extension, a Cookie header's `name=value; …` (`cookies`). For a stream the page's player
+/// extension, a Cookie header's `name=value; â€¦` (`cookies`). For a stream the page's player
 /// asked for, the `Origin` it sent too (#900): a site's video server may serve its own pages'
 /// players only.
 #[derive(Clone, Debug, Default)]
@@ -760,6 +770,23 @@ pub struct FromBrowser {
     pub user_agent: Option<String>,
     pub cookies: Option<String>,
     pub jar: Vec<tdm_ipc::BrowserCookie>,
+    /// The signed-in Google account a YouTube page used, when not the browser's first one
+    /// Which User-Agent yt-dlp asks with ([`FromBrowser::agent_for`]): chosen by a look-up's
+    /// tries (`crate::agents::try_agents`, #2559), else as before.
+    pub agent: AgentPick,
+}
+
+/// The User-Agent yt-dlp is told to ask with.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum AgentPick {
+    /// The browser's own (a computer's), else the one that last worked for the site
+    /// (`crate::agents::remembered`), else yt-dlp's own.
+    #[default]
+    Auto,
+    /// This one (from the list of current browsers, `crate::agents`).
+    Given(String),
+    /// yt-dlp's own: no `--user-agent`.
+    Own,
 }
 
 /// A private cookie file in the Netscape format yt-dlp's `--cookies` reads, removed when
@@ -772,19 +799,43 @@ impl Drop for CookieFile {
     }
 }
 
+fn given(s: &Option<String>) -> Option<&str> {
+    s.as_deref().map(str::trim).filter(|s| !s.is_empty())
+}
+
 impl FromBrowser {
+    /// The browser's own User-Agent when yt-dlp may ask with it: a computer's.
+    ///
+    /// A phone's browser asks as a phone (MDM's own on Android: its WebView's User-Agent), and
+    /// a site answers a phone with its mobile page, which yt-dlp's readers, written for the
+    /// pages computers get, may find nothing in: TikTok's has no video data ("Video not
+    /// available, status code 0", #2557).
+    pub fn desktop_agent(&self) -> Option<&str> {
+        given(&self.user_agent).filter(|ua| !is_mobile_agent(ua))
+    }
+
+    /// The User-Agent yt-dlp asks `url`'s page with ([`AgentPick`]); None: its own. The Referer
+    /// and cookies go whichever it is. The stream's download follows it: MDM's engine sends the
+    /// headers yt-dlp gives each format (`streams`), which carry it.
+    pub fn agent_for(&self, url: &str) -> Option<String> {
+        match &self.agent {
+            AgentPick::Given(ua) => Some(ua.clone()),
+            AgentPick::Own => None,
+            AgentPick::Auto => self.desktop_agent().map(str::to_owned).or_else(|| {
+                crate::agents::site_of(url).and_then(|site| crate::agents::remembered(&site))
+            }),
+        }
+    }
+
     /// yt-dlp's arguments for `url`'s page, and the cookie file they name. Cookies never go on
     /// the command line, where other programs can read them.
     pub fn args(&self, url: &str) -> Result<(Vec<String>, Option<CookieFile>), ProcError> {
-        fn given(s: &Option<String>) -> Option<&str> {
-            s.as_deref().map(str::trim).filter(|s| !s.is_empty())
-        }
         let mut args = Vec::new();
         if let Some(r) = given(&self.referer) {
             args.extend(["--referer".to_owned(), safe(r)?.to_owned()]);
         }
-        if let Some(ua) = given(&self.user_agent) {
-            args.extend(["--user-agent".to_owned(), safe(ua)?.to_owned()]);
+        if let Some(ua) = self.agent_for(url) {
+            args.extend(["--user-agent".to_owned(), safe(&ua)?.to_owned()]);
         }
         // yt-dlp sends it with the address and keeps it in each format's headers, which MDM's
         // engine sends with the stream's playlists and each of its pieces (#769).
@@ -934,7 +985,7 @@ fn cookie_file(text: &str) -> std::io::Result<CookieFile> {
 }
 
 /// What yt-dlp prints is read as UTF-8 (#79): on a Windows with a legacy code page (Turkish,
-/// Russian…) Python writes to a pipe in that code page, and a title's letters made the
+/// Russianâ€¦) Python writes to a pipe in that code page, and a title's letters made the
 /// final-path line unreadable. `--encoding` sets yt-dlp's own output, `PYTHONIOENCODING`
 /// Python's.
 const UTF8: [&str; 2] = ["--encoding", "utf-8"];
@@ -1313,7 +1364,7 @@ fn js_runtime_args(exe: &Path) -> Vec<std::ffi::OsString> {
     args
 }
 
-/// Options → Sites Logins → Use my yt-dlp config file: off, the default.
+/// Options â†’ Sites Logins â†’ Use my yt-dlp config file: off, the default.
 static USER_CONFIG: AtomicBool = AtomicBool::new(false);
 
 /// Let every later yt-dlp run read the person's own config file (or not, the default).
@@ -1952,7 +2003,7 @@ mod tests {
         // yt-dlp's words for the network failing it, which its own retries would try again.
         for m in [
             "Read timed out. (read timeout=5.0)",
-            "HTTPSConnectionPool(host='x', port=443): Max retries exceeded (Caused by ConnectTimeoutError(<…>, 'Connection to x timed out. (connect timeout=5.0)'))",
+            "HTTPSConnectionPool(host='x', port=443): Max retries exceeded (Caused by ConnectTimeoutError(<â€¦>, 'Connection to x timed out. (connect timeout=5.0)'))",
             "<urlopen error The read operation timed out>",
             "Unable to download API page: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')) (caused by TransportError(...))",
             "Unable to download webpage: HTTP Error 503: Service Unavailable",
@@ -2548,7 +2599,7 @@ mod tests {
         }
     }
 
-    /// #229: Options → Cookies for video sites. Off: nothing added. On: every run without
+    /// #229: Options â†’ Cookies for video sites. Off: nothing added. On: every run without
     /// cookies of its own reads the browser's (a pasted address, a look-up), with yt-dlp's
     /// warnings kept on; a run with the extension's cookies keeps those alone.
     #[test]

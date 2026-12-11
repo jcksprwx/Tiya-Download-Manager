@@ -2206,6 +2206,7 @@ pub fn from_browser(c: &tdm_ipc::Command) -> tdm_tools::proc::FromBrowser {
         user_agent: c.user_agent.clone(),
         cookies: c.cookies.clone(),
         jar: c.cookie_jar.clone(),
+        agent: Default::default(),
     }
 }
 

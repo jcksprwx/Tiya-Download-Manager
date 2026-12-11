@@ -1,11 +1,11 @@
-//! The browser's quality menu over a video (the extension's button, crates/nmhost): MDM looks
+﻿//! The browser's quality menu over a video (the extension's button, crates/nmhost): MDM looks
 //! the video up with yt-dlp on a thread of its own and answers at once with a token
 //! (`video_lookup`); the browser asks how it goes (`video_poll`) and sends the choice made there
 //! (`video_pick`), a place in the list MDM offered, which MDM downloads with its own selector for
 //! it and the look-up's own browser context.
 //!
 //! Faster than a look-up and a download each running yt-dlp on the page:
-//! - an HLS stream's playlist MDM can read exactly as yt-dlp would is read by MDM itself
+//! - an HLS playlist or a DASH manifest MDM can read exactly as yt-dlp would is read by MDM itself
 //!   (`tdm_tools::manifest`), and its qualities offered a second and more sooner; yt-dlp looks
 //!   it up at the same time, for the download;
 //! - yt-dlp's look-up is kept as it answered (`InfoSlot`), and the download chosen from it
@@ -1371,7 +1371,7 @@ mod tests {
             (pre.selector.as_str(), pre.label.as_str(), pre.merge),
             (
                 "hls-2500/b[height=720][vcodec^=avc1]/b[height=720]",
-                "720p MP4 · H.264",
+                "720p MP4 Â· H.264",
                 false
             )
         );

@@ -1,10 +1,10 @@
-//! App settings, saved with the download list (store.rs). Defaults are IDM 6.42's
+﻿//! App settings, saved with the download list (store.rs). Defaults are IDM 6.42's
 //! (notes/ui-spec/options-dialog.md, scheduler-and-misc.md).
 
 use serde::{Deserialize, Serialize};
 use tdm_ipc::capture::host_matches;
 
-/// View → Window system's choice (Linux, #624), as saved in the settings.
+/// View â†’ Window system's choice (Linux, #624), as saved in the settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WindowSystemPick {
@@ -14,7 +14,7 @@ pub enum WindowSystemPick {
     Wayland,
 }
 
-/// Options → Proxy / Socks → Manual → Type (#1558): what the proxy speaks.
+/// Options â†’ Proxy / Socks â†’ Manual â†’ Type (#1558): what the proxy speaks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProxyKind {
@@ -99,7 +99,7 @@ pub struct SystemProxy {
     pub https: bool,
 }
 
-/// Windows' `ProxyServer` value (`host:port`, or `http=host:port;https=…;socks=…`) as Get System
+/// Windows' `ProxyServer` value (`host:port`, or `http=host:port;https=â€¦;socks=â€¦`) as Get System
 /// reads it: the HTTP proxy when there is one (a lone `host:port` serves every scheme), else the
 /// SOCKS one. Windows doesn't say which SOCKS version its `socks=` speaks: SOCKS5 is taken (what
 /// Tor, `ssh -D` and proxy programs speak); Type can say SOCKS4.
@@ -166,7 +166,7 @@ pub fn parse_system_proxy(server: &str) -> Option<SystemProxy> {
     })
 }
 
-/// A debrid service account (#44), as Options → Accounts keeps it.
+/// A debrid service account (#44), as Options â†’ Accounts keeps it.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DebridAccount {
@@ -322,35 +322,35 @@ fn default_auto_update_mode() -> u8 {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Downloads → Speed Limiter → Turn on / Turn off.
+    /// Downloads â†’ Speed Limiter â†’ Turn on / Turn off.
     pub speed_limit_on: bool,
     /// "Maximum download speed for one file", KBytes/sec (IDM default 10).
     pub speed_limit_kb: u64,
-    /// "Always turn on Speed Limiter on … startup".
+    /// "Always turn on Speed Limiter on â€¦ startup".
     pub limiter_on_startup: bool,
     /// Beyond IDM (D-012): one limit for all downloads together, optionally only while the
     /// user is at the computer. Off by default.
     pub global_limit_on: bool,
     pub global_limit_kb: u64,
     pub global_only_active: bool,
-    /// Options → Connection → "Default max. conn. number" (IDM default 8).
+    /// Options â†’ Connection â†’ "Default max. conn. number" (IDM default 8).
     pub max_connections: u32,
     /// Beyond IDM (issue #12): "Allow more than 32 connections" raises the ceiling of that
     /// number and of the exceptions from `MAX_CONNECTIONS` to `MAX_CONNECTIONS_UNLOCKED`.
     pub many_connections: bool,
-    /// Show the "Download complete" dialog (Options → Downloads).
+    /// Show the "Download complete" dialog (Options â†’ Downloads).
     pub show_complete: bool,
     /// Download complete snoozed until then (unix seconds; its window's Snooze menu, #741):
     /// `show_complete` stays as it is. A snooze until MDM restarts is not saved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub complete_snoozed_until: Option<i64>,
-    /// Options → Downloads: "Don't show pop-ups while a full-screen app or presentation is
+    /// Options â†’ Downloads: "Don't show pop-ups while a full-screen app or presentation is
     /// running" (#1773, hold.rs): Download complete and MDM's other windows that come up by
     /// themselves wait while a full-screen game, app or video, a presentation or the locked
     /// screen is on, and show when the user is back. On by default, for lists saved before it
     /// too.
     pub hold_popups: bool,
-    /// List right-click → On Double click: Open (true) or Properties (IDM default).
+    /// List right-click â†’ On Double click: Open (true) or Properties (IDM default).
     pub double_click_open: bool,
     /// Ask before deleting downloads ("Don't show this dialog again" clears it). Off, Delete only
     /// takes downloads off the list: deleting files from the disk always asks (#1563).
@@ -370,15 +370,15 @@ pub struct Settings {
     /// and the node last shown.
     pub show_categories: bool,
     pub branches: [bool; 4],
-    /// The preview pane beside the list (#1368, View → Preview pane, Alt+P): the selected
+    /// The preview pane beside the list (#1368, View â†’ Preview pane, Alt+P): the selected
     /// download's picture and details. Off unless shown.
     pub preview_pane: bool,
     /// Its frame's width, dragged with its splitter.
     pub preview_width: u32,
     pub view: Option<crate::app::View>,
-    /// View → Dark Mode support (IDM 6.37): follow Windows' dark app mode; off = always light.
+    /// View â†’ Dark Mode support (IDM 6.37): follow Windows' dark app mode; off = always light.
     pub dark_mode_support: bool,
-    /// View → Always dark (#60): dark whatever the system says (a desktop that reports no
+    /// View â†’ Always dark (#60): dark whatever the system says (a desktop that reports no
     /// preference, or a dark MDM on a light desktop).
     pub always_dark: bool,
     /// The look (#45): a built-in theme's id ("classic", the default) or a theme file's name in
@@ -396,32 +396,32 @@ pub struct Settings {
     /// Show the inline live search bar in the main window toolbar.
     #[serde(default = "default_true")]
     pub show_search_bar: bool,
-    /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
+    /// View â†’ Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
-    /// View → Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
+    /// View â†’ Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
     /// (XWayland) or Wayland, used from the next start, however MDM is started (its menu entry,
     /// the browser's helper, the session's autostart). None: MDM decides at each start
     /// (`unix::window_system`). `MDM_WAYLAND=1` or `0` overrides it for one start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window_system: Option<WindowSystemPick>,
-    /// View → Interface size (#262), percent: one of `crate::scale::STEPS` (100 to 200). Every
+    /// View â†’ Interface size (#262), percent: one of `crate::scale::STEPS` (100 to 200). Every
     /// window drawn that much larger than the display's own scale makes it.
     pub interface_size: u16,
-    /// View → Font (#1489): the font file the interface's text is drawn in (a path to a
+    /// View â†’ Font (#1489): the font file the interface's text is drawn in (a path to a
     /// TrueType or OpenType file), or none for the computer's own font (Segoe UI on Windows).
-    /// It changes the letters only: View → Interface size still sizes every window.
+    /// It changes the letters only: View â†’ Interface size still sizes every window.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interface_font: Option<std::path::PathBuf>,
-    /// View → Font (#1489), percent: one of `crate::theme::TEXT_SIZES`. The interface's
+    /// View â†’ Font (#1489), percent: one of `crate::theme::TEXT_SIZES`. The interface's
     /// text drawn that much larger or smaller than the theme's sizes; the layout keeps its own
-    /// (View → Interface size zooms all of it).
+    /// (View â†’ Interface size zooms all of it).
     pub interface_text_size: u16,
-    /// View → Text (Windows): smooth text as Windows' modern apps draw it, or the classic
+    /// View â†’ Text (Windows): smooth text as Windows' modern apps draw it, or the classic
     /// controls' hinted, whole-pixel look, the default (`crate::theme::set_smooth_text`): text
     /// doesn't change look on an update; a dense screen can choose Smooth.
     pub smooth_text: bool,
-    /// Scheduler → Download limits: "Download no more than `limits_mb` MBytes every
+    /// Scheduler â†’ Download limits: "Download no more than `limits_mb` MBytes every
     /// `limits_hours` hours" (IDM defaults 200 / 5), with a warning before stopping.
     pub limits_on: bool,
     pub limits_mb: u32,
@@ -432,7 +432,7 @@ pub struct Settings {
     /// General: start with Windows. IDM's default is on; ours is off until the user asks
     /// (a download manager shouldn't register itself silently).
     pub launch_on_startup: bool,
-    /// View → Language: a catalog's code (`ar`, `pt-br`…); `None` follows Windows.
+    /// View â†’ Language: a catalog's code (`ar`, `pt-br`â€¦); `None` follows Windows.
     pub language: Option<String>,
     /// The language has been chosen once (in the installer's wizard or the first start's
     /// picker); until then the first start asks (langpick.rs).
@@ -443,7 +443,7 @@ pub struct Settings {
     /// again" was pressed (extension.rs).
     pub extension_never_ask: bool,
     /// Mesa's software renderer was offered once, at a start drawn with Windows' WARP (#476,
-    /// softgl.rs); View → Draw with offers it from then on.
+    /// softgl.rs); View â†’ Draw with offers it from then on.
     pub software_renderer_asked: bool,
     /// General: offer to download (Download File Info) links of the listed file types copied
     /// to the clipboard. On by default: without the browser extension, copying a link is the
@@ -490,18 +490,18 @@ pub struct Settings {
     /// File types: sites (space separated) and addresses never taken over.
     pub excluded_sites: String,
     pub excluded_addresses: Vec<String>,
-    /// General → Download panels: the download button over videos in the browsers, and the
+    /// General â†’ Download panels: the download button over videos in the browsers, and the
     /// sites it stays off (space separated; the native host reads both, tdm_ipc::capture).
     pub video_panel: bool,
     pub video_panel_sites: String,
-    /// General → Download panels → Button size (#1278): Compact shows the button as its round
-    /// form (the logo, the arrow, the ✕) over every video. The host reads it too.
+    /// General â†’ Download panels â†’ Button size (#1278): Compact shows the button as its round
+    /// form (the logo, the arrow, the âœ•) over every video. The host reads it too.
     pub video_panel_compact: bool,
     /// The same, Full: its words wherever they fit, the round form only on a small video (as
     /// before Automatic). Neither (the default, and what settings saved before it say):
     /// Automatic, the round form in a feed and over a small player, the words over a big one.
     pub video_panel_full: bool,
-    /// General → Download panels → Button size (#1923), percent: one of
+    /// General â†’ Download panels â†’ Button size (#1923), percent: one of
     /// `tdm_ipc::capture::VIDEO_PANEL_SCALES` (80, 100 or 120). The host reads it too.
     pub video_panel_scale: u16,
     /// General: also take the listed types the browser would open itself (a PDF in its viewer,
@@ -509,12 +509,12 @@ pub struct Settings {
     pub capture_opened: bool,
     /// File types: files smaller than this (KB) stay with the browser; 0 takes any size.
     pub capture_min_kb: u64,
-    /// Options → Regional: how dates and times are written.
+    /// Options â†’ Regional: how dates and times are written.
     pub regional: crate::regional::Regional,
-    /// Save to: a folder per category (category label → folder); missing = the default.
+    /// Save to: a folder per category (category label â†’ folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
     pub change_folder_on_last: bool,
-    /// Save to → "Save every download in General's folder" (#1973): new downloads of every
+    /// Save to â†’ "Save every download in General's folder" (#1973): new downloads of every
     /// category go to General's folder ([`Settings::save_dir`]); the categories still sort the
     /// list. Off by default, and in settings saved before it.
     pub one_folder: bool,
@@ -523,12 +523,12 @@ pub struct Settings {
     pub url_history: Vec<String>,
     pub folder_history: Vec<String>,
     pub set_creation_date: bool,
-    /// Downloads → "Mark downloaded files as coming from the internet" (#813): Windows' Mark of
+    /// Downloads â†’ "Mark downloaded files as coming from the internet" (#813): Windows' Mark of
     /// the Web, macOS' quarantine, Linux's origin attributes (`webmark`).
     pub mark_downloads: bool,
     /// Downloads.
     pub show_start_dialog: bool,
-    /// Downloads → Customize "Download progress" dialog → Edit... (#1041): a download's
+    /// Downloads â†’ Customize "Download progress" dialog â†’ Edit... (#1041): a download's
     /// progress window opens when it starts. Off, it runs in the list (double-click opens it).
     pub show_progress: bool,
     /// The same dialog's third choice (#1966): the progress window starts minimized, on the
@@ -543,12 +543,12 @@ pub struct Settings {
     pub queue_panel_later: bool,
     pub queue_panel_batch: bool,
     pub ignore_mtime: bool,
-    /// Options → Downloads: "Exit TDM when all downloads finish" (#2487): once a download finishes
+    /// Options â†’ Downloads: "Exit TDM when all downloads finish" (#2487): once a download finishes
     /// and nothing is left to download, TDM exits (torrents only sharing don't keep it open).
     /// Off.
     pub exit_when_all_done: bool,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
-    /// 3 complete → show the complete dialog, else resume.
+    /// 3 complete â†’ show the complete dialog, else resume.
     pub duplicate_action: u8,
     /// "User-Agent for manually added downloads": the user's, or empty for the automatic one
     /// (the default browser's, #668: `tdm_engine::agent::automatic`). Saved before #668 as
@@ -560,7 +560,7 @@ pub struct Settings {
     /// that names a download's server gives its number (`tdm_ipc::siterules::for_url`). A site
     /// rule's number of connections is the exception under its pattern.
     pub conn_exceptions: Vec<(String, u32)>,
-    /// Connection → Site rules (#1778): a User-Agent, the browser-like connection, request
+    /// Connection â†’ Site rules (#1778): a User-Agent, the browser-like connection, request
     /// headers and a proxy (#1960) by site pattern, the first rule that matches and sets each
     /// giving it. Their numbers of connections are in `conn_exceptions`, which older versions
     /// read. A rule's proxy password is kept as the other secrets are (`sealed_rules`).
@@ -581,20 +581,20 @@ pub struct Settings {
     /// Sealed on disk like Sites Logins' passwords (`sealed`); a plain one from before still reads.
     #[serde(with = "sealed")]
     pub proxy_pass: String,
-    /// Options → Archives → Archive passwords (#37): tried in this order on an encrypted archive
+    /// Options â†’ Archives â†’ Archive passwords (#37): tried in this order on an encrypted archive
     /// before its password is asked, one a line. Kept in the keychain as the other passwords.
     #[serde(with = "sealed")]
     pub archive_passwords: String,
     pub proxy_http: bool,
     pub proxy_https: bool,
     pub proxy_ftp: bool,
-    /// Manual → Type (#1558). An address typed with its scheme (`socks5://host`, before Type
+    /// Manual â†’ Type (#1558). An address typed with its scheme (`socks5://host`, before Type
     /// existed) says it instead ([`Settings::manual_proxy`]).
     pub proxy_kind: ProxyKind,
-    /// Manual → "Look up site names through the proxy" (SOCKS: socks5h, socks4a), on by
+    /// Manual â†’ "Look up site names through the proxy" (SOCKS: socks5h, socks4a), on by
     /// default: this computer's DNS never sees the sites' names.
     pub proxy_remote_dns: bool,
-    /// Connection → DNS (#36): 0 the system's, 1 plain DNS, 2 DNS over TLS, 3 DNS over HTTPS.
+    /// Connection â†’ DNS (#36): 0 the system's, 1 plain DNS, 2 DNS over TLS, 3 DNS over HTTPS.
     pub dns_mode: u8,
     /// A service of `tdm_engine::dns::PRESETS` by id, or "custom".
     pub dns_provider: String,
@@ -608,7 +608,7 @@ pub struct Settings {
     pub dns_nextdns_id: String,
     /// When the chosen DNS can't be reached, ask the system's (off: strict).
     pub dns_fallback: bool,
-    /// Options → Proxy / Socks → Network adapter (#35): every connection goes through this
+    /// Options â†’ Proxy / Socks â†’ Network adapter (#35): every connection goes through this
     /// adapter (its name as the system shows it, or one of its addresses), or none at all; ""
     /// lets the system choose.
     pub net_adapter: String,
@@ -625,11 +625,11 @@ pub struct Settings {
     /// the keys it changed (`merge_changes`), so a list emptied there must still be a key.
     #[serde(default)]
     pub allowed_certs: Vec<tdm_engine::AllowedCert>,
-    /// Options → Accounts (#44): debrid service accounts, in the order they are asked.
+    /// Options â†’ Accounts (#44): debrid service accounts, in the order they are asked.
     pub debrid_accounts: Vec<DebridAccount>,
     /// "Download supported file-host links through these accounts".
     pub debrid_on: bool,
-    /// Options → Accounts (#44): magnet links and .torrent files go to the first account, whose
+    /// Options â†’ Accounts (#44): magnet links and .torrent files go to the first account, whose
     /// service downloads them; their files then come over HTTP. No peer connections. Off: as
     /// before, through the torrent engine.
     pub debrid_torrents: bool,
@@ -638,7 +638,7 @@ pub struct Settings {
     /// The local automation API (beyond IDM): status queries over the command channel. Off by
     /// default; `misterdownloadmanager-cli api on` turns it on.
     pub automation_api: bool,
-    /// Options → Remote (#141, beyond IDM): paired phones and computers on the local network
+    /// Options â†’ Remote (#141, beyond IDM): paired phones and computers on the local network
     /// add and control downloads (crates/remote). Off by default.
     pub remote_on: bool,
     /// Its port.
@@ -654,14 +654,14 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
-    /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
+    /// Torrent settings â†’ "Use at most half of my upload speed" (#2577): the upload of all
     /// torrents together stays under half the connection's measured upload speed
     /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
     pub torrent_upload_auto: bool,
     /// The upload speeds measured, one per network (`crate::sharecap::Measured`), so a known
     /// network isn't measured again for a day.
     pub torrent_upload_measured: Vec<crate::sharecap::Measured>,
-    /// Torrent settings → "Pause sharing on metered connections" (#2577): mobile data, a phone's
+    /// Torrent settings â†’ "Pause sharing on metered connections" (#2577): mobile data, a phone's
     /// hotspot, a Wi-Fi marked as metered. On by default.
     pub torrent_metered_pause: bool,
     /// Torrent settings' "Open magnet links and .torrent files with Tiya Download Manager":
@@ -677,13 +677,13 @@ pub struct Settings {
     /// says nothing (`settle_torrent_handler`).
     #[serde(rename = "torrent_associations", skip_serializing)]
     pub torrent_associations_before: bool,
-    /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
+    /// Torrent settings â†’ Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
     pub torrent_incoming: bool,
     pub torrent_upnp: bool,
     pub torrent_port: u16,
-    /// Torrent settings → "Connect over uTP too" (#1384): BitTorrent over UDP beside TCP, on by
+    /// Torrent settings â†’ "Connect over uTP too" (#1384): BitTorrent over UDP beside TCP, on by
     /// default (a list saved before it has none: on too). It needs the listening port (librqbit's
     /// uTP socket is the listener's), and a proxy turns it off (SOCKS5 carries TCP only).
     pub torrent_utp: bool,
@@ -693,22 +693,22 @@ pub struct Settings {
     pub torrent_proxy: bool,
     /// A blocklist's address (empty: none), fetched again every `BLOCKLIST_DAYS`.
     pub torrent_blocklist: String,
-    /// Torrent settings → "Add the trackers of a public list to public torrents" (#1776): off
+    /// Torrent settings â†’ "Add the trackers of a public list to public torrents" (#1776): off
     /// by default. Torrents added while it is on get the list's trackers as last fetched (never
     /// a private one, BEP 27); the list is fetched again once a day (`torrents::PublicTrackers`).
     pub torrent_public_trackers: bool,
     /// That list's address (empty: `tdm_torrent::public_trackers::DEFAULT_LIST`).
     pub torrent_public_trackers_url: String,
-    /// Torrent settings → user's own trackers (#1959): empty by default, added to every new
+    /// Torrent settings â†’ user's own trackers (#1959): empty by default, added to every new
     /// public torrent (never to private torrents).
     pub torrent_extra_trackers: Vec<String>,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
-    /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
+    /// Torrent settings â†’ "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
     /// off by default: a torrent's own limit, in its progress window, still applies).
     pub torrent_upload_on: bool,
     pub torrent_upload_kb: u64,
-    /// Torrent settings → seeding limits (#39), both off by default (D-018: sharing is the
+    /// Torrent settings â†’ seeding limits (#39), both off by default (D-018: sharing is the
     /// user's choice): stop sharing a finished torrent at a share ratio (in hundredths: 200 is
     /// 2.00), or after so many minutes of sharing.
     pub torrent_stop_ratio_on: bool,
@@ -716,7 +716,7 @@ pub struct Settings {
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
-    /// Options → General has no free row in IDM's layout).
+    /// Options â†’ General has no free row in IDM's layout).
     pub update_check: bool,
     /// Automatic update mode when `update_check` is enabled:
     /// 0 = notify only, 1 = download automatically (ask to restart), 2 = download and restart automatically.
@@ -732,36 +732,36 @@ pub struct Settings {
     /// The built-in categories the user renamed, gave other file types or deleted (#93); the
     /// others are as shipped. Their folders stay in `category_dirs`.
     pub builtin_categories: Vec<crate::model::BuiltinEdit>,
-    /// Tasks → Show drop target: shown, and where (screen, logical points).
+    /// Tasks â†’ Show drop target: shown, and where (screen, logical points).
     pub drop_target: bool,
     pub drop_target_pos: Option<(i32, i32)>,
     /// Download video from a page: the subtitles last chosen (#68), offered again for the
     /// next video when it has that language (none at first).
     pub video_subs: tdm_tools::video::Subs,
-    /// Download video from a page → Embed chapters (#827): a video's chapters go into its file
+    /// Download video from a page â†’ Embed chapters (#827): a video's chapters go into its file
     /// (with ffmpeg). On; a settings file from before has none: on.
     pub video_chapters: bool,
-    /// Download video from a page → Split into chapters: split video into multiple files based on
+    /// Download video from a page â†’ Split into chapters: split video into multiple files based on
     /// chapters (with ffmpeg). Off; a settings file from before has none: off.
     pub video_split_chapters: bool,
-    /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
+    /// Download video from a page â†’ the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
-    /// Options → Regional → the sound language videos come in when they have several (#1961:
+    /// Options â†’ Regional â†’ the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
     pub video_sound_language: String,
-    /// Options → Sites Logins → Cookies for video sites (#229): the browser whose cookies
+    /// Options â†’ Sites Logins â†’ Cookies for video sites (#229): the browser whose cookies
     /// yt-dlp reads on this computer when the extension passed none (yt-dlp's name: `firefox`,
     /// `chrome`...; empty: off, the default), and its profile (a name or a folder; empty: the
     /// browser's last used). A settings file from before has neither: off.
     pub video_cookies: String,
     pub video_cookies_profile: String,
-    /// Options → Sites Logins → Use my yt-dlp config file: yt-dlp also reads its own config
+    /// Options â†’ Sites Logins â†’ Use my yt-dlp config file: yt-dlp also reads its own config
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
     pub ytdlp_config: bool,
-    /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
+    /// Options â†’ Archives (#37): extract an archive when its download completes (a Link grabber
     /// package says so itself). Off, as a browser leaves archives alone.
     pub extract_auto: bool,
     /// Then move the archive (every volume of it) to the Recycle Bin (the Trash). Off.
@@ -769,19 +769,19 @@ pub struct Settings {
     /// Extract in place with HatchZip when it is installed: the archive is removed while its
     /// files come out, so only they need room (large downloads on a nearly full disk). Off.
     pub extract_in_place: bool,
-    /// Options → Archives → Use another program... (#1525): the 7-Zip command line program
+    /// Options â†’ Archives â†’ Use another program... (#1525): the 7-Zip command line program
     /// chosen for 7z and RAR archives (PeaZip's own, a portable copy); empty: the one MDM
     /// finds (`extractq::seven_zip_for`).
     pub seven_zip_path: String,
     /// Into a folder named after the archive: 0 when it holds several things at its top (smart),
     /// 1 always, 2 never.
     pub extract_subfolder: u8,
-    /// Options → Archives (#1661): test a ZIP, 7z or RAR when its download completes (every
+    /// Options â†’ Archives (#1661): test a ZIP, 7z or RAR when its download completes (every
     /// entry read back and checked) before it counts as done. On: a broken archive is found
     /// then, not when someone opens it much later.
     pub test_archives: bool,
     /// ... up to this many GB (a test reads the whole file): a larger one is tested only with
-    /// right-click → Test archive. 4.
+    /// right-click â†’ Test archive. 4.
     pub test_archives_gb: u32,
     /// Link grabber: look each link up (name, size, online) when it arrives, as IDM's "Download
     /// all links" does. On.
@@ -798,7 +798,7 @@ pub struct Settings {
     /// listing ("Index of") given to it is read into, 0 for the folder's own files only (at most
     /// `tdm_engine::folder::MAX_DEPTH`). 3.
     pub grabber_depth: u8,
-    /// ... only its files of these types, written as Options → File types writes them (`ISO ZIP
+    /// ... only its files of these types, written as Options â†’ File types writes them (`ISO ZIP
     /// R0*`); every type when empty. Empty.
     pub grabber_types: String,
     /// Click'n'Load (#37): a page's button posts its links to 127.0.0.1:9666, shown in Link
@@ -827,7 +827,7 @@ fn without_retired<'de, D: serde::Deserializer<'de>>(
     Ok(extra)
 }
 
-/// Options → File types defaults (IDM 6.42), shared with the browser host (tdm_ipc::capture).
+/// Options â†’ File types defaults (IDM 6.42), shared with the browser host (tdm_ipc::capture).
 pub use tdm_ipc::capture::{DEFAULT_AUTO_TYPES, DEFAULT_EXCLUDED_SITES};
 /// The browsers IDM 6.42 lists, plus Firefox's forks MDM tells apart (#41; capture::browser_named),
 /// all captured on.
@@ -1159,7 +1159,7 @@ impl Settings {
         disk
     }
 
-    /// Options → Archives' passwords, in the order they are tried.
+    /// Options â†’ Archives' passwords, in the order they are tried.
     pub fn archive_password_list(&self) -> Vec<String> {
         password_lines(&self.archive_passwords)
     }
@@ -1176,13 +1176,13 @@ impl Settings {
         self.archive_passwords = list.join("\n");
     }
 
-    /// The largest archive tested when its download completes, in bytes (Options → Archives,
+    /// The largest archive tested when its download completes, in bytes (Options â†’ Archives,
     /// at least 1 GB).
     pub fn test_limit(&self) -> u64 {
         u64::from(self.test_archives_gb.max(1)) << 30
     }
 
-    /// Options → Archives' folder choice, for tdm-extract.
+    /// Options â†’ Archives' folder choice, for tdm-extract.
     pub fn extract_into(&self) -> tdm_extract::Subfolder {
         match self.extract_subfolder {
             1 => tdm_extract::Subfolder::Always,
@@ -1245,7 +1245,7 @@ impl Settings {
         (!ua.is_empty() && ua != tdm_engine::agent::IE11_USER_AGENT).then_some(ua)
     }
 
-    /// `live` with the settings a dialog changed (`from` → `to`) put in, field by field: what
+    /// `live` with the settings a dialog changed (`from` â†’ `to`) put in, field by field: what
     /// changed elsewhere while it was open (the toolbar's Speed Limiter, Torrent settings, the
     /// Categories pane) is kept, not reverted to the copy the dialog started from.
     pub fn merge_changes(live: &Settings, from: &Settings, to: &Settings) -> Settings {
@@ -1263,7 +1263,7 @@ impl Settings {
         serde_json::from_value(out).unwrap_or_else(|_| to.clone())
     }
 
-    /// Options → Save to: the category's folder (its own choice, else `Downloads\<Category>`).
+    /// Options â†’ Save to: the category's folder (its own choice, else `Downloads\<Category>`).
     pub fn category_dir(
         &self,
         cat: crate::model::Category,
@@ -1391,7 +1391,7 @@ impl Settings {
         })
     }
 
-    /// Options → Proxy / Socks for the engine. An automatic configuration script (PAC) is run
+    /// Options â†’ Proxy / Socks for the engine. An automatic configuration script (PAC) is run
     /// once it has been fetched (pacfetch.rs); until then, the system's settings.
     pub fn proxy(&self) -> tdm_engine::Proxy {
         use tdm_engine::Proxy;
@@ -1474,15 +1474,15 @@ impl Settings {
     ) -> Option<String> {
         let rule_says = self.site_settings(url).proxy.is_some();
         (self.proxy_from_browser && context.proxy_login && !rule_says).then(|| {
-            // i18n: an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
+            // i18n: an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options â†’ Proxy / Socks â†’ Network adapter is where an adapter can be chosen
             crate::i18n::t(
-                "the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks",
+                "the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options â†’ Proxy / Socks",
             )
             .to_owned()
         })
     }
 
-    /// Options → Connection → DNS for the engine. A setting that can't work (no server typed,
+    /// Options â†’ Connection â†’ DNS for the engine. A setting that can't work (no server typed,
     /// an address that isn't one) gives the system's DNS; Options won't take one with OK.
     pub fn dns(&self) -> tdm_engine::DnsChoice {
         dns_choice(
@@ -1497,7 +1497,7 @@ impl Settings {
         .unwrap_or_default()
     }
 
-    /// The most connections Options → Connection lets a download use: 32, or 128 once more are
+    /// The most connections Options â†’ Connection lets a download use: 32, or 128 once more are
     /// allowed.
     pub fn connection_limit(&self) -> u32 {
         if self.many_connections {
@@ -1508,7 +1508,7 @@ impl Settings {
     }
 
     /// Connections for a download from `url`: the first server exception that names it
-    /// (Options → Connection, a site rule's number among them: `*` for any text, the first
+    /// (Options â†’ Connection, a site rule's number among them: `*` for any text, the first
     /// match winning), else the default; never more than `connection_limit` (a
     /// hand-edited file can hold anything).
     pub fn connections_for(&self, url: &url::Url) -> u32 {
@@ -1524,7 +1524,7 @@ impl Settings {
     }
 
     /// The proxy for a download from `url` that came with `context`, before its own (its
-    /// Properties → Connection..., `requestedit::apply_own`): the first site rule that names it
+    /// Properties â†’ Connection..., `requestedit::apply_own`): the first site rule that names it
     /// and sets a proxy (#1960), else Options' ([`Self::proxy_for`]: the browser's, or Proxy /
     /// Socks). Options' network adapter holds it all the same (`Options::route`).
     pub fn download_proxy(&self, url: &url::Url, context: &tdm_ipc::Command) -> tdm_engine::Proxy {
@@ -1653,7 +1653,7 @@ pub fn dns_mode(n: u8) -> Option<tdm_engine::dns::Mode> {
     }
 }
 
-/// The engine's DNS choice from Options → DNS's fields; `Err` says what is wrong.
+/// The engine's DNS choice from Options â†’ DNS's fields; `Err` says what is wrong.
 pub fn dns_choice(
     mode: u8,
     provider: &str,
@@ -1678,30 +1678,30 @@ pub fn dns_choice(
     if let Some(p) = Preset::by_id(provider) {
         if !p.offers(m) {
             return Err(crate::i18n::fmt(
-                // i18n: Options → DNS: this service can't be asked this way; {how} is e.g. "plain DNS"
+                // i18n: Options â†’ DNS: this service can't be asked this way; {how} is e.g. "plain DNS"
                 crate::i18n::t("{name} isn't offered as {how}."),
                 &[("name", p.name), ("how", how)],
             ));
         }
         if !valid_nextdns_profile(nextdns_id) {
             return Err(
-                // i18n: Options → DNS: the NextDNS configuration ID typed isn't one
+                // i18n: Options â†’ DNS: the NextDNS configuration ID typed isn't one
                 crate::i18n::t("A NextDNS configuration ID is six letters and digits (0-9, a-f).")
                     .to_owned(),
             );
         }
         return Ok(p.choice(m, nextdns_id, fallback, format!("{} ({how})", p.name)));
     }
-    // i18n: Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
+    // i18n: Options â†’ DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
     let label = crate::i18n::fmt(crate::i18n::t("your DNS ({how})"), &[("how", how)]);
     let bad = |what: String| {
         crate::i18n::fmt(
-            // i18n: Options → DNS: a server address typed isn't an IP address; {what} is what was typed
+            // i18n: Options â†’ DNS: a server address typed isn't an IP address; {what} is what was typed
             crate::i18n::t("\"{what}\" isn't an IP address."),
             &[("what", &what)],
         )
     };
-    // i18n: Options → DNS: no server address was typed
+    // i18n: Options â†’ DNS: no server address was typed
     let none = || crate::i18n::t("Type at least one server address.").to_owned();
     let dns = match m {
         Mode::Plain => {
@@ -1719,7 +1719,7 @@ pub fn dns_choice(
             let name = tls_name.trim();
             if name.is_empty() {
                 return Err(
-                    // i18n: Options → DNS over TLS: the server's name (as its certificate shows it) is missing
+                    // i18n: Options â†’ DNS over TLS: the server's name (as its certificate shows it) is missing
                     crate::i18n::t("Type the name the server's certificate shows.").to_owned(),
                 );
             }
@@ -1731,7 +1731,7 @@ pub fn dns_choice(
         Mode::Https => {
             let url = doh_url.trim();
             if !url.starts_with("https://") || url::Url::parse(url).is_err() {
-                // i18n: Options → DNS over HTTPS: the address typed isn't a valid https:// address
+                // i18n: Options â†’ DNS over HTTPS: the address typed isn't a valid https:// address
                 return Err(crate::i18n::t("Type the server's https:// address.").to_owned());
             }
             Dns::Https {
@@ -1752,10 +1752,10 @@ pub fn dns_choice(
 }
 
 /// The proxy MDM's own downloads go through (its helpers, its updates, a crash report's
-/// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); Windows' own
+/// symbols): Options â†’ Proxy / Socks, kept in step by the app ([`share_proxy`]); Windows' own
 /// settings in a process without them (the crash monitor).
 static OWN_PROXY: std::sync::RwLock<Option<tdm_engine::Proxy>> = std::sync::RwLock::new(None);
-/// The same for Options → Connection → DNS ([`share_dns`]).
+/// The same for Options â†’ Connection â†’ DNS ([`share_dns`]).
 static OWN_DNS: std::sync::RwLock<Option<tdm_engine::DnsChoice>> = std::sync::RwLock::new(None);
 
 /// Keep [`own_net`] on the settings' proxy (cheap when it didn't change).
@@ -1790,7 +1790,7 @@ pub fn share_route(route: tdm_engine::Route) {
 }
 
 impl Settings {
-    /// Options → Sites Logins → Cookies for video sites, as yt-dlp is given it (None: off, or
+    /// Options â†’ Sites Logins â†’ Cookies for video sites, as yt-dlp is given it (None: off, or
     /// a browser yt-dlp doesn't read).
     pub fn video_cookies(&self) -> Option<tdm_tools::proc::BrowserCookies> {
         tdm_tools::proc::BrowserCookies::new(&self.video_cookies, &self.video_cookies_profile)
@@ -1803,6 +1803,8 @@ impl Settings {
 pub fn share_video_settings(s: &Settings) {
     tdm_tools::proc::set_browser_cookies(s.video_cookies());
     tdm_tools::proc::set_user_config(s.ytdlp_config);
+    // The browsers' User-Agent list and the sites' own, kept in the tools folder (#2559).
+    tdm_tools::agents::use_tools_folder();
     tdm_tools::video::set_chapters(s.video_chapters);
     tdm_tools::video::set_split_chapters(s.video_split_chapters);
     tdm_tools::video::set_cover(s.video_cover);
@@ -1815,7 +1817,7 @@ pub fn share_video_settings(s: &Settings) {
 /// Options' sound language for videos (#1961), as `share_video_settings` last shared it.
 static SOUND_LANGUAGE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
-/// The sound language videos come in when they have several (#1961, Options → Regional): a
+/// The sound language videos come in when they have several (#1961, Options â†’ Regional): a
 /// language's code, or none for each video's original.
 pub fn sound_language() -> Option<String> {
     let l = SOUND_LANGUAGE.read().unwrap_or_else(|e| e.into_inner());
@@ -1827,8 +1829,8 @@ pub fn own_route() -> tdm_engine::Route {
     OWN_ROUTE.read().unwrap().clone()
 }
 
-/// The command line's network (#1556): Options → Proxy / Socks (the proxy and the network
-/// adapter), Connection → DNS and Torrent settings' proxy, read from the settings as a command
+/// The command line's network (#1556): Options â†’ Proxy / Socks (the proxy and the network
+/// adapter), Connection â†’ DNS and Torrent settings' proxy, read from the settings as a command
 /// starts (the defaults when there are none yet: the system's proxy). An automatic configuration
 /// script, Options' or the system's for "Use system settings", is fetched first: the app has it
 /// fetched by the time it downloads, and a command downloads at once.
@@ -2046,7 +2048,7 @@ mod tests {
         assert_eq!(again.own_user_agent(), Some("MyAgent/1.0"));
     }
 
-    /// #1489: a settings file written before View → Font existed reads as the computer's own
+    /// #1489: a settings file written before View â†’ Font existed reads as the computer's own
     /// font at the theme's sizes, and nothing chosen is saved as nothing.
     #[test]
     fn view_font_keeps_its_defaults_in_older_settings() {
@@ -2451,7 +2453,7 @@ mod tests {
             (s.torrent_associations, changed)
         };
         // Never decided: MDM opens .torrent files now (the installer's task, an earlier tick,
-        // an all-users association) → on; it doesn't → off.
+        // an all-users association) â†’ on; it doesn't â†’ off.
         assert_eq!(settle(undecided(), None, true), (Some(true), true));
         assert_eq!(settle(undecided(), None, false), (Some(false), true));
         // The installer's value wins over what the system says.
@@ -2911,7 +2913,7 @@ mod tests {
         assert_eq!(old.video_cookies(), None);
         assert_eq!(Settings::default().video_cookies(), None);
         assert_eq!(old.connections_for(&url("https://fast.org/a")), 32);
-        // IDM's default: no proxy, but "use the browser's proxy" ticked — the browser's is
+        // IDM's default: no proxy, but "use the browser's proxy" ticked â€” the browser's is
         // Windows' (none set there: direct).
         assert_eq!(s.proxy(), tdm_engine::Proxy::System);
         // #1448: the system's settings are followed, its automatic configuration script too.
@@ -3002,7 +3004,7 @@ mod sealed_logins {
 
 /// One secret on disk (the proxy's password, a debrid account's credential, #44). In the
 /// system's keychain once it holds it: the settings then keep its reference (secrets.rs,
-/// `keychain:…`, written by [`Settings::for_disk`]). Until then, and where no keychain is used:
+/// `keychain:â€¦`, written by [`Settings::for_disk`]). Until then, and where no keychain is used:
 /// Windows seals it with DPAPI, for this account on this computer; Linux and macOS keep it as it
 /// is, in the data folder only its owner may read (tdm_ipc::private_dir). A secret that can't be
 /// opened (the file copied to another account) reads as none: sign in again.
@@ -3013,7 +3015,7 @@ pub(crate) mod sealed {
 
     #[cfg(windows)]
     const SEALED: &str = "dpapi:";
-    /// Before a secret kept as it is that would read as a reference (`keychain:…`), or as one
+    /// Before a secret kept as it is that would read as a reference (`keychain:â€¦`), or as one
     /// of these.
     const PLAIN: &str = "plain:";
 
@@ -3231,7 +3233,7 @@ pub(crate) mod sealed {
             assert_eq!(back.allowed_certs, s.allowed_certs);
         }
 
-        /// #1964: Options → Sites Logins → Certificates... removing the last allowed certificate
+        /// #1964: Options â†’ Sites Logins â†’ Certificates... removing the last allowed certificate
         /// takes effect when OK merges the dialog's changes into the live settings.
         #[test]
         fn removing_the_last_allowed_cert_in_options_sticks() {
