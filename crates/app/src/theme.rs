@@ -2516,6 +2516,41 @@ pub fn apply(ctx: &egui::Context) {
     apply_theme(ctx);
 }
 
+/// Windows' "Animation effects" followed (#2188): with them off, TDM's own motion stands still
+/// too ([`set_motion`]), as Android's "Remove animations" already makes it. Asked of Windows at
+/// the first frame and every 2 s after, so a change applies without a restart.
+#[cfg(windows)]
+pub fn follow_motion(ctx: &egui::Context) {
+    use std::time::{Duration, Instant};
+    static LAST: std::sync::Mutex<Option<(Instant, bool)>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_some_and(|(at, _)| at.elapsed() < Duration::from_secs(2)) {
+        return;
+    }
+    let off = !crate::win32::client_animations();
+    let changed = last.is_none_or(|(_, was)| was != off);
+    *last = Some((Instant::now(), off));
+    if changed {
+        crate::phonekit::set_reduced_motion(off);
+        set_motion(ctx, off);
+    }
+}
+
+/// egui's own motion off (`off`: a section folding open, a smooth scroll, both at once) or as
+/// egui has it.
+#[cfg(any(windows, test))]
+fn set_motion(ctx: &egui::Context, off: bool) {
+    let plain = egui::Style::default();
+    ctx.all_styles_mut(|s| {
+        s.animation_time = if off { 0.0 } else { plain.animation_time };
+        s.scroll_animation = if off {
+            egui::style::ScrollAnimation::none()
+        } else {
+            plain.scroll_animation
+        };
+    });
+}
+
 /// egui's own visuals from the active theme: each variant into its egui theme (the mode
 /// switches between them), so tooltips and a multi-line box's scroll bar follow the theme too.
 pub fn apply_theme(ctx: &egui::Context) {

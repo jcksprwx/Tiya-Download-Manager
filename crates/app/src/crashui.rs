@@ -355,9 +355,30 @@ fn note_gl_failure(made: &Made) -> bool {
             crate::renderer::remember_gl_froze(&module, seconds, llvmpipe)
         }
         Some(GlFailure::Crashed(module)) => crate::renderer::remember_gl_crashed(&module, llvmpipe),
-        None => return false,
+        None => match d3d_froze(made) {
+            // The same for Direct3D 12 on a graphics card (#847): OpenGL draws from the next start.
+            Some((module, seconds)) => crate::renderer::remember_d3d_froze(&module, seconds),
+            None => return false,
+        },
     }
     true
+}
+
+/// A freeze while Direct3D 12 drew on a graphics card (not WARP, `[software]`), its window
+/// thread stuck inside Direct3D 12's driver (renderer.rs `d3d_driver_frame`, #847): the module
+/// and the freeze's seconds.
+fn d3d_froze(made: &Made) -> Option<(String, u64)> {
+    let on_card = made.notes.session.as_ref().is_some_and(|s| {
+        s.renderer.starts_with("Direct3D 12") && !s.renderer.contains("[software]")
+    });
+    if !on_card {
+        return None;
+    }
+    let thread = made.frozen_window_thread()?;
+    let module =
+        crate::renderer::d3d_driver_frame(thread.frames.iter().map(|f| f.module.as_deref()))?;
+    let seconds = made.notes.freeze.as_ref().map_or(0, |f| f.seconds);
+    Some((module, seconds))
 }
 
 /// What a report says about OpenGL's driver ([`note_gl_failure`]).

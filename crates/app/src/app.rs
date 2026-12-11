@@ -502,13 +502,15 @@ enum Cmd {
     /// Tasks → Show drop target (shown / hidden); the drop target's Show main window.
     ToggleDropTarget,
     ShowMain,
-    /// Tasks → Export / Import (D-021): IDM's export file (.ef2) or a text file.
+    /// Tasks → Export / Import (D-021): IDM's export file (.ef2), a text file, or the clipboard.
     Export {
         ef2: bool,
     },
+    ExportClipboard,
     Import {
         ef2: bool,
     },
+    ImportClipboard,
     /// Download again from the start (File menu, right-click), after asking.
     Redownload,
     /// Move the file or rename it (right-click, Ctrl+M).
@@ -1764,6 +1766,8 @@ pub struct App {
     headless: bool,
     /// Add batch download from clipboard (#709): its read, until it answers.
     batch_clip: Option<crate::clipboard::Prefill>,
+    /// Tasks → Import → From clipboard: its read, until it answers.
+    import_clip: Option<crate::clipboard::Prefill>,
     confirm_delete: Option<dialogs::ConfirmDelete>,
     /// The Columns dialog (header right-click).
     columns_dialog: Option<dialogs::Columns>,
@@ -2697,6 +2701,7 @@ impl App {
             quota: Default::default(),
             limit_notice: None,
             batch_clip: None,
+            import_clip: None,
             tray: None,
             #[cfg(target_os = "linux")]
             tray_setup: None,
@@ -3343,7 +3348,10 @@ impl App {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
                 self.progress
-                    .push(Progress::new(id, self.settings.show_complete));
+                    .push(
+                    Progress::new(id, self.settings.show_complete)
+                        .details_from(self.settings.progress_details),
+                );
             }
         } else {
             // Later: paused, its data kept for the queue to resume.
@@ -4221,7 +4229,10 @@ impl App {
                     && !self.progress.iter().any(|p| p.id == id)
                 {
                     self.progress
-                        .push(Progress::new(id, self.settings.show_complete));
+                        .push(
+                    Progress::new(id, self.settings.show_complete)
+                        .details_from(self.settings.progress_details),
+                );
                 }
                 // progress:peers and so on: a torrent's details tab (the docs' screenshots).
                 if let Some(id) = last
@@ -4943,7 +4954,8 @@ impl App {
         if self.progress.iter().any(|p| p.id == id) {
             return;
         }
-        let mut p = Progress::new(id, self.settings.show_complete);
+        let mut p = Progress::new(id, self.settings.show_complete)
+            .details_from(self.settings.progress_details);
         if self.settings.show_progress_minimized {
             p.start_minimized();
         }
@@ -8556,6 +8568,39 @@ impl App {
         ));
     }
 
+    /// Tasks → Import → From clipboard, once the clipboard's text came (`None`: no text): every
+    /// link or `.ef2` block found in it into Link grabber, or a note when there is nothing to
+    /// import.
+    fn import_from_clipboard(&mut self, text: Option<&str>, ctx: &egui::Context) {
+        let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+            tracing::info!("import from clipboard: clipboard holds no text");
+            self.notice = Some((
+                crate::i18n::mark("Import"),
+                crate::i18n::t(
+                    "The clipboard holds no text. Copy some links, or a text with links in it, and try again.",
+                )
+                .to_owned(),
+            ));
+            return;
+        };
+        let found = crate::transfer::import(text);
+        if found.is_empty() {
+            tracing::info!("import from clipboard: no links found");
+            self.notice = Some((
+                crate::i18n::mark("Import"),
+                crate::i18n::t(
+                    "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
+                )
+                .to_owned(),
+            ));
+            return;
+        }
+        tracing::info!("import from clipboard: {} links", found.len());
+        let source = crate::i18n::t("Clipboard").to_owned();
+        self.show_import(found, source);
+        dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
+    }
+
     /// With one folder for every download (Options → Save to, #1973): General's folder as the
     /// windows show a folder, for an empty Save to box to name.
     fn one_folder_shown(&self) -> Option<String> {
@@ -9500,6 +9545,28 @@ impl App {
         }
     }
 
+    /// Nothing left to download (#2487): no queue running (it would start more) or waiting for
+    /// its start time with something to download, no download downloading (a torrent only
+    /// sharing is Complete, and doesn't count), and nothing TDM still does with a finished one
+    /// (extracting or testing an archive, moving or renaming a file).
+    fn all_done(&self) -> bool {
+        use chrono::{Datelike, Timelike};
+        let now = crate::clock::now_known().map(|t| {
+            let d = t.date_naive();
+            (
+                (d.year(), d.month(), d.day()),
+                t.num_seconds_from_midnight(),
+            )
+        });
+        nothing_left(&self.items, &self.queues, now)
+            && !self
+                .items
+                .iter()
+                .any(|i| i.testing || self.extracts.extracting(i.id))
+            && !self.mover.has_moves()
+            && self.renaming.is_empty()
+    }
+
     /// A queue ran out of work: its "when done" actions (Scheduler).
     fn queue_done(&mut self, q: usize) {
         self.sound(3);
@@ -9601,7 +9668,10 @@ impl App {
             crate::dialogs::open_download(&i.dest, i.moved_away);
         } else if !self.progress.iter().any(|p| p.id == id) {
             self.progress
-                .push(Progress::new(id, self.settings.show_complete));
+                .push(
+                    Progress::new(id, self.settings.show_complete)
+                        .details_from(self.settings.progress_details),
+                );
         } else if let Some(p) = self.progress.iter_mut().find(|p| p.id == id && p.hidden) {
             // Hidden in the tray (#63): back, as it was.
             p.hidden = false;
@@ -10185,7 +10255,11 @@ impl App {
             }
             Cmd::ShowMain => self.show_window(ctx),
             Cmd::Export { ef2 } => self.export(ef2),
+            Cmd::ExportClipboard => self.export_to_clipboard(ctx),
             Cmd::Import { ef2 } => self.import(ef2),
+            // Read now, off the window's thread; what it holds opens Link grabber when it comes
+            // (`import_from_clipboard`).
+            Cmd::ImportClipboard => self.import_clip = Some(crate::clipboard::Prefill::ask()),
             Cmd::LinkGrabber => {
                 self.show_import(Vec::new(), String::new());
                 dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
@@ -10388,6 +10462,7 @@ impl App {
         // A download started early behind a Download File Info stays quiet until the dialog's
         // answer (Start shows its box then; Cancel drops it).
         let early: Vec<u64> = self.file_infos.iter().filter_map(|f| f.early).collect();
+        let one_finished = !finished.is_empty();
         let close = finished_windows(
             finished,
             |id| self.progress.iter().any(|p| p.id == id && !p.hidden),
@@ -10401,6 +10476,15 @@ impl App {
         );
         for id in close {
             self.close_finished(id, &early);
+        }
+        // Options → Downloads: "Exit TDM when all downloads finish" (#2487): one has just
+        // finished and nothing is left, so TDM ends as a queue's "Exit when done" ends it.
+        if one_finished && self.settings.exit_when_all_done && self.all_done() {
+            tracing::info!("exit when all downloads finish: nothing is left");
+            self.when_done(crate::queue::WhenDone {
+                exit: true,
+                ..Default::default()
+            });
         }
         self.settle_groups();
         // A snooze over (#741): Download complete shows again.
@@ -10906,6 +10990,8 @@ impl App {
                             false,
                         ),
                         I("To &text file...", Cmd::Export { ef2: false }, true, false),
+                        // i18n: Tasks → Export submenu: copy every download address to the clipboard
+                        I("To &clipboard", Cmd::ExportClipboard, true, false),
                     ],
                 ),
                 // i18n: verb: load downloads from a file
@@ -10925,6 +11011,8 @@ impl App {
                             true,
                             false,
                         ),
+                        // i18n: Tasks → Import submenu: read download links from the clipboard into Link grabber
+                        I("From &clipboard", Cmd::ImportClipboard, true, false),
                     ],
                 ),
                 Sep,
@@ -11455,6 +11543,10 @@ impl App {
                         Why::NoAdapter => off("No graphics card here has a driver for it"),
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: the window stayed empty, so MDM started again with OpenGL
                         Why::NoFirstFrame => off("Its first frame didn't show within 10 seconds"),
+                        // i18n: View → Draw with: a greyed note under "… didn't start here"; why: TDM's window froze inside the graphics card's driver while it drew with that graphics system ("it": Direct3D), so TDM draws with OpenGL now
+                        Why::FrozeInDriver => {
+                            off("The window froze inside the graphics driver with it")
+                        }
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
                         Why::EndedEarly => off("Its last start ended before its first frame"),
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
@@ -13554,7 +13646,10 @@ impl App {
             self.start(id, true);
         } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
             self.progress
-                .push(Progress::new(id, self.settings.show_complete));
+                .push(
+                    Progress::new(id, self.settings.show_complete)
+                        .details_from(self.settings.progress_details),
+                );
         }
     }
 
@@ -13708,6 +13803,17 @@ impl App {
                 ),
             ));
         }
+    }
+
+    /// Tasks → Export → To clipboard: every download's address, one per line, copied to the
+    /// clipboard.
+    fn export_to_clipboard(&self, ctx: &egui::Context) {
+        if self.items.is_empty() {
+            return;
+        }
+        let text = crate::transfer::export_text(&self.items);
+        tracing::info!("export to clipboard: {} addresses", self.items.len());
+        crate::copy_text(ctx, text);
     }
 
     /// The window's place and size, the Categories pane and the node shown, kept in the
@@ -15572,6 +15678,10 @@ impl App {
             self.batch_clip = None;
             self.batch_from_clipboard(got.as_deref(), ctx);
         }
+        if let Some(got) = self.import_clip.as_mut().and_then(|p| p.answer()) {
+            self.import_clip = None;
+            self.import_from_clipboard(got.as_deref(), ctx);
+        }
         if let Some(b) = &mut self.batch {
             match b.show(ctx) {
                 Outcome::Open => {}
@@ -15777,6 +15887,8 @@ impl App {
                 Some((p.id, self.limit_of(it, running)?))
             })
             .collect();
+        // Show / Hide details pressed in a window: the next one opens so (#2759).
+        let mut details_toggled = None;
         for p in &mut self.progress {
             p.limit = limits.get(&p.id).copied();
             p.keep_sharing = self.settings.torrent_keep_sharing;
@@ -15831,7 +15943,14 @@ impl App {
                     }
                 }
                 actions.push((p.id, p.show(ctx, item, item.snap.as_ref())));
+                details_toggled = p.take_details_toggled().or(details_toggled);
             }
+        }
+        if let Some(shown) = details_toggled
+            && self.settings.progress_details != shown
+        {
+            self.settings.progress_details = shown;
+            self.dirty = true;
         }
         for (id, a) in actions {
             match a {
@@ -16043,8 +16162,15 @@ fn alt_alone_released(events: &[egui::Event], down: &mut bool, alone: &mut bool)
                 *alone = false;
             }
             egui::Event::WindowFocused(false) => {
+                // Alt+Tab away: Windows lets go of Alt for the window as it loses the focus
+                // (winit's ModifiersChanged comes just before Focused(false)), with no other key
+                // seen (the system keeps the Tab). When the press, that release and the focus
+                // loss come in one pass (a slow frame: llvmpipe, Windows 7), the release isn't
+                // Alt alone: it opened the first menu in a window without the focus, and the menu
+                // stayed over the other program (#2658).
                 *down = false;
                 *alone = false;
+                released = false;
             }
             _ => {}
         }
@@ -16095,6 +16221,9 @@ impl App {
         // The freeze watchdog times this as it times `ui` (crash.rs): a command or the clock
         // that hangs is reported too, minimized or not (#202).
         crate::crash::logic_begin();
+        // Windows' "Animation effects" followed (#2188).
+        #[cfg(windows)]
+        crate::theme::follow_motion(ctx);
         // A menu open while the main window hides (to the tray) or minimizes would stay on the
         // screen: its windows are the app's, not the window's (chrome::popup), and no pass
         // draws or closes them once the window is hidden. Closed here, as Windows' menus close
@@ -19023,6 +19152,32 @@ mod parity_tests {
             .collect();
         assert_eq!(picked, vec!["https://example.com/new.bin".to_owned()]);
     }
+}
+
+/// [`App::all_done`]'s part from the list and the queues alone (#2487), `now` the date and the
+/// seconds past midnight (`None`: the clock isn't known, so a scheduled start may still come).
+/// A queue whose start time is still to come keeps TDM open while it has something to download:
+/// exiting would skip the start the user scheduled.
+fn nothing_left(
+    items: &[Item],
+    queues: &[crate::queue::Queue],
+    now: Option<((i32, u32, u32), u32)>,
+) -> bool {
+    let has_work = |q: &crate::queue::Queue| {
+        (q.sync && !q.items.is_empty())
+            || q.items.iter().any(|id| {
+                items
+                    .iter()
+                    .any(|i| i.id == *id && i.status != Status::Complete)
+            })
+    };
+    let scheduled = |q: &crate::queue::Queue| {
+        q.schedule.start_at.is_some()
+            && has_work(q)
+            && now.is_none_or(|(date, s)| q.schedule.start_to_come(date, s))
+    };
+    !queues.iter().any(|q| q.running || scheduled(q))
+        && !items.iter().any(|i| i.status == Status::Downloading)
 }
 
 #[cfg(test)]

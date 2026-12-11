@@ -289,6 +289,8 @@ pub struct Progress {
     #[cfg(windows)]
     taskbar: crate::win32::TaskbarProgress,
     details: bool,
+    /// Show / Hide details pressed: what it switched to, for the next window (#2759).
+    details_toggled: Option<bool>,
     tab: Tab,
     /// Tabs taken off the strip with their "Hide tab" button (#326), for this window.
     hidden_tabs: Vec<Tab>,
@@ -404,12 +406,26 @@ pub enum Action {
 
 impl Progress {
     /// `show_complete`: Options' "Show download complete dialog", this file's first state.
+    /// Its details shown or hidden as it opens: as Show / Hide details last left a window's
+    /// (#2759, `settings.progress_details`).
+    pub fn details_from(mut self, shown: bool) -> Self {
+        self.details = shown;
+        self
+    }
+
+    /// What Show / Hide details was last switched to in this window, once (#2759): the app keeps
+    /// it for the next window.
+    pub fn take_details_toggled(&mut self) -> Option<bool> {
+        self.details_toggled.take()
+    }
+
     pub fn new(id: u64, show_complete: bool) -> Self {
         Progress {
             id,
             #[cfg(windows)]
             taskbar: crate::win32::TaskbarProgress::new(),
             details: true,
+            details_toggled: None,
             tab: Tab::Status,
             hidden_tabs: Vec::new(),
             ttab: TTab::Files,
@@ -951,6 +967,7 @@ impl Progress {
         .clicked()
         {
             self.details = !self.details;
+            self.details_toggled = Some(self.details);
         }
         let running = item.status == Status::Downloading;
         let (label, pkind) = pause_button(item.status, live, endless);

@@ -2998,6 +2998,38 @@ function addressNamed(item, url, name) {
   return Boolean(own) && stem(name) === stem(own);
 }
 
+// Chromium: a download another extension started (`byExtensionId`; never TDM's own, which starts
+// none), held from its name's determination until the browser names it (#2896).
+const othersNamed = new Map();
+
+function byOtherExtension(item) {
+  return Boolean(item.byExtensionId) && item.byExtensionId !== ext.runtime.id;
+}
+
+// Another extension's download, named now (`path`, the browser's whole path: the name that
+// extension asked for, its folders under the download folder included). Offered to the app
+// under that file name, as Firefox offers it (it names a download before it is created); paused
+// meanwhile, as Firefox's are, so it is never kept by both: taken, it is cancelled (a small file
+// finished already is removed), else resumed. When the browser's name is still its own (the
+// extension asked for none), it is the address's guess as before (`addressNamed`, #948).
+async function namedByOther(item, url, path) {
+  const own = item.filename || "";
+  const named = { ...item, filename: path };
+  const c = await candidate(named, url).catch(() => null);
+  if (!c || c.left) return leftAlone(c, named, url);
+  let paused = false;
+  try {
+    await ext.downloads.pause(item.id);
+    paused = true;
+  } catch {
+    // Not pausable (no resume support), or finished already.
+  }
+  const guessed = c.name === own.split(/[\\/]/).pop() && addressNamed(item, url, c.name);
+  const taken = await offer(named, url, c.name, guessed).catch(() => false);
+  if (taken) drop(named);
+  else if (paused) ext.downloads.resume(item.id).catch(() => {});
+}
+
 if (SAFARI) {
   // Nothing to listen to: see `link`.
 } else if (!FIREFOX) {
@@ -3007,6 +3039,16 @@ if (SAFARI) {
   // asks the address once more: a form's download is posted again with its body).
   ext.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const url = item.finalUrl || item.url;
+    if (byOtherExtension(item)) {
+      // Another extension's (`downloads.download`, #2896): the name it asked for isn't in
+      // `item` (Chromium's own name is, from the address and the answer), and becomes the
+      // download's only once every listener answered. So TDM answers with none, and decides
+      // when the browser says the name (`downloads.onChanged`, `namedByOther`).
+      forget(othersNamed, 120000);
+      othersNamed.set(item.id, { item, url, at: Date.now() });
+      noName(suggest);
+      return undefined;
+    }
     candidate(item, url)
       .then(async (c) => {
         const taken =
@@ -3018,6 +3060,13 @@ if (SAFARI) {
       })
       .catch(() => noName(suggest));
     return true; // suggest() comes later
+  });
+  ext.downloads.onChanged.addListener((delta) => {
+    const named = delta.filename && delta.filename.current;
+    const waiting = named ? othersNamed.get(delta.id) : null;
+    if (!waiting) return;
+    othersNamed.delete(delta.id);
+    namedByOther(waiting.item, waiting.url, named).catch(() => {});
   });
 } else {
   // Firefox names the file before the download is created and has no such pause. Most are
@@ -3095,8 +3144,28 @@ function excludedHosts() {
   return hosts;
 }
 
+// The Chromium this runs on, its major version: the client hints' "Chromium" brand (Edge, Brave,
+// Opera and the forks name it beside their own), else the User-Agent's "Chrome/NNN"; 0 when neither
+// says.
+function chromiumMajor() {
+  const nav = globalThis.navigator || {};
+  const brand = ((nav.userAgentData && nav.userAgentData.brands) || []).find((b) => b.brand === "Chromium");
+  const ua = /\bChrom(?:e|ium)\/(\d+)\./.exec(nav.userAgent || "");
+  return parseInt((brand && brand.version) || (ua && ua[1]) || "0", 10) || 0;
+}
+
+// The first Chromium that honours a rule's response header conditions. From 123 to 127 it takes
+// them and drops them unread (header matching sat behind a flag that is off by default, and 127
+// kept it off on its stable channel whatever the flag): the rule below then matched every answer
+// to a page load, and every page opened became a download of itself ("download.htm", #2619), in
+// Chrome and in the browsers built on those versions (several Chinese browsers). Before 123 it refuses
+// them (`updateSessionRules` throws). So the rule is set from 128 on only; before, the browser
+// shows or plays those files itself, as it does without the rule.
+const HEADER_CONDITIONS = 128;
+
 function openedMimes(r) {
   if (!r || !r.capture || !r.opened) return [];
+  if (!FIREFOX && !SAFARI && chromiumMajor() < HEADER_CONDITIONS) return [];
   const listed = new Set(r.types.split(/\s+/).map((s) => s.toUpperCase()));
   return [...new Set(Object.entries(OPENED).flatMap(([k, m]) => (listed.has(k) ? m : [])))];
 }
@@ -3133,7 +3202,7 @@ async function syncOpenedRule() {
       addRules: openedTypes.length ? [rule] : [],
     });
   } catch {
-    // A browser without header conditions (Chrome before 128): it opens them as before.
+    // Session rules refused: the browser opens them as before.
   }
 }
 
@@ -3964,8 +4033,15 @@ async function videoAddress(m, page, sender) {
     return "";
   }
   if (m.url === null) return "";
+  // #1965: a YouTube player embedded in the page under a layer of the page's own (a webinar
+  // room): video.js names the embedded video, on another site than the page's.
+  if (embeddedVideo(m, named)) return named;
   return named && siteKey(named) === siteKey(page) ? named : page;
 }
+
+// The button's video is a YouTube player embedded in its page (#1965: video.js embeddedYouTube),
+// named by its watch address.
+const embeddedVideo = (m, named) => m.embed === true && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(named);
 
 // The title of the page the button's video is on, without its site's name (withoutSiteName): the
 // app names the video by it when yt-dlp knows it only by its address (a stream's `playlist`,
@@ -3991,7 +4067,10 @@ async function videoTarget(m, page, sender) {
   // null): the feed is never sent as its page, only the video's own plain file, if it has one.
   // Either way no stream the tab loaded goes with it (a feed's first stream may be another
   // video's), nor the page's title (the feed's).
-  const post = !youtube && Boolean(named) && named !== page;
+  // An embedded YouTube player (#1965) is no post, and no stream the page loaded is its video
+  // (a webinar room's own is its presenter's camera).
+  const embedded = !youtube && embeddedVideo(m, named);
+  const post = !youtube && !embedded && Boolean(named) && named !== page;
   const feed = !youtube && m.url === null;
   // The video's own file (video.js leaves it out beside a post a big site's reader knows), or a
   // stream it plays, still goes as `src`, with the page for its Referer.
@@ -4000,7 +4079,7 @@ async function videoTarget(m, page, sender) {
   // (`video-played`): goes as its `src`, a feed's or a post's too, with the page's title (the
   // only one there is for it).
   const played = playedItem(tab.id, m.played, sender.frameId || 0);
-  const src = file || (played ? played.url : "") || (post || feed ? "" : await streamFor(sender));
+  const src = file || (played ? played.url : "") || (post || feed || embedded ? "" : await streamFor(sender));
   if (!named && !src) return null;
   const own = named || page;
   return {
