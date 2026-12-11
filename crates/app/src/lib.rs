@@ -77,6 +77,8 @@ mod scrollbar;
 mod secrets;
 mod selection;
 mod settings;
+mod settingsio;
+mod settingsnames;
 mod sharecap;
 mod sharelimits;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;

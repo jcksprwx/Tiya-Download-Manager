@@ -1,4 +1,4 @@
-//! Options (Downloads → Options, the toolbar's Options): IDM's configuration dialog, nine pages
+﻿//! Options (Downloads â†’ Options, the toolbar's Options): IDM's configuration dialog, nine pages
 //! in a two-row tab control (notes/ui-spec/options-dialog.md). Light in both modes, as IDM's.
 //! It edits a copy of the settings: OK applies it, the close box and Escape discard it.
 
@@ -24,14 +24,23 @@ pub const DUPLICATE: [&str; 4] = [
         "If existing file is complete, show download complete dialog; otherwise resume it.",
     ),
 ];
-const SOUND_EVENTS: [&str; 4] = [
+/// Options â†’ Archives â†’ "What an archive holds goes:", by `Settings::extract_subfolder`.
+pub const EXTRACT_INTO: [&str; 3] = [
+    // i18n: Options â†’ Archives: where extracted files go
+    crate::i18n::mark("Into a folder named after it, when it holds several things"),
+    // i18n: Options â†’ Archives: where extracted files go
+    crate::i18n::mark("Always into a folder named after it"),
+    // i18n: Options â†’ Archives: where extracted files go
+    crate::i18n::mark("Straight into the archive's folder"),
+];
+pub(crate) const SOUND_EVENTS: [&str; 4] = [
     crate::i18n::mark("Download complete"),
     crate::i18n::mark("Download failed"),
     crate::i18n::mark("Queue processing started"),
     crate::i18n::mark("Queue processing stopped/finished"),
 ];
 
-/// General → Download panels → Button size (#1278), as Options shows it: Automatic (neither of
+/// General â†’ Download panels â†’ Button size (#1278), as Options shows it: Automatic (neither of
 /// the settings: the round button in a feed and over a small player, the words over a big one),
 /// Full (`video_panel_full`) or Compact (`video_panel_compact`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,40 +72,53 @@ impl PanelSize {
 
 /// A small entry dialog opened from a page.
 enum Sub {
-    /// Sites Logins → New / Edit: (row being edited, site/path, user, password).
+    /// Sites Logins â†’ New / Edit: (row being edited, site/path, user, password).
     Login(Option<usize>, String, String, String),
-    /// Connection → New / Edit exception: (row, server, number).
+    /// Connection â†’ New / Edit exception: (row, server, number).
     Exception(Option<usize>, String, String),
-    /// General → Download panels → Edit...: (the button over videos on, its size (#1278), its
+    /// General â†’ Download panels â†’ Edit...: (the button over videos on, its size (#1278), its
     /// scale in percent (#1923), the sites it stays off, what Export / Import said).
     Panels(bool, PanelSize, u16, String, String),
-    /// General → Keys...: (also take the files the browser would open).
+    /// General â†’ Keys...: (also take the files the browser would open).
     Keys(bool),
-    /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966): (show it
+    /// Downloads â†’ Customize "Download progress" dialog â†’ Edit... (#1041, #1966): (show it
     /// when a download starts, starts it minimized).
     Progress { show: bool, minimized: bool },
-    /// General → Test browser integration...: the checks, read beside the window (#1218) when it
+    /// General â†’ Test browser integration...: the checks, read beside the window (#1218) when it
     /// opened, and again once a Set it up finished.
     Test(crate::extension::Tester),
-    /// File types → "Don't start downloading automatically from the following addresses" →
+    /// File types â†’ "Don't start downloading automatically from the following addresses" â†’
     /// Edit list...: one address pattern per line.
     Addresses(String),
-    /// Connection → DNS → Settings...: how the DNS is asked, its servers, a test.
+    /// Connection â†’ DNS â†’ Settings...: how the DNS is asked, its servers, a test.
     Dns(DnsEdit),
-    /// Accounts → Add...: the service, a pasted token, and the sign-in running (#44).
+    /// Accounts â†’ Add...: the service, a pasted token, and the sign-in running (#44).
     Account(AccountEdit),
-    /// Remote → Pair a device...: the code shown, until a device pairs or it is closed.
+    /// Remote â†’ Pair a device...: the code shown, until a device pairs or it is closed.
     Pair,
-    /// Archives → Archive passwords...: one password per line (#37).
+    /// Archives â†’ Archive passwords...: one password per line (#37).
     Passwords(String),
-    /// Connection → Site rules... (#1778): the rules, and the one being edited.
+    /// Connection â†’ Site rules... (#1778): the rules, and the one being edited.
     Rules(Box<RulesEdit>),
-    /// Sites Logins → Certificates... (#1964): the allowed HTTPS site certificates.
+    /// Sites Logins â†’ Certificates... (#1964): the allowed HTTPS site certificates.
     Certs(winui::RowList),
+    /// Export / Import... (#1891): the settings to a file or the clipboard, and back.
+    Transfer,
+    /// Import settings: what an import changes, before it is applied, each ticked or not
+    /// (#2600). The changes that decide most, and the others: each list's own state; and
+    /// which changes show their list's entries.
+    Review(
+        Box<(
+            crate::settingsio::Review,
+            winui::RowList,
+            winui::RowList,
+            Vec<bool>,
+        )>,
+    ),
 }
 
 /// One row of Site rules: a rule and its number of connections (the exception under its
-/// pattern, Options → Connection → Exceptions).
+/// pattern, Options â†’ Connection â†’ Exceptions).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RuleRow {
     rule: tdm_ipc::siterules::SiteRule,
@@ -155,7 +177,10 @@ fn set_rule_rows(s: &mut Settings, rows: &[RuleRow]) {
         .collect();
 }
 
-/// Options → Remote's page number (the tabs' numbers).
+// i18n: button at the bottom of Options, beside OK: opens the window that exports the settings to a file or as text, and imports them
+const TRANSFER: &str = crate::i18n::mark("Export / Import...");
+
+/// Options â†’ Remote's page number (the tabs' numbers).
 const REMOTE_PAGE: usize = 11;
 /// Test browser integration: from a check's line to the path under it (#818).
 const DETAIL_H: f32 = 18.0;
@@ -172,7 +197,7 @@ fn password_shown(pass: &str) -> String {
     }
 }
 
-/// Connection → DNS's sub-dialog: a copy of the DNS fields, kept on OK.
+/// Connection â†’ DNS's sub-dialog: a copy of the DNS fields, kept on OK.
 struct DnsEdit {
     mode: u8,
     provider: String,
@@ -188,21 +213,21 @@ struct DnsEdit {
 /// A test's answer line and whether it worked, filled in by its thread.
 type TestSlot = std::sync::Arc<std::sync::Mutex<Option<(String, bool)>>>;
 
-/// Archives → the archive test (#1661): the check box, its number box and the unit, one line.
+/// Archives â†’ the archive test (#1661): the check box, its number box and the unit, one line.
 const TEST_SENTENCE: &str =
-    // i18n: Options → Archives check box with a number box in it: {gb} is the box (a size in gigabytes, 4 at first); the words before it are the check box's caption, those after it follow the box, on one line. A test reads the archive back whole and checks it before its download counts as done
+    // i18n: Options â†’ Archives check box with a number box in it: {gb} is the box (a size in gigabytes, 4 at first); the words before it are the check box's caption, those after it follow the box, on one line. A test reads the archive back whole and checks it before its download counts as done
     crate::i18n::mark("Test archives when their download completes, up to {gb} GB");
 
 /// The largest limit for the archive test that can be typed, in GB.
 const TEST_GB_MAX: u32 = 1024;
 
-/// Archives → Link grabber (#1774): how deep a folder given to Link grabber is read, and its
+/// Archives â†’ Link grabber (#1774): how deep a folder given to Link grabber is read, and its
 /// files of which types, one line.
 const FOLDER_SENTENCE: &str =
-    // i18n: Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
+    // i18n: Options â†’ Archives â†’ Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
     crate::i18n::mark("Folders: {depth} levels deep, types: {types}");
 
-/// Archives → Use another program... (#1525): the program picked, and whether it answered as
+/// Archives â†’ Use another program... (#1525): the program picked, and whether it answered as
 /// 7-Zip's command line, once it has.
 type Checked7zip = std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf, bool)>>>;
 
@@ -272,7 +297,7 @@ fn cookie_browser_chosen(s: &Settings) -> usize {
         .unwrap_or(0)
 }
 
-/// Sites Logins → Cookies for video sites' browser at first (#229): the one chosen, else the
+/// Sites Logins â†’ Cookies for video sites' browser at first (#229): the one chosen, else the
 /// first browser whose extension reached MDM when yt-dlp reads it (MDM doesn't know the
 /// system's default browser), else Firefox, which yt-dlp reads on every system.
 fn cookie_browser_at(s: &Settings) -> usize {
@@ -298,14 +323,18 @@ fn cookie_browser_at(s: &Settings) -> usize {
         .unwrap_or(0)
 }
 
-/// Connection → DNS's list: the system's, the services by name, the user's own.
-fn dns_names() -> Vec<String> {
+/// Connection â†’ DNS's list: the system's, the services by name, the user's own.
+pub(crate) fn no_colon_text(s: &str) -> &str {
+    s.trim_end_matches([':', '\u{ff1a}', ' '])
+}
+
+pub(crate) fn dns_names() -> Vec<String> {
     let mut out = vec![
-        // i18n: Options → Connection → DNS: the operating system's own DNS (the default)
+        // i18n: Options â†’ Connection â†’ DNS: the operating system's own DNS (the default)
         crate::i18n::t("The system's DNS").to_owned(),
     ];
     out.extend(tdm_engine::dns::PRESETS.iter().map(|p| p.name.to_owned()));
-    // i18n: Options → Connection → DNS: a DNS server the user types in
+    // i18n: Options â†’ Connection â†’ DNS: a DNS server the user types in
     out.push(crate::i18n::t("Another DNS...").to_owned());
     out
 }
@@ -355,10 +384,10 @@ pub struct OptionsDialog {
     browser_rows: winui::RowList,
     category: usize,
     cat_dir: String,
-    /// Connection → "Default max. conn. number", as typed.
+    /// Connection â†’ "Default max. conn. number", as typed.
     conns: String,
     mb: String,
-    /// File types → "Don't take files smaller than", as typed (KB).
+    /// File types â†’ "Don't take files smaller than", as typed (KB).
     min_kb: String,
     hours: String,
     /// The exceptions' and site logins' lists: scroll and selection.
@@ -369,16 +398,16 @@ pub struct OptionsDialog {
     /// The Sounds list's scroll and selection.
     sound_rows: winui::RowList,
     sub: Option<Sub>,
-    /// Save to → New / Edit...: the category editor (D-021).
+    /// Save to â†’ New / Edit...: the category editor (D-021).
     cat_edit: Option<crate::categories::CategoryDialog>,
-    /// Save to → Restore the built-in categories: its question (#93).
+    /// Save to â†’ Restore the built-in categories: its question (#93).
     restore_ask: Option<crate::dialogs::Confirm>,
     /// Connection caps the engine learned, shown as "(auto)" rows under Exceptions.
     learned: Vec<(String, u32)>,
     /// 7-Zip's program (Archives: RAR goes through it): the one chosen there, else the one
     /// looked for when the window opens.
     seven_zip: Option<std::path::PathBuf>,
-    /// Archives → Use another program... (#1525): the program picked, being asked beside the
+    /// Archives â†’ Use another program... (#1525): the program picked, being asked beside the
     /// window whether it is 7-Zip's command line (`extractq::is_7zip`), and its answer.
     checking_7zip: Option<Checked7zip>,
     /// The program last picked there didn't answer as 7-Zip: said in place of the line that
@@ -390,34 +419,34 @@ pub struct OptionsDialog {
     /// the browsers whose extension reached MDM), beside the window's thread (#1292): until it
     /// is in, 7-Zip and HatchZip aren't named and the cookies' browser is the one chosen.
     found: Option<std::sync::mpsc::Receiver<Found>>,
-    /// Archives → Use MDM's own 7-Zip again: the one looked for beside the window's thread.
+    /// Archives â†’ Use MDM's own 7-Zip again: the one looked for beside the window's thread.
     own_7zip: Option<std::sync::mpsc::Receiver<Option<std::path::PathBuf>>>,
     /// 7-Zip was chosen in the window since it opened: what was found then doesn't replace it.
     seven_zip_chosen: bool,
     /// The cookies' browser was chosen in the window since it opened.
     cookie_browser_chosen: bool,
-    /// Proxy / Socks → Network adapter (#35): the computer's adapters, read again every 2 s.
+    /// Proxy / Socks â†’ Network adapter (#35): the computer's adapters, read again every 2 s.
     adapters: Option<(std::time::Instant, Vec<tdm_engine::net::Adapter>)>,
-    /// Proxy / Socks → Test (#1558): the answer, shared with its thread (None while it runs).
+    /// Proxy / Socks â†’ Test (#1558): the answer, shared with its thread (None while it runs).
     proxy_test: Option<TestSlot>,
     /// Remote (#141): the running remote control (its state, paired devices, pairing), the
     /// port as typed, and the paired devices list's scroll and selection.
     remote: Option<tdm_remote::Remote>,
     port: String,
-    /// Archives → Test archives ... up to {gb} GB (#1661): the number as typed.
+    /// Archives â†’ Test archives ... up to {gb} GB (#1661): the number as typed.
     test_gb: String,
-    /// Archives → Link grabber → Folders: {depth} levels deep (#1774): the number as typed.
+    /// Archives â†’ Link grabber â†’ Folders: {depth} levels deep (#1774): the number as typed.
     folder_depth: String,
     device_rows: winui::RowList,
-    /// Sites Logins → Cookies for video sites (#229): the browser in the list (an index into
+    /// Sites Logins â†’ Cookies for video sites (#229): the browser in the list (an index into
     /// `tdm_tools::proc::cookie_browsers`), kept while Off is chosen.
     cookie_browser: usize,
-    /// General → Shortcut to show or hide window (#558): waiting for a key combination.
+    /// General â†’ Shortcut to show or hide window (#558): waiting for a key combination.
     recording_hotkey: bool,
-    /// General → Shortcut to show or hide window (#558): true when the chosen shortcut could not
+    /// General â†’ Shortcut to show or hide window (#558): true when the chosen shortcut could not
     /// be registered because another program holds it.
     hotkey_taken: bool,
-    /// Downloads → User-Agent → Automatic (#668): the default browser's, the box then shows it;
+    /// Downloads â†’ User-Agent â†’ Automatic (#668): the default browser's, the box then shows it;
     /// unticked, the box's own text (empty is automatic again when the window opens next).
     ua_auto: bool,
     /// Download complete snoozed (#741), as the app has it now (set before each frame): the
@@ -425,6 +454,10 @@ pub struct OptionsDialog {
     pub snoozed_until: Option<crate::finish::Until>,
     /// Resume now was clicked: the app ends the snooze (at once, not on OK).
     pub resume_snooze: bool,
+    /// Export / Import settings (#1891): a pick, a paste or an import under way, what was said.
+    transfer: crate::settingsio::Transfer,
+    /// Import settings â†’ Apply: the window closes as with OK.
+    imported: bool,
 }
 
 impl OptionsDialog {
@@ -442,7 +475,7 @@ impl OptionsDialog {
     pub fn set_hotkey_taken(&mut self, taken: bool) {
         self.hotkey_taken = taken;
     }
-    /// Open on tab `page` (the numbers in `tabs`: 0 General … 4 Connection, 5 Proxy / Socks,
+    /// Open on tab `page` (the numbers in `tabs`: 0 General â€¦ 4 Connection, 5 Proxy / Socks,
     /// 6 Sites Logins, 7 Accounts, 8 Sounds, 9 Regional, 10 Archives); for `/show options:<tab>`.
     pub fn on_page(mut self, page: usize) -> Self {
         self.page = page;
@@ -466,14 +499,14 @@ impl OptionsDialog {
         self
     }
 
-    /// With Remote → Pair a device... open (`/show options:pair`).
+    /// With Remote â†’ Pair a device... open (`/show options:pair`).
     pub fn with_pairing(mut self) -> Self {
         self.page = REMOTE_PAGE;
         self.pair();
         self
     }
 
-    /// With General → Download panels → Edit... open (`/show options:panels`).
+    /// With General â†’ Download panels â†’ Edit... open (`/show options:panels`).
     pub fn with_panels(mut self) -> Self {
         self.sub = Some(Sub::Panels(
             self.s.video_panel,
@@ -485,9 +518,9 @@ impl OptionsDialog {
         self
     }
 
-    /// With General → Test browser integration's window over it, Accounts → Add's, or
-    /// Downloads → Customize "Download progress" dialog's (`/show options:test`,
-    /// `options:account`, `options:progress`: screenshots, #192, #1041), or General → Keys...
+    /// With General â†’ Test browser integration's window over it, Accounts â†’ Add's, or
+    /// Downloads â†’ Customize "Download progress" dialog's (`/show options:test`,
+    /// `options:account`, `options:progress`: screenshots, #192, #1041), or General â†’ Keys...
     /// (`options:keys`, #1495).
     pub fn with_window(mut self, name: &str) -> Self {
         match name {
@@ -504,11 +537,13 @@ impl OptionsDialog {
                 })
             }
             "keys" => self.sub = Some(Sub::Keys(self.s.capture_opened)),
+            // Export / Import... (#1891).
+            "settings" => self.sub = Some(Sub::Transfer),
             "certs" => {
                 self.page = 6;
                 self.sub = Some(Sub::Certs(Default::default()));
             }
-            // Connection → Site rules... (#1778), and with its first rule (else a new one) open.
+            // Connection â†’ Site rules... (#1778), and with its first rule (else a new one) open.
             "siterules" | "siterule" => {
                 let rows = rule_rows(&self.s);
                 let editing = (name == "siterule").then(|| {
@@ -596,6 +631,8 @@ impl OptionsDialog {
             ua_auto: settings.own_user_agent().is_none(),
             snoozed_until: None,
             resume_snooze: false,
+            transfer: Default::default(),
+            imported: false,
         }
     }
 
@@ -655,7 +692,7 @@ impl OptionsDialog {
         } else {
             [430.0, 506.0]
         };
-        // A section's page on a phone: its name in the top bar, with ← back to the list.
+        // A section's page on a phone: its name in the top bar, with â† back to the list.
         let title = if phone && !listing {
             crate::app::phone::sheet_back(ctx);
             PHONE_SECTIONS
@@ -675,7 +712,7 @@ impl OptionsDialog {
             } else {
                 o
             };
-            // A phone: ← in the top bar, or Back, goes back to the list.
+            // A phone: â† in the top bar, or Back, goes back to the list.
             if phone && winui::take_key(ui, egui::Key::Escape) {
                 self.phone_section = false;
                 return Outcome::Open;
@@ -726,6 +763,24 @@ impl OptionsDialog {
             {
                 crate::help::open_page("options.md");
             }
+            // Export / Import... (#1891), beside OK on every page but Save to, whose Restore the
+            // built-in categories has that place.
+            if !phone && self.page != 2 {
+                let p = ui.painter().clone();
+                let at =
+                    winui::button_row_from_left(&p, &[(TRANSFER, 21.0, 120.0)], 8.0, 261.0, 240.0);
+                if winui::button_light(
+                    ui,
+                    r(o, at[0].0, 477.0, at[0].1, 21.0),
+                    TRANSFER,
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked()
+                {
+                    self.sub = Some(Sub::Transfer);
+                }
+            }
             if modal {
                 Outcome::Open
             } else if winui::escape_pressed(ui) {
@@ -769,51 +824,546 @@ impl OptionsDialog {
                 }
             }
         }
+        // Import settings â†’ Apply (#1891): OK with the imported settings in.
+        let outcome = if std::mem::take(&mut self.imported) {
+            Outcome::Done(())
+        } else {
+            outcome
+        };
         match outcome {
-            Outcome::Done(()) => {
-                let mut s = self.s.clone();
-                s.max_connections = self
-                    .conns
-                    .parse()
-                    .unwrap_or(8)
-                    .clamp(1, s.connection_limit());
-                let max_c = s.connection_limit();
-                for (_, n) in &mut s.conn_exceptions {
-                    *n = (*n).clamp(1, max_c);
-                }
-                let trimmed_port = s.proxy_port.trim();
-                if !trimmed_port.is_empty() {
-                    if let Ok(p) = trimmed_port.parse::<u32>() {
-                        s.proxy_port = p.clamp(1, 65535).to_string();
-                    } else {
-                        s.proxy_port.clear();
-                    }
-                }
-                s.limits_mb = self.mb.parse().unwrap_or(s.limits_mb).max(1);
-                s.capture_min_kb = self.min_kb.parse().unwrap_or(0);
-                s.limits_hours = self.hours.parse().unwrap_or(s.limits_hours).max(1);
-                s.remote_port = self.remote_port();
-                s.test_archives_gb = self
-                    .test_gb
-                    .trim()
-                    .parse()
-                    .unwrap_or(s.test_archives_gb)
-                    .clamp(1, TEST_GB_MAX);
-                s.grabber_depth = self
-                    .folder_depth
-                    .trim()
-                    .parse()
-                    .unwrap_or(s.grabber_depth)
-                    .min(tdm_engine::folder::MAX_DEPTH);
-                s.grabber_types = s.grabber_types.trim().to_owned();
-                Outcome::Done(s)
-            }
+            Outcome::Done(()) => Outcome::Done(self.resolved()),
             Outcome::Closed => Outcome::Closed,
             Outcome::Open => Outcome::Open,
         }
     }
 
+    /// The settings as OK keeps them: the copy, with the numbers as typed in their boxes.
+    fn resolved(&self) -> Settings {
+        let mut s = self.s.clone();
+        s.max_connections = self
+            .conns
+            .parse()
+            .unwrap_or(8)
+            .clamp(1, s.connection_limit());
+        let max_c = s.connection_limit();
+        for (_, n) in &mut s.conn_exceptions {
+            *n = (*n).clamp(1, max_c);
+        }
+        let trimmed_port = s.proxy_port.trim();
+        if !trimmed_port.is_empty() {
+            if let Ok(p) = trimmed_port.parse::<u32>() {
+                s.proxy_port = p.clamp(1, 65535).to_string();
+            } else {
+                s.proxy_port.clear();
+            }
+        }
+        s.limits_mb = self.mb.parse().unwrap_or(s.limits_mb).max(1);
+        s.capture_min_kb = self.min_kb.parse().unwrap_or(0);
+        s.limits_hours = self.hours.parse().unwrap_or(s.limits_hours).max(1);
+        s.remote_port = self.remote_port();
+        s.test_archives_gb = self
+            .test_gb
+            .trim()
+            .parse()
+            .unwrap_or(s.test_archives_gb)
+            .clamp(1, TEST_GB_MAX);
+        s.grabber_depth = self
+            .folder_depth
+            .trim()
+            .parse()
+            .unwrap_or(s.grabber_depth)
+            .min(tdm_engine::folder::MAX_DEPTH);
+        s.grabber_types = s.grabber_types.trim().to_owned();
+        s
+    }
+
+    /// Import settings â†’ Apply (#1891): `s` becomes the copy, its numbers in their boxes again
+    /// (OK reads them from there), and the window closes as with OK.
+    fn take_imported(&mut self, s: Settings) {
+        self.s = s;
+        strip_proxy_scheme(&mut self.s);
+        tick_manual_protocols(&mut self.s);
+        let s = &self.s;
+        self.conns = s.max_connections.clamp(1, s.connection_limit()).to_string();
+        self.mb = s.limits_mb.to_string();
+        self.min_kb = s.capture_min_kb.to_string();
+        self.hours = s.limits_hours.to_string();
+        self.port = s.remote_port.to_string();
+        self.test_gb = s.test_archives_gb.to_string();
+        self.folder_depth = s.grabber_depth.to_string();
+        self.ua_auto = s.own_user_agent().is_none();
+        self.cookie_browser = cookie_browser_chosen(s);
+        self.imported = true;
+    }
+
     // ---- pages --------------------------------------------------------------------------
+
+    /// With Export / Import settings open (`/show options:settings`), and an import of the
+    /// file at `path` (`options:import:<path>`) or of the clipboard's text (`options:paste`)
+    /// started in it: its review comes up as it would after a pick or a paste. Or the settings
+    /// exported to the file at `path` (`options:export:<path>`), as after a pick.
+    pub fn with_transfer(mut self, ctx: &egui::Context, what: &str, path: &str) -> Self {
+        self.sub = Some(Sub::Transfer);
+        match what {
+            "import" if !path.is_empty() => {
+                self.transfer.pending = Some(crate::settingsio::start_review(
+                    ctx,
+                    &self.resolved(),
+                    None,
+                    Some(path.into()),
+                ));
+            }
+            "paste" => self.transfer.paste(),
+            // options:export:<file>: Export to a file... with that file chosen.
+            "export" if !path.is_empty() => {
+                let s = self.resolved();
+                self.transfer.export_to(std::path::Path::new(path), &s);
+            }
+            _ => {}
+        }
+        self
+    }
+
+    /// Export / Import settings (#1891): save them to a file or copy them as text, and bring
+    /// them in from either, each import reviewed before it is applied.
+    fn transfer_window(&mut self, ctx: &egui::Context) -> bool {
+        let current = self.resolved();
+        if let Some(review) = self.transfer.poll(ctx, &current) {
+            let mut first = winui::RowList::default();
+            // i18n: Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+            first.name = crate::i18n::t("Changes to check first");
+            let mut list = winui::RowList::default();
+            // i18n: Import settings: what a screen reader calls the list of changes
+            list.name = crate::i18n::t("Changes");
+            // A list's entries show under it.
+            let open = vec![true; review.changes.len()];
+            self.sub = Some(Sub::Review(Box::new((review, first, list, open))));
+            return false;
+        }
+        let busy = self.transfer.busy();
+        // Grown by the lines its texts take beyond two each (German wraps to three).
+        let extra = crate::dialogs::grow_extra(ctx, "opt-settings-transfer");
+        let out = window(
+            ctx,
+            "opt-settings-transfer",
+            // i18n: window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
+            "Export / Import settings",
+            [
+                430.0,
+                262.0 + extra + crate::app::phone::phone_buttons_extra(ctx, 1),
+            ],
+            false,
+            LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let beyond =
+                    |lines: usize, planned: usize| lines.saturating_sub(planned) as f32 * 14.0;
+                let mut grown = beyond(
+                    winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 22.0,
+                        // i18n: Options → Export / Import settings: above Export to a file... and Copy as text
+                        crate::i18n::t(
+                            "Take these settings to another computer or phone: save them in a file, or copy them as text to paste in a message or a note.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 416.0,
+                        14.0,
+                    ),
+                    2,
+                );
+                let two_buttons = |first: &str, second: &str, y: f32, ui: &mut Ui| {
+                    let row = winui::button_row_from_left(
+                        &p,
+                        &[(first, 14.0, 160.0), (second, 182.0, 160.0)],
+                        8.0,
+                        416.0,
+                        260.0,
+                    );
+                    let a = winui::button_light(
+                        ui,
+                        r(o, row[0].0, y, row[0].1, 23.0),
+                        first,
+                        if busy {
+                            ButtonKind::Disabled
+                        } else {
+                            ButtonKind::Normal
+                        },
+                        false,
+                    )
+                    .clicked();
+                    let b = winui::button_light(
+                        ui,
+                        r(o, row[1].0, y, row[1].1, 23.0),
+                        second,
+                        if busy {
+                            ButtonKind::Disabled
+                        } else {
+                            ButtonKind::Normal
+                        },
+                        false,
+                    )
+                    .clicked();
+                    (a, b)
+                };
+                use crate::settingsio::{COPY_TEXT, EXPORT_FILE, IMPORT_FILE, PASTE_TEXT};
+                let (export, copy) = two_buttons(EXPORT_FILE, COPY_TEXT, 54.0 + grown, ui);
+                grown += beyond(
+                    winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 100.0 + grown,
+                        // i18n: Options → Export / Import settings: above Import from a file... and Paste text
+                        crate::i18n::t(
+                            "Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 416.0,
+                        14.0,
+                    ),
+                    2,
+                );
+                let (import, paste) = two_buttons(IMPORT_FILE, PASTE_TEXT, 132.0 + grown, ui);
+                grown += beyond(
+                    winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 178.0 + grown,
+                        crate::i18n::t(crate::settingsio::NEVER_INCLUDED),
+                        LIGHT_DISABLED(),
+                        o.x + 416.0,
+                        14.0,
+                    ),
+                    2,
+                );
+                if export {
+                    crate::settingsio::Transfer::pick_export(ui.ctx());
+                }
+                if copy {
+                    self.transfer.copy(ui.ctx(), &current);
+                }
+                if import {
+                    crate::settingsio::Transfer::pick_import(ui.ctx());
+                }
+                if paste {
+                    self.transfer.paste();
+                }
+                // What the last one did, or that an import is being read.
+                let said = if busy {
+                    // i18n: Options → Export / Import settings: an import is being read
+                    crate::i18n::t("Reading...").to_owned()
+                } else {
+                    self.transfer.said.clone()
+                };
+                let mut status = 0.0;
+                if !said.is_empty() {
+                    let ink = if self.transfer.failed && !busy {
+                        winui::ERROR()
+                    } else {
+                        LIGHT_TEXT()
+                    };
+                    let lines = winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 230.0 + grown,
+                        &said,
+                        ink,
+                        o.x + 330.0,
+                        13.0,
+                    );
+                    status = lines.saturating_sub(1) as f32 * 13.0;
+                }
+                crate::dialogs::grow_px(ui.ctx(), "opt-settings-transfer", grown + status);
+                let close = winui::button_light(
+                    ui,
+                    r(o, 338.0, 228.0 + grown, 78.0, 21.0),
+                    "Close",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if close || winui::escape_pressed(ui) {
+                    Outcome::<()>::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        );
+        matches!(out, Outcome::Open)
+    }
+
+    /// Import settings' review (#1891): each setting the import changes, its value now and the
+    /// new one, with what to know about it, and its check box (#2600): a list's entries each
+    /// with their own, a group's heading ticking its changes, Select all and Select none all of
+    /// them. Apply makes those ticked (and closes Options as OK does), Cancel none.
+    fn review_window(
+        &mut self,
+        ctx: &egui::Context,
+        review: &mut crate::settingsio::Review,
+        first: &mut winui::RowList,
+        list: &mut winui::RowList,
+        open: &mut Vec<bool>,
+    ) -> Outcome<()> {
+        use crate::settingsio::{FIRST_GROUP, OTHER_GROUP, Risk, Tick};
+        let [top, rest] = review.groups();
+        let applied = review.applied();
+        // A setting that runs a program waits for its person's tick: said above the list.
+        let runs = review
+            .changes
+            .iter()
+            .any(|c| c.risk == Some(Risk::Runs) && c.applies());
+        open.resize(review.changes.len(), true);
+        window(
+            ctx,
+            "opt-settings-review",
+            // i18n: window title: the settings an import would change, shown before they are applied
+            "Import settings",
+            [
+                620.0,
+                400.0 + crate::app::phone::phone_buttons_extra(ctx, 1),
+            ],
+            false,
+            LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let head = crate::i18n::tn(
+                    applied as u64,
+                    // i18n: Import settings: above the list of changes; {n} is how many settings Apply changes
+                    "This import changes {n} setting. Check it, then choose Apply.",
+                    "This import changes {n} settings. Check them, then choose Apply.",
+                );
+                let mut lines = winui::paragraph(
+                    &p,
+                    o.x + 14.0,
+                    o.y + 22.0,
+                    &head,
+                    LIGHT_TEXT(),
+                    o.x + 606.0,
+                    14.0,
+                );
+                if runs {
+                    lines += winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 22.0 + 14.0 * lines as f32,
+                        // i18n: Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+                        crate::i18n::t(
+                            "A setting that runs a program is not ticked: tick it only if you trust where the file comes from.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 606.0,
+                        14.0,
+                    );
+                }
+                if review.newer {
+                    lines += winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 22.0 + 14.0 * lines as f32,
+                        // i18n: Import settings: the settings were exported by a newer version of TDM
+                        crate::i18n::t(
+                            "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 606.0,
+                        14.0,
+                    );
+                }
+                let cols: &[(&str, f32)] = &[
+                    // i18n: column title: Import settings: the setting's name
+                    (crate::i18n::mark("Setting"), 190.0),
+                    // i18n: column title: Import settings: the setting's value now
+                    (crate::i18n::mark("Now"), 310.0),
+                    // i18n: column title: Import settings: the value the import gives it
+                    (crate::i18n::mark("New"), 430.0),
+                    // i18n: column title: Import settings: what to know about a change (a folder not found here)
+                    (crate::i18n::mark("Note"), 606.0),
+                ];
+                // A group's heading: its check box ticks all its changes, or none (partly
+                // ticked, it shows so).
+                let heading = |ui: &mut Ui,
+                               review: &mut crate::settingsio::Review,
+                               group: std::ops::Range<usize>,
+                               caption: &str,
+                               y: f32| {
+                    let glyph = o + vec2(14.0, y);
+                    let tick = review.tick(group.clone());
+                    let mut on = tick == Tick::On;
+                    if winui::checkbox_light_until(
+                        ui,
+                        glyph,
+                        &mut on,
+                        caption,
+                        true,
+                        Some(o.x + 606.0),
+                    )
+                    .clicked()
+                    {
+                        review.set(group, on);
+                    }
+                    if tick == Tick::Part {
+                        winui::row_check_mixed(ui.painter(), glyph);
+                    }
+                };
+                // The lists under the lines above them, to the buttons: the changes that decide
+                // what runs, where files go and whom TDM connects to first, under their heading,
+                // then the others under theirs.
+                let bottom = 350.0;
+                let mut y = 22.0 + 14.0 * lines.max(1) as f32;
+                // A group's rows: each change, and a list's entries while it is open.
+                let shown = |review: &crate::settingsio::Review,
+                             open: &[bool],
+                             group: &std::ops::Range<usize>| {
+                    group
+                        .clone()
+                        .map(|c| {
+                            1 + if open[c] {
+                                review.changes[c].items.len()
+                            } else {
+                                0
+                            }
+                        })
+                        .sum::<usize>()
+                };
+                if !top.is_empty() {
+                    heading(ui, review, top.clone(), FIRST_GROUP, y);
+                    y += 16.0;
+                    // All its rows when both lists fit; else room for the other list's heading
+                    // and three of its rows, when it has any.
+                    // The header, the frame and its rows (the row list keeps a margin).
+                    let need = 31.0 + 17.0 * shown(review, open, &top) as f32;
+                    let rest_rows = shown(review, open, &rest);
+                    let room = if rest.is_empty() {
+                        0.0
+                    } else if need + 24.0 + 27.0 + 17.0 * rest_rows as f32 <= bottom - y {
+                        24.0 + 27.0 + 17.0 * rest_rows as f32
+                    } else {
+                        24.0 + 27.0 + 17.0 * rest_rows.min(3) as f32
+                    };
+                    let h = need.min(bottom - y - room);
+                    review_list(
+                        ui,
+                        o,
+                        r(o, 14.0, y, 592.0, h),
+                        cols,
+                        review,
+                        top.clone(),
+                        open,
+                        first,
+                        "opt-settings-review-first",
+                    );
+                    y += h;
+                    if !rest.is_empty() {
+                        heading(ui, review, rest.clone(), OTHER_GROUP, y + 8.0);
+                        y += 24.0;
+                    }
+                }
+                if !rest.is_empty() {
+                    review_list(
+                        ui,
+                        o,
+                        r(o, 14.0, y, 592.0, bottom - y),
+                        cols,
+                        review,
+                        rest.clone(),
+                        open,
+                        list,
+                        "opt-settings-review-list",
+                    );
+                }
+                // Select all, Select none at the start of the buttons' row; Apply, which says
+                // how many of the changes it makes, and Cancel at its end.
+                let ticked = review.ticked();
+                let apply_label = crate::i18n::fmt(
+                    // i18n: button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+                    crate::i18n::t("Apply {n} of {total}"),
+                    &[
+                        ("n", &crate::i18n::integer(ticked as u64)),
+                        ("total", &crate::i18n::integer(applied as u64)),
+                    ],
+                );
+                let [all_at, none_at] = winui::button_row_from_left(
+                    &p,
+                    &[("Select all", 14.0, 90.0), ("Select none", 112.0, 90.0)],
+                    8.0,
+                    300.0,
+                    150.0,
+                )[..] else {
+                    unreachable!("two buttons")
+                };
+                let from = none_at.0 + none_at.1 + 16.0;
+                let [apply_at, cancel_at] = winui::button_row(
+                    &p,
+                    &[
+                        (apply_label.as_str(), 420.0, 102.0),
+                        ("Cancel", 528.0, 78.0),
+                    ],
+                    8.0,
+                    from,
+                    200.0,
+                )[..] else {
+                    unreachable!("two buttons")
+                };
+                let everything = 0..review.changes.len();
+                let all = winui::button_light(
+                    ui,
+                    r(o, all_at.0, 362.0, all_at.1, 23.0),
+                    "Select all",
+                    if review.tick(everything.clone()) == Tick::On {
+                        ButtonKind::Disabled
+                    } else {
+                        ButtonKind::Normal
+                    },
+                    false,
+                )
+                .clicked();
+                let none = winui::button_light(
+                    ui,
+                    r(o, none_at.0, 362.0, none_at.1, 23.0),
+                    "Select none",
+                    if ticked == 0 {
+                        ButtonKind::Disabled
+                    } else {
+                        ButtonKind::Normal
+                    },
+                    false,
+                )
+                .clicked();
+                if all || none {
+                    review.set(everything, all);
+                }
+                let ticked = review.ticked();
+                let apply = winui::button_light(
+                    ui,
+                    r(o, apply_at.0, 362.0, apply_at.1, 23.0),
+                    &apply_label,
+                    if ticked > 0 {
+                        ButtonKind::Default
+                    } else {
+                        ButtonKind::Disabled
+                    },
+                    false,
+                )
+                .clicked();
+                let cancel = winui::button_light(
+                    ui,
+                    r(o, cancel_at.0, 362.0, cancel_at.1, 23.0),
+                    "Cancel",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                if apply && ticked > 0 {
+                    Outcome::Done(())
+                } else if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
 
     fn general(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
@@ -898,7 +1448,7 @@ impl OptionsDialog {
                 // i18n: checkbox: the Minimize button hides MDM's windows to the notification area (system tray) instead of the taskbar
                 crate::i18n::mark("Minimize to the notification area"),
             ),
-            // MDM's: the × hides the window in the notification area, or quits.
+            // MDM's: the Ã— hides the window in the notification area, or quits.
             (
                 220.0,
                 &mut s.close_to_tray,
@@ -963,9 +1513,9 @@ impl OptionsDialog {
             winui::buttons_to_right(&p, 392.0, 0.0, &[("Clear", 56.0)], 110.0)[0];
         let box_w = 126.0;
         let box_x = clear_x - 6.0 - box_w;
-        // i18n: Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
+        // i18n: Options â†’ General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
         let base_hk_label = crate::i18n::t("Shortcut to show or hide window:");
-        // i18n: Options → General: shown when the chosen global shortcut is already registered by another program (#558)
+        // i18n: Options â†’ General: shown when the chosen global shortcut is already registered by another program (#558)
         let taken_msg = crate::i18n::t("This shortcut is already in use");
         let (hk_label, lbl_ink) = if hk_taken {
             (taken_msg, winui::ERROR())
@@ -1058,14 +1608,14 @@ impl OptionsDialog {
         );
         let (hk_text, hk_ink) = if !hk_supported {
             (
-                // i18n: Options → General → Shortcut to show or hide window: shown in the disabled shortcut box on Linux (#558)
+                // i18n: Options â†’ General â†’ Shortcut to show or hide window: shown in the disabled shortcut box on Linux (#558)
                 crate::i18n::t("Windows and macOS").to_owned(),
                 LIGHT_DISABLED(),
             )
         } else if self.recording_hotkey {
             match ui.input(|i| crate::hotkey::pending_modifiers_preview(i.modifiers)) {
                 Some(mods) => (crate::i18n::ltr(&mods), LIGHT_TEXT()),
-                // i18n: Options → General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
+                // i18n: Options â†’ General: shown inside the shortcut recorder box while waiting for the user to press a 2-key or 3-key shortcut (#558)
                 None => (crate::i18n::t("Press keys...").to_owned(), winui::MUTED()),
             }
         } else if s.show_hide_hotkey.is_empty() {
@@ -1565,7 +2115,7 @@ impl OptionsDialog {
             true,
         );
         let one_line = with_general(crate::i18n::t(
-            // i18n: Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
+            // i18n: Options â†’ Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
             "Save every download in \"{category}\" category's folder",
         ));
         winui::checkbox_light(
@@ -1576,7 +2126,7 @@ impl OptionsDialog {
             true,
         )
         .on_hover_text(crate::i18n::t(
-            // i18n: tooltip of Options → Save to → "Save every download in "General" category's folder"
+            // i18n: tooltip of Options â†’ Save to â†’ "Save every download in "General" category's folder"
             "New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.",
         ));
         winui::checkbox_light(
@@ -1612,7 +2162,7 @@ impl OptionsDialog {
         .on_hover_text(tip);
         // Down by the rows above it; its empty bottom shortened by as much.
         group(ui, o, 21.0, 379.0, 380.0, 90.0, "Temporary directory");
-        // D-004: no temporary directory — parts are written next to the file, so there is
+        // D-004: no temporary directory â€” parts are written next to the file, so there is
         // nothing to assemble at the end.
         let none = crate::i18n::t("Not used: file parts are written next to the file");
         let (browse_x, browse_w) =
@@ -1750,7 +2300,7 @@ impl OptionsDialog {
             ui,
             o + vec2(24.0, 179.0),
             &mut s.hold_popups,
-            // i18n: checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
+            // i18n: checkbox, Options â†’ Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
             "Don't show pop-ups while a full-screen app or presentation is running",
             true,
         );
@@ -1810,7 +2360,7 @@ impl OptionsDialog {
             ui,
             o + vec2(24.0, 295.0),
             &mut s.exit_when_all_done,
-            // i18n: checkbox, Options → Downloads (#2487): TDM exits once every download is finished
+            // i18n: checkbox, Options â†’ Downloads (#2487): TDM exits once every download is finished
             "Exit TDM when all downloads finish",
             true,
         );
@@ -2140,7 +2690,7 @@ impl OptionsDialog {
             &p,
             crate::i18n::t(crate::quota::LIMITS_SENTENCE),
             // Each line's words on its box's text baseline (the 20 px boxes at 330 and 351:
-            // winui::baseline_in gives 343 and 364; they sat 2–3 px below the numbers).
+            // winui::baseline_in gives 343 and 364; they sat 2â€“3 px below the numbers).
             &[
                 line(170.0, 343.0, 330.0, 8.0, 343.0),
                 line(170.0, 364.0, 351.0, 11.0, 364.0),
@@ -2211,7 +2761,7 @@ impl OptionsDialog {
         }
         // Site rules (#1778): a User-Agent, headers, connections and the browser-like
         // connection by site, in their own window; the exceptions above are their numbers.
-        // i18n: Options → Connection: button: opens the per-site settings (User-Agent, headers, connections)
+        // i18n: Options â†’ Connection: button: opens the per-site settings (User-Agent, headers, connections)
         let label = crate::i18n::mark("Site rules...");
         let w = winui::button_width(&p, label, 103.0).min(250.0);
         let rules = winui::button_light(
@@ -2222,7 +2772,7 @@ impl OptionsDialog {
             false,
         );
         let about = crate::i18n::t(
-            // i18n: Options → Connection: beside the Site rules... button: what it sets (a User-Agent, request headers, a number of connections, a proxy, each for the sites a rule names)
+            // i18n: Options â†’ Connection: beside the Site rules... button: what it sets (a User-Agent, request headers, a number of connections, a proxy, each for the sites a rule names)
             "Connection settings by site",
         );
         let (rect, cut) = winui::label_into(
@@ -2380,7 +2930,7 @@ impl OptionsDialog {
             LIGHT_PAGE(),
         );
         let manual = s.proxy_mode == 3;
-        // Manual → Type (#1558): what the proxy speaks. An address typed with its scheme says
+        // Manual â†’ Type (#1558): what the proxy speaks. An address typed with its scheme says
         // it instead, as the engine reads it (`Settings::manual_proxy`).
         let kind = s.manual_proxy().map_or(s.proxy_kind, |(kind, _, _)| kind);
         let login = manual && kind.has_login();
@@ -2422,7 +2972,7 @@ impl OptionsDialog {
             LIGHT_PAGE(),
         );
         password(ui, r(o, 312.0, 286.0, 83.0, 24.0), &mut s.proxy_pass, login);
-        // i18n: Options → Proxy / Socks → Manual: label before the kind of proxy (HTTP, HTTPS, SOCKS5, SOCKS4)
+        // i18n: Options â†’ Proxy / Socks â†’ Manual: label before the kind of proxy (HTTP, HTTPS, SOCKS5, SOCKS4)
         disabled_label(&p, o.x + 30.0, o.y + 333.0, "Type", manual, false);
         let type_x = (30.0 + winui::text_width(&p, crate::i18n::t("Type")) + 6.0).max(64.0);
         let labels: Vec<&str> = ProxyKind::ALL.iter().map(|k| k.label()).collect();
@@ -2449,7 +2999,7 @@ impl OptionsDialog {
                 ui,
                 o + vec2(after, 322.0),
                 &mut remote,
-                // i18n: Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
+                // i18n: Options â†’ Proxy / Socks â†’ Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
                 "Look up site names through the proxy",
                 manual,
                 Some(o.x + 395.0),
@@ -2483,7 +3033,7 @@ impl OptionsDialog {
             winui::why_disabled(
                 ftp_box,
                 true,
-                // i18n: Options → Proxy / Socks: why the "ftp" box of an HTTP proxy is greyed
+                // i18n: Options â†’ Proxy / Socks: why the "ftp" box of an HTTP proxy is greyed
                 "FTP downloads don't go through an HTTP proxy. Choose SOCKS5 or SOCKS4 to send them through the proxy.",
             );
         }
@@ -2507,7 +3057,7 @@ impl OptionsDialog {
         self.adapter_row(ui, o);
     }
 
-    /// Proxy / Socks → Test (#1558): one request through what the page says now (its proxy, the
+    /// Proxy / Socks â†’ Test (#1558): one request through what the page says now (its proxy, the
     /// DNS and network adapter Options have), on a thread of its own; the line after it says
     /// whether it answered and the address the internet sees.
     fn proxy_test_row(&mut self, ui: &mut Ui, o: Pos2) {
@@ -2540,7 +3090,7 @@ impl OptionsDialog {
                 let line = match proxy_probe(&opts) {
                     Ok((took, ip)) => (
                         crate::i18n::fmt(
-                            // i18n: Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
+                            // i18n: Options â†’ Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
                             crate::i18n::t("Answered in {ms} ms. The internet sees {ip}."),
                             &[
                                 ("ms", &crate::i18n::integer(took.as_millis() as u64)),
@@ -2557,7 +3107,7 @@ impl OptionsDialog {
         }
         let status = self.proxy_test.as_ref().map(|t| {
             t.lock().unwrap().clone().unwrap_or_else(|| {
-                // i18n: Options → Proxy / Socks: Test is running
+                // i18n: Options â†’ Proxy / Socks: Test is running
                 (crate::i18n::t("Asking...").to_owned(), true)
             })
         });
@@ -2575,7 +3125,7 @@ impl OptionsDialog {
         }
     }
 
-    /// Proxy / Socks → Network adapter (#35): the adapter every connection goes through (a VPN's),
+    /// Proxy / Socks â†’ Network adapter (#35): the adapter every connection goes through (a VPN's),
     /// and what it is doing now. The list is the computer's adapters, read every 2 s; the one
     /// chosen stays in it while it's gone, "(not connected)".
     fn adapter_row(&mut self, ui: &mut Ui, o: Pos2) {
@@ -2607,7 +3157,7 @@ impl OptionsDialog {
         let chosen = self.s.net_adapter.trim().to_owned();
         let mut values: Vec<String> = vec![String::new()];
         let mut labels: Vec<String> =
-            // i18n: Options → Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
+            // i18n: Options â†’ Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
             vec![crate::i18n::t("Any (the system chooses)").to_owned()];
         for a in &adapters {
             let ip =
@@ -2618,7 +3168,7 @@ impl OptionsDialog {
             labels.push(match ip {
                 Some(ip) => format!("{} \u{2014} {ip}", a.name),
                 None => crate::i18n::fmt(
-                    // i18n: Options → Network adapter: an adapter with no address now (a VPN switched off, a cable out); {adapter} its name
+                    // i18n: Options â†’ Network adapter: an adapter with no address now (a VPN switched off, a cable out); {adapter} its name
                     crate::i18n::t("{adapter} (not connected)"),
                     &[("adapter", &a.name)],
                 ),
@@ -2649,13 +3199,13 @@ impl OptionsDialog {
         // What it does now.
         let (line, ok) = match tdm_engine::net::route_for(&self.s.net_adapter, &adapters) {
             Route::Any => (
-                // i18n: Options → Network adapter: what "Any" means
+                // i18n: Options â†’ Network adapter: what "Any" means
                 crate::i18n::t("Each connection takes the system's route.").to_owned(),
                 true,
             ),
             Route::Down { label } => (
                 crate::i18n::fmt(
-                    // i18n: Options → Network adapter: the chosen adapter has no address now; nothing is sent until it's back; {adapter} its name
+                    // i18n: Options â†’ Network adapter: the chosen adapter has no address now; nothing is sent until it's back; {adapter} its name
                     crate::i18n::t(
                         "{adapter} is not connected: nothing is downloaded until it is back.",
                     ),
@@ -2666,7 +3216,7 @@ impl OptionsDialog {
             Route::Bound(b) => {
                 let ip = b.v4.map(|v| v.to_string()).or(b.v6.map(|v| v.to_string()));
                 let line = crate::i18n::fmt(
-                    // i18n: Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
+                    // i18n: Options â†’ Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
                     crate::i18n::t("Every connection goes through it, from {ip}."),
                     &[("ip", &crate::i18n::ltr(&ip.unwrap_or_default()))],
                 );
@@ -2723,10 +3273,10 @@ impl OptionsDialog {
                         if vault.unread(&format!("debrid/{}", a.id))
                             && vault.kept() == crate::secrets::Kept::Locked
                         {
-                            // i18n: Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
+                            // i18n: Options â†’ Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
                             crate::i18n::t("in the locked keyring").to_owned()
                         } else {
-                            // i18n: Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
+                            // i18n: Options â†’ Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
                             crate::i18n::t("signed out: sign in again").to_owned()
                         }
                     } else {
@@ -2742,7 +3292,7 @@ impl OptionsDialog {
             o,
             r(o, 21.0, 93.0, 383.0, 124.0),
             &[
-                // i18n: column title: the debrid service (Real-Debrid…)
+                // i18n: column title: the debrid service (Real-Debridâ€¦)
                 (crate::i18n::mark("Service"), 110.0),
                 // i18n: column title: the account's name at the service
                 (crate::i18n::mark("Account"), 205.0),
@@ -2761,9 +3311,9 @@ impl OptionsDialog {
                 &p,
                 report_body(r(o, 21.0, 93.0, 383.0, 124.0)),
                 crate::icons::EmptyIcon::Accounts,
-                // i18n: Options → Accounts: the title in the empty list of debrid service accounts
+                // i18n: Options â†’ Accounts: the title in the empty list of debrid service accounts
                 crate::i18n::mark("No accounts yet"),
-                // i18n: Options → Accounts: in the empty list of accounts, under its title
+                // i18n: Options â†’ Accounts: in the empty list of accounts, under its title
                 crate::i18n::mark("Add one to download file-host links through it."),
                 None,
                 "opt-accounts-empty",
@@ -2832,7 +3382,7 @@ impl OptionsDialog {
         // Experimental until each service is confirmed with a real account (#44).
         let p = ui.painter().clone();
         let note = crate::i18n::t(
-            // i18n: Options → Accounts: a note that the debrid services' support (Real-Debrid, AllDebrid, Premiumize) is new and not yet tried with real paid accounts
+            // i18n: Options â†’ Accounts: a note that the debrid services' support (Real-Debrid, AllDebrid, Premiumize) is new and not yet tried with real paid accounts
             "Experimental: built from the services' public API documentation, not yet confirmed with real accounts.",
         );
         let x = winui::note_mark(
@@ -2855,7 +3405,7 @@ impl OptionsDialog {
             ui,
             o + vec2(21.0, 302.0),
             &mut self.s.debrid_on,
-            // i18n: Options → Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
+            // i18n: Options â†’ Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
             "Download supported file-host links through these accounts",
             true,
         );
@@ -2863,7 +3413,7 @@ impl OptionsDialog {
             ui,
             o + vec2(21.0, 324.0),
             &mut self.s.debrid_torrents,
-            // i18n: Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
+            // i18n: Options â†’ Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
             "Send torrents and magnet links to the first account instead of to peers",
             self.s.debrid_on,
         );
@@ -2872,7 +3422,7 @@ impl OptionsDialog {
             &p,
             o.x + 21.0,
             o.y + 358.0,
-            // i18n: Options → Accounts: what these accounts are, and the services' rule against sharing
+            // i18n: Options â†’ Accounts: what these accounts are, and the services' rule against sharing
             crate::i18n::t(
                 "A debrid service downloads a file host's link with your own paid account and gives TDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are.",
             ),
@@ -3001,28 +3551,28 @@ impl OptionsDialog {
         }
     }
 
-    /// Sites Logins → Cookies for video sites (#229): Off, or the browser whose cookies yt-dlp
+    /// Sites Logins â†’ Cookies for video sites (#229): Off, or the browser whose cookies yt-dlp
     /// reads on this computer (`--cookies-from-browser`) when the extension passed none, and its
     /// profile (a name, or a folder: a Chromium fork's).
     fn video_cookies(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
-        // i18n: Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
+        // i18n: Options â†’ Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
         group(ui, o, 16.0, 270.0, 392.0, 130.0, "Cookies for video sites");
         let browsers = tdm_tools::proc::cookie_browsers();
         let at = self.cookie_browser.min(browsers.len() - 1);
         let on = !self.s.video_cookies.is_empty();
-        // i18n: Options → Sites Logins → Cookies for video sites: the tooltip of its choices
+        // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: the tooltip of its choices
         let tip = crate::i18n::t(
             "yt-dlp signs in to video sites with this browser's cookies, read from its files on this computer only. Used when the browser's extension didn't pass the page's own: a pasted address, a playlist.",
         );
-        // i18n: Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
+        // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: don't read any browser's cookies (the default)
         let off =
             winui::radio_light(ui, o + vec2(30.0, 288.0), !on, "Off", true).on_hover_text(tip);
         let from = winui::radio_light_until(
             ui,
             o + vec2(30.0, 314.0),
             on,
-            // i18n: Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
+            // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: read the cookies of the browser chosen in the list after it
             "From browser:",
             true,
             Some(194.0),
@@ -3061,7 +3611,7 @@ impl OptionsDialog {
         }
         // The profile: a name (Firefox's, "Profile 1") or a folder; empty, the last one used.
         let ink = if on { LIGHT_TEXT() } else { LIGHT_DISABLED() };
-        // i18n: Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
+        // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: label before the browser profile's name or folder (may stay empty)
         let label = crate::i18n::t("Profile (optional):");
         let (rect, cut) =
             winui::text_right_within(&p, o.x + 194.0, o.y + 354.0, label, ink, o.x + 30.0);
@@ -3077,10 +3627,10 @@ impl OptionsDialog {
             LIGHT_PAGE(),
         )
         .on_hover_text(crate::i18n::t(
-            // i18n: Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
+            // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: the tooltip of the profile box
             "A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.",
         ));
-        // i18n: Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
+        // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
         let pick_title = crate::i18n::t("Choose the profile's folder");
         let kind = if on {
             ButtonKind::Normal
@@ -3104,7 +3654,7 @@ impl OptionsDialog {
         let chromium = on && !matches!(self.s.video_cookies.as_str(), "firefox" | "safari");
         let (note, ink) = if cfg!(windows) && chromium {
             (
-                // i18n: Options → Sites Logins → Cookies for video sites, a Chrome-like browser chosen on Windows
+                // i18n: Options â†’ Sites Logins â†’ Cookies for video sites, a Chrome-like browser chosen on Windows
                 crate::i18n::t(
                     "On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.",
                 ),
@@ -3112,7 +3662,7 @@ impl OptionsDialog {
             )
         } else {
             (
-                // i18n: Options → Sites Logins → Cookies for video sites: a note under the choices
+                // i18n: Options â†’ Sites Logins â†’ Cookies for video sites: a note under the choices
                 crate::i18n::t("Read on this computer only, and sent only to the video's site."),
                 LIGHT_DISABLED(),
             )
@@ -3142,16 +3692,16 @@ impl OptionsDialog {
             ui,
             o + vec2(22.0, 414.0),
             &mut self.s.ytdlp_config,
-            // i18n: Options → Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
+            // i18n: Options â†’ Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
             "Use my yt-dlp config file",
             true,
         )
         .on_hover_text(crate::i18n::t(
-            // i18n: Options → Sites Logins → Use my yt-dlp config file: its tooltip
+            // i18n: Options â†’ Sites Logins â†’ Use my yt-dlp config file: its tooltip
             "yt-dlp also reads its own config files (on Windows %APPDATA%\\yt-dlp\\config.txt, on Linux and macOS ~/.config/yt-dlp/config). Most of what TDM chooses, the folder, the name and the quality, still wins, but options there that skip or filter videos apply too.",
         ));
         // Allowed HTTPS certificates (#1964): sites whose certificate the user chose to trust.
-        // i18n: Options → Sites Logins: button: opens the list of allowed HTTPS site certificates
+        // i18n: Options â†’ Sites Logins: button: opens the list of allowed HTTPS site certificates
         let certs_label = crate::i18n::mark("Certificates...");
         let cw = winui::button_width(&p, certs_label, 103.0).min(200.0);
         let certs_btn = winui::button_light(
@@ -3162,7 +3712,7 @@ impl OptionsDialog {
             false,
         );
         let certs_about = crate::i18n::t(
-            // i18n: Options → Sites Logins: beside the Certificates... button
+            // i18n: Options â†’ Sites Logins: beside the Certificates... button
             "Sites whose certificate you chose to trust",
         );
         let (rect, cut) = winui::label_into(
@@ -3200,13 +3750,13 @@ impl OptionsDialog {
             406.0,
         );
         let s = &mut self.s;
-        // i18n: Options → Archives: group box title
+        // i18n: Options â†’ Archives: group box title
         group(ui, o, 16.0, 92.0, 392.0, 259.0, "Archives");
         winui::checkbox_light(
             ui,
             o + vec2(30.0, 110.0),
             &mut s.extract_auto,
-            // i18n: Options → Archives check box (a Link grabber package has its own "Extract when done")
+            // i18n: Options â†’ Archives check box (a Link grabber package has its own "Extract when done")
             "Extract archives when their download completes",
             true,
         );
@@ -3215,10 +3765,10 @@ impl OptionsDialog {
             o + vec2(30.0, 134.0),
             &mut s.extract_delete,
             if cfg!(windows) {
-                // i18n: Options → Archives check box
+                // i18n: Options â†’ Archives check box
                 "Then move the archives to the Recycle Bin"
             } else {
-                // i18n: Options → Archives check box (Linux and macOS)
+                // i18n: Options â†’ Archives check box (Linux and macOS)
                 "Then move the archives to the Trash"
             },
             true,
@@ -3229,16 +3779,16 @@ impl OptionsDialog {
             &p,
             o.x + 30.0,
             o.y + 188.0,
-            // i18n: Options → Archives: a label before the list of where extracted files go
+            // i18n: Options â†’ Archives: a label before the list of where extracted files go
             crate::i18n::t("What an archive holds goes:"),
             LIGHT_TEXT(),
         );
         const INTO: [&str; 3] = [
-            // i18n: Options → Archives: where extracted files go
+            // i18n: Options â†’ Archives: where extracted files go
             crate::i18n::mark("Into a folder named after it, when it holds several things"),
-            // i18n: Options → Archives: where extracted files go
+            // i18n: Options â†’ Archives: where extracted files go
             crate::i18n::mark("Always into a folder named after it"),
-            // i18n: Options → Archives: where extracted files go
+            // i18n: Options â†’ Archives: where extracted files go
             crate::i18n::mark("Straight into the archive's folder"),
         ];
         if let Some(i) = winui::combo_light(
@@ -3281,13 +3831,13 @@ impl OptionsDialog {
         }
         let (rar, ink) = match (hatch, &self.seven_zip) {
             _ if self.not_7zip => (
-                // i18n: Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
+                // i18n: Options â†’ Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
                 crate::i18n::t("That isn't 7-Zip's command line program (7z.exe).").to_owned(),
                 winui::ERROR(),
             ),
             (Some(path), _) => (
                 crate::i18n::fmt(
-                    // i18n: Options → Archives, when Extract in place with HatchZip (a program's name) is on: {path} is where its program is
+                    // i18n: Options â†’ Archives, when Extract in place with HatchZip (a program's name) is on: {path} is where its program is
                     crate::i18n::t("7z and RAR archives are extracted by HatchZip ({path})."),
                     &[("path", &crate::i18n::ltr(&path.display().to_string()))],
                 ),
@@ -3295,14 +3845,14 @@ impl OptionsDialog {
             ),
             (None, Some(path)) => (
                 crate::i18n::fmt(
-                    // i18n: Options → Archives: {path} is where 7-Zip's program is
+                    // i18n: Options â†’ Archives: {path} is where 7-Zip's program is
                     crate::i18n::t("7z and RAR archives are extracted by 7-Zip ({path})."),
                     &[("path", &crate::i18n::ltr(&path.display().to_string()))],
                 ),
                 LIGHT_TEXT(),
             ),
             (None, None) => (
-                // i18n: Options → Archives, when 7-Zip isn't installed
+                // i18n: Options â†’ Archives, when 7-Zip isn't installed
                 crate::i18n::t(
                     "7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.",
                 )
@@ -3329,10 +3879,10 @@ impl OptionsDialog {
                 o + vec2(30.0, 300.0),
                 &mut s.extract_in_place,
                 if has_hatchzip {
-                    // i18n: Options → Archives check box: HatchZip (a program's name) removes the archive while extracting it, so only the extracted files need disk space
+                    // i18n: Options â†’ Archives check box: HatchZip (a program's name) removes the archive while extracting it, so only the extracted files need disk space
                     "Extract in place with HatchZip: only the files need room"
                 } else {
-                    // i18n: Options → Archives check box, greyed: HatchZip (a program's name, hatchzip.dev its site) isn't installed
+                    // i18n: Options â†’ Archives check box, greyed: HatchZip (a program's name, hatchzip.dev its site) isn't installed
                     "Extract in place with HatchZip (hatchzip.dev, not installed)"
                 },
                 has_hatchzip,
@@ -3347,7 +3897,7 @@ impl OptionsDialog {
             389.0,
             300.0,
         )[0];
-        // i18n: Options → Archives: button: edit the list of passwords tried on encrypted archives
+        // i18n: Options â†’ Archives: button: edit the list of passwords tried on encrypted archives
         if winui::button_light(
             ui,
             r(o, pw_x, 320.0, pw_w, 21.0),
@@ -3363,10 +3913,10 @@ impl OptionsDialog {
         // found (#1525), at the row's end.
         let own = !s.seven_zip_path.is_empty();
         let tool_label = if own {
-            // i18n: Options → Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
+            // i18n: Options â†’ Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
             crate::i18n::mark("Find 7-Zip automatically")
         } else {
-            // i18n: Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
+            // i18n: Options â†’ Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
             crate::i18n::mark("Use another program...")
         };
         let (tool_x, tool_w) =
@@ -3421,20 +3971,20 @@ impl OptionsDialog {
                 &p,
                 o.x + pw_x + pw_w + 10.0,
                 o.y + 336.0,
-                // i18n: Options → Archives: beside the Archive passwords button: how many are saved
+                // i18n: Options â†’ Archives: beside the Archive passwords button: how many are saved
                 &crate::i18n::tn(saved, "{n} saved", "{n} saved"),
                 LIGHT_DISABLED(),
                 o.x + tool_x - 8.0,
                 "opt-passwords-saved",
             );
         }
-        // i18n: Options → Archives: group box title
+        // i18n: Options â†’ Archives: group box title
         group(ui, o, 16.0, 351.0, 392.0, 116.0, "Link grabber");
         winui::checkbox_light(
             ui,
             o + vec2(30.0, 367.0),
             &mut s.grabber_check,
-            // i18n: Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
+            // i18n: Options â†’ Archives â†’ Link grabber check box (IDM's Download all links looks every link up)
             "Look links up when they arrive (name, size, online)",
             true,
         );
@@ -3449,14 +3999,14 @@ impl OptionsDialog {
             ui,
             o + vec2(30.0, 411.0),
             &mut s.cnl_on,
-            // i18n: Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
+            // i18n: Options â†’ Archives â†’ Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
             "Accept Click'n'Load from web pages (port 9666)",
             true,
         );
         self.folder_row(ui, o, 434.0);
     }
 
-    /// Archives → Link grabber → "Folders: {depth} levels deep, types: {types}" (#1774): the
+    /// Archives â†’ Link grabber â†’ "Folders: {depth} levels deep, types: {types}" (#1774): the
     /// number box and the types box in the translation's order, the types box as wide as the
     /// line leaves room for; the boxes' tops at `y`.
     fn folder_row(&mut self, ui: &mut Ui, o: Pos2, y: f32) {
@@ -3508,13 +4058,13 @@ impl OptionsDialog {
         winui::name(&depth, &names[0]);
         let types = winui::edit_light(ui, boxes[1], &mut self.s.grabber_types, true, false)
             .on_hover_text(crate::i18n::t(
-                // i18n: Options → Archives → Link grabber: the hover tip of the types box in "Folders: {depth} levels deep, types: {types}": only a folder's files of these types go into Link grabber; written as the File types page writes them
+                // i18n: Options â†’ Archives â†’ Link grabber: the hover tip of the types box in "Folders: {depth} levels deep, types: {types}": only a folder's files of these types go into Link grabber; written as the File types page writes them
                 "Only a folder's files of these types, written as on the File types page (ISO ZIP R0*). Empty: every type.",
             ));
         winui::name(&types, &names[1]);
     }
 
-    /// Archives → "Test archives when their download completes, up to {gb} GB" (#1661): the check
+    /// Archives â†’ "Test archives when their download completes, up to {gb} GB" (#1661): the check
     /// box's caption is the sentence's words before its number box, the unit after it, as the
     /// translation places them; at `y` (the glyph's top).
     fn test_row(&mut self, ui: &mut Ui, o: Pos2, y: f32) {
@@ -3703,16 +4253,16 @@ impl OptionsDialog {
         self.sound_language(ui, o);
     }
 
-    /// Regional → the language videos' sound comes in when they have several (#1961: YouTube's
+    /// Regional â†’ the language videos' sound comes in when they have several (#1961: YouTube's
     /// dubbed tracks): each video's original (the default) or a language, for every video
     /// looked up and every playlist; a video without that language comes with its original.
     fn sound_language(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
-        // i18n: Options → Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
+        // i18n: Options â†’ Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
         group(ui, o, 16.0, 354.0, 392.0, 110.0, "Videos' sound");
         let codes = crate::videodlg::sound_language_choices(&self.s.video_sound_language);
         let names: Vec<String> = std::iter::once(
-            // i18n: Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
+            // i18n: Options â†’ Regional â†’ Videos' sound: the first choice, each video's own sound (the language it was made in), the default
             crate::i18n::t("Each video's original").to_owned(),
         )
         .chain(
@@ -3726,7 +4276,7 @@ impl OptionsDialog {
             .iter()
             .position(|c| c.eq_ignore_ascii_case(self.s.video_sound_language.trim()))
             .map_or(0, |i| i + 1);
-        // i18n: Options → Regional → Videos' sound: label before the list of languages
+        // i18n: Options â†’ Regional â†’ Videos' sound: label before the list of languages
         let label = crate::i18n::t("Sound language:");
         let (rect, cut) = winui::text_right_within(
             &p,
@@ -3757,7 +4307,7 @@ impl OptionsDialog {
             &p,
             o.x + 30.0,
             o.y + 418.0,
-            // i18n: Options → Regional → Videos' sound: a note under the language list
+            // i18n: Options â†’ Regional â†’ Videos' sound: a note under the language list
             crate::i18n::t(
                 "For videos whose sound comes in several languages (dubbed ones), and playlists. A video without it keeps its original sound.",
             ),
@@ -3981,7 +4531,7 @@ impl OptionsDialog {
         crate::remote::config(&s)
     }
 
-    /// Remote → Pair a device...: the remote control starts as the page says (Cancel puts it
+    /// Remote â†’ Pair a device...: the remote control starts as the page says (Cancel puts it
     /// back as it was), a new code is shown.
     fn pair(&mut self) {
         let config = self.remote_config();
@@ -4005,7 +4555,7 @@ impl OptionsDialog {
             ui,
             o + vec2(21.0, 92.0),
             &mut self.s.remote_on,
-            // i18n: Options → Remote check box (off by default)
+            // i18n: Options â†’ Remote check box (off by default)
             "Let phones and computers on the local network control TDM",
             true,
         );
@@ -4015,16 +4565,16 @@ impl OptionsDialog {
             &p,
             o.x + 21.0,
             o.y + 131.0,
-            // i18n: Options → Remote: label before the choice of the address MDM listens on
+            // i18n: Options â†’ Remote: label before the choice of the address MDM listens on
             crate::i18n::t("Listen on:"),
             color,
         );
         let chosen = self.s.remote_listen.trim().to_owned();
         let mut values = vec![String::new(), tdm_remote::addrs::THIS_COMPUTER.to_owned()];
         let mut labels = vec![
-            // i18n: Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
+            // i18n: Options â†’ Remote â†’ Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
             crate::i18n::t("Every local network address").to_owned(),
-            // i18n: Options → Remote → Listen on: only programs on this computer can connect (127.0.0.1)
+            // i18n: Options â†’ Remote â†’ Listen on: only programs on this computer can connect (127.0.0.1)
             crate::i18n::t("This computer only (127.0.0.1)").to_owned(),
         ];
         for a in &adapters {
@@ -4056,7 +4606,7 @@ impl OptionsDialog {
         ) {
             self.s.remote_listen = values[i].clone();
         }
-        // i18n: Options → Remote: label before the port number box
+        // i18n: Options â†’ Remote: label before the port number box
         text(&p, o.x + 21.0, o.y + 159.0, crate::i18n::t("Port:"), color);
         winui::spin_box(
             ui,
@@ -4075,29 +4625,29 @@ impl OptionsDialog {
         use tdm_remote::Status;
         let (line, ok) = match &running {
             _ if changed => (
-                // i18n: Options → Remote → Status: the settings were changed; they apply on OK
+                // i18n: Options â†’ Remote â†’ Status: the settings were changed; they apply on OK
                 crate::i18n::t("The changes apply when you click OK.").to_owned(),
                 true,
             ),
             None | Some(Status::Off) => (
-                // i18n: Options → Remote → Status: the remote control is off
+                // i18n: Options â†’ Remote â†’ Status: the remote control is off
                 crate::i18n::t("Off: nothing on the network can reach TDM.").to_owned(),
                 true,
             ),
             Some(Status::Listening(_)) => (
-                // i18n: Options → Remote → Status: on; the address follows in a box below
+                // i18n: Options â†’ Remote â†’ Status: on; the address follows in a box below
                 crate::i18n::t("On. On the phone, open this address:").to_owned(),
                 true,
             ),
             Some(Status::NoAddress) => (
-                // i18n: Options → Remote → Status: on, but the computer has no local network address now
+                // i18n: Options â†’ Remote â†’ Status: on, but the computer has no local network address now
                 crate::i18n::t("No local network now: it starts when the computer joins one.")
                     .to_owned(),
                 false,
             ),
             Some(Status::PortInUse(port)) => (
                 crate::i18n::fmt(
-                    // i18n: Options → Remote → Status: another program uses the port; {port} = its number
+                    // i18n: Options â†’ Remote â†’ Status: another program uses the port; {port} = its number
                     crate::i18n::t("Port {port} is used by another program: choose another."),
                     &[("port", &port.to_string())],
                 ),
@@ -4105,7 +4655,7 @@ impl OptionsDialog {
             ),
             Some(Status::Failed(e)) => (
                 crate::i18n::fmt(
-                    // i18n: Options → Remote → Status: it could not start; {error} = the system's reason
+                    // i18n: Options â†’ Remote â†’ Status: it could not start; {error} = the system's reason
                     crate::i18n::t("It could not start: {error}"),
                     &[("error", e)],
                 ),
@@ -4134,7 +4684,7 @@ impl OptionsDialog {
         }
         if let Some(fp) = self.remote.as_ref().and_then(|r| r.fingerprint()) {
             let label = crate::i18n::fmt(
-                // i18n: Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
+                // i18n: Options â†’ Remote â†’ Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
                 crate::i18n::t("Certificate (SHA-256): {fingerprint}"),
                 &[("fingerprint", &crate::i18n::ltr(&fp))],
             );
@@ -4156,7 +4706,7 @@ impl OptionsDialog {
             &p,
             o.x + 21.0,
             o.y + 296.0,
-            // i18n: Options → Remote: label above the list of paired phones and computers
+            // i18n: Options â†’ Remote: label above the list of paired phones and computers
             crate::i18n::t("Paired devices:"),
             LIGHT_TEXT(),
         );
@@ -4203,13 +4753,13 @@ impl OptionsDialog {
             winui::button_light(
                 ui,
                 r(o, 16.0, 398.0, 130.0, 21.0),
-                // i18n: Options → Remote button: shows a code (and a QR code) that pairs a phone
+                // i18n: Options â†’ Remote button: shows a code (and a QR code) that pairs a phone
                 "Pair a device...",
                 pair_kind,
                 false,
             ),
             !on,
-            // i18n: why Options → Remote → Pair a device... is greyed
+            // i18n: why Options â†’ Remote â†’ Pair a device... is greyed
             "Turn on the remote control first.",
         )
         .clicked();
@@ -4250,7 +4800,7 @@ impl OptionsDialog {
             &p,
             o.x + 21.0,
             o.y + 448.0,
-            // i18n: Options → Remote, at the bottom of the page
+            // i18n: Options â†’ Remote, at the bottom of the page
             crate::i18n::t(
                 "Only paired devices see or change anything. The first time, the phone's browser warns about TDM's own certificate: its fingerprint is the one above.",
             ),
@@ -4261,7 +4811,7 @@ impl OptionsDialog {
         );
     }
 
-    /// Remote → Pair a device...: the address (and a QR code of it), the code, and the device
+    /// Remote â†’ Pair a device...: the address (and a QR code of it), the code, and the device
     /// once it paired. False when it closes.
     fn pair_window(&mut self, ctx: &egui::Context) -> bool {
         let Some(remote) = self.remote.clone() else {
@@ -4271,7 +4821,7 @@ impl OptionsDialog {
         let out = window(
             ctx,
             "opt-pair",
-            // i18n: window title: Options → Remote → Pair a device...
+            // i18n: window title: Options â†’ Remote â†’ Pair a device...
             "Pair a device",
             [360.0, 420.0],
             false,
@@ -4299,9 +4849,9 @@ impl OptionsDialog {
                         &p,
                         o.x + 14.0,
                         o.y + 30.0,
-                        // i18n: Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
+                        // i18n: Options â†’ Remote â†’ Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
                         crate::i18n::t(
-                            "TDM can't be reached on the network now: Options → Remote says why.",
+                            "TDM can't be reached on the network now: Options â†’ Remote says why.",
                         ),
                         crate::theme::colors().error_strong,
                         o.x + 346.0,
@@ -4315,7 +4865,7 @@ impl OptionsDialog {
                 };
                 if let Some(name) = &paired {
                     let line = crate::i18n::fmt(
-                        // i18n: Options → Remote → Pair a device: done; {device} = the name it was given
+                        // i18n: Options â†’ Remote â†’ Pair a device: done; {device} = the name it was given
                         crate::i18n::t("{device} is paired. It can control TDM now."),
                         &[("device", &crate::i18n::isolate(name))],
                     );
@@ -4338,7 +4888,7 @@ impl OptionsDialog {
                     &p,
                     o.x + 14.0,
                     o.y + 24.0,
-                    // i18n: Options → Remote → Pair a device: how to pair
+                    // i18n: Options â†’ Remote â†’ Pair a device: how to pair
                     crate::i18n::t(
                         "On the phone, scan this code with the camera, or open the address and enter the code.",
                     ),
@@ -4358,7 +4908,7 @@ impl OptionsDialog {
                             &p,
                             o.x + 14.0,
                             o.y + 300.0,
-                            // i18n: Options → Remote → Pair a device: label before the 8-digit code
+                            // i18n: Options â†’ Remote â†’ Pair a device: label before the 8-digit code
                             crate::i18n::t("Code:"),
                             LIGHT_TEXT(),
                         );
@@ -4373,7 +4923,7 @@ impl OptionsDialog {
                         );
                         let secs = left.as_secs();
                         let line = crate::i18n::fmt(
-                            // i18n: Options → Remote → Pair a device: how long the code stays valid; {time} = minutes:seconds ("9:58")
+                            // i18n: Options â†’ Remote â†’ Pair a device: how long the code stays valid; {time} = minutes:seconds ("9:58")
                             crate::i18n::t("Waiting for the device. The code works for {time}."),
                             &[("time", &format!("{}:{:02}", secs / 60, secs % 60))],
                         );
@@ -4392,7 +4942,7 @@ impl OptionsDialog {
                             &p,
                             o.x + 14.0,
                             o.y + 300.0,
-                            // i18n: Options → Remote → Pair a device: the code ran out (10 minutes, or 5 wrong tries)
+                            // i18n: Options â†’ Remote â†’ Pair a device: the code ran out (10 minutes, or 5 wrong tries)
                             crate::i18n::t("This code can't be used any more."),
                             crate::theme::colors().error_strong,
                             o.x + 346.0,
@@ -4401,7 +4951,7 @@ impl OptionsDialog {
                         if winui::button_light(
                             ui,
                             r(o, 14.0, 318.0, 100.0, 21.0),
-                            // i18n: Options → Remote → Pair a device: button: show a new code
+                            // i18n: Options â†’ Remote â†’ Pair a device: button: show a new code
                             "New code",
                             ButtonKind::Normal,
                             false,
@@ -4422,7 +4972,7 @@ impl OptionsDialog {
         matches!(out, Outcome::Open)
     }
 
-    /// Connection → Site rules... (#1778): the list (New, Edit, Delete, Up, Down; OK keeps it),
+    /// Connection â†’ Site rules... (#1778): the list (New, Edit, Delete, Up, Down; OK keeps it),
     /// and over it the rule being edited. Returns the window's state while it stays open.
     fn rules_window(
         &mut self,
@@ -4514,7 +5064,7 @@ impl OptionsDialog {
                         (crate::i18n::mark("Headers"), col(392.0)),
                         // i18n: Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
                         (crate::i18n::mark("Browser"), col(440.0)),
-                        // i18n: Site rules: column title: the rule's proxy (empty: the one in Options → Proxy / Socks; "No proxy"; or its address)
+                        // i18n: Site rules: column title: the rule's proxy (empty: the one in Options â†’ Proxy / Socks; "No proxy"; or its address)
                         (crate::i18n::mark("Proxy"), col(526.0)),
                     ],
                     &rows,
@@ -4919,7 +5469,7 @@ impl OptionsDialog {
                         // words wherever they fit; Compact, the round button over every video; and
                         // 80%, 100% or 120% beside the label.
                         let shade = if on { LIGHT_TEXT() } else { LIGHT_DISABLED() };
-                        // i18n: Options → Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
+                        // i18n: Options â†’ Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
                         let size_label = crate::i18n::t("Button size:");
                         let scale_items = tdm_ipc::capture::VIDEO_PANEL_SCALES
                             .map(|s| crate::i18n::percent(f64::from(s) / 100.0, 0));
@@ -4958,11 +5508,11 @@ impl OptionsDialog {
                             scale = tdm_ipc::capture::VIDEO_PANEL_SCALES[i];
                         }
                         let captions = [
-                            // i18n: Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
+                            // i18n: Options â†’ Download panels â†’ Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
                             crate::i18n::mark("Automatic"),
-                            // i18n: Options → Download panels → Button size: the button with its words ("Download video", the quality) wherever they fit
+                            // i18n: Options â†’ Download panels â†’ Button size: the button with its words ("Download video", the quality) wherever they fit
                             crate::i18n::mark("Full"),
-                            // i18n: Options → Download panels → Button size: only the round button (the logo, the arrow, the close mark) over every video
+                            // i18n: Options â†’ Download panels â†’ Button size: only the round button (the logo, the arrow, the close mark) over every video
                             crate::i18n::mark("Compact"),
                         ];
                         let mut x = 30.0;
@@ -5127,7 +5677,7 @@ impl OptionsDialog {
                 let out = window(
                     ctx,
                     "opt-dns",
-                    // i18n: window title: the settings of the DNS chosen in Options → Connection
+                    // i18n: window title: the settings of the DNS chosen in Options â†’ Connection
                     "DNS settings",
                     [
                         400.0,
@@ -5147,7 +5697,7 @@ impl OptionsDialog {
                 let out = window(
                     ctx,
                     "opt-account",
-                    // i18n: window title: adding a debrid service account (Real-Debrid…)
+                    // i18n: window title: adding a debrid service account (Real-Debridâ€¦)
                     "Add an account",
                     [
                         420.0,
@@ -5283,6 +5833,26 @@ impl OptionsDialog {
                 );
                 if matches!(out, Outcome::Open) {
                     self.sub = Some(Sub::Certs(list));
+                }
+            }
+            Sub::Transfer => {
+                // Its review takes its place when an import has been read.
+                if self.transfer_window(ctx) && self.sub.is_none() {
+                    self.sub = Some(Sub::Transfer);
+                }
+            }
+            Sub::Review(mut review) => {
+                let (r, first, list, open) = &mut *review;
+                match self.review_window(ctx, r, first, list, open) {
+                    Outcome::Open => self.sub = Some(Sub::Review(review)),
+                    // Cancel: back to Export / Import, nothing changed.
+                    Outcome::Closed => self.sub = Some(Sub::Transfer),
+                    Outcome::Done(()) => {
+                        // Only what is ticked: a setting not ticked stays as Options has it.
+                        let (r, _, _, _) = *review;
+                        let s = Settings::merge_changes(&self.resolved(), &r.base, &r.picked());
+                        self.take_imported(s);
+                    }
                 }
             }
             Sub::Passwords(mut list) => {
@@ -5425,7 +5995,7 @@ impl OptionsDialog {
                 let out = window(
                     ctx,
                     "opt-progress",
-                    // i18n: window title: Options → Downloads → Edit... (the progress window's settings)
+                    // i18n: window title: Options â†’ Downloads â†’ Edit... (the progress window's settings)
                     "Download progress dialog",
                     [400.0, 196.0],
                     false,
@@ -5459,7 +6029,7 @@ impl OptionsDialog {
                 let out = window(
                     ctx,
                     "opt-test",
-                    // i18n: window title: Options → General → Test browser integration
+                    // i18n: window title: Options â†’ General â†’ Test browser integration
                     "Test browser integration",
                     [440.0, h],
                     false,
@@ -5621,7 +6191,7 @@ fn note_proxy_choice(s: &mut Settings, mode_was: u8, box_was: bool, clicked: boo
     }
 }
 
-/// Proxy / Socks → Manual proxy/socks configuration with no protocol ticked uses the proxy for
+/// Proxy / Socks â†’ Manual proxy/socks configuration with no protocol ticked uses the proxy for
 /// nothing, and the boxes start unticked (#1448: yt-dlp went straight to YouTube): chosen, or
 /// found so when Options opens, it is ticked for http and https, as Get System ticks it.
 fn tick_manual_protocols(s: &mut Settings) {
@@ -5631,7 +6201,7 @@ fn tick_manual_protocols(s: &mut Settings) {
     }
 }
 
-/// Proxy / Socks → Get System: Windows' own proxy, if one is set (its HTTP one, else its SOCKS
+/// Proxy / Socks â†’ Get System: Windows' own proxy, if one is set (its HTTP one, else its SOCKS
 /// one, #1558).
 fn system_proxy() -> Option<crate::settings::SystemProxy> {
     #[cfg(windows)]
@@ -5642,8 +6212,8 @@ fn system_proxy() -> Option<crate::settings::SystemProxy> {
     None
 }
 
-/// Where Proxy / Socks → Test asks: Cloudflare's trace page answers with the address it saw
-/// (`ip=…`), and nothing more is sent than that request.
+/// Where Proxy / Socks â†’ Test asks: Cloudflare's trace page answers with the address it saw
+/// (`ip=â€¦`), and nothing more is sent than that request.
 const PROXY_PROBE: &str = "https://one.one.one.one/cdn-cgi/trace";
 
 /// One request through `opts`' proxy, DNS and adapter (#1558): how long it took and the address
@@ -5667,7 +6237,7 @@ fn proxy_probe(opts: &tdm_engine::Options) -> Result<(std::time::Duration, Strin
                 .await
         })
         .await
-        // i18n: Options → Proxy / Socks: Test got no answer in time
+        // i18n: Options â†’ Proxy / Socks: Test got no answer in time
         .map_err(|_| crate::i18n::t("No answer within 20 seconds.").to_owned())?
         .map_err(|e| error_chain(&e))?;
         let took = start.elapsed();
@@ -5677,7 +6247,7 @@ fn proxy_probe(opts: &tdm_engine::Options) -> Result<(std::time::Duration, Strin
             .map(str::trim)
             .filter(|ip| !ip.is_empty())
             .ok_or_else(|| {
-                // i18n: Options → Proxy / Socks: Test's server answered without saying the address it saw
+                // i18n: Options â†’ Proxy / Socks: Test's server answered without saying the address it saw
                 crate::i18n::t("The test page didn't say the address it saw.").to_owned()
             })?;
         Ok((took, ip.to_owned()))
@@ -5696,7 +6266,7 @@ fn error_chain(e: &dyn std::error::Error) -> String {
     last
 }
 
-/// Proxy / Socks → Manual → Type chosen (#1558). An address typed with its scheme
+/// Proxy / Socks â†’ Manual â†’ Type chosen (#1558). An address typed with its scheme
 /// (`socks5://host`) loses it, so the address and Type never say two things.
 fn choose_proxy_kind(s: &mut Settings, kind: ProxyKind) {
     strip_proxy_scheme(s);
@@ -5749,12 +6319,12 @@ fn display_dir(dir: &std::path::Path) -> String {
 }
 
 /// OK / Cancel at (x, y), OK only when `valid`.
-/// Connection → DNS → Settings...: how it's asked, its servers, the fallback, a test.
+/// Connection â†’ DNS â†’ Settings...: how it's asked, its servers, the fallback, a test.
 fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
     use tdm_engine::dns::{Mode, Preset};
     let p = ui.painter().clone();
     let preset = Preset::by_id(&e.provider);
-    // i18n: Options → DNS settings: heading over the ways of asking the DNS
+    // i18n: Options â†’ DNS settings: heading over the ways of asking the DNS
     text(
         &p,
         o.x + 14.0,
@@ -5807,7 +6377,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
                 Mode::Tls => pr.tls_name.to_owned(),
                 Mode::Https => pr.doh.to_owned(),
             };
-            // i18n: Options → DNS settings: label before the chosen service's server (an address)
+            // i18n: Options â†’ DNS settings: label before the chosen service's server (an address)
             winui::text_right(
                 &p,
                 o.x + 130.0,
@@ -5828,7 +6398,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
                 winui::full_on_hover(ui, rect, "dns-server", &shown);
             }
             if pr.id == "nextdns" {
-                // i18n: Options → DNS settings: NextDNS's own configuration ID (optional)
+                // i18n: Options â†’ DNS settings: NextDNS's own configuration ID (optional)
                 field(
                     ui,
                     122.0,
@@ -5840,17 +6410,17 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
         }
         // The user's own DNS.
         None => match mode {
-            // i18n: Options → DNS settings: label before the DNS servers' addresses, as IP addresses
+            // i18n: Options â†’ DNS settings: label before the DNS servers' addresses, as IP addresses
             Mode::Plain => field(ui, 98.0, "Servers:", &mut e.servers, true),
             Mode::Tls => {
                 field(ui, 98.0, "Servers:", &mut e.servers, true);
-                // i18n: Options → DNS over TLS: label before the name the server's certificate shows
+                // i18n: Options â†’ DNS over TLS: label before the name the server's certificate shows
                 field(ui, 124.0, "Certificate name:", &mut e.tls_name, true);
             }
             Mode::Https => {
-                // i18n: Options → DNS over HTTPS: label before the server's https:// address
+                // i18n: Options â†’ DNS over HTTPS: label before the server's https:// address
                 field(ui, 98.0, "Address:", &mut e.doh_url, true);
-                // i18n: Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
+                // i18n: Options â†’ DNS over HTTPS: label before the server's IP addresses, which may be left empty
                 field(ui, 124.0, "IP addresses (optional):", &mut e.servers, true);
             }
         },
@@ -5859,7 +6429,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
         ui,
         o + vec2(14.0, 158.0),
         &mut e.fallback,
-        // i18n: Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
+        // i18n: Options â†’ DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
         "If it can't be reached, use the system's DNS",
         true,
     );
@@ -5867,7 +6437,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
         &p,
         o.x + 14.0,
         o.y + 192.0,
-        // i18n: Options → DNS settings: what the DNS choice covers and what it doesn't
+        // i18n: Options â†’ DNS settings: what the DNS choice covers and what it doesn't
         crate::i18n::t(
             "Names in your hosts file and local names (single words, .local, .lan) stay with the system's DNS. Video pages and torrent trackers use the system's DNS for now.",
         ),
@@ -5904,7 +6474,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
             let line = match result {
                 Ok((took, ips)) => (
                     crate::i18n::fmt(
-                        // i18n: Options → DNS settings: the test's answer; {ms} milliseconds, {ip} the address found
+                        // i18n: Options â†’ DNS settings: the test's answer; {ms} milliseconds, {ip} the address found
                         crate::i18n::t("Answered in {ms} ms: {ip}"),
                         &[
                             ("ms", &crate::i18n::integer(took.as_millis() as u64)),
@@ -5925,7 +6495,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
     let status = match (&choice, &e.test) {
         (Err(why), _) => Some((why.clone(), false)),
         (Ok(_), Some(t)) => Some(t.lock().unwrap().clone().unwrap_or_else(|| {
-            // i18n: Options → DNS settings: the test is running
+            // i18n: Options â†’ DNS settings: the test is running
             (crate::i18n::t("Asking...").to_owned(), true)
         })),
         _ => None,
@@ -5952,7 +6522,7 @@ fn dns_dialog(ui: &mut Ui, o: Pos2, e: &mut DnsEdit) -> Outcome<()> {
     ok_cancel(ui, o, 238.0, 278.0, choice.is_ok())
 }
 
-/// Accounts → Add...: the service, a token (or user name and password) typed in, and the sign-in
+/// Accounts â†’ Add...: the service, a token (or user name and password) typed in, and the sign-in
 /// on its thread (#44).
 struct AccountEdit {
     service: tdm_debrid::ServiceKind,
@@ -5976,7 +6546,7 @@ impl Default for AccountEdit {
     }
 }
 
-/// Accounts → Add...: sign in by code in the browser (Real-Debrid's device flow, AllDebrid's PIN),
+/// Accounts â†’ Add...: sign in by code in the browser (Real-Debrid's device flow, AllDebrid's PIN),
 /// with the user name and password (Mega-Debrid), or paste the API token (Premiumize: its API key
 /// only); the account is checked before it is kept.
 fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings::DebridAccount> {
@@ -5987,7 +6557,7 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
     let busy = matches!(state, S::Starting | S::Waiting { .. } | S::Checking);
     // What the sign-in text took beyond its three lines: everything under it moves down.
     let extra = crate::dialogs::grow_extra(&ctx, "opt-account");
-    // i18n: Options → Add an account: label before the choice of debrid service
+    // i18n: Options â†’ Add an account: label before the choice of debrid service
     text(
         &p,
         o.x + 14.0,
@@ -6095,7 +6665,7 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
             o.x + 14.0,
             o.y + 120.0,
             &crate::i18n::fmt(
-                // i18n: Options → Add an account: waiting while the user types the code at the service's page; {page} its address, {time} minutes:seconds left
+                // i18n: Options â†’ Add an account: waiting while the user types the code at the service's page; {page} its address, {time} minutes:seconds left
                 crate::i18n::t(
                     "Type this code at {page} and allow TDM; waiting for you (the code expires in {time}).",
                 ),
@@ -6115,13 +6685,13 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
         crate::dialogs::grow_px(&ctx, "opt-account", 0.0);
     }
     let label = if e.service.signs_in_with_password() {
-        // i18n: Options → Add an account: label before the field for an API key the user made at the service (Mega-Debrid: My Account → API Key; the other way to sign in)
+        // i18n: Options â†’ Add an account: label before the field for an API key the user made at the service (Mega-Debrid: My Account â†’ API Key; the other way to sign in)
         crate::i18n::t("Or paste an application's API key:")
     } else if by_code {
-        // i18n: Options → Add an account: label before the field for the service's API token (the other way to sign in)
+        // i18n: Options â†’ Add an account: label before the field for the service's API token (the other way to sign in)
         crate::i18n::t("Or paste your API token:")
     } else {
-        // i18n: Options → Add an account: label before the field for the service's API key (Premiumize: the only way to sign in; the key is on the service's Account page)
+        // i18n: Options â†’ Add an account: label before the field for the service's API key (Premiumize: the only way to sign in; the key is on the service's Account page)
         crate::i18n::t("Paste your API key (from the service's Account page):")
     };
     text(&p, o.x + 14.0, o.y + 178.0 + extra, label, LIGHT_TEXT());
@@ -6165,12 +6735,12 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
         open_page(e.service.token_page());
     }
     let (line, ok) = match &state {
-        // i18n: Options → Add an account: the sign-in is starting or being checked
+        // i18n: Options â†’ Add an account: the sign-in is starting or being checked
         S::Starting | S::Checking => (crate::i18n::t("Asking the service...").to_owned(), true),
         // Signed in by a key that names no account (Mega-Debrid's application keys).
         S::Done { user, state, .. } if user.is_empty() => (
             crate::i18n::fmt(
-                // i18n: Options → Add an account: signed in, the service gives no account name; {state} premium or not
+                // i18n: Options â†’ Add an account: signed in, the service gives no account name; {state} premium or not
                 crate::i18n::t("Signed in ({state})"),
                 &[("state", state)],
             ),
@@ -6178,7 +6748,7 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
         ),
         S::Done { user, state, .. } => (
             crate::i18n::fmt(
-                // i18n: Options → Add an account: signed in; {user} the account's name, {state} premium or not
+                // i18n: Options â†’ Add an account: signed in; {user} the account's name, {state} premium or not
                 crate::i18n::t("Signed in as {user} ({state})"),
                 &[("user", &crate::i18n::ltr(user)), ("state", state)],
             ),
@@ -6226,14 +6796,14 @@ fn account_dialog(ui: &mut Ui, o: Pos2, e: &mut AccountEdit) -> Outcome<settings
     }
 }
 
-/// Accounts → Add...: the user name and password a service signs in with (Mega-Debrid), where
+/// Accounts â†’ Add...: the user name and password a service signs in with (Mega-Debrid), where
 /// the others have "Sign in in the browser". Kept sealed, as the tokens are.
 fn password_signin(ui: &mut Ui, o: Pos2, e: &mut AccountEdit, busy: bool) {
     let p = ui.painter().clone();
     // The fields start after the longer label in this language (#192).
-    // i18n: Options → Add an account: label before the field for the user name at the debrid service
+    // i18n: Options â†’ Add an account: label before the field for the user name at the debrid service
     let user_label = crate::i18n::t("User name:");
-    // i18n: Options → Add an account: label before the field for the password at the debrid service
+    // i18n: Options â†’ Add an account: label before the field for the password at the debrid service
     let password_label = crate::i18n::t("Password:");
     let x =
         (14.0 + winui::text_width(&p, user_label).max(winui::text_width(&p, password_label)) + 8.0)
@@ -6286,7 +6856,7 @@ fn password_signin(ui: &mut Ui, o: Pos2, e: &mut AccountEdit, busy: bool) {
         &p,
         o.x + 14.0,
         o.y + 130.0,
-        // i18n: Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
+        // i18n: Options â†’ Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
         crate::i18n::t(
             "After a few wrong passwords the service blocks this connection for some minutes.",
         ),
@@ -6312,7 +6882,7 @@ fn read_sites_file(path: &std::path::Path) -> std::io::Result<String> {
     String::from_utf8(text).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
-/// Downloads → Customize "Download progress" dialog → Edit... (#1041): whether a download's
+/// Downloads â†’ Customize "Download progress" dialog â†’ Edit... (#1041): whether a download's
 /// progress window opens when it starts, minimized or not (#1966), and where to find it when it
 /// doesn't.
 fn progress_dialog(ui: &mut Ui, o: Pos2, show: &mut bool, minimized: &mut bool) -> Outcome<()> {
@@ -6516,7 +7086,7 @@ impl OptionsDialog {
                 egui::FontId::new(16.0, winui::tahoma().family),
                 o.x + width - 28.0,
                 o.y + y + PHONE_ROW / 2.0 + 6.0,
-                if crate::i18n::rtl() { "‹" } else { "›" },
+                if crate::i18n::rtl() { "â€¹" } else { "â€º" },
                 winui::MUTED(),
             );
             p.hline(
@@ -6595,7 +7165,7 @@ fn tabs(ui: &mut Ui, o: Pos2, page: usize) -> Option<usize> {
         (5, crate::i18n::mark("Proxy / Socks"), 8.0, 104.0, 20.0),
         // i18n: tab title: user names and passwords for sites
         (6, crate::i18n::mark("Sites Logins"), 104.0, 192.0, 116.0),
-        // i18n: tab title: the user's debrid service accounts (Real-Debrid…)
+        // i18n: tab title: the user's debrid service accounts (Real-Debridâ€¦)
         (7, crate::i18n::mark("Accounts"), 192.0, 265.0, 204.0),
         // i18n: tab title: sound settings
         (8, crate::i18n::mark("Sounds"), 265.0, 336.0, 279.0),
@@ -6614,7 +7184,7 @@ fn tabs(ui: &mut Ui, o: Pos2, page: usize) -> Option<usize> {
     // screen reader's "tab n of 12" (#1407).
     const ORDER: [usize; 12] = [0, 1, 2, 3, 4, 11, 5, 6, 7, 8, 9, 10];
     // The strip as one tab list in the accessibility tree, the tabs its children: UI Automation
-    // and AT-SPI read a tab's "of n" from its container, never from the tab itself — so the
+    // and AT-SPI read a tab's "of n" from its container, never from the tab itself â€” so the
     // count is the strip's, as the download list carries its rows' (list.rs, #1407).
     let mut strip_ui = ui.new_child(
         egui::UiBuilder::new()
@@ -7010,6 +7580,228 @@ fn report(
     )
 }
 
+/// A report list's frame and column headers (25 px high), returning the list's English left
+/// edge and the rect its rows take, for [`winui::row_list`].
+fn report_head(ui: &mut Ui, o: Pos2, rc: Rect, cols: &[(&str, f32)], id: &str) -> (f32, Rect) {
+    let p = ui.painter().clone();
+    list_frame(&p, rc);
+    // Laid out in English, as `cols` are; each part made on screen.
+    let rc = winui::rect(rc);
+    let left = rc.left();
+    let head = rc.top() + 1.0;
+    let divider = winui::HEADER_LINE();
+    fill(
+        &p,
+        left + 1.0,
+        head,
+        rc.right() - 2.0,
+        head + 23.0,
+        winui::LIST_HEADER(),
+    );
+    winui::header_shade(&p, left + 1.0, rc.right() - 2.0, head + 23.0, false);
+    let mut x0 = left;
+    for (i, (title, right)) in cols.iter().enumerate() {
+        let title = crate::i18n::t(title);
+        let right = o.x + right;
+        let tx = if i == 0 { x0 + 8.0 } else { x0 + 7.0 };
+        let (rect, cut) = winui::text_fit(&p, tx, head + 16.0, title, LIGHT_TEXT(), right - 3.0);
+        if cut {
+            winui::full_on_hover(ui, rect, (id, "head", i), title);
+        }
+        winui::header_divider(&p, right, head + 1.0, head + 23.0, divider);
+        x0 = right;
+    }
+    // The rows: the shared row list under the header (its frame on the list's).
+    (left, winui::rect(report_body(winui::rect(rc))))
+}
+
+/// One group of Import settings' review (#2600) as a report list: each change with its check
+/// box, a list's entries under it (its arrow shows or hides them), each with its own; a value
+/// this version can't read has its box greyed. Space or a double-click ticks the selected row
+/// (a double-click opens or closes a list), Right and Left open and close a list.
+#[allow(clippy::too_many_arguments)]
+fn review_list(
+    ui: &mut Ui,
+    o: Pos2,
+    rc: Rect,
+    cols: &[(&str, f32)],
+    review: &mut crate::settingsio::Review,
+    group: std::ops::Range<usize>,
+    open: &mut [bool],
+    st: &mut winui::RowList,
+    id: &str,
+) {
+    use crate::settingsio::Tick;
+    #[derive(Clone, Copy)]
+    enum Line {
+        Change(usize),
+        Item(usize, usize),
+    }
+    let mut lines = Vec::new();
+    for c in group {
+        lines.push(Line::Change(c));
+        if open[c] {
+            lines.extend((0..review.changes[c].items.len()).map(|i| Line::Item(c, i)));
+        }
+    }
+    // Each row's cells, its depth, its tick (None: it can't be applied), and whether it is a
+    // list that opens (and is open).
+    type Row = ([String; 4], f32, Option<Tick>, Option<bool>);
+    let rows: Vec<Row> = lines
+        .iter()
+        .map(|line| match *line {
+            Line::Change(c) => {
+                let c_ = &review.changes[c];
+                (
+                    [c_.label(), c_.now.clone(), c_.new.clone(), c_.note()],
+                    0.0,
+                    c_.applies().then(|| c_.tick()),
+                    (!c_.items.is_empty()).then_some(open[c]),
+                )
+            }
+            Line::Item(c, i) => {
+                let it = &review.changes[c].items[i];
+                let tick = if it.on { Tick::On } else { Tick::Off };
+                // Each in its own direction (a site's `*.example.org` in a right-to-left
+                // language).
+                let iso = crate::i18n::isolate;
+                (
+                    [
+                        iso(&it.name),
+                        iso(&it.now_text()),
+                        iso(&it.new_text()),
+                        String::new(),
+                    ],
+                    1.0,
+                    Some(tick),
+                    None,
+                )
+            }
+        })
+        .collect();
+    let (left, body) = report_head(ui, o, rc, cols, id);
+    let gridc = winui::GRID();
+    let (mut toggle, mut flip) = (None, None);
+    let ev = winui::row_list(
+        ui,
+        (id, "rows"),
+        winui::rect(body.expand(1.0)),
+        rows.len(),
+        17.0,
+        st,
+        |ui, clip, k, line, look| {
+            let top = line.top();
+            let (cells, depth, tick, list) = &rows[k];
+            // Read as its cells, joined, its box saying whether it is ticked.
+            look.name = cells
+                .iter()
+                .filter(|c| !c.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            fill(
+                clip,
+                line.left(),
+                top + 16.0,
+                line.right(),
+                top + 16.0,
+                gridc,
+            );
+            let x = left + 4.0 + 16.0 * depth;
+            let which = match lines[k] {
+                Line::Change(c) => (c, usize::MAX),
+                Line::Item(c, i) => (c, i),
+            };
+            if let Some(open) = list {
+                let arrow = Rect::from_min_size(pos2(x, top), vec2(14.0, 17.0));
+                if ui
+                    .interact(
+                        winui::rect(arrow),
+                        egui::Id::unique((id, "review-arrow", which)),
+                        winui::pointer_only(),
+                    )
+                    .clicked()
+                {
+                    flip = Some(k);
+                }
+                winui::tree_expander(clip, pos2(x + 3.0, top + 5.0), *open);
+            }
+            let glyph = pos2(x + 16.0, top + 2.0);
+            match tick {
+                Some(t) => {
+                    let mut on = *t == Tick::On;
+                    if winui::row_check(ui, clip, glyph, &mut on, &cells[0], (id, which)) {
+                        toggle = Some(k);
+                    }
+                    if *t == Tick::Part {
+                        winui::row_check_mixed(clip, glyph);
+                    }
+                }
+                None => winui::check_box_glyph(
+                    clip,
+                    winui::rect(Rect::from_min_size(glyph, vec2(13.0, 13.0))),
+                    false,
+                    winui::State::Disabled,
+                ),
+            }
+            let mut cx = left;
+            for (i, (_, right)) in cols.iter().enumerate() {
+                let right = o.x + right;
+                fill(clip, right + 1.0, top, right + 1.0, top + 16.0, gridc);
+                let from = if i == 0 { glyph.x + 13.0 } else { cx };
+                winui::fit(
+                    ui,
+                    clip,
+                    from + 6.0,
+                    top + 12.0,
+                    &cells[i],
+                    look.ink,
+                    right - 3.0,
+                    (id, "cell", which, i),
+                );
+                cx = right;
+            }
+        },
+    );
+    if let Some(k) = ev.space {
+        toggle = Some(k);
+    }
+    if let Some(k) = ev.double_clicked {
+        if rows[k].3.is_some() {
+            flip = Some(k);
+        } else {
+            toggle = Some(k);
+        }
+    }
+    if ev.focused {
+        st.type_to(ui, id, rows.len(), |i| rows[i].0[0].clone());
+        // Right opens the selected list, Left closes it.
+        if let Some(k) = st.selected.filter(|k| *k < rows.len())
+            && let Some(open) = rows[k].3
+            && ((winui::take_key(ui, egui::Key::ArrowRight) && !open)
+                || (winui::take_key(ui, egui::Key::ArrowLeft) && open))
+        {
+            flip = Some(k);
+        }
+    }
+    if let Some(k) = flip
+        && let Line::Change(c) = lines[k]
+    {
+        open[c] = !open[c];
+    }
+    match toggle.map(|k| lines[k]) {
+        Some(Line::Change(c)) => {
+            let on = review.changes[c].tick() != Tick::On;
+            review.changes[c].set(on);
+        }
+        Some(Line::Item(c, i)) => {
+            let item = &mut review.changes[c].items[i];
+            item.on = !item.on;
+        }
+        None => {}
+    }
+}
+
 /// A multi-line edit that wraps its text (the shared one).
 fn multiline(ui: &mut Ui, rc: Rect, value: &mut String, id: &str, enabled: bool) {
     winui::multiline_light(ui, rc, value, id, enabled);
@@ -7044,7 +7836,7 @@ fn password(ui: &mut Ui, rc: Rect, value: &mut String, enabled: bool) {
     winui::password_light_on(ui, rc, value, enabled, LIGHT_PAGE());
 }
 
-/// Options → Accounts: where the sign-ins (and Sites Logins' passwords, the proxy's) are kept,
+/// Options â†’ Accounts: where the sign-ins (and Sites Logins' passwords, the proxy's) are kept,
 /// as `secrets::Vault::kept` found it. None while it is still looking.
 fn kept_text(kept: crate::secrets::Kept) -> Option<&'static str> {
     use crate::secrets::Kept;
@@ -7052,52 +7844,52 @@ fn kept_text(kept: crate::secrets::Kept) -> Option<&'static str> {
         Kept::Looking => return None,
         #[cfg(windows)]
         Kept::Keychain => {
-            // i18n: Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Windows' own Credential Manager, in Control Panel)
+            // i18n: Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Windows' own Credential Manager, in Control Panel)
             crate::i18n::mark("Sign-ins and passwords are kept in Windows Credential Manager.")
         }
         #[cfg(target_os = "macos")]
         Kept::Keychain => {
-            // i18n: Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (the macOS login keychain)
+            // i18n: Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (the macOS login keychain)
             crate::i18n::mark("Sign-ins and passwords are kept in the macOS keychain.")
         }
         #[cfg(target_os = "android")]
-        // i18n: Options → Accounts (Android): where the debrid accounts' sign-ins and the other passwords are kept (encrypted with a key held by Android's keystore)
+        // i18n: Options â†’ Accounts (Android): where the debrid accounts' sign-ins and the other passwords are kept (encrypted with a key held by Android's keystore)
         Kept::Keychain => crate::i18n::mark(
             "Sign-ins and passwords are kept encrypted with a key in Android's keystore.",
         ),
         #[cfg(target_os = "linux")]
-        // i18n: Options → Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Linux: GNOME Keyring, KeePassXC... through the Secret Service)
+        // i18n: Options â†’ Accounts: where the debrid accounts' sign-ins and the other passwords are kept (Linux: GNOME Keyring, KeePassXC... through the Secret Service)
         Kept::Keychain => crate::i18n::mark(
             "Sign-ins and passwords are kept in the system keyring (Secret Service).",
         ),
         #[cfg(windows)]
-        // i18n: Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
+        // i18n: Options â†’ Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
         Kept::Portable => crate::i18n::mark(
             "This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.",
         ),
         #[cfg(not(windows))]
-        // i18n: Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings folder, which only the user's account may read
+        // i18n: Options â†’ Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings folder, which only the user's account may read
         Kept::Portable => crate::i18n::mark(
             "This portable copy keeps sign-ins and passwords in its own settings, which only you can read.",
         ),
-        // i18n: Options → Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+        // i18n: Options â†’ Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
         Kept::Locked => crate::i18n::mark(
             "The system keyring is locked and TDM doesn't unlock it, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
         #[cfg(windows)]
-        // i18n: Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
+        // i18n: Options â†’ Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
         Kept::Missing => crate::i18n::mark(
             "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in TDM's settings, encrypted for your Windows account.",
         ),
         #[cfg(not(windows))]
-        // i18n: Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+        // i18n: Options â†’ Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
         Kept::Missing => crate::i18n::mark(
             "No system keyring answered, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
     })
 }
 
-/// "Download complete is snoozed until 14:30 · Resume now" (Options, Downloads, #741), on the
+/// "Download complete is snoozed until 14:30 Â· Resume now" (Options, Downloads, #741), on the
 /// note's row under "Show download complete dialog". True when Resume now is clicked.
 fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Until) -> bool {
     let line = match until {
@@ -7399,7 +8191,7 @@ mod tests {
         }
     }
 
-    /// #1041: Downloads → Customize "Download progress" dialog → Edit... opens its dialog, with
+    /// #1041: Downloads â†’ Customize "Download progress" dialog â†’ Edit... opens its dialog, with
     /// the setting as it is (it did nothing: drawn disabled).
     #[test]
     fn edit_opens_the_download_progress_dialog() {
