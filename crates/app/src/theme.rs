@@ -2531,7 +2531,6 @@ pub fn follow_motion(ctx: &egui::Context) {
     let changed = last.is_none_or(|(_, was)| was != off);
     *last = Some((Instant::now(), off));
     if changed {
-        crate::phonekit::set_reduced_motion(off);
         set_motion(ctx, off);
     }
 }

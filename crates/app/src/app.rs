@@ -9627,7 +9627,8 @@ impl App {
                 .items
                 .iter()
                 .any(|i| i.testing || self.extracts.extracting(i.id))
-            && !self.mover.has_moves()
+            && self.moving.is_empty()
+            && self.moving_parts.is_empty()
             && self.renaming.is_empty()
     }
 

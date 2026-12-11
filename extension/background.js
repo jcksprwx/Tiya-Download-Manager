@@ -2798,6 +2798,25 @@ function telegramWebStream(...urls) {
   });
 }
 
+// #2706: WeTransfer's service worker serves an end-to-end encrypted transfer (and, where the site
+// turns it on, any transfer) under `/download/local-bartender/<key>`, a key that lives only in the
+// worker's memory and whose decryption key never leaves the page: nothing outside this browser
+// can download it, so the browser keeps it. Its other address (`...local-bartender?id=...`)
+// carries the transfer's details, which TDM asks WeTransfer's API with: that one is offered.
+function weTransferWorkerOnly(...urls) {
+  return urls.some((value) => {
+    if (!value) return false;
+    try {
+      const u = new URL(value);
+      const host = u.hostname.toLowerCase();
+      return (host === "wetransfer.com" || host.endsWith(".wetransfer.com"))
+        && /^\/download\/local-bartender\/[^/]+$/.test(u.pathname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 // Colab's runtime proxy uses an ephemeral token tied to the browser's partitioned session.
 // Only the actual proxy transfer URL is left to the browser: a normal file linked from a Colab
 // notebook must still be capturable by MDM (#603).
@@ -2830,6 +2849,7 @@ async function candidate(item, url, clicked = false) {
   if (altClicked(item, url, first, clicked) || postOf(first) === null) return null; // Alt; a form not to post again
   if (colabRuntimeProxy(first, url)) return null;
   if (telegramWebStream(first, url)) return null;
+  if (weTransferWorkerOnly(first, url)) return null;
   const r = await currentRules();
   if (!r) return null;
   const name = (item.filename || "").split(/[\\/]/).pop() || url.split(/[?#]/)[0].split("/").pop() || "";

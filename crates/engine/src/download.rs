@@ -1,7 +1,7 @@
 //! One download: probe, parallel connections driven by the planner, positional writes, progress.
 //!
-//! The first connection is also the probe: a plain `GET` (no Range, as IDM does — D-007) that
-//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md §1).
+//! The first connection is also the probe: a plain `GET` (no Range, as IDM does â€” D-007) that
+//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Â§1).
 //! Range support is learned from the first range answer: 206 confirms it; 200 means the server
 //! ignores ranges, so the file goes back to the probe connection alone.
 //! One HTTP/1.1 client per download, shared by its connections: one pool (keep-alive sockets
@@ -88,10 +88,10 @@ pub const MAX_CONNECTIONS_UNLOCKED: u32 = 128;
 
 #[derive(Clone, Debug)]
 pub struct Options {
-    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
+    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Â§4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
-    /// Smallest half a split may leave. IDM split pieces down to ≤ 12.6 KB (lab S4, D-007).
+    /// Smallest half a split may leave. IDM split pieces down to â‰¤ 12.6 KB (lab S4, D-007).
     pub min_split: u64,
     pub connect_timeout: Duration,
     /// Max silence on a connection before it is considered dead.
@@ -145,16 +145,16 @@ pub struct Options {
     /// 403 over the other one (#1660, a link signed for one family's address). The download's
     /// own: every client it makes follows it, and no other download does. Set by the engine.
     pub family: Vec<(String, bool)>,
-    /// Options → Connection → DNS: who answers the names (#36).
+    /// Options â†’ Connection â†’ DNS: who answers the names (#36).
     pub dns: crate::dns::DnsChoice,
-    /// Options → Proxy / Socks → Network adapter (#35): the adapter every connection goes
+    /// Options â†’ Proxy / Socks â†’ Network adapter (#35): the adapter every connection goes
     /// through, or none at all.
     pub route: crate::net::Route,
     /// A service account that unlocks this download's link first (#44, `crate::unlock`): asked
     /// before the first request and when the direct link dies. Not in the resume state (like
     /// the headers): whoever resumes gives it again.
     pub unlocker: Option<Arc<dyn crate::unlock::Unlocker>>,
-    /// Options → Proxy / Socks.
+    /// Options â†’ Proxy / Socks.
     pub proxy: Proxy,
     /// A limit shared by every download using the same limiter (a global speed cap), on top
     /// of the download's own.
@@ -197,8 +197,8 @@ pub struct Options {
     /// Called with the part file's path right after the engine creates it, before any data
     /// is written: once per new download (`Download::start`, `fetch`), never by a resume, which
     /// writes into the part file it finds. The part file is renamed (never copied) to the final
-    /// name, so whatever the hook attaches to it — Windows' Mark of the Web stream, macOS'
-    /// quarantine attribute — stays with the finished file.
+    /// name, so whatever the hook attaches to it â€” Windows' Mark of the Web stream, macOS'
+    /// quarantine attribute â€” stays with the finished file.
     pub on_file_created: Option<FileHook>,
     /// From the browser: the MIME type its own download had. A web page where it had another
     /// type is the server refusing MDM (a firewall's "The requested URL was rejected"), an error
@@ -262,7 +262,7 @@ impl std::fmt::Debug for FileHook {
     }
 }
 
-/// Which proxy downloads go through (Options → Proxy / Socks).
+/// Which proxy downloads go through (Options â†’ Proxy / Socks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Proxy {
     /// "No proxy/socks" (IDM's default): direct connections. yt-dlp and gallery-dl are given no
@@ -274,7 +274,7 @@ pub enum Proxy {
     Direct,
     /// "Use system settings": Windows' proxy (and the environment's).
     System,
-    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://…`), with an
+    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://â€¦`), with an
     /// optional login, for the listed schemes.
     Manual {
         url: String,
@@ -409,7 +409,7 @@ impl Destination {
 #[derive(Clone, Debug)]
 pub struct Request {
     pub url: Url,
-    /// Extra headers sent on every request (Referer, Cookie, Authorization …).
+    /// Extra headers sent on every request (Referer, Cookie, Authorization â€¦).
     pub headers: HeaderMap,
     pub dest: Destination,
 }
@@ -498,6 +498,15 @@ pub enum Error {
     /// The finished file doesn't have the expected hash; it stays as the part file.
     #[error("the file's {0} checksum doesn't match (the data is kept; redownload it)")]
     ChecksumMismatch(&'static str),
+    /// The server sent the file compressed for the way (Content-Encoding, #2643) and what
+    /// arrived doesn't uncompress: damaged or cut short. It stays as the part file.
+    #[error(
+        "the server sent the file compressed ({coding}) and it doesn't uncompress: {detail} (redownload it)"
+    )]
+    Undecodable {
+        coding: &'static str,
+        detail: String,
+    },
     /// An FTP server's refusal: its reply code and text.
     #[error("the FTP server answered {code} {text}")]
     FtpReply { code: u32, text: String },
@@ -575,6 +584,7 @@ impl Error {
                 | Error::PathTooLong(_)
                 | Error::Adapter(_)
                 | Error::ChecksumMismatch(_)
+                | Error::Undecodable { .. }
                 | Error::Cancelled
                 | Error::InUse(_)
                 | Error::NoCertificates
@@ -629,7 +639,7 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
 }
 
 /// A network error in words a user can act on, with its deepest cause ("connection refused",
-/// "dns error: …") but not the address, which the dialog already shows.
+/// "dns error: â€¦") but not the address, which the dialog already shows.
 fn describe_http(e: &reqwest::Error) -> String {
     let what = if e.is_timeout() {
         "the server did not answer in time"
@@ -669,7 +679,7 @@ fn describe_net(kind: NetKind, cause: &str) -> String {
     }
 }
 
-/// "… refused it. (os error 10061)" → "… refused it".
+/// "â€¦ refused it. (os error 10061)" â†’ "â€¦ refused it".
 pub(crate) fn strip_os_error_code(s: &str) -> String {
     let s = match s.rfind(" (os error ") {
         Some(i) if s.ends_with(')') => &s[..i],
@@ -737,7 +747,7 @@ impl From<disk::Refusal> for Error {
 
 /// The request headers to send to `to` when they were given for `from`: credentials
 /// (cookies, authorization) never follow a redirect to another host or from https down to
-/// http — as reqwest does while it follows the redirect itself — except between one site's own
+/// http â€” as reqwest does while it follows the redirect itself â€” except between one site's own
 /// hosts (`sites::same_party`: a Drive link's cookies go to Drive's file host).
 pub(crate) fn scoped_headers(headers: &HeaderMap, from: &Url, to: &Url) -> HeaderMap {
     let mut h = headers.clone();
@@ -1619,6 +1629,7 @@ impl Download {
             settle: Default::default(),
             keep: CancellationToken::new(),
             kept: Default::default(),
+            decode: Default::default(),
         });
         let task = tokio::spawn(f(shared.clone(), cancel.clone()));
         Download {
@@ -1762,6 +1773,9 @@ struct Shared {
     keep: CancellationToken,
     /// It did: what arrived is the file, short of whatever a checksum was for.
     kept: std::sync::atomic::AtomicBool,
+    /// The content codings its answer came with, undone once every byte is in (#2643,
+    /// [decode_part]): empty for a file sent as it is (or kept compressed, coding::plan).
+    decode: Mutex<Vec<crate::coding::Coding>>,
 }
 
 impl Shared {
@@ -2762,6 +2776,8 @@ async fn run_fresh(
     })
     .await?;
     downloading(shared, &dest, size, ranges);
+    // #2643: an answer compressed for the way is uncompressed once every byte is in.
+    take_coding(shared, &head.headers, &dest);
     let file = Arc::new(file);
 
     let size = if let Some(size) = size {
@@ -2776,6 +2792,7 @@ async fn run_fresh(
             validators.clone(),
         );
         saved.content_type = content_type.clone();
+        saved.content_encoding = content_encoding(&head.headers);
         saved.checksum = checksum.clone();
         saved.final_get = opts.post.is_some() && post.is_none();
         saved.asked_as_mdm = asked_as_mdm;
@@ -2861,6 +2878,7 @@ async fn run_fresh(
         single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?
     };
     verify_part(shared, &dest, checksum.as_ref()).await?;
+    let (file, size) = decode_part(shared, file, &dest, size, checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
     finish(shared, file, &dest, size, stamp, replace, opts.keep_state)
 }
@@ -3254,6 +3272,8 @@ async fn run_resume(
     // Given again by whoever resumes, as the headers are: not in the resume state.
     let replace = opts.replace_existing;
     let web_page_ok = expects_web_page(&dest, saved.content_type.as_deref());
+    // #2643: compressed for the way when it was first served: uncompressed once every byte is in.
+    take_coding(&shared, &saved_coding(&saved), &dest);
     // The server's type for it then stands for the browser's (#701).
     let never_page = never_a_page(
         saved.content_type.as_deref(),
@@ -3307,6 +3327,7 @@ async fn run_resume(
     let keep = ctx.opts.keep_state;
     segmented(ctx, saved, None).await?;
     verify_part(&shared, &dest, checksum.as_ref()).await?;
+    let (file, size) = decode_part(&shared, file, &dest, size, checksum.as_ref()).await?;
     finish(&shared, file, &dest, size, stamp, replace, keep)
 }
 
@@ -3376,6 +3397,21 @@ async fn verify_part(
     dest: &Path,
     hash: Option<&crate::verify::Hash>,
 ) -> Result<(), Error> {
+    let after_decoding = hash.is_some_and(crate::verify::Hash::binding)
+        && !shared.decode.lock().unwrap().is_empty()
+        && !shared.kept.load(Ordering::Relaxed);
+    if after_decoding {
+        shared.every_byte_in();
+        return Ok(());
+    }
+    check_part(shared, dest, hash).await
+}
+
+async fn check_part(
+    shared: &Shared,
+    dest: &Path,
+    hash: Option<&crate::verify::Hash>,
+) -> Result<(), Error> {
     static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
     shared.every_byte_in();
     let Some(hash) = hash.cloned() else {
@@ -3413,6 +3449,158 @@ async fn verify_part(
         shared.view.lock().unwrap().checksum_warning = Some(algo);
         Ok(())
     }
+}
+
+/// The content codings of a download's answer with headers `h`, saved as `dest`, as
+/// `coding::plan` takes them (#2643): what [`decode_part`] undoes once every byte is in, said in
+/// its log.
+fn take_coding(shared: &Shared, h: &HeaderMap, dest: &Path) {
+    use crate::coding::Plan;
+    let name = dest
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let decode = match crate::coding::plan(h, &name) {
+        Plan::Plain => Vec::new(),
+        Plan::Decode(list) => {
+            shared.event(format!(
+                "The server sends the file compressed ({}): it is uncompressed once it has arrived",
+                coding_names(&list)
+            ));
+            list
+        }
+        Plan::Compressed(c) => {
+            shared.event(format!(
+                "The server sends it as {}, and the file is itself compressed so: saved as it comes",
+                c.name()
+            ));
+            Vec::new()
+        }
+        Plan::Unknown(sent) => {
+            shared.event(format!(
+                "The server sends it with a content coding Tiya Download Manager doesn't know \
+                 ({sent}): saved as it comes, which may not be the file itself"
+            ));
+            Vec::new()
+        }
+    };
+    *shared.decode.lock().unwrap() = decode;
+}
+
+/// `Content-Encoding` as an answer sends it (its lines joined), for the resume state.
+fn content_encoding(h: &HeaderMap) -> Option<String> {
+    let all: Vec<String> = h
+        .get_all(header::CONTENT_ENCODING)
+        .iter()
+        .map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_owned())
+        .filter(|v| !v.is_empty())
+        .collect();
+    (!all.is_empty()).then(|| all.join(", "))
+}
+
+/// The headers of a resumed download's first answer that decide its coding (`take_coding`): its
+/// `Content-Encoding` and `Content-Type`, as its resume state kept them.
+fn saved_coding(saved: &ResumeState) -> HeaderMap {
+    let mut h = HeaderMap::new();
+    let mut put = |name: header::HeaderName, v: Option<&str>| {
+        if let Some(v) = v.and_then(|v| HeaderValue::from_str(v).ok()) {
+            h.insert(name, v);
+        }
+    };
+    put(header::CONTENT_ENCODING, saved.content_encoding.as_deref());
+    put(header::CONTENT_TYPE, saved.content_type.as_deref());
+    h
+}
+
+fn coding_names(list: &[crate::coding::Coding]) -> String {
+    list.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ")
+}
+
+/// Undo the content codings the file was sent with (#2643, `Shared::decode`), once every byte is
+/// in and checked against the server's own hash (of the bytes as sent): the part file becomes the
+/// file itself, the download's size the decoded one, and a hash the user gave (or a published
+/// one) is checked on it. A file sent as it is goes on as it is. A part that doesn't uncompress
+/// fails the download ([`Error::Undecodable`]) and stays as it came.
+async fn decode_part(
+    shared: &Shared,
+    file: Arc<File>,
+    dest: &Path,
+    size: u64,
+    hash: Option<&crate::verify::Hash>,
+) -> Result<(Arc<File>, u64), Error> {
+    let codings = shared.decode.lock().unwrap().clone();
+    if codings.is_empty() {
+        return Ok((file, size));
+    }
+    if shared.kept.load(Ordering::Relaxed) {
+        shared.event("Not uncompressed: stopped and kept before its end");
+        return Ok((file, size));
+    }
+    shared.set_state(State::Completing);
+    let file = Arc::try_unwrap(file).map_err(|_| io::Error::other("part file still in use"))?;
+    file.set_len(size)?;
+    file.sync_all()?;
+    drop(file);
+    let part = naming::part_path(dest);
+    let temp = {
+        let mut t = part.clone().into_os_string();
+        t.push(".decoding");
+        PathBuf::from(t)
+    };
+    let read = shared.checked.clone();
+    read.store(0, Ordering::Relaxed);
+    let job = (part.clone(), temp.clone(), codings.clone());
+    let decoded = tokio::task::spawn_blocking(move || {
+        crate::coding::decode_file(&job.0, &job.1, &job.2, &read)
+    })
+    .await
+    .expect("decoder panicked");
+    let decoded = match decoded {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = std::fs::remove_file(&temp);
+            return Err(match e {
+                crate::coding::DecodeError::Io(e) => e.into(),
+                crate::coding::DecodeError::Data(coding, detail) => {
+                    Error::Undecodable { coding, detail }
+                }
+            });
+        }
+    };
+    let renamed = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
+        std::fs::rename(&temp, &part)
+    });
+    if let Err(e) = renamed {
+        let _ = std::fs::remove_file(&temp);
+        return Err(e.into());
+    }
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&part)?;
+    shared.event(format!(
+        "Uncompressed ({}): {} from the {} that arrived",
+        coding_names(&codings),
+        disk::human(decoded.size),
+        disk::human(size)
+    ));
+    if decoded.trailing > 0 {
+        shared.event(format!(
+            "Left out {} after the end of the compressed data",
+            disk::human(decoded.trailing)
+        ));
+    }
+    *shared.planner.lock().unwrap() = None;
+    {
+        let mut v = shared.view.lock().unwrap();
+        v.size = Some(decoded.size);
+        v.downloaded = decoded.size;
+        v.segments.clear();
+    }
+    if let Some(hash) = hash.filter(|h| h.binding()) {
+        check_part(shared, dest, Some(hash)).await?;
+    }
+    Ok((Arc::new(file), decoded.size))
 }
 
 /// Flush and rename the part file to its final name. With `replace` (`Options::replace_existing`)
@@ -3500,7 +3688,9 @@ fn finish(
     // resume takes a server's full answer for a changed file and stops), at the file's place
     // now.
     let state = state_path(original);
+    // Uncompressed (#2643): its resume state is of the bytes as sent, not of the file.
     if keep
+        && shared.decode.lock().unwrap().is_empty()
         && shared.view.lock().unwrap().resumable != Some(false)
         && let Ok(mut s) = ResumeState::load(&state)
         && s.size == size
@@ -3656,8 +3846,8 @@ const SYNC_BYTES_MIN: u64 = 1 << 20;
 const SYNC_EVERY: Duration = Duration::from_secs(30);
 /// What the first progress flush is guessed to write per second before one has been measured: a
 /// hard disk's speed, fast enough that an on-time first tick (up to 2 s of a 1 Gbit/s link into
-/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that — added to whatever
-/// time the start-up state's `fsync` already spent waiting for the disk — a late first flush on a
+/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that â€” added to whatever
+/// time the start-up state's `fsync` already spent waiting for the disk â€” a late first flush on a
 /// busy disk (#1633, whether 660 MiB filled the cache or ~200 MiB on a slower link still left
 /// `HOLD_MAX` free) isn't taken to cost less than the ~5 s backlog still ahead of it.
 const FIRST_SYNC_RATE: u64 = 150 << 20;
@@ -3693,8 +3883,8 @@ impl Synced {
     }
 
     /// How long a flush of `new` bytes (written since the last one began) should take: as long
-    /// as that one took for each byte it caught up with, or — before any progress flush has
-    /// measured the disk (`covered == 0` or `took` zero, #1633) — `new` at `FIRST_SYNC_RATE` plus
+    /// as that one took for each byte it caught up with, or â€” before any progress flush has
+    /// measured the disk (`covered == 0` or `took` zero, #1633) â€” `new` at `FIRST_SYNC_RATE` plus
     /// whatever time `took` recorded for the start-up state's `fsync` waiting on any work already
     /// in the disk's queue. What waits in the cache is what came since (above), by bytes, not by
     /// time: what the connections kept in memory while the last flush held their writes reaches the
@@ -4169,7 +4359,7 @@ fn agent_refused(e: &Error) -> bool {
 
 /// A first answer that refuses MDM's connection for not being a browser's (#668): the site's bot
 /// check (`Error::BotCheck`, Cloudflare's), or 412 Precondition Failed, which MDM's first
-/// request, sent without any precondition (no `If-…` header), can only get as such a refusal
+/// request, sent without any precondition (no `If-â€¦` header), can only get as such a refusal
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
@@ -4369,6 +4559,13 @@ async fn get(
             headers = scoped_headers(&headers, &url, &next);
             url = next;
         }
+        // A WeTransfer link (#2706): its API gives the file's address.
+        if let Some(transfer) = sites::wetransfer::transfer(&url) {
+            let next =
+                wetransfer_file(client, &url, &transfer, &headers, site_agent, jar, cancel).await?;
+            headers = scoped_headers(&headers, &url, &next);
+            url = next;
+        }
     }
     // After a page's redirect, a page read but leading nowhere is asked for again, as is.
     let mut hops = 0;
@@ -4486,9 +4683,18 @@ async fn get(
         let site_link = is_web_page(resp.headers())
             .then(|| sites::rewrite(&from))
             .flatten();
+        // A WeTransfer transfer's page reached through redirects (a we.tl short link, #2706).
+        let transfer = is_web_page(resp.headers())
+            .then(|| sites::wetransfer::transfer(&from))
+            .flatten();
         let (wait, next) = if let Some(next) = refresh {
             next
         } else if let Some(next) = site_link {
+            (Duration::ZERO, next)
+        } else if let Some(transfer) = transfer {
+            drop(resp);
+            let next = wetransfer_file(client, &from, &transfer, &headers, site_agent, jar, cancel)
+                .await?;
             (Duration::ZERO, next)
         } else if (is_web_page(resp.headers()) || untyped)
             // A web page small enough to look into (larger ones aren't waiting pages).
@@ -4568,6 +4774,87 @@ async fn get(
         hops += 1;
     }
 }
+
+/// The file's address for a WeTransfer transfer's `link` (#2706, `sites::wetransfer`): asked of
+/// WeTransfer's API on the link's own site, with the download's headers there (the browser's
+/// cookies for it) and the browser's tokens for this transfer the link carries.
+#[allow(clippy::too_many_arguments)]
+async fn wetransfer_file(
+    client: &Client,
+    link: &Url,
+    transfer: &sites::wetransfer::Transfer,
+    headers: &HeaderMap,
+    site_agent: bool,
+    jar: Option<&crate::cookies::CookieJar>,
+    cancel: &CancellationToken,
+) -> Result<Url, Error> {
+    use sites::wetransfer::{Answer, SITE, prepare_request, read_answer, read_prepared, request};
+    let refused = || {
+        Error::Refused(Refusal::NeedsBrowser {
+            site: SITE.to_owned(),
+        })
+    };
+    let (api, body, extra) = request(link, transfer).ok_or_else(refused)?;
+    let (status, wait, answer) = wetransfer_post(
+        client, link, api, body, extra, headers, site_agent, jar, cancel,
+    )
+    .await?;
+    match read_answer(status.as_u16(), &answer) {
+        Answer::File(file) => Ok(file),
+        Answer::Refused(r) => Err(Error::Refused(r)),
+        Answer::NoAccess => {
+            let (api, body, extra) = prepare_request(link, transfer).ok_or_else(refused)?;
+            let (status, _, answer) = wetransfer_post(
+                client, link, api, body, extra, headers, site_agent, jar, cancel,
+            )
+            .await?;
+            Err(Error::Refused(read_prepared(status.as_u16(), &answer)))
+        }
+        Answer::Busy => Err(Error::Throttled(status, wait)),
+        Answer::Other => Err(Error::Status(status)),
+    }
+}
+
+/// One JSON request to WeTransfer's API at `api` (`wetransfer_file`): its status, the wait it
+/// asked for and its answer.
+#[allow(clippy::too_many_arguments)]
+async fn wetransfer_post(
+    client: &Client,
+    link: &Url,
+    api: Url,
+    body: String,
+    extra: sites::wetransfer::Headers,
+    headers: &HeaderMap,
+    site_agent: bool,
+    jar: Option<&crate::cookies::CookieJar>,
+    cancel: &CancellationToken,
+) -> Result<(StatusCode, Option<Duration>, Vec<u8>), Error> {
+    let mut with = scoped_headers(headers, link, &api);
+    for name in [header::RANGE, header::IF_RANGE, header::CONTENT_LENGTH] {
+        with.remove(name);
+    }
+    with.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    with.insert(header::ACCEPT, HeaderValue::from_static("application/json"));
+    for (name, value) in extra {
+        if let Ok(value) = HeaderValue::from_str(&value) {
+            with.insert(name, value);
+        }
+    }
+    let body = Bytes::from(body);
+    let req = build(client, api, Some(&body), &with, site_agent, jar).timeout(WETRANSFER_API_WAIT);
+    let resp = cancellable(cancel, async { Ok(req.send().await?) }).await?;
+    let status = resp.status();
+    let wait = retry_after(resp.headers());
+    let answer = read_up_to(resp, API_INFO_MAX, cancel).await?;
+    Ok((status, wait, answer))
+}
+
+/// How long WeTransfer's API may take to give a file's address (`wetransfer_file`).
+const WETRANSFER_API_WAIT: Duration = Duration::from_secs(30);
+const API_INFO_MAX: usize = 64 * 1024;
 
 /// Most redirects in a row that pages make themselves (`get`).
 const MAX_PAGE_REDIRECTS: usize = 5;
@@ -4677,7 +4964,7 @@ pub async fn page_videos(
 }
 
 /// Where a page leads on to and after how long, from its `Refresh` value or a meta refresh's
-/// `content` (`5; url=next.html`, `0;URL='https://…'`, `3, https://…`), relative to `base`.
+/// `content` (`5; url=next.html`, `0;URL='https://â€¦'`, `3, https://â€¦`), relative to `base`.
 /// None unless it leads to another http(s) address: a page that only reloads itself is the
 /// answer.
 fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
@@ -4711,7 +4998,7 @@ fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
     })
 }
 
-/// The redirect a page's `<meta http-equiv="refresh" content="…">` makes (`refresh_target`).
+/// The redirect a page's `<meta http-equiv="refresh" content="â€¦">` makes (`refresh_target`).
 fn meta_refresh(page: &[u8], base: &Url) -> Option<(Duration, Url)> {
     let page = String::from_utf8_lossy(page);
     html::tags(&page, "meta").find_map(|(_, tag)| {
@@ -5067,7 +5354,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     .with_planner(|p| (p.active_workers(), p.receiving_workers()));
                 let others = working > 0;
                 // An extra connection refused while others work: the host's connection limit.
-                // Once learned (twice seen), this connection retires instead of retrying — if the
+                // Once learned (twice seen), this connection retires instead of retrying â€” if the
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
@@ -5392,7 +5679,7 @@ fn same_file(ctx: &Ctx, resp: &Head) -> bool {
 /// download, so the next request validates with the date (and the overlap check).
 fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
-    // Sent with an ETag (dates never start with a quote) — possibly one another connection has
+    // Sent with an ETag (dates never start with a quote) â€” possibly one another connection has
     // just dropped, so don't compare it with the current one.
     let sent_etag = sent.is_some_and(|s| s.as_bytes().starts_with(b"\""));
     // Another node's ETag differs from the one sent. The same ETag is that too only from a
@@ -6862,7 +7149,7 @@ fn write_all_at(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// `Content-Range: bytes a-b/total` → `(a, b, total)`; `total` is `None` for `*`.
+/// `Content-Range: bytes a-b/total` â†’ `(a, b, total)`; `total` is `None` for `*`.
 pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64>), Error> {
     let raw = h
         .get(header::CONTENT_RANGE)
@@ -7078,8 +7365,8 @@ mod tests {
         // first flush starts.
         assert!(!fresh.due(64 * mb, 45 * gb, s(2), 0));
         // When writing the initial state took 5 s on a busy disk, a first flush on a ~40 MiB/s
-        // link still has HOLD_MAX free (185–228 MiB in 5.1 s), so counting only new bytes at
-        // 150 MiB/s makes it look cheap (~1.2–1.5 s) even though the disk's ~5 s backlog runs
+        // link still has HOLD_MAX free (185â€“228 MiB in 5.1 s), so counting only new bytes at
+        // 150 MiB/s makes it look cheap (~1.2â€“1.5 s) even though the disk's ~5 s backlog runs
         // before it. With the initial sync duration included, both skip, and flush once slower.
         let busy_start = Synced {
             took: s(5),
