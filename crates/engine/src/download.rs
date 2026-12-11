@@ -1,7 +1,7 @@
 //! One download: probe, parallel connections driven by the planner, positional writes, progress.
 //!
-//! The first connection is also the probe: a plain `GET` (no Range, as IDM does â€” D-007) that
-//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Â§1).
+//! The first connection is also the probe: a plain `GET` (no Range, as IDM does Ã¢â‚¬â€ D-007) that
+//! keeps streaming from byte 0 while further connections split the file (notes/ENGINE.md Ã‚Â§1).
 //! Range support is learned from the first range answer: 206 confirms it; 200 means the server
 //! ignores ranges, so the file goes back to the probe connection alone.
 //! One HTTP/1.1 client per download, shared by its connections: one pool (keep-alive sockets
@@ -88,10 +88,14 @@ pub const MAX_CONNECTIONS_UNLOCKED: u32 = 128;
 
 #[derive(Clone, Debug)]
 pub struct Options {
-    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Â§4). Read through
+    /// Other addresses of the same file (#1693): parts come from them beside the download's own
+    /// address once each proved to be the same file (crate::mirrors). Empty: none, and the
+    /// download goes as it always did.
+    pub mirrors: Vec<Url>,
+    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md Ã‚Â§4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
-    /// Smallest half a split may leave. IDM split pieces down to â‰¤ 12.6 KB (lab S4, D-007).
+    /// Smallest half a split may leave. IDM split pieces down to Ã¢â€°Â¤ 12.6 KB (lab S4, D-007).
     pub min_split: u64,
     pub connect_timeout: Duration,
     /// Max silence on a connection before it is considered dead.
@@ -145,16 +149,16 @@ pub struct Options {
     /// 403 over the other one (#1660, a link signed for one family's address). The download's
     /// own: every client it makes follows it, and no other download does. Set by the engine.
     pub family: Vec<(String, bool)>,
-    /// Options â†’ Connection â†’ DNS: who answers the names (#36).
+    /// Options Ã¢â€ â€™ Connection Ã¢â€ â€™ DNS: who answers the names (#36).
     pub dns: crate::dns::DnsChoice,
-    /// Options â†’ Proxy / Socks â†’ Network adapter (#35): the adapter every connection goes
+    /// Options Ã¢â€ â€™ Proxy / Socks Ã¢â€ â€™ Network adapter (#35): the adapter every connection goes
     /// through, or none at all.
     pub route: crate::net::Route,
     /// A service account that unlocks this download's link first (#44, `crate::unlock`): asked
     /// before the first request and when the direct link dies. Not in the resume state (like
     /// the headers): whoever resumes gives it again.
     pub unlocker: Option<Arc<dyn crate::unlock::Unlocker>>,
-    /// Options â†’ Proxy / Socks.
+    /// Options Ã¢â€ â€™ Proxy / Socks.
     pub proxy: Proxy,
     /// A limit shared by every download using the same limiter (a global speed cap), on top
     /// of the download's own.
@@ -197,8 +201,8 @@ pub struct Options {
     /// Called with the part file's path right after the engine creates it, before any data
     /// is written: once per new download (`Download::start`, `fetch`), never by a resume, which
     /// writes into the part file it finds. The part file is renamed (never copied) to the final
-    /// name, so whatever the hook attaches to it â€” Windows' Mark of the Web stream, macOS'
-    /// quarantine attribute â€” stays with the finished file.
+    /// name, so whatever the hook attaches to it Ã¢â‚¬â€ Windows' Mark of the Web stream, macOS'
+    /// quarantine attribute Ã¢â‚¬â€ stays with the finished file.
     pub on_file_created: Option<FileHook>,
     /// From the browser: the MIME type its own download had. A web page where it had another
     /// type is the server refusing MDM (a firewall's "The requested URL was rejected"), an error
@@ -262,7 +266,7 @@ impl std::fmt::Debug for FileHook {
     }
 }
 
-/// Which proxy downloads go through (Options â†’ Proxy / Socks).
+/// Which proxy downloads go through (Options Ã¢â€ â€™ Proxy / Socks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Proxy {
     /// "No proxy/socks" (IDM's default): direct connections. yt-dlp and gallery-dl are given no
@@ -274,7 +278,7 @@ pub enum Proxy {
     Direct,
     /// "Use system settings": Windows' proxy (and the environment's).
     System,
-    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://â€¦`), with an
+    /// "Manual proxy/socks configuration": `http://host:port` (or `socks5://Ã¢â‚¬Â¦`), with an
     /// optional login, for the listed schemes.
     Manual {
         url: String,
@@ -296,6 +300,7 @@ pub fn supported(url: &Url) -> bool {
 impl Default for Options {
     fn default() -> Self {
         Options {
+            mirrors: Vec::new(),
             max_connections: 8,
             min_split: 12 * 1024,
             connect_timeout: Duration::from_secs(30),
@@ -409,7 +414,7 @@ impl Destination {
 #[derive(Clone, Debug)]
 pub struct Request {
     pub url: Url,
-    /// Extra headers sent on every request (Referer, Cookie, Authorization â€¦).
+    /// Extra headers sent on every request (Referer, Cookie, Authorization Ã¢â‚¬Â¦).
     pub headers: HeaderMap,
     pub dest: Destination,
 }
@@ -639,7 +644,7 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
 }
 
 /// A network error in words a user can act on, with its deepest cause ("connection refused",
-/// "dns error: â€¦") but not the address, which the dialog already shows.
+/// "dns error: Ã¢â‚¬Â¦") but not the address, which the dialog already shows.
 fn describe_http(e: &reqwest::Error) -> String {
     let what = if e.is_timeout() {
         "the server did not answer in time"
@@ -679,7 +684,7 @@ fn describe_net(kind: NetKind, cause: &str) -> String {
     }
 }
 
-/// "â€¦ refused it. (os error 10061)" â†’ "â€¦ refused it".
+/// "Ã¢â‚¬Â¦ refused it. (os error 10061)" Ã¢â€ â€™ "Ã¢â‚¬Â¦ refused it".
 pub(crate) fn strip_os_error_code(s: &str) -> String {
     let s = match s.rfind(" (os error ") {
         Some(i) if s.ends_with(')') => &s[..i],
@@ -747,7 +752,7 @@ impl From<disk::Refusal> for Error {
 
 /// The request headers to send to `to` when they were given for `from`: credentials
 /// (cookies, authorization) never follow a redirect to another host or from https down to
-/// http â€” as reqwest does while it follows the redirect itself â€” except between one site's own
+/// http Ã¢â‚¬â€ as reqwest does while it follows the redirect itself Ã¢â‚¬â€ except between one site's own
 /// hosts (`sites::same_party`: a Drive link's cookies go to Drive's file host).
 pub(crate) fn scoped_headers(headers: &HeaderMap, from: &Url, to: &Url) -> HeaderMap {
     let mut h = headers.clone();
@@ -929,6 +934,9 @@ pub struct ConnView {
     pub status: ConnStatus,
     /// Bytes/s over the current response (0 while not receiving).
     pub speed: u64,
+    /// The mirror it fetches from now (an index into [Snapshot::mirrors]); None: the
+    /// download's own address.
+    pub mirror: Option<usize>,
 }
 
 impl ConnView {
@@ -987,6 +995,8 @@ pub struct Snapshot {
     /// hash's kind. The file is kept: a server's hash may be of the object as it stores it, not
     /// of what it sent. A hash the user gave, or a published one, fails the download instead.
     pub checksum_warning: Option<crate::verify::Algo>,
+    /// Its other addresses (Options::mirrors, #1693) and how each is doing; empty without.
+    pub mirrors: Vec<crate::mirrors::MirrorView>,
 }
 
 impl Snapshot {
@@ -1616,6 +1626,7 @@ impl Download {
                 finishing: None,
                 kept: None,
                 checksum_warning: None,
+                mirrors: Vec::new(),
             }),
             seen: Default::default(),
             planner: Mutex::new(None),
@@ -1629,6 +1640,7 @@ impl Download {
             settle: Default::default(),
             keep: CancellationToken::new(),
             kept: Default::default(),
+            mirrors: Default::default(),
             decode: Default::default(),
         });
         let task = tokio::spawn(f(shared.clone(), cancel.clone()));
@@ -1773,6 +1785,8 @@ struct Shared {
     keep: CancellationToken,
     /// It did: what arrived is the file, short of whatever a checksum was for.
     kept: std::sync::atomic::AtomicBool,
+    /// Its mirrors (#1693): empty until the connections start, and for a download without.
+    mirrors: Mutex<Vec<crate::mirrors::Slot>>,
     /// The content codings its answer came with, undone once every byte is in (#2643,
     /// [decode_part]): empty for a file sent as it is (or kept compressed, coding::plan).
     decode: Mutex<Vec<crate::coding::Coding>>,
@@ -1814,7 +1828,29 @@ impl Shared {
             let checked = self.checked.load(Ordering::Relaxed);
             s.finishing = Some((checked as f64 / size as f64).min(1.0));
         }
+        s.mirrors = self
+            .mirrors
+            .lock()
+            .unwrap()
+            .iter()
+            .map(crate::mirrors::Slot::view)
+            .collect();
         s
+    }
+
+    /// `n` more bytes of connection `id` are in the file: its count, and its mirror's when it
+    /// fetches from one.
+    fn received(&self, id: WorkerId, n: u64) {
+        let mut mirror = None;
+        self.conn(id, |c| {
+            c.downloaded += n;
+            mirror = c.mirror;
+        });
+        if let Some(i) = mirror
+            && let Some(m) = self.mirrors.lock().unwrap().get_mut(i)
+        {
+            m.bytes += n;
+        }
     }
 
     fn set_state(&self, state: State) {
@@ -1853,6 +1889,7 @@ impl Shared {
                     downloaded: 0,
                     status: ConnStatus::Connecting,
                     speed: 0,
+                    mirror: None,
                 });
                 v.connections.len() - 1
             }
@@ -1878,6 +1915,8 @@ struct Target {
     /// A POST download's body for this address (None: GET; see `post_for`).
     post: Option<Bytes>,
     generation: u64,
+    /// A mirror's address (#1693): its index in Shared::mirrors. None: the download's own.
+    mirror: Option<usize>,
 }
 
 /// After asking the original address didn't help, how long until it may be asked again.
@@ -1932,6 +1971,10 @@ struct Ctx {
     /// Signalled when a download without a digest learns its version's from a validated part
     /// (`digest_agrees`): an answer from another copy waits for it (`await_digest`, #1577).
     digest_learned: tokio::sync::Notify,
+    /// One comparison of another dated copy with the download's at a time (et_dated_copy, #2730):
+    /// the connections that meet it meanwhile wait for its outcome.
+    vetting: tokio::sync::Mutex<()>,
+
     /// Where a POST download's redirects turned into GETs (refreshing the target).
     as_get: AsGet,
     /// The file itself is a web page; otherwise an HTML answer is a sign-in wall or an error.
@@ -2052,6 +2095,65 @@ impl Ctx {
     /// After `generation`'s address answered as a dead link: ask the original address for
     /// today's target (once for all connections, at most every `REFRESH_EVERY`) and switch to
     /// it if it is the same file. True when there is a newer target to retry with.
+    /// Where connection `id` fetches its next part (#1693): None for the download's own
+    /// address, else a mirror in use (`mirrors::source_for`).
+    fn source_for(&self, id: WorkerId) -> Option<usize> {
+        let m = self.shared.mirrors.lock().unwrap();
+        if m.is_empty() {
+            return None;
+        }
+        let in_use: Vec<usize> = (0..m.len()).filter(|i| m[*i].in_use()).collect();
+        crate::mirrors::source_for(id, &in_use)
+    }
+
+    /// Mirror `i`'s address, with its own headers only (`mirrors::mirror_headers`).
+    fn mirror_target(&self, i: usize) -> Option<Target> {
+        let m = self.shared.mirrors.lock().unwrap();
+        let slot = m.get(i)?;
+        Some(Target {
+            url: slot.url.clone(),
+            headers: slot.headers.clone(),
+            post: None,
+            generation: 0,
+            mirror: Some(i),
+        })
+    }
+
+    /// A part from mirror `i` came whole: its failures start over.
+    fn mirror_answered(&self, i: usize) {
+        if let Some(m) = self.shared.mirrors.lock().unwrap().get_mut(i) {
+            m.failures = 0;
+        }
+    }
+
+    /// Mirror `i` failed with `e`: dropped at once when it sent another file, refused or its
+    /// link is dead (`mirrors::drops_at_once`), else after `mirrors::TRIES` failures in a row.
+    /// The download goes on from its other sources; the part it had goes to them.
+    fn mirror_failed(&self, i: usize, e: &Error) {
+        let mut m = self.shared.mirrors.lock().unwrap();
+        let Some(slot) = m.get_mut(i).filter(|s| s.in_use()) else {
+            return;
+        };
+        slot.failures += 1;
+        let why = crate::mirrors::drops_at_once(e).or_else(|| {
+            (slot.failures >= crate::mirrors::TRIES)
+                .then(|| crate::mirrors::MirrorProblem::Failed(e.clone()))
+        });
+        let host = crate::mirrors::place(&slot.url);
+        match why {
+            Some(why) => {
+                slot.state = crate::mirrors::MirrorState::Dropped(why);
+                self.shared.event(format!(
+                    "Mirror {host}: {e}; no more parts from it ({} came from it)",
+                    disk::human(slot.bytes)
+                ));
+            }
+            None => self
+                .shared
+                .event(format!("Mirror {host}: {e}; trying it again")),
+        }
+    }
+
     async fn refresh_target(&self, generation: u64) -> bool {
         let Some((origin, headers)) = &self.origin else {
             return false;
@@ -2807,6 +2909,7 @@ async fn run_fresh(
                 headers: headers.clone(),
                 post: post.clone(),
                 generation: 0,
+            mirror: None,
             }),
             origin: origin_of(
                 &req.url,
@@ -2830,6 +2933,7 @@ async fn run_fresh(
             wait_for_ranges,
             range_answered: Default::default(),
             digest_learned: Default::default(),
+            vetting: Default::default(),
             as_get,
             web_page_ok: expects_web_page(&dest, content_type.as_deref()),
             never_page,
@@ -3054,6 +3158,7 @@ async fn run_fresh_ftp(
                 headers: HeaderMap::new(),
                 post: None,
                 generation: 0,
+            mirror: None,
             }),
             origin: None,
             refreshed: Default::default(),
@@ -3070,6 +3175,7 @@ async fn run_fresh_ftp(
             wait_for_ranges: false,
             range_answered: Default::default(),
             digest_learned: Default::default(),
+            vetting: Default::default(),
             as_get: AsGet::default(),
             web_page_ok: true,
             never_page: false,
@@ -3297,6 +3403,7 @@ async fn run_resume(
             headers,
             post,
             generation: 0,
+            mirror: None,
         }),
         origin,
         refreshed: Default::default(),
@@ -3312,6 +3419,7 @@ async fn run_resume(
         advertised: true,
         range_answered: Default::default(),
         digest_learned: Default::default(),
+            vetting: Default::default(),
         as_get,
         web_page_ok,
         never_page,
@@ -3846,8 +3954,8 @@ const SYNC_BYTES_MIN: u64 = 1 << 20;
 const SYNC_EVERY: Duration = Duration::from_secs(30);
 /// What the first progress flush is guessed to write per second before one has been measured: a
 /// hard disk's speed, fast enough that an on-time first tick (up to 2 s of a 1 Gbit/s link into
-/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that â€” added to whatever
-/// time the start-up state's `fsync` already spent waiting for the disk â€” a late first flush on a
+/// `HOLD_MAX`) still runs and measures the real disk, and slow enough that Ã¢â‚¬â€ added to whatever
+/// time the start-up state's `fsync` already spent waiting for the disk Ã¢â‚¬â€ a late first flush on a
 /// busy disk (#1633, whether 660 MiB filled the cache or ~200 MiB on a slower link still left
 /// `HOLD_MAX` free) isn't taken to cost less than the ~5 s backlog still ahead of it.
 const FIRST_SYNC_RATE: u64 = 150 << 20;
@@ -3883,8 +3991,8 @@ impl Synced {
     }
 
     /// How long a flush of `new` bytes (written since the last one began) should take: as long
-    /// as that one took for each byte it caught up with, or â€” before any progress flush has
-    /// measured the disk (`covered == 0` or `took` zero, #1633) â€” `new` at `FIRST_SYNC_RATE` plus
+    /// as that one took for each byte it caught up with, or Ã¢â‚¬â€ before any progress flush has
+    /// measured the disk (`covered == 0` or `took` zero, #1633) Ã¢â‚¬â€ `new` at `FIRST_SYNC_RATE` plus
     /// whatever time `took` recorded for the start-up state's `fsync` waiting on any work already
     /// in the disk's queue. What waits in the cache is what came since (above), by bytes, not by
     /// time: what the connections kept in memory while the last flush held their writes reaches the
@@ -4359,7 +4467,7 @@ fn agent_refused(e: &Error) -> bool {
 
 /// A first answer that refuses MDM's connection for not being a browser's (#668): the site's bot
 /// check (`Error::BotCheck`, Cloudflare's), or 412 Precondition Failed, which MDM's first
-/// request, sent without any precondition (no `If-â€¦` header), can only get as such a refusal
+/// request, sent without any precondition (no `If-Ã¢â‚¬Â¦` header), can only get as such a refusal
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
@@ -4964,7 +5072,7 @@ pub async fn page_videos(
 }
 
 /// Where a page leads on to and after how long, from its `Refresh` value or a meta refresh's
-/// `content` (`5; url=next.html`, `0;URL='https://â€¦'`, `3, https://â€¦`), relative to `base`.
+/// `content` (`5; url=next.html`, `0;URL='https://Ã¢â‚¬Â¦'`, `3, https://Ã¢â‚¬Â¦`), relative to `base`.
 /// None unless it leads to another http(s) address: a page that only reloads itself is the
 /// answer.
 fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
@@ -4998,7 +5106,7 @@ fn refresh_target(value: &str, base: &Url) -> Option<(Duration, Url)> {
     })
 }
 
-/// The redirect a page's `<meta http-equiv="refresh" content="â€¦">` makes (`refresh_target`).
+/// The redirect a page's `<meta http-equiv="refresh" content="Ã¢â‚¬Â¦">` makes (`refresh_target`).
 fn meta_refresh(page: &[u8], base: &Url) -> Option<(Duration, Url)> {
     let page = String::from_utf8_lossy(page);
     html::tags(&page, "meta").find_map(|(_, tag)| {
@@ -5183,6 +5291,9 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     // connection's (#668): while the first answer streams the whole file, a second connection
     // asks for a part of it, and the others follow its 206 (a site that refuses it leaves the
     // download on the first: `request`).
+    if !ctx.opts.mirrors.is_empty() {
+        vet_mirrors(&ctx).await;
+    }
     let mut held = ctx.wait_for_ranges;
     let scouts = if probing && ctx.browser.is_some() {
         2
@@ -5238,7 +5349,34 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             next_id += 1;
         }
     }
+    mirror_summary(&ctx);
     Ok(())
+}
+
+/// Every byte is in: where they came from, in the event log (#1693). The own address's are the
+/// rest (with what an earlier run had already).
+fn mirror_summary(ctx: &Ctx) {
+    let m = ctx.shared.mirrors.lock().unwrap();
+    if m.is_empty() {
+        return;
+    }
+    let from_mirrors: u64 = m.iter().map(|s| s.bytes).sum();
+    let each: Vec<String> = m
+        .iter()
+        .map(|s| {
+            format!(
+                "mirror {} {}",
+                crate::mirrors::place(&s.url),
+                disk::human(s.bytes)
+            )
+        })
+        .collect();
+    drop(m);
+    ctx.shared.event(format!(
+        "Bytes by source: its own address {}, {}",
+        disk::human(ctx.size.saturating_sub(from_mirrors)),
+        each.join(", ")
+    ));
 }
 
 /// Stop the connections still running, and wait until each has. They are told to stop, not
@@ -5274,11 +5412,20 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             ctx.shared.conn(id, ConnView::finish);
             return Ok(());
         };
+        let mirror = if first.is_some() {
+            None
+        } else {
+            ctx.source_for(id)
+        };
         ctx.shared.conn(id, |c| {
             c.status = ConnStatus::Connecting;
             c.speed = 0;
+            c.mirror = mirror;
         });
-        let target = ctx.target();
+        let target = match mirror.and_then(|i| ctx.mirror_target(i)) {
+            Some(t) => t,
+            None => ctx.target(),
+        };
 
         // The server ignores ranges: only the probe's plain GET can bring data. While it
         // still streams it takes this segment over as it gets there; once it has stopped,
@@ -5315,7 +5462,16 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         match result {
             Ok(Some(end)) => {
                 failures = 0;
+                if let Some(i) = mirror {
+                    ctx.mirror_answered(i);
+                }
                 after = Some(end);
+            }
+            Err(e) if mirror.is_some() && crate::mirrors::mirror_fault(&e) => {
+                ctx.shared.with_planner(|p| p.release(id));
+                if !matches!(e, Error::SlowConnection) {
+                    ctx.mirror_failed(mirror.unwrap_or(0), &e);
+                }
             }
             Ok(None) => {
                 // Preempted (another connection took the segment over): ask again.
@@ -5354,7 +5510,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     .with_planner(|p| (p.active_workers(), p.receiving_workers()));
                 let others = working > 0;
                 // An extra connection refused while others work: the host's connection limit.
-                // Once learned (twice seen), this connection retires instead of retrying â€” if the
+                // Once learned (twice seen), this connection retires instead of retrying Ã¢â‚¬â€ if the
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
@@ -5518,6 +5674,9 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
             Err(e) => Err(e),
         };
     }
+    if target.mirror.is_some() {
+        return request_mirror(ctx, target, from, to).await;
+    }
     let if_range = ctx
         .validators
         .lock()
@@ -5575,6 +5734,13 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     }
     // Another copy's whole answer, with a digest, where the download has none yet to compare it
     // with: another connection's validated part may teach it in a moment (#1577).
+    if let Some(theirs) = other_dated_copy(ctx, target, &head) {
+        drop(body);
+        return match vet_dated_copy(ctx, target, &theirs).await? {
+            true => Err(Error::RangesUnavailable),
+            false => Err(Error::FileChanged),
+        };
+    }
     if head.status == StatusCode::OK && unproven_copy(ctx, if_range.as_ref(), &head) {
         await_digest(ctx).await?;
     }
@@ -5649,6 +5815,307 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     Ok(body)
 }
 
+/// `GET` bytes `[from, to)` of a mirror (#1693, `Target::mirror`): only its part of the same file
+/// is taken. What it answers never changes what the download knows of its own server (its
+/// ranges, its validators, where it is).
+async fn request_mirror(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
+    let req = build(
+        &ctx.client,
+        target.url.clone(),
+        None,
+        &target.headers,
+        ctx.opts.site_agent(),
+        ctx.opts.cookie_jar.as_deref(),
+    )
+    .header(header::RANGE, format!("bytes={from}-{}", to - 1));
+    let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
+    mirror_part(ctx, &Head::of(&resp), from)?;
+    Ok(Body::Http(resp))
+}
+
+/// Whether a mirror's answer is the part of the download's file from `from`: a 206 starting
+/// there, of a file of the download's size, not a web page, and carrying no whole-file digest
+/// other than the download's.
+fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<(), Error> {
+    match head.status {
+        StatusCode::PARTIAL_CONTENT => {}
+        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+            return Err(Error::Throttled(s, retry_after(&head.headers)));
+        }
+        s if s.is_success() => return Err(Error::NoRanges),
+        s => return Err(Error::Status(s)),
+    }
+    if !ctx.web_page_ok && is_web_page(&head.headers) {
+        return Err(Error::GotWebPage);
+    }
+    let digests = digests_of(&head.headers);
+    if ctx.validators.lock().unwrap().same_digest(&digests) == Some(false) {
+        return Err(Error::FileChanged);
+    }
+    let (start, _, total) = parse_content_range(&head.headers)?;
+    if total != Some(ctx.size) {
+        return Err(Error::FileChanged);
+    }
+    if start != from {
+        return Err(Error::BadRange(format!("asked {from}.., got {start}..")));
+    }
+    Ok(())
+}
+
+/// How long the mirrors' comparison (`vet_mirrors`) may hold the download's other connections.
+const VET_WAIT: Duration = Duration::from_secs(20);
+
+/// Compare the download's mirrors with its own address before any part comes from them (#1693):
+/// the same `mirrors::sample_ranges` from each must be the very bytes its own address sends.
+/// One that differs, takes no ranges or fails isn't used. A download that can't take parts from
+/// elsewhere (FTP, a form's POST, the browser-like connection, a server without ranges) uses
+/// none. Runs once, as its connections start.
+async fn vet_mirrors(ctx: &Ctx) {
+    use crate::mirrors::{MirrorProblem, MirrorState};
+    let own = ctx.target();
+    let slots = crate::mirrors::slots(&ctx.opts.mirrors, &own.url, &own.headers);
+    if slots.is_empty() {
+        return;
+    }
+    let n = slots.len();
+    *ctx.shared.mirrors.lock().unwrap() = slots;
+    let set = |i: usize, state: MirrorState| {
+        if let Some(m) = ctx.shared.mirrors.lock().unwrap().get_mut(i) {
+            m.state = state;
+        }
+    };
+    if ctx.ftp.is_some()
+        || ctx.browser.is_some()
+        || own.post.is_some()
+        || ctx.size == 0
+        || ctx.ranges.load(Ordering::SeqCst) == RANGES_NO
+    {
+        (0..n).for_each(|i| set(i, MirrorState::Dropped(MirrorProblem::Unsupported)));
+        ctx.shared.event(
+            "This download can't take parts from other addresses (FTP, a form, the browser-like connection or a server without ranges): its mirrors aren't used",
+        );
+        return;
+    }
+    (0..n).for_each(|i| set(i, MirrorState::Checking));
+    ctx.shared.event(format!(
+        "Comparing {n} mirror(s) with the download's own address"
+    ));
+    let ranges = crate::mirrors::sample_ranges(ctx.size);
+    let compared = tokio::time::timeout(VET_WAIT, async {
+        let own_bytes = match sample(ctx, &own, &ranges).await {
+            Ok(b) => b,
+            Err(e) => {
+                ctx.shared.event(format!(
+                    "The download's own address didn't send its parts to compare ({e}): its mirrors aren't used"
+                ));
+                return false;
+            }
+        };
+        let checks = (0..n).filter_map(|i| ctx.mirror_target(i)).map(|t| {
+            let (own_bytes, ranges) = (&own_bytes, &ranges);
+            async move {
+                let same = sample(ctx, &t, ranges).await.map(|b| b == *own_bytes);
+                (t.mirror.unwrap_or(0), t.url, same)
+            }
+        });
+        for (i, url, same) in futures::future::join_all(checks).await {
+            let host = crate::mirrors::place(&url);
+            let state = match same {
+                Ok(true) => {
+                    ctx.shared.event(format!(
+                        "Mirror {host}: the same file (its size and its bytes at {} places match); parts come from it too",
+                        ranges.len()
+                    ));
+                    MirrorState::InUse
+                }
+                Ok(false) => {
+                    ctx.shared
+                        .event(format!("Mirror {host}: its bytes differ; not used"));
+                    MirrorState::Dropped(MirrorProblem::NotTheFile)
+                }
+                Err(e) => {
+                    ctx.shared.event(format!("Mirror {host}: {e}; not used"));
+                    MirrorState::Dropped(
+                        crate::mirrors::drops_at_once(&e).unwrap_or(MirrorProblem::Failed(e)),
+                    )
+                }
+            };
+            set(i, state);
+        }
+        true
+    })
+    .await;
+    let gave_up = !matches!(compared, Ok(true));
+    let mut m = ctx.shared.mirrors.lock().unwrap();
+    for slot in m.iter_mut() {
+        if gave_up && matches!(slot.state, MirrorState::Checking | MirrorState::Waiting) {
+            slot.state = MirrorState::Dropped(MirrorProblem::Unsupported);
+        }
+    }
+}
+
+/// The bytes of `ranges` from `target`, one request each, in order.
+async fn sample(ctx: &Ctx, target: &Target, ranges: &[(u64, u64)]) -> Result<Vec<u8>, Error> {
+    let mut out = Vec::new();
+    for &(from, to) in ranges {
+        let body = request(ctx, target, from, to).await?;
+        out.extend_from_slice(&take_bytes(ctx, body, (to - from) as usize).await?);
+    }
+    Ok(out)
+}
+
+/// The first `want` bytes of `body`; an answer that ends sooner is short.
+async fn take_bytes(ctx: &Ctx, mut body: Body, want: usize) -> Result<Vec<u8>, Error> {
+    let mut got = Vec::with_capacity(want);
+    while got.len() < want {
+        match cancellable(&ctx.cancel, body.chunk()).await? {
+            Some(chunk) => got.extend_from_slice(&chunk),
+            None => break,
+        }
+    }
+    if got.len() < want {
+        return Err(Error::ShortBody);
+    }
+    got.truncate(want);
+    Ok(got)
+}
+
+/// How many times [`fetch_dated`] asks for a part before it gives up landing on its copy: which
+/// copy answers is the CDN's choice, connection by connection.
+const DATED_TRIES: usize = 8;
+
+/// The date of the copy an answer comes from, when it is another copy than the download's under
+/// a date of its own (#2730).
+fn other_dated_copy(ctx: &Ctx, target: &Target, head: &Head) -> Option<String> {
+    if ctx.browser.is_some()
+        || target.post.is_some()
+        || target.mirror.is_some()
+        || header_str(&head.headers, header::ETAG).is_some()
+    {
+        return None;
+    }
+    let theirs = header_str(&head.headers, header::LAST_MODIFIED)?.trim();
+    httpdate::parse_http_date(theirs).ok()?;
+    let going_by_dates = {
+        let v = ctx.validators.lock().unwrap();
+        if v.etag.is_some()
+            || v.by_digest
+            || !v.digests.is_empty()
+            || v.last_modified.is_none()
+            || v.knows_date(theirs)
+        {
+            return None;
+        }
+        !v.same_dates.is_empty()
+    };
+    let the_file = match head.status {
+        StatusCode::PARTIAL_CONTENT => {
+            going_by_dates
+                && matches!(parse_content_range(&head.headers), Ok((.., Some(t))) if t == ctx.size)
+        }
+        StatusCode::OK => {
+            ctx.ranges.load(Ordering::SeqCst) == RANGES_YES && head.len == Some(ctx.size)
+        }
+        _ => false,
+    };
+    the_file.then(|| theirs.to_owned())
+}
+
+/// Whether the copy dated `theirs` is the download's file (#2730).
+async fn vet_dated_copy(ctx: &Ctx, target: &Target, theirs: &str) -> Result<bool, Error> {
+    let _one = ctx.vetting.lock().await;
+    let ours = {
+        let v = ctx.validators.lock().unwrap();
+        if v.knows_date(theirs) {
+            return Ok(true);
+        }
+        match v.last_modified.clone() {
+            Some(d) => d,
+            None => return Ok(false),
+        }
+    };
+    let host = target.url.host_str().unwrap_or("?").to_owned();
+    let ranges = crate::mirrors::sample_ranges(ctx.size);
+    for &(from, to) in &ranges {
+        let (Some(a), Some(b)) = (
+            fetch_dated(ctx, target, from, to, &ours).await?,
+            fetch_dated(ctx, target, from, to, theirs).await?,
+        ) else {
+            ctx.shared.event(format!(
+                "{host} serves another copy of the file (dated {theirs}), which couldn't be compared with the download's"
+            ));
+            return Ok(false);
+        };
+        if a != b {
+            ctx.shared.event(format!(
+                "{host} serves another copy of the file (dated {theirs}) whose bytes differ"
+            ));
+            return Ok(false);
+        }
+    }
+    ctx.validators
+        .lock()
+        .unwrap()
+        .same_dates
+        .push(theirs.to_owned());
+    ctx.shared.event(format!(
+        "{host} serves another copy of the file (dated {theirs}): the same bytes at {} places; going on with both",
+        ranges.len()
+    ));
+    Ok(true)
+}
+
+/// The bytes `[from, to)` of the copy dated `date` (#2730).
+async fn fetch_dated(
+    ctx: &Ctx,
+    target: &Target,
+    from: u64,
+    to: u64,
+    date: &str,
+) -> Result<Option<Vec<u8>>, Error> {
+    let Ok(if_range) = HeaderValue::from_str(date) else {
+        return Ok(None);
+    };
+    for _ in 0..DATED_TRIES {
+        let req = build(
+            &ctx.client,
+            target.url.clone(),
+            None,
+            &target.headers,
+            ctx.opts.site_agent(),
+            ctx.opts.cookie_jar.as_deref(),
+        )
+        .header(header::RANGE, format!("bytes={from}-{}", to - 1))
+        .header(header::IF_RANGE, if_range.clone())
+        .header(header::CONNECTION, "close");
+        let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
+        let head = Head::of(&resp);
+        match head.status {
+            StatusCode::PARTIAL_CONTENT => {}
+            s if s.is_success() => continue,
+            s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+                return Err(Error::Throttled(s, retry_after(&head.headers)));
+            }
+            s => return Err(Error::Status(s)),
+        }
+        let from_there = parse_content_range(&head.headers)?.0 == from;
+        let dated = header_str(&head.headers, header::LAST_MODIFIED).is_some_and(|d| {
+            Validators {
+                last_modified: Some(date.to_owned()),
+                ..Validators::default()
+            }
+            .knows_date(d)
+        });
+        if !from_there || !dated {
+            continue;
+        }
+        return take_bytes(ctx, Body::Http(resp), (to - from) as usize)
+            .await
+            .map(Some);
+    }
+    Ok(None)
+}
+
 /// The site takes no ranges on the browser-like connection (#668, `request`): learned once, and
 /// told why in the event log.
 fn browser_ranges_refused(ctx: &Ctx, head: &Head, why: &str) {
@@ -5679,7 +6146,7 @@ fn same_file(ctx: &Ctx, resp: &Head) -> bool {
 /// download, so the next request validates with the date (and the overlap check).
 fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
-    // Sent with an ETag (dates never start with a quote) â€” possibly one another connection has
+    // Sent with an ETag (dates never start with a quote) Ã¢â‚¬â€ possibly one another connection has
     // just dropped, so don't compare it with the current one.
     let sent_etag = sent.is_some_and(|s| s.as_bytes().starts_with(b"\""));
     // Another node's ETag differs from the one sent. The same ETag is that too only from a
@@ -6845,7 +7312,7 @@ impl<'a> Writer<'a> {
             }
         }
         self.pos += n;
-        self.ctx.shared.conn(self.id, |c| c.downloaded += n);
+        self.ctx.shared.received(self.id, n);
         Ok(self
             .ctx
             .shared
@@ -7149,7 +7616,7 @@ fn write_all_at(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// `Content-Range: bytes a-b/total` â†’ `(a, b, total)`; `total` is `None` for `*`.
+/// `Content-Range: bytes a-b/total` Ã¢â€ â€™ `(a, b, total)`; `total` is `None` for `*`.
 pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64>), Error> {
     let raw = h
         .get(header::CONTENT_RANGE)
@@ -7365,8 +7832,8 @@ mod tests {
         // first flush starts.
         assert!(!fresh.due(64 * mb, 45 * gb, s(2), 0));
         // When writing the initial state took 5 s on a busy disk, a first flush on a ~40 MiB/s
-        // link still has HOLD_MAX free (185â€“228 MiB in 5.1 s), so counting only new bytes at
-        // 150 MiB/s makes it look cheap (~1.2â€“1.5 s) even though the disk's ~5 s backlog runs
+        // link still has HOLD_MAX free (185Ã¢â‚¬â€œ228 MiB in 5.1 s), so counting only new bytes at
+        // 150 MiB/s makes it look cheap (~1.2Ã¢â‚¬â€œ1.5 s) even though the disk's ~5 s backlog runs
         // before it. With the initial sync duration included, both skip, and flush once slower.
         let busy_start = Synced {
             took: s(5),

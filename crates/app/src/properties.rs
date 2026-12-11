@@ -152,7 +152,8 @@ impl Properties {
                 &format!("properties-request-{}", self.id),
                 // i18n: window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
                 "Connection settings",
-                [460.0, 284.0],
+                // With the Mirrors box (#1693) under the proxy.
+                [460.0, 284.0 + 26.0 + crate::requestedit::MIRRORS_H],
                 false,
                 LIGHT_BG(),
                 |ui, o| {
@@ -170,6 +171,7 @@ impl Properties {
                             headers: e.headers,
                             proxy: e.proxy,
                             connections: e.connections,
+                            mirrors: e.mirrors,
                         };
                         self.request = None;
                     }

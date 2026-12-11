@@ -15,6 +15,7 @@ pub mod hub;
 // Public for the fuzz targets (fuzz/): `links` and `declared_videos` without a network.
 pub mod html;
 pub mod limiter;
+pub mod mirrors;
 pub mod naming;
 pub mod net;
 pub mod pac;
@@ -38,6 +39,7 @@ pub use download::{
     probe, probe_kept, supported,
 };
 pub use html::{DeclaredVideo, DeclaredVideos};
+pub use mirrors::{MirrorProblem, MirrorState, MirrorView};
 pub use net::{NetError, Route};
 pub use server::Server;
 pub use sites::Refusal;
