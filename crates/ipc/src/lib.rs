@@ -1,4 +1,4 @@
-//! Mister Download Manager's command channel (shared by the app, its command line and the browser host).
+﻿//! Mister Download Manager's command channel (shared by the app, its command line and the browser host).
 //! Single-instance command channel. The running app listens on a localhost port and writes
 //! `{port, token}` to `%APPDATA%\misterdownloadmanager\ipc.json`; a second launch (IDM-style command line)
 //! or the browser's native messaging host sends one JSON line per command, carrying the token.
@@ -28,13 +28,13 @@ pub struct Command {
     /// Save folder (`/p`) and file name (`/f`).
     pub dir: Option<String>,
     pub name: Option<String>,
-    /// The checksum the finished file must have, as the command line takes it (`sha256:…`, a
-    /// bare hex value, …): `tdm_engine::verify::Hash` reads it.
+    /// The checksum the finished file must have, as the command line takes it (`sha256:â€¦`, a
+    /// bare hex value, â€¦): `tdm_engine::verify::Hash` reads it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checksum: Option<String>,
     /// `/a`: add to the main queue, don't start.
     pub later: bool,
-    /// `/n`: silent — no Download File Info dialog.
+    /// `/n`: silent â€” no Download File Info dialog.
     pub silent: bool,
     /// `/s`: start the main queue.
     pub start_queue: bool,
@@ -73,7 +73,7 @@ pub struct Command {
     pub post: Option<String>,
     pub post_type: Option<String>,
     /// From a private (incognito) window: the download is not written to the saved list, unless
-    /// the app's Options → General → "Keep private-window downloads in the list" is on.
+    /// the app's Options â†’ General â†’ "Keep private-window downloads in the list" is on.
     pub private: bool,
     /// Set by the native messaging host alone, on the download the browser itself handed over
     /// (its own download, cancelled in the browser): not by the command line, the automation API
@@ -83,9 +83,9 @@ pub struct Command {
     #[schemars(skip)]
     pub browser_handoff: bool,
     /// From the browser (#42): the proxy it uses for this address ("http://host:port",
-    /// "https://…", "socks5h://…", "socks4://…"), set by a VPN or proxy extension or its
+    /// "https://â€¦", "socks5h://â€¦", "socks4://â€¦"), set by a VPN or proxy extension or its
     /// settings; or its proxy auto-config script's text. The app downloads through the same
-    /// one (Options → Proxy / Socks → "Use proxy/socks from a browser's request").
+    /// one (Options â†’ Proxy / Socks â†’ "Use proxy/socks from a browser's request").
     pub proxy: Option<String>,
     pub proxy_pac: Option<String>,
     /// That proxy asked the browser for a login, which the extension that set it answers with
@@ -117,7 +117,7 @@ pub struct Command {
     /// `/exit` (beyond IDM): the running app saves and quits (the installer, before an upgrade
     /// or an uninstall). Starts nothing when no app runs.
     pub exit: bool,
-    /// `/startup` (beyond IDM): started with the session (Options → General → Launch on
+    /// `/startup` (beyond IDM): started with the session (Options â†’ General â†’ Launch on
     /// startup, or the installer's "Start when Windows starts", #226): MDM starts in the
     /// notification area, its window hidden. Changes nothing in a running app.
     pub startup: bool,
@@ -179,7 +179,7 @@ pub struct Command {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub page_images: Vec<String>,
     /// From the browser's toolbar button: leave this site's downloads (a host name) to the
-    /// browser from now on (Options → File types → excluded sites).
+    /// browser from now on (Options â†’ File types â†’ excluded sites).
     pub exclude_site: Option<String>,
     /// That button's Undo (#404): the host name `exclude_site` listed is taken off the excluded
     /// sites again (a pattern of the user's own that covers it stays).
@@ -191,7 +191,7 @@ pub struct Command {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recent: Option<RecentAsk>,
     /// That list's buttons: act on one download (open it, show it in its folder, copy its file,
-    /// share it, pause, resume…), answered with an [`api::RecentActAnswer`].
+    /// share it, pause, resumeâ€¦), answered with an [`api::RecentActAnswer`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recent_act: Option<RecentAct>,
 }
@@ -640,7 +640,7 @@ const REPLY_WAIT: Duration = Duration::from_secs(2);
 pub enum SendError {
     /// No app listens (no channel file, or nothing at its port): starting one may help.
     NotRunning(String),
-    /// An app answered but didn't take it (`too-large`, `gone` while it quits, …), or stopped
+    /// An app answered but didn't take it (`too-large`, `gone` while it quits, â€¦), or stopped
     /// answering: starting another can't help.
     Refused(String),
 }
@@ -713,6 +713,24 @@ fn exchange_at(
 
 /// Start listening; commands arrive on `tx` and `wake` is called for each (repaint the UI).
 pub fn serve(tx: Sender<Incoming>, wake: impl Fn() + Send + Sync + 'static) -> std::io::Result<()> {
+    serve_answering(tx, wake, |_| None)
+}
+
+/// The questions an app answers where they arrive, on the channel's own thread for each
+/// connection ([`serve_answering`]): the answer line, or None for the app's frame to answer.
+pub type AnswerHere = dyn Fn(&Command) -> Option<String> + Send + Sync;
+
+/// [`serve`], with the questions `here` answers answered on the connection's own thread, at
+/// once, never waiting for the app to take them from `tx`: the app takes its commands on its
+/// window's frames, and before its first frame (seconds, as a slow computer starts it) a
+/// question waited past the channel's own wait and was answered `timeout`. The browser's quality
+/// menu's look-ups need no window (the app's videolookup.rs). Every other question, and every
+/// command, goes to `tx` as with [`serve`].
+pub fn serve_answering(
+    tx: Sender<Incoming>,
+    wake: impl Fn() + Send + Sync + 'static,
+    here: impl Fn(&Command) -> Option<String> + Send + Sync + 'static,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let port = listener.local_addr()?.port();
     let token = random_token();
@@ -730,7 +748,7 @@ pub fn serve(tx: Sender<Incoming>, wake: impl Fn() + Send + Sync + 'static) -> s
     }
     std::thread::Builder::new()
         .name("tdm-ipc".into())
-        .spawn(move || accept_loop(listener, token, tx, wake))?;
+        .spawn(move || accept_loop(listener, token, tx, wake, std::sync::Arc::new(here)))?;
     Ok(())
 }
 
@@ -778,6 +796,7 @@ fn accept_loop(
     token: String,
     tx: Sender<Incoming>,
     wake: impl Fn() + Send + Sync + 'static,
+    here: std::sync::Arc<AnswerHere>,
 ) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -797,11 +816,11 @@ fn accept_loop(
             continue;
         }
         let (token, wake, tx, slot) = (token.clone(), wake.clone(), tx.clone(), in_flight.clone());
-        let delivered = delivered.clone();
+        let (delivered, here) = (delivered.clone(), here.clone());
         let spawned = std::thread::Builder::new()
             .name("tdm-ipc-conn".into())
             .spawn(move || {
-                handle(&conn, &token, &tx, &delivered, &*wake);
+                handle(&conn, &token, &tx, &delivered, &*wake, &*here);
                 slot.fetch_sub(1, Ordering::SeqCst);
             });
         if spawned.is_err() {
@@ -816,6 +835,7 @@ fn handle(
     tx: &Sender<Incoming>,
     delivered: &std::sync::Mutex<Delivered>,
     wake: &dyn Fn(),
+    here: &AnswerHere,
 ) {
     let line = match read_request(conn) {
         Ok(line) => line,
@@ -834,6 +854,12 @@ fn handle(
     let reply = match serde_json::from_str::<Envelope>(&line) {
         Ok(env) if same_secret(&env.token, token) => {
             if env.cmd.wants_reply() {
+                // One the app answers where it arrives (`serve_answering`): at once, whatever
+                // its window does (it may not have drawn its first frame yet).
+                if let Some(answer) = here(&env.cmd) {
+                    let _ = (&*conn).write_all(format!("{answer}\n").as_bytes());
+                    return;
+                }
                 // The app answers on its next frame (woken now); a stuck app means no answer.
                 // `timeout` therefore always means the app has the command and will act on it
                 // (the browser's host counts on that: a quality menu's choice is then `sent`);
@@ -1177,7 +1203,8 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         let (tx, rx) = std::sync::mpsc::channel();
         let token = token.to_owned();
-        std::thread::spawn(move || accept_loop(l, token, tx, || {}));
+        let none = std::sync::Arc::new(|_: &Command| -> Option<String> { None });
+        std::thread::spawn(move || accept_loop(l, token, tx, || {}, none));
         (port, rx)
     }
 
@@ -1444,8 +1471,60 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         let (tx, rx) = std::sync::mpsc::channel();
         let token = token.to_owned();
-        std::thread::spawn(move || accept_loop(l, token, tx, wake));
+        let none = std::sync::Arc::new(|_: &Command| -> Option<String> { None });
+        std::thread::spawn(move || accept_loop(l, token, tx, wake, none));
         (port, rx)
+    }
+
+    /// A question the app answers where it arrives (the browser's quality menu's look-up,
+    /// [`serve_answering`]) is answered at once while nothing takes commands from the app's queue
+    /// (an app starting, before its window's first frame): it waited for that frame before, and
+    /// was answered `timeout` (the browser's host then said `busy`). Any other question still
+    /// goes to the app's queue.
+    #[test]
+    fn a_question_answered_here_needs_no_frame() {
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let here = std::sync::Arc::new(|cmd: &Command| {
+            cmd.video_lookup
+                .as_ref()
+                .map(|l| format!(r#"{{"state":"pending","token":"for {}"}}"#, l.address))
+        });
+        std::thread::spawn(move || accept_loop(l, "t".into(), tx, || {}, here));
+        let look = Command {
+            video_lookup: Some(VideoLookup {
+                address: "http://127.0.0.1:9/a.mp4".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        // Nothing reads `rx` meanwhile. (A deadline for a failure only.)
+        let answer = exchange_at(port, "t".into(), &look, None, Duration::from_secs(60));
+        assert_eq!(
+            answer.ok().as_deref(),
+            Some(r#"{"state":"pending","token":"for http://127.0.0.1:9/a.mp4"}"#)
+        );
+        assert!(rx.try_recv().is_err(), "not handed to the app");
+        // A wrong token is refused before anything is answered.
+        let denied = exchange_at(port, "x".into(), &look, None, Duration::from_secs(60));
+        assert_eq!(denied.ok().as_deref(), Some("denied"));
+        // Another question goes to the app's queue as before.
+        let ask = Command {
+            query: Some("list".into()),
+            ..Default::default()
+        };
+        let asking = std::thread::spawn(move || {
+            exchange_at(port, "t".into(), &ask, None, Duration::from_secs(60))
+        });
+        let inc = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("handed over");
+        assert_eq!(inc.cmd.query.as_deref(), Some("list"));
+        let _ = inc.reply.expect("a question").send("answered".into());
+        // Its answer, or `timeout` on a machine too busy to hand it back within the channel's
+        // wait: either way the app had it.
+        let _ = asking.join().unwrap();
     }
 
     /// Every command the app was given so far (waiting a moment for the last ones).

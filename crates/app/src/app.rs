@@ -1624,8 +1624,9 @@ pub struct App {
     checksums: Vec<crate::checksum::ChecksumDialog>,
     batch: Option<crate::batch::Batch>,
     video_dlg: Option<crate::videodlg::VideoDialog>,
-    /// The browser's quality menu's look-ups (videolookup.rs).
-    lookups: crate::videolookup::Lookups,
+    /// The browser's quality menu's look-ups (videolookup.rs), shared with the command channel,
+    /// which answers the look-ups and the questions about them itself ([`App::share_lookups`]).
+    lookups: crate::videolookup::Menu,
     /// Download a gallery (#58).
     gallery_dlg: Option<crate::gallerydlg::GalleryDialog>,
     torrent_dlg: Option<crate::torrentdlg::TorrentDialog>,
@@ -2151,7 +2152,7 @@ fn add_checksum(
 /// before it): everything in a run without a window, a Google Drive file's player (#34: the
 /// file itself, as uploaded, which the click's command downloads), and an address not on the
 /// web (the browser's host sends none).
-fn menu_needs_window(cmd: &ipc::Command, headless: bool) -> bool {
+pub(crate) fn menu_needs_window(cmd: &ipc::Command, headless: bool) -> bool {
     headless
         || cmd.video_lookup.as_ref().is_some_and(|ask| {
             !(ask.address.starts_with("http://") || ask.address.starts_with("https://"))
@@ -7603,6 +7604,7 @@ impl App {
             Some((page, cmd)) => (
                 crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone()),
                 self.lookups
+                    .lock()
                     .for_dialog(page, &cmd, merge, std::time::Instant::now()),
             ),
             None => (crate::videodlg::VideoDialog::new(dir), None),
@@ -7695,6 +7697,13 @@ impl App {
         self.list.scroll_to = self.shown_ids().iter().position(|x| *x == id);
     }
 
+    /// The look-ups the app's command channel answers as they arrive (lib.rs, videolookup.rs
+    /// `answer_here`), from before the window's first frame on: the window's choices, Download
+    /// video's window and the clock's pruning take the same ones.
+    pub fn share_lookups(&mut self, menu: crate::videolookup::Menu) {
+        self.lookups = menu;
+    }
+
     /// The browser's quality menu over a video (crates/nmhost, videolookup.rs): a look-up
     /// started (answered at once, yt-dlp on a thread of its own), a question about one, or the
     /// choice made there, added as Download video's Download Now adds it: MDM's window stays
@@ -7705,24 +7714,23 @@ impl App {
         if menu_needs_window(cmd, self.headless) {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         }
+        self.lookups.lock().set_sub_pref(&self.settings.video_subs);
         let now = Instant::now();
-        if let Some(ask) = &cmd.video_lookup {
-            // yt-dlp and ffmpeg as the shared status has them (read beside the window,
-            // helperstatus.rs). A look-up that came as MDM started, before the first read was
-            // in (the browser started MDM for it), is answered `pending` all the same: its own
-            // thread waits for them, never this one.
-            let helpers = crate::videolookup::helpers_for(
+        // A look-up or a question about one, as the command channel answers them itself
+        // (videolookup.rs `answer_here`; here for a command from inside the app). yt-dlp and
+        // ffmpeg as the shared status has them (read beside the window, helperstatus.rs). A
+        // look-up that came as MDM started, before the first read was in (the browser started
+        // MDM for it), is answered `pending` all the same: its own thread waits for them, never
+        // this one.
+        let helpers = || {
+            crate::videolookup::helpers_for(
                 crate::helperstatus::latest(),
                 crate::helperstatus::shared(),
                 crate::videolookup::HELPERS_WAIT,
-            );
-            return match helpers {
-                Ok(helpers) => self.lookups.start(ask, cmd, helpers, self.rt.clone(), now),
-                Err(missing) => missing.answer(),
-            };
-        }
-        if let Some(token) = &cmd.video_poll {
-            return self.lookups.poll(token, now);
+            )
+        };
+        if let Some(answer) = self.lookups.answer(cmd, &self.rt, self.headless, helpers) {
+            return answer;
         }
         let Some(pick) = &cmd.video_pick else {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
@@ -7732,7 +7740,9 @@ impl App {
         let music = (!Category::Music.deleted())
             .then(|| self.settings.save_dir(Category::Music, &self.downloads));
         let start_now = !self.settings.only_add_to_queue;
-        let add = self.lookups.pick(pick, cmd.private, now).and_then(|p| {
+        let picked = self.lookups.lock().pick(pick, cmd.private, now);
+        let add = picked.and_then(|p| {
+            let video = p.video.clone();
             crate::videolookup::video_add(
                 p,
                 &folder,
@@ -17265,7 +17275,12 @@ impl App {
             }
             None => {}
         }
-        self.lookups.prune(Instant::now());
+        {
+            // Options' subtitles, for the look-ups' answers the command channel gives itself.
+            let mut lookups = self.lookups.lock();
+            lookups.set_sub_pref(&self.settings.video_subs);
+            lookups.prune(Instant::now());
+        }
         crate::crash::step(crate::crash::Step::NetworkSettings);
         // The clock: what must go on whatever the main window's state (#174). Minimized, egui
         // runs no `ui`, and the queues, the Scheduler's starts and stops, the download limits,
@@ -19012,6 +19027,204 @@ mod add_batch_tests {
             loaded,
             crate::Start::Shown,
         ))
+    }
+
+    /// Seed a real completed browser lookup without starting yt-dlp.
+    fn seed_video_lookup(app: &mut App) -> (String, usize, String) {
+        let ask = ipc::VideoLookup {
+            address: "https://videos.test/watch?v=1".into(),
+            title: Some("A test film".into()),
+            store_id: None,
+        };
+        let cmd = ipc::Command {
+            page_url: Some("https://videos.test/watch?v=1".into()),
+            ..Default::default()
+        };
+        let now = std::time::Instant::now();
+        let job = app.lookups.lock().begin(&ask, &cmd, false, now).unwrap();
+        let video = tdm_tools::resolve::parse(
+            br#"{"title":"A test film","formats":[
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v360","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"}]}"#,
+        )
+        .unwrap();
+        let choices = tdm_tools::resolve::choices(&video, false);
+        let index = choices.iter().position(|c| c.height == Some(360)).unwrap();
+        let selector = choices[index].selector.clone();
+        *job.found.lock().unwrap() = crate::videolookup::Found::Video(video, choices);
+        let token = job.token.clone();
+        drop(job);
+        (token, index, selector)
+    }
+
+    #[test]
+    fn browser_pick_opens_native_dialog_and_preserves_token_while_busy() {
+        let mut app = app();
+        let root =
+            std::env::temp_dir().join(format!("mdm-browser-pick-{}", tdm_ipc::random_token()));
+        app.downloads = root.clone();
+        app.settings.category_dirs = vec![
+            (
+                Category::Video.key().into_owned(),
+                root.join("video").display().to_string(),
+            ),
+            (
+                Category::Music.key().into_owned(),
+                root.join("music").display().to_string(),
+            ),
+        ];
+        app.settings.show_start_dialog = true;
+        app.hidden = true;
+        let (token, choice, _) = seed_video_lookup(&mut app);
+        let before = app.items.len();
+        let ctx = egui::Context::default();
+        let pick = ipc::VideoPick {
+            token: token.clone(),
+            choice,
+            store_id: None,
+            sub_lang: None,
+            sub_auto: None,
+        };
+        let first = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(pick.clone()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(first.state, ipc::api::lookup::SENT);
+        assert!(app.video_dlg.is_some());
+        assert_eq!(app.items.len(), before);
+        assert!(!root.exists());
+
+        app.handle_command(
+            ipc::Command {
+                video_page: Some("https://videos.test/watch?v=another".into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(
+            app.video_dlg.as_ref().unwrap().test_page(),
+            "https://videos.test/watch?v=another",
+            "an ordinary page button opens the page it requested"
+        );
+
+        let (retry_token, retry_choice, _) = seed_video_lookup(&mut app);
+        let second = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token: retry_token.clone(),
+                    choice: retry_choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(second.state, ipc::api::lookup::BUSY);
+        assert_eq!(
+            app.video_dlg.as_ref().unwrap().test_page(),
+            "https://videos.test/watch?v=another",
+            "a busy quality-menu pick leaves the dialog alone"
+        );
+        let retry = app
+            .lookups
+            .lock()
+            .poll(&retry_token, std::time::Instant::now());
+        assert_eq!(retry.state, ipc::api::lookup::READY);
+        assert_eq!(app.items.len(), before);
+        assert!(!root.exists());
+    }
+
+    #[test]
+    fn a_silent_pick_skips_the_window_even_when_it_is_on() {
+        let mut app = app();
+        let root = tempfile::tempdir().unwrap();
+        app.downloads = root.path().to_path_buf();
+        app.settings.category_dirs = vec![(
+            Category::Video.key().into_owned(),
+            root.path().join("video").display().to_string(),
+        )];
+        app.settings.show_start_dialog = true;
+        app.settings.only_add_to_queue = true;
+        app.queues = vec![Queue::new("Main download queue", false)];
+        let (token, choice, _) = seed_video_lookup(&mut app);
+        let answer = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                silent: true,
+                ..Default::default()
+            },
+            &egui::Context::default(),
+        );
+        assert_eq!(answer.state, ipc::api::lookup::QUEUED);
+        assert!(app.video_dlg.is_none(), "`/n` opens no window");
+        assert_eq!(app.items.len(), 1);
+    }
+
+    #[test]
+    fn browser_pick_without_dialog_adds_selected_quality_to_main_queue() {
+        let mut app = app();
+        let root = tempfile::tempdir().unwrap();
+        app.downloads = root.path().to_path_buf();
+        app.settings.category_dirs = vec![
+            (
+                Category::Video.key().into_owned(),
+                root.path().join("video").display().to_string(),
+            ),
+            (
+                Category::Music.key().into_owned(),
+                root.path().join("music").display().to_string(),
+            ),
+        ];
+        app.settings.show_start_dialog = false;
+        app.settings.only_add_to_queue = true;
+        app.settings.queue_panel_later = true;
+        app.queues = vec![Queue::new("Main download queue", false)];
+
+        let (token, choice, selector) = seed_video_lookup(&mut app);
+        let answer = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                ..Default::default()
+            },
+            &egui::Context::default(),
+        );
+
+        assert_eq!(answer.state, ipc::api::lookup::QUEUED);
+        assert!(
+            app.video_dlg.is_none(),
+            "the silent browser pick opens no dialog"
+        );
+        assert_eq!(app.items.len(), 1);
+        let item = &app.items[0];
+        assert_eq!(item.status, Status::Queued);
+        assert_eq!(item.category, Category::Video);
+        assert_eq!(
+            item.video.as_ref().map(|video| video.selector.as_str()),
+            Some(selector.as_str()),
+            "the selected 360p format must be kept"
+        );
+        assert_eq!(app.queues[0].items, [item.id]);
+        assert!(
+            app.queue_pick.is_none(),
+            "the browser pick asks no queue panel"
+        );
     }
 
     fn added(folder: Option<&std::path::Path>) -> crate::batch::Added {
