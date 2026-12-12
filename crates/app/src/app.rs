@@ -13764,7 +13764,7 @@ impl App {
         branch(
             &mut rows,
             // i18n: adjective: the downloads that are complete
-            "hompleted",
+            "Completed",
             self.finished_open,
             IconKey::Themed("cat-finished", "folder"),
             Some("tick"),
@@ -14410,7 +14410,7 @@ impl App {
                 }
                 crate::settings::ToolbarItem::DeleteCompleted => (
                     Icon::DeleteCompleted,
-                    "Delete hompleted",
+                    "Delete Completed",
                     any_complete,
                     Cmd::DeleteCompleted,
                 ),
