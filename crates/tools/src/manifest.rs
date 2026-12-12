@@ -220,13 +220,13 @@ impl Master {
                 return None;
             }
         }
-        // Every picture has its height (no "MP4" line by type alone), and every playlist is on
-        // the master's own server: one request more, to the same place.
-        let home = origin(url);
+        // Every picture has its height (no "MP4" line by type alone), and a public master cannot
+        // send requests to this computer or its local network.
         if formats.is_empty()
             || formats.len() > MAX_FORMATS
             || formats.iter().any(|f| f.video() && f.height.is_none())
-            || formats.iter().any(|f| origin(&f.url) != home)
+            || (!crate::declared::local(url)
+                && formats.iter().any(|f| crate::declared::local(&f.url)))
         {
             return None;
         }
@@ -818,6 +818,11 @@ impl Hops<'_> {
             if !matches!(url.scheme(), "http" | "https") {
                 return None;
             }
+            if !crate::declared::local_host(self.origin.1.as_deref())
+                && crate::declared::local(&url)
+            {
+                return None;
+            }
             if origin(&url) != self.origin {
                 self.credentials = false;
             }
@@ -1080,17 +1085,6 @@ mod tests {
             "CODECS=\"mp4a.40.2\"",
         );
         assert!(read(&sound, MEDIA).is_some());
-        // A variant on another server, scheme or port.
-        for other in [
-            "https://other.test/v/v360.m3u8",
-            "http://cdn.test/v/v360.m3u8",
-            "https://cdn.test:8443/v/v360.m3u8",
-        ] {
-            assert!(
-                read(&MASTER.replace("v360.m3u8", other), MEDIA).is_none(),
-                "{other}"
-            );
-        }
         assert!(
             read(
                 &MASTER.replace("v360.m3u8", "https://cdn.test/w/v360.m3u8"),

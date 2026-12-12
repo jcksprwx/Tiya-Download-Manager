@@ -227,15 +227,23 @@ pub fn lookable(url: &Url) -> Url {
 
 /// An address on this computer or its local network: `localhost` and its names, or a loopback,
 /// private, link-local or unspecified IP address.
-fn local(url: &Url) -> bool {
-    let ip = match url.host() {
-        Some(url::Host::Domain(d)) => {
-            let d = d.trim_end_matches('.').to_ascii_lowercase();
-            return d == "localhost" || d.ends_with(".localhost");
+pub(crate) fn local(url: &Url) -> bool {
+    local_host(url.host_str())
+}
+
+pub(crate) fn local_host(host: Option<&str>) -> bool {
+    let Some(h) = host else {
+        return false;
+    };
+    let h = h.trim_start_matches('[').trim_end_matches(']');
+    let ip = if let Ok(ip) = h.parse::<IpAddr>() {
+        match ip {
+            IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(IpAddr::V6(v6), IpAddr::V4),
+            v4 => v4,
         }
-        Some(url::Host::Ipv4(a)) => IpAddr::V4(a),
-        Some(url::Host::Ipv6(a)) => a.to_ipv4_mapped().map_or(IpAddr::V6(a), IpAddr::V4),
-        None => return false,
+    } else {
+        let d = h.trim_end_matches('.').to_ascii_lowercase();
+        return d == "localhost" || d.ends_with(".localhost");
     };
     match ip {
         IpAddr::V4(a) => {
