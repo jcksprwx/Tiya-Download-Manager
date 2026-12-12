@@ -2096,14 +2096,14 @@ mod tests {
         }
     }
 
-    /// The same pages on a built website: `python tools/website/build.py` (MDM_SITE_PREVIEW=1
-    /// is enough, English), then `MDM_SITE_DIR=target/site cargo test -p tdm-app --
+    /// The same pages on a built website: `python tools/website/build.py` (TDM_SITE_PREVIEW=1
+    /// is enough, English), then `TDM_SITE_DIR=target/site cargo test -p tdm-app --
     /// --ignored linked_help_pages_are_on_the_built_site`: each page is a file there, with its
     /// section's id.
     #[test]
-    #[ignore = "needs the website built, in MDM_SITE_DIR"]
+    #[ignore = "needs the website built, in TDM_SITE_DIR"]
     fn linked_help_pages_are_on_the_built_site() {
-        let out = std::path::PathBuf::from(std::env::var("MDM_SITE_DIR").expect("MDM_SITE_DIR"));
+        let out = std::path::PathBuf::from(std::env::var("TDM_SITE_DIR").expect("TDM_SITE_DIR"));
         for doc in linked_docs() {
             let url = page_url(&doc, "en");
             let path = url.strip_prefix(SITE).unwrap();

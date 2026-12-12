@@ -11,7 +11,7 @@ day they were last read, this build's when it read them.
 
     python tools/website/tallies.py        # read them now and print what the site would show
 
-MDM_SITE_NO_FETCH=1 reads nothing: the last known values (offline, repeatable screenshots).
+TDM_SITE_NO_FETCH=1 reads nothing: the last known values (offline, repeatable screenshots).
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def _numbers(d: dict) -> dict:
 
 
 def _fetch() -> bool:
-    return os.environ.get("MDM_SITE_NO_FETCH") != "1"
+    return (os.environ.get("TDM_SITE_NO_FETCH") or os.environ.get("MDM_SITE_NO_FETCH")) != "1"
 
 
 # ---- The stores ------------------------------------------------------------------------------------

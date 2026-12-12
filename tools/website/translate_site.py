@@ -157,9 +157,9 @@ Rules:
 # ---- The English site's segments -------------------------------------------------------------------
 
 def build_english() -> None:
-    env = dict(os.environ, MDM_SITE_NO_STATS="1")
+    env = dict(os.environ, TDM_SITE_NO_STATS="1")
     # Only English: the catalogs being translated mustn't decide what the English pages are.
-    env["MDM_SITE_ENGLISH_ONLY"] = "1"
+    env["TDM_SITE_ENGLISH_ONLY"] = "1"
     # The star ratings' sheet (build.py rate_sheet) is on the pages, so its words are translated
     # (and kept) before the ratings service is set up: a local address that answers nothing (the
     # sheet then shows the last known numbers) and Turnstile's public test key.
