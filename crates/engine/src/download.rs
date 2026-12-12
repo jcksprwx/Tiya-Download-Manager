@@ -1106,19 +1106,29 @@ pub async fn probe_kept(
         .browser_final
         .clone()
         .filter(|o| *o != url && supported(o) && !crate::ftp::is_ftp(o));
-    let Some(other) = other.filter(|_| opts.post.is_none() && opts.unlocker.is_none()) else {
+    let Some(other) = other.filter(|_| opts.unlocker.is_none()) else {
         return Err(e);
     };
     // As the download asks it: the link's cookies and logins only if it is the same site; the
     // browser's cookies for its host from the jar (#1540).
-    let headers = scoped_headers(&headers, &url, &other);
+    let mut headers = scoped_headers(&headers, &url, &other);
+    post_for(opts, true, &mut headers);
     let once = Options {
         browser_final: None,
+        post: None,
         ..opts.clone()
     };
     match look_at(other, headers, &once).await {
         // The download of the link reads it (`run_fresh` takes an answer kept for its address).
-        Ok((info, kept)) => Ok((info, kept.map(|k| KeptAnswer { url, ..k }))),
+        Ok((info, kept)) => Ok((
+            info,
+            kept.map(|k| {
+                if opts.post.is_some() {
+                    k.as_get.0.lock().unwrap().insert(k.head.url.clone());
+                }
+                KeptAnswer { url, ..k }
+            }),
+        )),
         Err(other @ (Error::Cancelled | Error::Adapter(_))) => Err(other),
         Err(_) => Err(e),
     }
