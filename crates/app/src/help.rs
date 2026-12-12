@@ -472,14 +472,28 @@ fn release_from_value(v: &serde_json::Value, version: &str) -> Release {
 /// `a` is a later version than `b` (numeric parts; a pre-release `-…` counts before its
 /// release).
 pub fn newer(a: &str, b: &str) -> bool {
-    fn key(v: &str) -> (Vec<u64>, bool) {
-        let (main, pre) = v.split_once('-').map_or((v, false), |(m, _)| (m, true));
-        (
-            main.split('.')
-                .map(|p| p.trim().parse().unwrap_or(0))
-                .collect(),
-            !pre,
-        )
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
+    enum Pre {
+        Num(u64),
+        Text(String),
+    }
+    fn key(v: &str) -> (Vec<u64>, bool, Vec<Pre>) {
+        let (main, pre) = v.split_once('-').map_or((v, None), |(m, p)| (m, Some(p)));
+        let nums = main
+            .split('.')
+            .map(|p| p.trim().parse().unwrap_or(0))
+            .collect();
+        let pre_parts = pre
+            .map(|p| {
+                p.split('.')
+                    .map(|part| match part.trim().parse::<u64>() {
+                        Ok(n) => Pre::Num(n),
+                        Err(_) => Pre::Text(part.trim().to_ascii_lowercase()),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        (nums, pre.is_none(), pre_parts)
     }
     let (mut ka, mut kb) = (key(a), key(b));
     let n = ka.0.len().max(kb.0.len());
@@ -1560,6 +1574,11 @@ mod tests {
             newer("1.0.0", "1.0.0-rc.1"),
             "a release is newer than its pre-release"
         );
+        assert!(newer("1.1.0-beta.2", "1.1.0-beta.1"));
+        assert!(newer("1.1.0-beta.10", "1.1.0-beta.2"));
+        assert!(newer("1.1.0-rc.1", "1.1.0-beta.9"));
+        assert!(!newer("1.1.0-beta.2", "1.1.0-beta.2"));
+        assert!(!newer("1.1.0-beta.1", "1.1.0-beta.2"));
         assert!(!newer("0.1.0", "0.1.0"));
         assert!(!newer("0.1.0-beta", "0.1.0"));
         assert!(!newer("0.0.9", "0.1.0"));
