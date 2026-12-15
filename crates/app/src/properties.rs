@@ -764,6 +764,7 @@ mod tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         let props = Properties::new(&torrent, crate::debrid::Route::default());

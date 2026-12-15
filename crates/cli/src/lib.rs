@@ -957,8 +957,9 @@ pub struct Net {
 }
 
 /// Torrent settings → Network (#40) for `torrent-info` and `torrent-get`'s session, as the app's
-/// takes them: the DHT, finding peers on the local network, UPnP, incoming connections and uTP.
-/// Without the app's settings, all on (the engine's defaults, as the app's own are).
+/// takes them: the DHT, finding peers on the local network, UPnP, incoming connections, uTP and
+/// encryption (#2654). Without the app's settings, the engine's defaults (as the app's own are):
+/// all on, encryption preferred.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TorrentNet {
     pub dht: bool,
@@ -966,6 +967,7 @@ pub struct TorrentNet {
     pub upnp: bool,
     pub listen: bool,
     pub utp: bool,
+    pub encryption: tdm_torrent::Encryption,
 }
 
 impl Default for TorrentNet {
@@ -976,6 +978,7 @@ impl Default for TorrentNet {
             upnp: true,
             listen: true,
             utp: true,
+            encryption: tdm_torrent::Encryption::Prefer,
         }
     }
 }
@@ -2760,6 +2763,7 @@ fn session_config(c: &Conn, dir: std::path::PathBuf) -> anyhow::Result<tdm_torre
         upnp: n.upnp,
         listen: n.listen,
         utp: n.utp,
+        encryption: n.encryption,
         ..tdm_torrent::Config::new(dir)
     })
 }
@@ -3174,6 +3178,7 @@ mod tests {
             upnp: false,
             listen: false,
             utp: false,
+            encryption: tdm_torrent::Encryption::Require,
         };
         let net = Net {
             torrent_net: off,
@@ -3188,6 +3193,7 @@ mod tests {
             (c.dht, c.lsd, c.upnp, c.listen, c.utp),
             (false, false, false, false, false)
         );
+        assert_eq!(c.encryption, tdm_torrent::Encryption::Require);
         assert_eq!((c.proxy, c.require_authorization), (None, false));
         // Without the app's settings: the engine's defaults.
         let c = session_config(&Conn::of(&cmd, &Net::default()), dir).unwrap();
