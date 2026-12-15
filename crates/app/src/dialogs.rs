@@ -6331,6 +6331,12 @@ impl Confirm {
         Confirm { title, text }
     }
 
+    /// The question asked (the tests read it).
+    #[cfg(test)]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
         let text = self.text.clone();
         let key = format!("confirm-{}", self.title);
