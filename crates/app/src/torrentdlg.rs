@@ -1230,6 +1230,10 @@ pub struct TorrentSettings {
     stop_min: String,
     /// The open Own trackers sub-window (#1959), when the user clicks Own trackers...
     own_trackers: Option<TrackerBox>,
+    /// Banned peers… (#2738): the addresses torrents never connect to, one a line.
+    banned_box: Option<TrackerBox>,
+}
+
 }
 
 /// Torrent settings' guard rails for sharing (#2577) as OK gives them
@@ -1275,6 +1279,8 @@ pub struct Net {
     pub public_list: String,
     /// User's own trackers (#1959), added to every new public torrent.
     pub extra_trackers: Vec<String>,
+    /// Peers banned by hand (#2738), by address.
+    pub banned: Vec<String>,
 }
 
 impl Net {
@@ -1292,6 +1298,7 @@ impl Net {
             public_trackers: s.torrent_public_trackers,
             public_list: s.public_trackers_list().to_owned(),
             extra_trackers: s.torrent_extra_trackers.clone(),
+            banned: s.torrent_banned.clone(),
         }
     }
 
@@ -1314,6 +1321,7 @@ impl Net {
             list.to_owned()
         };
         s.torrent_extra_trackers = self.extra_trackers;
+        s.torrent_banned = self.banned;
     }
 }
 
@@ -1339,6 +1347,7 @@ impl TorrentSettings {
                 net.port.to_string()
             },
             own_trackers: None,
+            banned_box: None,
             net,
             socks: s.socks5_proxy().is_some(),
             upload_on: s.torrent_upload_on,
@@ -1354,6 +1363,46 @@ impl TorrentSettings {
             stop_ratio: format!("{:.2}", f64::from(s.torrent_stop_ratio.max(1)) / 100.0),
             stop_min_on: s.torrent_stop_minutes_on,
             stop_min: s.torrent_stop_minutes.max(1).to_string(),
+        }
+    }
+
+    /// The Banned peers window, while it is open (the desktop's and the phone's): whether OK
+    /// took a list.
+    fn banned_window(&mut self, ctx: &egui::Context) -> bool {
+        let Some(box_) = &mut self.banned_box else {
+            return false;
+        };
+        match box_.show(
+            ctx,
+            "banned-peers",
+            // i18n: Banned peers window title
+            crate::i18n::t("Banned peers"),
+            // i18n: Banned peers: above the multi-line box
+            crate::i18n::t("Addresses torrents never connect to, one a line:"),
+            // i18n: Banned peers: under the box; a peer banned from a torrent's Peers tab lands in this list
+            crate::i18n::t(
+                "Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.",
+            ),
+            "torrent-banned-peers",
+            true,
+        ) {
+            Outcome::Open => false,
+            Outcome::Closed => {
+                self.banned_box = None;
+                false
+            }
+            Outcome::Done(list) => {
+                self.net.banned = list;
+                self.banned_box = None;
+                true
+            }
+        }
+    }
+
+    /// Banned peers… (`/show torrent-settings:banned`, the docs' screenshots, too).
+    pub fn open_banned(&mut self) {
+        if self.banned_box.is_none() {
+            self.banned_box = Some(TrackerBox::banned(self.net.banned.join("\n")));
         }
     }
 
@@ -1395,7 +1444,8 @@ impl TorrentSettings {
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<TorrentChoice> {
         let mut open_own = false;
-        let modal = self.own_trackers.is_some();
+        let mut open_banned = false;
+        let modal = self.own_trackers.is_some() || self.banned_box.is_some();
         let measured = self.measured_text();
         let out = window(
             ctx,
@@ -1773,15 +1823,19 @@ impl TorrentSettings {
                 // Leave at least an 8 px gap before OK at x = 298. A phone: the three big
                 // across the page, OK and Cancel first.
                 let phone = crate::app::phone::active(ui.ctx());
-                let (ok_at, cancel_at, own_at) = if phone {
-                    let (b, _) = crate::app::phone::button_rects(o, 636.0, 470.0, 3, false);
-                    (b[0], b[1], b[2])
+                let (ok_at, cancel_at, own_at, banned_at) = if phone {
+                    let (b, _) = crate::app::phone::button_rects(o, 636.0, 470.0, 4, false);
+                    (b[0], b[1], b[2], b[3])
                 } else {
-                    let own_w = winui::button_fit_width(&p, "Own trackers...", 105.0, 276.0);
+                    // The two side by side, the room before OK (an 8 px gap) shared out.
+                    let own_w = winui::button_fit_width(&p, "Own trackers...", 105.0, 135.0);
+                    let banned_w =
+                        winui::button_fit_width(&p, "Banned peers...", 105.0, 276.0 - own_w - 6.0);
                     (
                         r(o, 298.0, 636.0, 77.0, 21.0),
                         r(o, 381.0, 636.0, 77.0, 21.0),
                         r(o, 14.0, 636.0, own_w, 21.0),
+                        r(o, 20.0 + own_w, 636.0, banned_w, 21.0),
                     )
                 };
                 let own_btn = winui::button(
@@ -1796,6 +1850,19 @@ impl TorrentSettings {
                 .clicked();
                 if own_btn && !modal {
                     open_own = true;
+                }
+                let banned_btn = winui::button(
+                    ui,
+                    banned_at,
+                    // i18n: Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+                    "Banned peers...",
+                    ButtonKind::Normal,
+                    modal,
+                    None,
+                )
+                .clicked();
+                if banned_btn && !modal {
+                    open_banned = true;
                 }
                 let ok = winui::button(ui, ok_at, "OK", ButtonKind::Default, modal, None).clicked();
                 let cancel =
@@ -1833,6 +1900,10 @@ impl TorrentSettings {
         if open_own {
             self.open_own_trackers();
         }
+        if open_banned {
+            self.open_banned();
+        }
+        self.banned_window(ctx);
         if let Some(box_) = &mut self.own_trackers {
             match box_.show(
                 ctx,
@@ -1893,12 +1964,65 @@ fn parse_tracker_lines(text: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Multi-line tracker list editor shared by **Add trackers…** (#39) and **Own trackers…** (#1959).
+/// Peers' addresses typed one a line (`203.0.113.5:6881`, `[2001:db8::5]:6881`; Add peers,
+/// #2738), each once. Blank lines are skipped; empty returns `Ok(vec![])`.
+fn parse_peer_lines(text: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let Some(addr) = line
+            .parse::<std::net::SocketAddr>()
+            .ok()
+            .filter(|a| a.port() != 0)
+        else {
+            return Err(crate::i18n::fmt(
+                // i18n: Add peers: a line that isn't a peer's address with its port (203.0.113.5:6881)
+                crate::i18n::t("Not a peer's address and port: {line}"),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        };
+        let addr = addr.to_string();
+        if !out.contains(&addr) {
+            out.push(addr);
+        }
+    }
+    Ok(out)
+}
+
+/// Addresses banned by hand, typed one a line (Torrent settings → Banned peers, #2738); a
+/// peer's port, given, is left off (a ban is the whole address). Empty: none banned.
+fn parse_banned_lines(text: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let ip = line
+            .parse::<std::net::IpAddr>()
+            .ok()
+            .or_else(|| line.parse::<std::net::SocketAddr>().ok().map(|a| a.ip()));
+        let Some(ip) = ip else {
+            return Err(crate::i18n::fmt(
+                // i18n: Banned peers: a line that isn't an IP address
+                crate::i18n::t("Not an IP address: {line}"),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        };
+        let ip = ip.to_string();
+        if !out.contains(&ip) {
+            out.push(ip);
+        }
+    }
+    Ok(out)
+}
+
+/// Multi-line list editor shared by **Add trackers…** (#39), **Own trackers…** (#1959), **Add
+/// peers…** and **Banned peers…** (#2738): each its own reading of the lines.
 struct TrackerBox {
     text: String,
     error: Option<String>,
     /// The box has had the focus (it takes it once, when the window opens).
     focused: bool,
+    /// The lines read, or why one can't be taken.
+    parse: fn(&str) -> Result<Vec<String>, String>,
+    /// Why OK with an empty box isn't taken (where one must be given).
+    empty: &'static str,
 }
 
 impl TrackerBox {
@@ -1907,15 +2031,35 @@ impl TrackerBox {
             text,
             error: None,
             focused: false,
+            parse: parse_tracker_lines,
+            // i18n: Add trackers: OK with an empty box
+            empty: crate::i18n::mark("Enter a tracker's address, one a line"),
+        }
+    }
+
+    /// A box of peers' addresses (Add peers).
+    fn peers(text: String) -> Self {
+        TrackerBox {
+            parse: parse_peer_lines,
+            // i18n: Add peers: OK with an empty box
+            empty: crate::i18n::mark("Enter a peer's address and port, one a line"),
+            ..TrackerBox::new(text)
+        }
+    }
+
+    /// A box of banned addresses (Banned peers).
+    fn banned(text: String) -> Self {
+        TrackerBox {
+            parse: parse_banned_lines,
+            ..TrackerBox::new(text)
         }
     }
 
     /// The addresses typed, each once, or why one can't be added.
     fn addresses(&self, allow_empty: bool) -> Result<Vec<String>, String> {
-        let out = parse_tracker_lines(&self.text)?;
+        let out = (self.parse)(&self.text)?;
         if !allow_empty && out.is_empty() {
-            // i18n: Add trackers: OK with an empty box
-            return Err(crate::i18n::t("Enter a tracker's address, one a line").to_owned());
+            return Err(crate::i18n::t(self.empty).to_owned());
         }
         Ok(out)
     }
@@ -2061,6 +2205,63 @@ impl AddTrackers {
     }
 }
 
+/// A torrent's Peers tab → Add peers… (#2738): peers' addresses with their port, one a line,
+/// for download `id`; the torrent asks them at once (`torrents::Act::AddPeers`).
+pub struct AddPeers {
+    pub id: u64,
+    name: String,
+    box_: TrackerBox,
+    /// OK pressed by a command (`/show add-peers:ok`, an off-screen test copy's run).
+    ok: bool,
+}
+
+impl AddPeers {
+    pub fn new(id: u64, name: &str) -> Self {
+        AddPeers {
+            id,
+            name: name.to_owned(),
+            box_: TrackerBox::peers(String::new()),
+            ok: false,
+        }
+    }
+
+    /// OK, as if pressed: the next frame takes the addresses typed, or says why not.
+    pub fn press_ok(&mut self) {
+        self.ok = true;
+    }
+
+    /// With `text` typed already (`/show add-peers:<addresses>`, the docs' screenshots).
+    pub fn typed(mut self, text: &str) -> Self {
+        self.box_.text = text.replace(',', "\n");
+        self
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Vec<String>> {
+        if std::mem::take(&mut self.ok) {
+            match self.box_.addresses(false) {
+                Ok(list) => return Outcome::Done(list),
+                Err(e) => self.box_.error = Some(e),
+            }
+        }
+        let prompt = crate::i18n::fmt(
+            // i18n: Add peers: above the box; {name} is the torrent's name
+            crate::i18n::t("Peers to connect to for {name}, one address and port a line:"),
+            &[("name", &crate::i18n::isolate(&self.name))],
+        );
+        self.box_.show(
+            ctx,
+            "add-peers",
+            // i18n: Add peers window title
+            crate::i18n::t("Add peers"),
+            &prompt,
+            // i18n: Add peers: under the box
+            crate::i18n::t("Asked at once; forgotten once the torrent engine stops."),
+            "add-peers",
+            false,
+        )
+    }
+}
+
 /// The torrent's files as the shared tree (filetree.rs): folders first, then files, each
 /// in counting order. A torrent of several files has its own folder at the top only when that
 /// layout is selected. The first two levels open.
@@ -2163,6 +2364,41 @@ mod tests {
 
     /// Add trackers (#39) and Torrent settings' own trackers (#1959): one address a line, each
     /// once; anything else, or a tracker on this computer or the local network, is refused.
+    /// Add peers takes addresses with their port, each once; Banned peers takes addresses
+    /// (a port given is left off), each once; anything else is named back.
+    #[test]
+    fn typed_peer_and_banned_addresses() {
+        assert_eq!(
+            parse_peer_lines(" 203.0.113.5:6881\n\n[2001:DB8::5]:51413\n203.0.113.5:6881 ")
+                .unwrap(),
+            ["203.0.113.5:6881", "[2001:db8::5]:51413"]
+        );
+        for bad in [
+            "203.0.113.5",
+            "peer.example:6881",
+            "203.0.113.5:0",
+            "1.2.3.4:99999",
+        ] {
+            assert!(parse_peer_lines(bad).is_err(), "{bad}");
+        }
+        assert!(parse_peer_lines("").unwrap().is_empty());
+        let mut box_ = TrackerBox::peers(" \n".into());
+        assert!(box_.addresses(false).is_err(), "OK with nothing typed");
+        box_.text = "198.51.100.1:1".into();
+        assert_eq!(box_.addresses(false).unwrap(), ["198.51.100.1:1"]);
+        assert_eq!(
+            parse_banned_lines("198.51.100.7\n198.51.100.7:6881\n[2001:db8::9]:1\n").unwrap(),
+            ["198.51.100.7", "2001:db8::9"]
+        );
+        assert!(parse_banned_lines("not an address").is_err());
+        assert!(
+            TrackerBox::banned(String::new())
+                .addresses(true)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
     #[test]
     fn typed_tracker_addresses() {
         assert_eq!(parse_tracker_lines(" \n\n ").unwrap(), Vec::<String>::new());
