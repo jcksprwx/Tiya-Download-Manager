@@ -98,6 +98,8 @@ mod softgl;
 mod splash;
 mod store;
 mod sysprogress;
+// Off-screen test copies: pointer steps played into the main window (#2692's checks).
+mod testpointer;
 mod theme;
 mod themefile;
 mod themeicons;

@@ -2667,6 +2667,14 @@ pub struct TreeRow<'a> {
     pub count: Option<usize>,
 }
 
+/// Downloads dragged over the Categories pane (#2692): which rows take them, and the row under
+/// the pointer (set by [`categories`]). A row that takes them shows as the drop target under the
+/// pointer, in the selection's colours, as a Windows tree shows one.
+pub struct TreeDrop<'a> {
+    pub takes: &'a dyn Fn(usize) -> bool,
+    pub over: Option<usize>,
+}
+
 /// A tree node's count, after its label: "(7)".
 fn count_text(n: usize) -> String {
     format!("({})", crate::i18n::integer(n as u64))
@@ -2756,6 +2764,7 @@ fn tree_row_h() -> f32 {
 }
 
 /// The Categories / navigation sidebar: frame x 6 .. `right` (resizable by the splitter), caption, close "x", tree.
+#[allow(clippy::too_many_arguments)]
 pub fn categories(
     ui: &mut Ui,
     icons: &mut ShellIcons,
@@ -2765,6 +2774,8 @@ pub fn categories(
     rows: &[TreeRow<'_>],
     // The tree has the keys (its chosen node shows the focus).
     keys: bool,
+    // Downloads dragged from the list, if any.
+    mut drop: Option<&mut TreeDrop<'_>>,
 ) -> Option<TreeEvent> {
     let p = ui.painter().clone();
     let row_h = tree_row_h();
@@ -2948,7 +2959,22 @@ pub fn categories(
         );
         let hovered = ui.rect_contains_pointer(row);
         let ext = text_width_font(&p, winui::tahoma(), crate::i18n::t(&r.label));
-        if r.selected {
+        let row = winui::rect(
+            Rect::from_min_size(pos2(area.left(), top), vec2(area.width(), row_h)).intersect(area),
+        );
+        // Downloads dragged over this row: it is the drop target when it takes them.
+        let target = drop.as_deref_mut().is_some_and(|d| {
+            let under = ui
+                .input(|i| i.pointer.latest_pos())
+                .is_some_and(|at| row.contains(at));
+            if under {
+                d.over = Some(k);
+            }
+            under && (d.takes)(k)
+        });
+        if target {
+            tp.rect_filled(pill, rad, crate::theme::colors().selection);
+        } else if r.selected {
             let pill_fill = if c.tree_chevrons {
                 c.toolbar_hot
             } else {
@@ -2999,7 +3025,11 @@ pub fn categories(
             text_x,
             text_y,
             crate::i18n::t(&r.label),
-            TEXT(),
+            if target {
+                crate::theme::colors().selection_text
+            } else {
+                TEXT()
+            },
         );
         if keys && r.selected {
             winui::focus_ring(
@@ -4354,7 +4384,16 @@ mod tests {
         let mut pass = |keys: bool, events: Vec<egui::Event>| {
             let mut ev = None;
             let update = a11y_pass(&ctx, events, |ui| {
-                ev = super::categories(ui, &mut icons, pos2(0.0, 0.0), 400.0, 200.0, &rows, keys);
+                ev = super::categories(
+                    ui,
+                    &mut icons,
+                    pos2(0.0, 0.0),
+                    400.0,
+                    200.0,
+                    &rows,
+                    keys,
+                    None,
+                );
             });
             (ev, update)
         };
@@ -4389,5 +4428,55 @@ mod tests {
             pass(false, vec![ask(tree, Action::Focus)]).0,
             Some(TreeEvent::Keys(None))
         ));
+    }
+
+    /// #2692: downloads dragged over the Categories tree: the row under the pointer is told, and
+    /// only a row that takes them is a target; with nothing dragged, nothing is told.
+    #[test]
+    fn the_categories_tree_tells_the_row_a_drag_is_over() {
+        use super::{IconKey, ShellIcons, TreeDrop, TreeRow};
+        let ctx = a11y_ctx();
+        let row = |label: &'static str, level| TreeRow {
+            level,
+            label: label.into(),
+            expander: (level == 0).then_some(true),
+            selected: false,
+            icon: IconKey::Silk("folder"),
+            badge: None,
+            count: None,
+        };
+        let rows = [
+            row("Queues", 0),
+            row("Main download queue", 1),
+            row("Night", 1),
+        ];
+        let mut icons = ShellIcons;
+        // The middle of row `k`: the tree starts under the caption, rows 16 px tall.
+        let at = |k: f32| {
+            pos2(
+                100.0,
+                super::pane_top() + super::MENU_H + 18.0 + 16.0 * k + 8.0,
+            )
+        };
+        let takes = |k: usize| k == 2;
+        for (k, over) in [(1.0, Some(1)), (2.0, Some(2)), (0.0, Some(0))] {
+            let mut drop = TreeDrop {
+                takes: &takes,
+                over: None,
+            };
+            a11y_pass(&ctx, vec![egui::Event::PointerMoved(at(k))], |ui| {
+                super::categories(
+                    ui,
+                    &mut icons,
+                    pos2(0.0, 0.0),
+                    400.0,
+                    200.0,
+                    &rows,
+                    false,
+                    Some(&mut drop),
+                );
+            });
+            assert_eq!(drop.over, over, "row {k}");
+        }
     }
 }
