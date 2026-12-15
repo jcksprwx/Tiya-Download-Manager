@@ -1091,6 +1091,27 @@ impl Job {
         }
     }
 
+    /// Its number of connections changed while it runs (#2687): only the engine's own file
+    /// downloads take it (a torrent's peers, a video's helper, a remote job or a ZIP's look
+    /// have no such number). Whether it took it.
+    pub fn set_connections(&self, n: u32) -> bool {
+        match self {
+            Job::File(d) => {
+                d.set_connections(n);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// How many connections it keeps open now (#2687): a file download's, once its
+    /// connections started (None for the others).
+    pub fn connections(&self) -> Option<u32> {
+        match self {
+            Job::File(d) => d.connections(),
+            _ => None,
+        }
+    }
     pub fn speed_limit(&self) -> Option<u64> {
         match self {
             Job::File(d) => d.speed_limit(),

@@ -928,6 +928,11 @@ pub enum ConnStatus {
         host: String,
         cap: u32,
     },
+    /// Closed because the download's number of connections was lowered to `wanted` while it
+    /// ran (#2687, [`Download::set_connections`]); what it received is kept.
+    Closed {
+        wanted: u32,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -1862,6 +1867,7 @@ impl Download {
             kept: Default::default(),
             mirrors: Default::default(),
             decode: Default::default(),
+            wanted: Default::default(),
         });
         let task = tokio::spawn(f(shared.clone(), cancel.clone()));
         Download {
@@ -1902,6 +1908,25 @@ impl Download {
         self.shared.limiter.get()
     }
 
+    /// Change how many connections this download keeps open while it runs (#2687), from 1 to
+    /// [`MAX_CONNECTIONS_UNLOCKED`]: lowered, the highest-numbered ones close as soon as they
+    /// have written what they received (their parts go to the others); raised, more open at
+    /// once, within what its server is known to allow. A download not under way yet starts
+    /// with it.
+    pub fn set_connections(&self, n: u32) {
+        let n = n.clamp(1, MAX_CONNECTIONS_UNLOCKED);
+        if self.shared.wanted.set(n) {
+            self.shared.event(format!(
+                "Connections: {n} wanted, changed while downloading"
+            ));
+        }
+    }
+
+    /// How many connections it keeps open now: as [`Download::set_connections`] set it, else
+    /// its options' number once its connections started (None before).
+    pub fn connections(&self) -> Option<u32> {
+        self.shared.wanted.get()
+    }
     pub async fn wait(self) -> Result<Outcome, Error> {
         match self.task.await {
             Ok(r) => r,
@@ -2010,6 +2035,9 @@ struct Shared {
     /// The content codings its answer came with, undone once every byte is in (#2643,
     /// [decode_part]): empty for a file sent as it is (or kept compressed, coding::plan).
     decode: Mutex<Vec<crate::coding::Coding>>,
+    /// How many connections it keeps open, changed while it runs (#2687,
+    /// [`Download::set_connections`]), and which are open.
+    wanted: crate::wanted::Wanted,
 }
 
 impl Shared {
@@ -5665,27 +5693,22 @@ where
 }
 
 /// Run connections until the planner is complete. Respawns a connection when work is left
-/// and none is running (e.g. the others retired).
+/// and none is running (e.g. the others retired). Opens more when the user raises the number of
+/// connections while it runs (#2687); the extra ones close by themselves when it is lowered
+/// (`Wanted::close`, in `worker`).
 async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     let mut set = JoinSet::new();
-    let mut next_id: WorkerId = 0;
     let probing = first.is_some();
     if let Some(body) = first {
         // The probe's body is byte 0 onward: reserve that segment for connection 0 before any
         // other connection can split or take it.
         ctx.shared.with_planner(|p| p.assign(0, None));
-        set.spawn(worker(ctx.clone(), 0, Some(body)));
-        next_id = 1;
+        open_connection(&ctx, &mut set, 0, Some(body));
     }
     // No more connections than the host is known to allow.
     let host = ctx.target().url.host_str().unwrap_or("").to_owned();
-    let learned = ctx.opts.host_limits.as_ref().and_then(|h| h.cap(&host));
-    let wanted = ctx.opts.connections();
-    if let Some(cap) = learned.filter(|c| *c < wanted) {
-        ctx.shared
-            .event(format!("{host} allows {cap} connection(s) (learned)"));
-    }
-    let max = learned.map_or(wanted, |c| c.min(wanted));
+    ctx.shared.wanted.start(ctx.opts.connections());
+    let max = allowed(&ctx, &host, true);
     // A small file starts with fewer connections (one per INITIAL_PIECE): opened all at once
     // they would cut it into slivers and fetch some twice (benchmark 2026-10-30: 256 KiB took
     // 13-19 requests; IDM, which ramps up in waves, took 4). Later splits still go down to
@@ -5707,10 +5730,12 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     } else {
         1
     };
-    while next_id < if held { scouts.min(max) } else { max } {
-        set.spawn(worker(ctx.clone(), next_id, None));
-        next_id += 1;
+    if !held {
+        // Each connection's first request asks for its own share and no more (a resume on more
+        // connections than it had shares what is left).
+        ctx.shared.with_planner(|p| p.spread(max));
     }
+    open_up_to(&ctx, &mut set, if held { scouts.min(max) } else { max }, 0);
     let mut last_err = None;
     loop {
         let joined = tokio::select! {
@@ -5720,14 +5745,31 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             },
             () = ctx.range_answered.notified(), if held => {
                 held = false;
-                if ctx.browser.is_some() && next_id < max {
+                // As many as wanted now (the number may have changed meanwhile).
+                let max = allowed(&ctx, &host, false).min(by_size.max(1)).max(1);
+                if ctx.browser.is_some() && ctx.shared.wanted.staying() < max as usize {
                     ctx.shared.event(format!(
                         "{host} takes ranges on the browser-like connection: {max} connections"
                     ));
                 }
-                while next_id < max {
-                    set.spawn(worker(ctx.clone(), next_id, None));
-                    next_id += 1;
+                open_up_to(&ctx, &mut set, max, 1);
+                continue;
+            }
+            // The user changed the number while it runs (#2687): more open now; fewer close by
+            // themselves. While the others wait for a range answer, they open with it; a server
+            // that ignores ranges keeps its one connection.
+            () = ctx.shared.wanted.changed() => {
+                if !held
+                    && ctx.ranges.load(Ordering::SeqCst) != RANGES_NO
+                    && !ctx.shared.with_planner(|p| p.is_complete())
+                {
+                    let max = allowed(&ctx, &host, true);
+                    let more = open_up_to(&ctx, &mut set, max, 1);
+                    if more > 0 {
+                        ctx.shared.event(format!(
+                            "Connections: {more} more opened, {max} in all"
+                        ));
+                    }
                 }
                 continue;
             }
@@ -5752,12 +5794,68 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             if let Some(e) = last_err.take() {
                 return Err(e); // the last connection exhausted its retries
             }
-            set.spawn(worker(ctx.clone(), next_id, None));
-            next_id += 1;
+            let id = ctx.shared.wanted.free_id(1);
+            open_connection(&ctx, &mut set, id, None);
         }
     }
     mirror_summary(&ctx);
     Ok(())
+}
+
+/// The connections this download may have now: the number wanted (its options', or the one
+/// set while it runs, #2687), no more than `host` is known to allow (`say`: said in the event
+/// log).
+fn allowed(ctx: &Ctx, host: &str, say: bool) -> u32 {
+    let wanted = ctx
+        .shared
+        .wanted
+        .get()
+        .unwrap_or_else(|| ctx.opts.connections());
+    let learned = ctx.opts.host_limits.as_ref().and_then(|h| h.cap(host));
+    if let Some(cap) = learned.filter(|c| say && *c < wanted) {
+        ctx.shared
+            .event(format!("{host} allows {cap} connection(s) (learned)"));
+    }
+    learned.map_or(wanted, |c| c.min(wanted)).max(1)
+}
+
+/// Open connections, numbered from `from` on (the lowest free numbers), until `max` are open and
+/// not closing. How many it opened.
+fn open_up_to(
+    ctx: &Arc<Ctx>,
+    set: &mut JoinSet<Result<(), Error>>,
+    max: u32,
+    from: WorkerId,
+) -> u32 {
+    let mut opened = 0;
+    while ctx.shared.wanted.staying() < max as usize {
+        let id = ctx.shared.wanted.free_id(from);
+        open_connection(ctx, set, id, None);
+        opened += 1;
+    }
+    opened
+}
+
+/// Connection `id`'s task (`worker`), counted open until it ends (`Wanted`), however it ends.
+fn open_connection(
+    ctx: &Arc<Ctx>,
+    set: &mut JoinSet<Result<(), Error>>,
+    id: WorkerId,
+    first: Option<Body>,
+) {
+    struct Ended(Arc<Shared>, WorkerId);
+    impl Drop for Ended {
+        fn drop(&mut self) {
+            self.0.wanted.ended(self.1);
+        }
+    }
+    ctx.shared.wanted.opened(id);
+    let ended = Ended(ctx.shared.clone(), id);
+    let ctx = ctx.clone();
+    set.spawn(async move {
+        let _ended = ended;
+        worker(ctx, id, first).await
+    });
 }
 
 /// Every byte is in: where they came from, in the event log (#1693). The own address's are the
@@ -5815,9 +5913,47 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         if ctx.cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let Some(a) = ctx.shared.with_planner(|p| p.assign(id, after.take())) else {
-            ctx.shared.conn(id, ConnView::finish);
+        // Fewer connections wanted now (#2687): this one is over the number, between two pieces
+        // of work (what it received is written): it closes, its part goes to the others.
+        if ctx.shared.wanted.close(id) {
+            ctx.shared.with_planner(|p| p.release(id));
+            let wanted = ctx.shared.wanted.get().unwrap_or(1);
+            ctx.shared.event(format!(
+                "Connection {}: closed, {wanted} connection(s) wanted",
+                id + 1
+            ));
+            ctx.shared.conn(id, |c| {
+                c.status = ConnStatus::Closed { wanted };
+                c.speed = 0;
+            });
             return Ok(());
+        }
+        // Nothing worth splitting: a stalled connection's last piece (`receive` tells it to
+        // reconnect), unless connections are quiet on purpose (`minds_slowness`).
+        let stalls = minds_slowness(&ctx);
+        let next = ctx.shared.with_planner(|p| {
+            let a = p
+                .assign(id, after.take())
+                .or_else(|| stalls.then(|| p.take_stalled(id)).flatten());
+            (a, p.is_complete())
+        });
+        let a = match next {
+            (Some(a), _) => a,
+            (None, true) => {
+                ctx.shared.conn(id, ConnView::finish);
+                return Ok(());
+            }
+            // Others are still at work: stay ready (no socket held) to take over from one that
+            // stalls or fails, instead of leaving the end to it alone.
+            (None, false) => {
+                ctx.shared.conn(id, ConnView::finish);
+                cancellable(&ctx.cancel, async {
+                    tokio::time::sleep(IDLE_LOOK).await;
+                    Ok(())
+                })
+                .await?;
+                continue;
+            }
         };
         // Its own address, or a mirror in use (#1693); the first answer is the own address's.
         let mut target = if first.is_some() {
@@ -7451,9 +7587,44 @@ async fn receive(
     let mut pace = Pace::new();
     let mut checked = std::time::Instant::now();
     loop {
-        let next = tokio::select! {
-            _ = ctx.cancel.cancelled() => None,
-            n = body.chunk() => Some(n),
+        let next = {
+            // One read, kept while the connection looks up (an FTP read would restart its
+            // timeout).
+            let mut read = std::pin::pin!(body.chunk());
+            loop {
+                tokio::select! {
+                    _ = ctx.cancel.cancelled() => break None,
+                    n = &mut read => break Some(n),
+                    _ = look_up.tick() => {
+                        // Nothing arrives: what it holds goes to the disk all the same (a
+                        // takeover may have left its segment waiting for just these bytes) ...
+                        if out.pending() > 0
+                            && let Some(end) = out.step(&mut pace).await?
+                        {
+                            return Ok(Received::Complete(end));
+                        }
+                        // Over the number of connections wanted now (#2687): it stops here,
+                        // once what it holds is written.
+                        if ctx.shared.wanted.over(id) {
+                            return Ok(match out.finish(&mut pace).await? {
+                                Some(end) => Received::Complete(end),
+                                None => Received::Lost,
+                            });
+                        }
+                        // ... and silent while the others receive, it reconnects; not while the
+                        // disk sets the pace, as for a slow one (`too_slow`).
+                        if minds_slowness(ctx)
+                            && !disk_sets_the_pace(ctx)
+                            && ctx.shared.with_planner(|p| p.stalled(id))
+                        {
+                            return match out.finish(&mut pace).await? {
+                                Some(end) => Ok(Received::Complete(end)),
+                                None => Err(Error::SlowConnection),
+                            };
+                        }
+                    }
+                }
+            }
         };
         let Some(next) = next else {
             // Paused or stopped: the connection closes now, whatever the disk still has to do
@@ -7559,6 +7730,14 @@ async fn receive(
                     if should_shed(ctx, id, &pace, out.next()) {
                         out.finish(&mut pace).await?;
                         return Err(Error::SlowConnection);
+                    }
+                    // Over the number of connections wanted now (#2687): what it received is
+                    // written, the rest of its part goes to the others (`worker` closes it).
+                    if ctx.shared.wanted.over(id) {
+                        return Ok(match out.finish(&mut pace).await? {
+                            Some(end) => Received::Complete(end),
+                            None => Received::Lost,
+                        });
                     }
                 }
                 if full {
@@ -7820,7 +7999,12 @@ impl Drop for Writer<'_> {
 /// How much memory a connection may fill while the disk takes its writes (`HOLD_MAX`, shared
 /// by the connections this download may open), counted as `Writer::in_memory` counts it.
 fn hold_cap(ctx: &Ctx) -> u64 {
-    HOLD_MAX / u64::from(ctx.opts.connections().max(1))
+    let connections = ctx
+        .shared
+        .wanted
+        .get()
+        .unwrap_or_else(|| ctx.opts.connections());
+    HOLD_MAX / u64::from(connections.max(1))
 }
 
 /// The memory a connection's bytes not yet written take: `writing` batches on their way to the
