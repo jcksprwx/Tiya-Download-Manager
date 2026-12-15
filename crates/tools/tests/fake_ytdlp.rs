@@ -924,7 +924,7 @@ fn part_checks(me: &Path) {
             engine,
             None,
             Some(part),
-            mdm_tools::video::Container::Mp4,
+            tdm_tools::video::Container::Mp4,
         )
         .expect("started")
     };
@@ -1713,7 +1713,7 @@ fn saved_checks(me: &Path) {
         None,
         Some(hook),
         None,
-        mdm_tools::video::Container::Mp4,
+        tdm_tools::video::Container::Mp4,
     )
     .expect("started");
     let end = Instant::now() + Duration::from_secs(120);
@@ -1827,7 +1827,7 @@ fn merge_checks(me: &Path) {
 /// single file moved into one (`--remux-video mkv`), on the choice's run and the download's alike;
 /// a sound alone keeps its own file (an MP4 merge as before, no remux), and so does an MP4 video.
 fn container_checks(me: &Path) {
-    use mdm_tools::video::Container;
+    use tdm_tools::video::Container;
     let runs_of = |selector: &str, container: Container| -> Vec<Vec<String>> {
         let tools = tempfile::tempdir().unwrap();
         let out = tempfile::tempdir().unwrap();
@@ -1848,7 +1848,6 @@ fn container_checks(me: &Path) {
             None,
             &Default::default(),
             &Subs::default(),
-            Vec::new(),
             None,
             None,
             None,
@@ -1926,7 +1925,7 @@ fn container_checks(me: &Path) {
 /// format and skips the download, the first subtitle file is the download's, the others beside
 /// it; refused ones are asked again as beside a video; none saved fails it, said so.
 fn subs_only_checks(me: &Path) {
-    use mdm_tools::resolve::SUBS_ONLY;
+    use tdm_tools::resolve::SUBS_ONLY;
     let subs = |langs: &[&str]| Subs {
         langs: langs.iter().map(|l| l.to_string()).collect(),
         automatic: true,
@@ -2087,7 +2086,7 @@ fn preloaded_checks(me: &Path) {
             None,
             None,
             None,
-            mdm_tools::video::Container::Mp4,
+            tdm_tools::video::Container::Mp4,
         )
         .expect("started");
         let end = Instant::now() + Duration::from_secs(120);

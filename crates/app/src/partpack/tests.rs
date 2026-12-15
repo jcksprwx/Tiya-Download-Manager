@@ -162,11 +162,11 @@ fn an_import_never_replaces_what_is_in_the_folder() {
     let here = tempfile::tempdir().unwrap();
     let there = tempfile::tempdir().unwrap();
     let src = stopped(here.path(), "report.bin", 300_000, &SEGS);
-    let pkg = here.path().join("p.mdmpart");
+    let pkg = here.path().join("p.tdmpart");
     exported(&src, false, &pkg);
     std::fs::write(there.path().join("report.bin"), b"the person's own file").unwrap();
     std::fs::write(
-        there.path().join("report (2).bin.mdm.part"),
+        there.path().join("report (2).bin.tdm.part"),
         b"another's part",
     )
     .unwrap();
@@ -178,7 +178,7 @@ fn an_import_never_replaces_what_is_in_the_folder() {
         b"the person's own file"
     );
     assert_eq!(
-        std::fs::read(there.path().join("report (2).bin.mdm.part")).unwrap(),
+        std::fs::read(there.path().join("report (2).bin.tdm.part")).unwrap(),
         b"another's part"
     );
 }

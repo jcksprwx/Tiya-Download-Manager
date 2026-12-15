@@ -75,9 +75,9 @@ async fn main() {
         .map(str::to_owned)
         .collect();
     let encryption = match std::env::var("MDM_SWARM_ENCRYPTION").as_deref() {
-        Ok("off") => mdm_torrent::Encryption::Disabled,
-        Ok("require") => mdm_torrent::Encryption::Require,
-        _ => mdm_torrent::Encryption::Prefer,
+        Ok("off") => tdm_torrent::Encryption::Disabled,
+        Ok("require") => tdm_torrent::Encryption::Require,
+        _ => tdm_torrent::Encryption::Prefer,
     };
     let own_addresses = !lsd && std::env::var("MDM_SWARM_OWN_ADDRESSES").is_ok_and(|v| v == "1");
     let torrent = made.as_bytes().expect("torrent written").to_vec();

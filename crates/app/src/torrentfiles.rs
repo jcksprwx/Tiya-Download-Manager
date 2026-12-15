@@ -124,15 +124,15 @@ impl TorrentFiles {
             crate::i18n::tn(rows.len() as u64, "{n} file", "{n} files"),
             crate::model::size(total)
         );
-        Some(Self {
-            id: item.id,
-            heading,
-            rows,
         let source = Source {
             host: host.clone(),
             hash: spec.hash.clone(),
             chosen: spec.files.clone(),
         };
+        Some(Self {
+            id: item.id,
+            heading,
+            rows,
             base: root,
             complete,
             pending: None,
@@ -267,7 +267,7 @@ impl TorrentFiles {
                 changed = update_from_tree(&mut view.tree, &mut self.rows);
                 if let Some(name) = self.asked.take()
                     && let Some(&m) = view.tree.rows().first()
-                    && let Some(index) = view.tree.a_file_in(m)
+                    && let Some(index) = view.tree.file(m)
                 {
                     let mut b =
                         RenameBox::new(index, usize::from(view.tree.depth(m)), view.tree.name(m));
@@ -278,7 +278,7 @@ impl TorrentFiles {
                     self.renaming = Some(b);
                 }
                 if let Some(m) = view.take_rename()
-                    && let Some(index) = view.tree.a_file_in(m)
+                    && let Some(index) = view.tree.file(m)
                 {
                     self.renaming = Some(RenameBox::new(
                         index,
@@ -375,7 +375,8 @@ fn build_tree(rows: &[FileRow], levels: &[u8]) -> crate::filetree::FileTree {
             level: levels.get(*i).copied().unwrap_or(0),
             padding: f.padding,
         }),
-    ).with_renames(rows.len() > 1)
+        true,
+    )
 }
 
 impl TorrentFiles {
@@ -625,10 +626,6 @@ fn entries(rows: &[FileRow]) -> Vec<tdm_torrent::FileEntry> {
         files[*i] = f.clone();
     }
     files
-}
-
-        true,
-    )
 }
 
 /// How far a file is (its Done column on the desktop), or Skipped.

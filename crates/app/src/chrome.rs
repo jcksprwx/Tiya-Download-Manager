@@ -4451,11 +4451,11 @@ mod tests {
             row("Night", 1),
         ];
         let mut icons = ShellIcons;
-        // The middle of row `k`: the tree starts under the caption, rows 16 px tall.
+        // The middle of row `k`: the tree starts under the caption (y0 + 19.0).
         let at = |k: f32| {
             pos2(
                 100.0,
-                super::pane_top() + super::MENU_H + 18.0 + 16.0 * k + 8.0,
+                super::pane_top() + super::MENU_H + 19.0 + super::tree_row_h() * (k + 0.5),
             )
         };
         let takes = |k: usize| k == 2;

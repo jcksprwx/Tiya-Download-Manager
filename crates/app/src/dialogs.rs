@@ -1570,6 +1570,7 @@ impl AddUrlLayout {
             address_label: egui::pos2(pad, 24.0),
             address: r(o, pad, 32.0, w, field),
             group: None,
+            page_files: vec2(pad, 88.0),
             check: vec2(pad, 112.0),
             login_label: egui::pos2(pad, 150.0),
             login: r(o, pad, 158.0, w, field),
@@ -2055,7 +2056,6 @@ impl FileInfo {
             once_certs: Vec::new(),
             new_allowed_certs: Vec::new(),
             cert_ask: None,
-            width: None,
         }
     }
 
@@ -2536,10 +2536,7 @@ impl FileInfo {
         let start = [kept[0].max(lay.client[0]), kept[1].max(lay.client[1])];
         // The boxes show Save As as it is now (#2488).
         self.split.follow(&self.save_as);
-        let out = if crate::app::phone::active(ctx) {
-            self.phone_window(ctx, nth, &mut open_zip)
-        } else {
-            sizable_window_nth(
+        let out = sizable_window_nth(
                 ctx,
                 FILE_INFO,
                 "Download File Info",
@@ -2625,34 +2622,33 @@ impl FileInfo {
                     if save.lost_focus() || name_box.lost_focus() {
                         self.split.settle();
                     }
-                    if self.name_too_long() {
-                        winui::error_frame(&p, name_rc);
-                    }
                     // The arrow: the folders saved to before.
                     if winui::combo_arrow(ui, save_rc, "save-as", self.folders_open).clicked()
                         || winui::combo_keys(ui, &save)
                     {
                         self.folders_open = !self.folders_open;
                     }
-                    // Up / Down step through the folders saved to before (the file name stays).
-                    let dir = Path::new(&self.save_as).parent().map(|d| d.to_path_buf());
-                    let at = self
-                        .folders
-                        .iter()
-                        .map(|f| display_path(Path::new(f)))
-                        .collect();
-                    if let Some(i) = winui::drop_list(
-                        ui,
-                        &own("save-as-history"),
-                        save_rc,
-                        &shown,
-                        crate::i18n::t("No folders yet"),
-                        &mut self.folders_open,
-                    ) {
-                        let folder = PathBuf::from(&self.folders[i]);
-                        self.set_folder(&folder);
+                    // Left / Right move its caret, not the focus to "..." beside it (#812).
+                    winui::keep_edit_keys(ui, &save, self.folders_open);
+                    let folders_were_open = self.folders_open;
+                    if self.folders_open {
+                        let shown: Vec<String> = self
+                            .folders
+                            .iter()
+                            .map(|f| display_path(Path::new(f)))
+                            .collect();
+                        if let Some(i) = winui::drop_list(
+                            ui,
+                            &own("save-as-history"),
+                            save_rc,
+                            &shown,
+                            crate::i18n::t("No folders yet"),
+                            &mut self.folders_open,
+                        ) {
+                            let folder = PathBuf::from(&self.folders[i]);
+                            self.set_folder(&folder);
+                        }
                     }
-                }
                 // "...": the system's Save dialog, its folder and file name (#1088).
                 let browse = winui::small_button(ui, lay.browse.translate(v), "...");
                 winui::name(&browse, crate::i18n::t("Browse"));
@@ -2761,81 +2757,6 @@ impl FileInfo {
                     }
                     Some(Err(reason)) => {
                         let text = reason.text();
-
-                    // Held back while the address or the file's name can't be downloaded to (an
-                    // empty Save As, or a folder, made it the profile folder).
-                    let blocked = self.start_blocked(ui.ctx());
-                    let (later_kind, start_kind) = if blocked.is_some() {
-                        (ButtonKind::Disabled, ButtonKind::Disabled)
-                    } else {
-                        (ButtonKind::Normal, ButtonKind::Default)
-                    };
-                    // The row as wide as its labels in this language need (#192), ending where it
-                    // ends in English (a phone's: the screen's width in thirds).
-                    let [later_rc, start_rc, cancel_rc] = match lay.buttons {
-                        Some(b) => b.map(|b| b.translate(v)),
-                        None => {
-                            let [later_at, start_at, cancel_at] = winui::button_row(
-                                &p,
-                                &[
-                                    ("Download Later", 97.0, 109.0),
-                                    ("Start Download", 225.0, 109.0),
-                                    ("Cancel", 352.0, 109.0),
-                                ],
-                                19.0,
-                                11.0,
-                                200.0,
-                            )[..] else {
-                                unreachable!("three buttons")
-                            };
-                            [later_at, start_at, cancel_at]
-                                .map(|(x, w)| r(o, x, 206.0 + NAME_ROW + dy + h, w, 21.0))
-                        }
-                    };
-                    let later =
-                        winui::button(ui, later_rc, "Download Later", later_kind, false, Some(9));
-                    let later =
-                        winui::why_disabled(later, blocked.is_some(), blocked.unwrap_or(""));
-                    let start =
-                        winui::button(ui, start_rc, "Start Download", start_kind, true, Some(0));
-                    let start =
-                        winui::why_disabled(start, blocked.is_some(), blocked.unwrap_or(""));
-                    let cancel =
-                        winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, Some(0));
-
-                    // Right column, centred on x ≈ 516 (+ cx): file icon, size, Preview.
-                    // The shell's own 32 px icon for this file type, as IDM shows.
-                    let ext = Path::new(&self.save_as)
-                        .extension()
-                        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-                        .unwrap_or_default();
-                    icons.paint(ui, crate::chrome::IconKey::ExtLarge(ext), o + lay.icon);
-                    let (size, reason) = match &self.info {
-                        None => ("...".to_owned(), None),
-                        Some(Ok(pi)) => (
-                            // i18n: a download's size is not known (the server didn't say)
-                            pi.size
-                                .map_or(crate::i18n::t("unknown").to_owned(), dialog_size),
-                            None,
-                        ),
-                        // i18n: in Download File Info, where the size goes: the address didn't answer
-                        Some(Err(e)) => (
-                            crate::i18n::t("Error").to_owned(),
-                            Some(e.text().to_owned()),
-                        ),
-                    };
-                    let w = winui::text_width(&p, &size);
-                    let size_x = if lay.size_centred {
-                        lay.size.x - w / 2.0
-                    } else {
-                        lay.size.x
-                    };
-                    let size_at =
-                        winui::text(&p, o.x + size_x, o.y + lay.size.y, &size, winui::TEXT());
-                    // Why the address didn't answer (not found, sign-in needed…): on hover, copyable.
-                    if let Some(reason) = reason {
-                        winui::copyable(ui, size_at, own("file-info-error"), &reason, true);
-                    }
                         winui::select_fit(
                             ui,
                             sx,
@@ -3197,10 +3118,10 @@ impl FileInfoLayout {
     /// last rows (Download through, Server, the buttons) stay at its bottom.
     fn desktop(wide: f32, cx: f32, dy: f32, g: f32, h: f32) -> Self {
         let o = Pos2::ZERO;
-        // A label beside its box shares the box's text baseline (winui::label_beside).
+        // A label beside its box shares the box's text baseline.
         let label = |x, beside: egui::Rect| LabelAt {
             x,
-            y: winui::label_beside(beside),
+            y: winui::baseline_in(beside.top(), beside.height()),
             right: true,
         };
         // Everything under Save to is a File name row lower than IDM has it.
@@ -3217,8 +3138,8 @@ impl FileInfoLayout {
             category_label: label(88.0, category),
             category,
             new_category: r(o, 276.0, 35.0, 22.0, 21.0),
-            save_label: label(88.0, 76.0),
-            save: r(o, 96.0, 63.0, 335.0 + g, 21.0),
+            save_label: label(88.0, save),
+            save,
             browse: r(o, 439.0 + g, 64.0, 22.0, 21.0),
             name_label: label(88.0, name),
             name,
@@ -3267,6 +3188,8 @@ impl FileInfoLayout {
             save_label: label(160.0),
             save: r(o, pad, 168.0, w - small - 8.0, field),
             browse: r(o, pad + w - small, 168.0, small, field),
+            name_label: label(196.0),
+            name: r(o, pad, 204.0, w, field),
             group: None,
             remember: vec2(pad, 218.0),
             folder: r(o, pad, 242.0, w, field),

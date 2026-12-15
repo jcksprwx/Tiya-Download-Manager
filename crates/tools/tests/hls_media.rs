@@ -568,9 +568,9 @@ fn a_stream_plays_from_its_start_while_it_downloads() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let lab = lab(&rt, m);
     for (name, seconds, container) in [
-        ("ts", 75, mdm_tools::pieces::Container::Ts),
-        ("fmp4", 25, mdm_tools::pieces::Container::Mp4),
-        ("aes", 25, mdm_tools::pieces::Container::Ts),
+        ("ts", 75, tdm_tools::pieces::Container::Ts),
+        ("fmp4", 25, tdm_tools::pieces::Container::Mp4),
+        ("aes", 25, tdm_tools::pieces::Container::Ts),
     ] {
         let stream_bytes = served(&m.join(name));
         let size = stream_bytes.len() as u64;
@@ -588,7 +588,7 @@ fn a_stream_plays_from_its_start_while_it_downloads() {
                 break p;
             }
             assert!(Instant::now() < end, "still running: {:#?}", log_of(&p));
-            if p.merging.is_none() && p.stage() == mdm_tools::video::Stage::Downloading {
+            if p.merging.is_none() && p.stage() == tdm_tools::video::Stage::Downloading {
                 most = most.max(on_disk(out.path()));
             }
             let share = [30, 60].get(looked.len()).copied();

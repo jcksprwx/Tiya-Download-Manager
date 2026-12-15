@@ -852,6 +852,30 @@ async fn a_dead_link_is_not_retried() {
 #[tokio::test]
 async fn the_number_of_connections_changes_while_it_runs() {
     use tdm_engine::download::ConnStatus;
+    let start_in = |s: &LabServer, path: &str, dir: &std::path::Path, opts: Options| {
+        Download::start(
+            Request {
+                url: s.url(path).parse().unwrap(),
+                headers: Default::default(),
+                dest: Destination::Dir(dir.to_owned()),
+            },
+            opts,
+        )
+    };
+    let receiving = |dl: &Download| {
+        dl.snapshot()
+            .connections
+            .iter()
+            .filter(|c| matches!(c.status, ConnStatus::Receiving))
+            .count()
+    };
+    async fn until(what: &str, mut cond: impl FnMut() -> bool) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while !cond() {
+            assert!(std::time::Instant::now() < deadline, "timed out waiting for: {what}");
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
     // 128 KB/s a connection: 16 MiB takes long enough for both changes.
     let s = server("rate=128K").await;
     let dir = tempfile::tempdir().unwrap();

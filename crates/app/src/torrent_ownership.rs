@@ -960,8 +960,8 @@ impl Ownership {
     /// nothing inside to rename.
     pub fn renamed(&self, data: &Path, from: &Path, to: &Path) -> io::Result<Ownership> {
         if self.files.len() < 2
-            || mdm_torrent::check_relative_path(from).is_err()
-            || mdm_torrent::check_relative_path(to).is_err()
+            || tdm_torrent::check_relative_path(from).is_err()
+            || tdm_torrent::check_relative_path(to).is_err()
         {
             return Err(io::ErrorKind::InvalidInput.into());
         }

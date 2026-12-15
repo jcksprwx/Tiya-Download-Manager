@@ -247,6 +247,14 @@ impl PlaylistView {
         }
     }
 
+    pub fn set_container(&mut self, chosen: tdm_tools::video::Container, merge: bool) {
+        self.mkv = self.container_for(merge, chosen) == tdm_tools::video::Container::Mkv;
+    }
+
+    fn saved_ext(&self) -> &'static str {
+        if self.mkv { "mkv" } else { self.ext }
+    }
+
     /// List from entry `from`: to the end when the size is known, else a page.
     fn list_from(&mut self, from: u64) {
         let to = self.paged.then(|| from + PAGE - 1);

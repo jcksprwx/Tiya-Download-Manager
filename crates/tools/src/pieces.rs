@@ -1031,6 +1031,8 @@ async fn join_whole(run: &Run) {
         run.shared.note(format!(
             "The pieces can't be joined as they come ({e}): they are joined at the end"
         ));
+    }
+}
 
 /// The pieces in `dir` (`n` of them) one after another into `path` (through its part file), then
 /// the folder removed. The file's size.
@@ -1043,6 +1045,13 @@ fn join(dir: &Path, n: usize, path: &Path) -> std::io::Result<u64> {
         let mut f = std::fs::File::open(piece_file(dir, i))?;
         size += std::io::copy(&mut f, &mut out)?;
     }
+    out.flush()?;
+    out.into_inner()
+        .map_err(std::io::IntoInnerError::into_error)?
+        .sync_all()?;
+    std::fs::rename(&part, path)?;
+    let _ = std::fs::remove_dir_all(dir);
+    Ok(size)
 }
 
 /// One connection: the next piece not taken, until none is left.
@@ -2235,7 +2244,7 @@ mod tests {
     fn pieces_an_earlier_version_left_are_joined_as_they_are() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 4, "rate=4M");
         let tmp = tempfile::tempdir().unwrap();
@@ -2355,7 +2364,7 @@ mod tests {
     fn a_stream_grows_from_its_start_while_it_downloads() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 12, "rate=1M");
         let tmp = tempfile::tempdir().unwrap();

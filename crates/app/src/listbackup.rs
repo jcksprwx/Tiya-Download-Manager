@@ -428,7 +428,6 @@ pub fn plan(
         next += 1;
         // Another list's: its summary group and its aria2 GID are that list's numbers.
         i.group = None;
-        i.aria2 = None;
         if let Some(p) = &mut i.package {
             p.id = *package_of.entry(p.id).or_insert_with(|| {
                 next_package += 1;
@@ -516,7 +515,6 @@ fn settle(
     i.waits_for_address = false;
     i.move_from = None;
     i.replace_file = None;
-    i.preview_made.clear();
     let plain = |n: &Option<String>| n.as_deref().is_none_or(plain_file_name);
     if !plain(&i.rename_on_complete) {
         i.rename_on_complete = None;
@@ -1195,7 +1193,6 @@ mod tests {
         let settings = Settings {
             max_connections: 12,
             proxy_pass: "S3CRET-proxy".into(),
-            aria2_token: "S3CRET-aria2".into(),
             archive_passwords: "S3CRET-zip".into(),
             site_logins: vec![("a.test".into(), "me".into(), "S3CRET-site".into())],
             debrid_accounts: vec![crate::settings::DebridAccount {
@@ -1209,7 +1206,6 @@ mod tests {
                 id: 7,
                 name: "Books".into(),
                 types: "EPUB PDF".into(),
-                sites: String::new(),
                 folder: Some(dl("Books").to_string_lossy().into_owned()),
             }],
             ..Default::default()
@@ -1317,7 +1313,6 @@ mod tests {
             id: 3,
             name: "books".into(),
             types: "EPUB".into(),
-            sites: String::new(),
             folder: None,
         };
         let plan = plan(
@@ -1526,7 +1521,6 @@ mod tests {
         let fine = &mut rows[8];
         fine.replace_file = Some(system().join("hal.dll"));
         fine.move_from = Some(system().join("hal.dll"));
-        fine.preview_made = vec![system().join("ntdll.dll")];
         fine.rename_on_complete = Some(r"..\..\evil.exe".into());
         fine.testing = true;
         fine.waits_for_address = true;
@@ -1560,7 +1554,6 @@ mod tests {
             id: 9,
             name: "Tools".into(),
             types: "EXE".into(),
-            sites: String::new(),
             folder: Some(startup().to_string_lossy().into_owned()),
         }];
         rows[0].category = Category::Custom(9);
@@ -1598,7 +1591,6 @@ mod tests {
                 "{}",
                 i.url
             );
-            assert!(i.preview_made.is_empty(), "{}", i.url);
             assert!(i.rename_on_complete.is_none(), "{}", i.url);
             // Moved to its category's Downloads folder, a plain name there; or kept where it was.
             let dir = fallback(i.category);
@@ -1685,7 +1677,6 @@ mod tests {
                 None,
             )
             .all_files();
-            assert!(i.preview_made.is_empty());
             for f in files {
                 assert!(Shut::now().allows(&i.dest), "{}", i.dest.display());
                 assert_eq!(f.parent(), i.dest.parent(), "{}", f.display());

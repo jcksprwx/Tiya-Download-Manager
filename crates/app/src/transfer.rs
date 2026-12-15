@@ -29,6 +29,25 @@ pub enum ListRead {
 /// Read `path` as Import does: at most [`IMPORT_LIMIT`] bytes, its downloads found. May wait
 /// (a sleeping disk, a network folder) and takes a moment on a large file: never on the
 /// window's thread.
+/// Decode a dropped list/shortcut file's bytes (UTF-8, UTF-16LE BOM, or UTF-16BE BOM).
+pub fn list_text(bytes: &[u8]) -> String {
+    if let Some(rest) = bytes.strip_prefix(b"\xFF\xFE") {
+        let u16s: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        String::from_utf16_lossy(&u16s)
+    } else if let Some(rest) = bytes.strip_prefix(b"\xFE\xFF") {
+        let u16s: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
+        String::from_utf16_lossy(&u16s)
+    } else {
+        String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)).into_owned()
+    }
+}
+
 pub fn read_list(path: &Path) -> ListRead {
     read_list_within(path, IMPORT_LIMIT)
 }

@@ -3593,16 +3593,19 @@ mod tests {
             ratio: Some(2.0),
             secs: None,
             idle_secs: None,
+            seeds: None,
         };
         let hour = SharingLimits {
             ratio: None,
             secs: Some(3600),
             idle_secs: None,
+            seeds: None,
         };
         let both = SharingLimits {
             ratio: Some(2.0),
             secs: Some(3600),
             idle_secs: None,
+            seeds: None,
         };
         assert_eq!(sharing_limit_reached(&spec(10_000, 99_999), 100, off), None);
         assert_eq!(sharing_limit_reached(&spec(199, 0), 100, ratio2), None);

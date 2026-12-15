@@ -1,6 +1,6 @@
 //! Add URL's "Add the page's files instead of the page": a web page's address given with that
 //! box ticked is read for its links as Link grabber reads a page given on its own
-//! (`mdm_engine::page_links`), and the files among them (not the page itself, not other pages,
+//! (`tdm_engine::page_links`), and the files among them (not the page itself, not other pages,
 //! not other schemes) go to Link grabber's list, ticked, in a package named after the page, to
 //! be picked there before any becomes a download. An address that isn't a page, or a page
 //! without such files, is added as any address is. The link filter is zahef's (#3044).

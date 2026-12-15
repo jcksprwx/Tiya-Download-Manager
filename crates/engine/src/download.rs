@@ -5796,11 +5796,6 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     } else {
         1
     };
-    if !held {
-        // Each connection's first request asks for its own share and no more (a resume on more
-        // connections than it had shares what is left).
-        ctx.shared.with_planner(|p| p.spread(max));
-    }
     open_up_to(&ctx, &mut set, if held { scouts.min(max) } else { max }, 0);
     let mut last_err = None;
     loop {
@@ -5994,32 +5989,9 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             });
             return Ok(());
         }
-        // Nothing worth splitting: a stalled connection's last piece (`receive` tells it to
-        // reconnect), unless connections are quiet on purpose (`minds_slowness`).
-        let stalls = minds_slowness(&ctx);
-        let next = ctx.shared.with_planner(|p| {
-            let a = p
-                .assign(id, after.take())
-                .or_else(|| stalls.then(|| p.take_stalled(id)).flatten());
-            (a, p.is_complete())
-        });
-        let a = match next {
-            (Some(a), _) => a,
-            (None, true) => {
-                ctx.shared.conn(id, ConnView::finish);
-                return Ok(());
-            }
-            // Others are still at work: stay ready (no socket held) to take over from one that
-            // stalls or fails, instead of leaving the end to it alone.
-            (None, false) => {
-                ctx.shared.conn(id, ConnView::finish);
-                cancellable(&ctx.cancel, async {
-                    tokio::time::sleep(IDLE_LOOK).await;
-                    Ok(())
-                })
-                .await?;
-                continue;
-            }
+        let Some(a) = ctx.shared.with_planner(|p| p.assign(id, after.take())) else {
+            ctx.shared.conn(id, ConnView::finish);
+            return Ok(());
         };
         // Its own address, or a mirror in use (#1693); the first answer is the own address's.
         let mut target = if first.is_some() {
@@ -7652,6 +7624,7 @@ async fn receive(
     let mut out = Writer::new(ctx, id, from);
     let mut pace = Pace::new();
     let mut checked = std::time::Instant::now();
+    let mut look_up = tokio::time::interval(std::time::Duration::from_millis(500));
     loop {
         let next = {
             // One read, kept while the connection looks up (an FTP read would restart its
@@ -7676,17 +7649,6 @@ async fn receive(
                                 Some(end) => Received::Complete(end),
                                 None => Received::Lost,
                             });
-                        }
-                        // ... and silent while the others receive, it reconnects; not while the
-                        // disk sets the pace, as for a slow one (`too_slow`).
-                        if minds_slowness(ctx)
-                            && !disk_sets_the_pace(ctx)
-                            && ctx.shared.with_planner(|p| p.stalled(id))
-                        {
-                            return match out.finish(&mut pace).await? {
-                                Some(end) => Ok(Received::Complete(end)),
-                                None => Err(Error::SlowConnection),
-                            };
                         }
                     }
                 }

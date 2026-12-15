@@ -2910,6 +2910,10 @@ mod tests {
             fn row(&self, i: usize) -> Row {
                 self.made.borrow_mut().push(i);
                 Row {
+                    id: i as u64 + 1,
+                    can_pause: false,
+                    can_resume: false,
+                    can_open_folder: false,
                     status_group: "Complete",
                     status_icon: crate::icons::StatusIcon::Complete,
                     warned: false,

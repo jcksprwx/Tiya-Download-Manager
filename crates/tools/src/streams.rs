@@ -933,7 +933,8 @@ fn fetch_pieces(
     // The stream's pieces no longer grow (joined, stopped or failed): nothing to Preview of it.
     {
         let sizes = sizes(plan, known);
-        let (before, total) = sums(&sizes, i);
+        let before: u64 = sizes[..i].iter().map(|s| s.unwrap_or(0)).sum();
+        let total = sizes.iter().copied().sum::<Option<u64>>();
         report.progress(
             before.saturating_add(shared.downloaded()),
             total,

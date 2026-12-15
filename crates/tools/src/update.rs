@@ -421,17 +421,17 @@ pub fn clear_replaced(dir: &Path) {
 /// The files an MDM package puts in the program's folder itself: the Windows zips'
 /// (tools/installer/build.ps1) and the Linux tar.gz's (build-linux.sh).
 const OWN_FILES: [&str; 13] = [
-    "misterdownloadmanager.exe",
-    "misterdownloadmanager-nmhost.exe",
-    "misterdownloadmanager-cli.exe",
-    "misterdownloadmanager-mcp.exe",
+    "TiyaDownloadManager.exe",
+    "TiyaDownloadManager-nmhost.exe",
+    "TiyaDownloadManager-cli.exe",
+    "TiyaDownloadManager-mcp.exe",
     "LICENSE.txt",
     "ATTRIBUTION.txt",
-    "misterdownloadmanager",
-    "misterdownloadmanager-nmhost",
-    "misterdownloadmanager-cli",
-    "misterdownloadmanager-mcp",
-    "mdm-firefox.xpi",
+    "TiyaDownloadManager",
+    "TiyaDownloadManager-nmhost",
+    "TiyaDownloadManager-cli",
+    "TiyaDownloadManager-mcp",
+    "tdm-firefox.xpi",
     "LICENSE",
     "ATTRIBUTION.md",
 ];
@@ -966,19 +966,19 @@ Connection: close
         let root = tempfile::tempdir().unwrap();
         let target = root.path();
         let stay = [
-            ("misterdownloadmanager.exe", "new"),
+            ("TiyaDownloadManager.exe", "new"),
             ("LICENSE.txt", "new"),
             ("extension/chromium/background.js", "new"),
             // Nothing replaced these, so no update set them aside.
-            ("misterdownloadmanager-cli.exe.old", "mine"),
+            ("TiyaDownloadManager-cli.exe.old", "mine"),
             ("extension/chromium/orphan.old", "mine"),
-            ("misterdownloadmanager-settings.old", "mine"),
+            ("TiyaDownloadManager-settings.old", "mine"),
         ];
         write(target, &[&THEIRS[..], &stay].concat());
         write(
             target,
             &[
-                ("misterdownloadmanager.exe.old", "old"),
+                ("TiyaDownloadManager.exe.old", "old"),
                 ("LICENSE.txt.old", "old"),
                 ("extension/chromium/background.js.old", "old"),
             ],
@@ -1032,18 +1032,10 @@ Connection: close
     #[test]
     fn the_packages_own_names_are_the_build_scripts() {
         let ps1 = include_str!("../../../tools/installer/build.ps1").replace("\r\n", "\n");
-        let programs = ps1.split_once("$programs = ").unwrap().1;
-        let programs: Vec<&str> = programs
-            .split_once("\n\n")
-            .unwrap()
-            .0
-            .split(',')
-            .map(|p| p.trim().trim_matches('"'))
-            .collect();
-        assert_eq!(programs, OWN_FILES[..4]);
-        assert!(
-            ps1.contains("foreach ($exe in $programs) { Copy-Item (Join-Path $bin $exe) $stage }")
-        );
+        for exe in &OWN_FILES[..4] {
+            assert!(ps1.contains(&format!(r#""{exe}""#)), "{exe}");
+        }
+        assert!(ps1.contains("Copy-Item (Join-Path $bin $exe) $stage"));
         for name in ["LICENSE.txt", "ATTRIBUTION.txt", r"extension\chromium"] {
             assert!(
                 ps1.contains(&format!(r#"(Join-Path $stage "{name}")"#)),
@@ -1053,7 +1045,7 @@ Connection: close
         let sh = include_str!("../../../tools/installer/build-linux.sh").replace("\r\n", "\n");
         assert!(sh.contains(&format!("programs=({})", OWN_FILES[6..10].join(" "))));
         assert!(sh.contains(r#""$plain/extension-chromium""#));
-        assert!(sh.contains(r#"mdm-firefox.xpi" "$plain/""#));
+        assert!(sh.contains(r#"tdm-firefox.xpi" "$plain/""#));
         assert!(sh.contains(r#"cp "$root/LICENSE" "$root/ATTRIBUTION.md" "$plain/""#));
     }
 

@@ -793,7 +793,7 @@ fn answer(token: &str, s: &Search) -> VideoLookupAnswer {
             let message =
                 crate::videodlg::request_error(e, &crate::videodlg::from_browser(&s.context));
             VideoLookupAnswer {
-                notice: mdm_tools::proc::runtime_missing_failure(e).then(runtime_notice),
+                notice: tdm_tools::proc::runtime_missing_failure(e).then(runtime_notice),
                 ..VideoLookupAnswer::failed(lookup::ERROR, Some(cut(&message, MESSAGE_MAX)))
             }
         }

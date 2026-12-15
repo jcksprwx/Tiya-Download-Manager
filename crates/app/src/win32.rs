@@ -11645,38 +11645,8 @@ pub mod netcheck {
 
     /// The names of the enabled Windows Firewall rules that block `exe`'s outgoing connections
     /// (crate::netcheck::blocks_program). Read-only. On a worker thread.
-    pub fn block_rules(exe: &Path) -> Vec<String> {
-        let _com = Com::on();
-        match rules() {
-            Ok(all) => all
-                .into_iter()
-                .filter(|(r, _)| crate::netcheck::blocks_program(r, exe))
-                .map(|(r, _)| r.name)
-                .collect(),
-            Err(e) => {
-                tracing::info!("network check: Windows Firewall's rules: {e}");
-                Vec::new()
-            }
-        }
-    }
-
-    /// The elevated `--firewall-unblock` helper's one change: every enabled rule that blocks
-    /// `exe`'s (this program's own) outgoing connections is turned off, nothing else; a rule that
-    /// isn't such a rule is never touched, whatever asked. Turned off, not deleted: it can be
-    /// turned on again in Windows Defender Firewall's Outbound Rules. The rules' names.
-    pub fn disable_block_rules(exe: &Path) -> Result<Vec<String>, String> {
-        let _com = Com::on();
-        let all = rules().map_err(|e| e.to_string())?;
-        let mut done = Vec::new();
-        for (r, rule) in all {
-            if !crate::netcheck::blocks_program(&r, exe) {
-                continue;
-            }
-            // SAFETY: a COM call on the rule interface held here.
-            unsafe { rule.SetEnabled(VARIANT_FALSE) }.map_err(|e| e.to_string())?;
-            done.push(r.name);
-        }
-        Ok(done)
+    fn same_program(rule: &str, exe: &Path) -> bool {
+        !rule.is_empty() && rule.eq_ignore_ascii_case(&exe.to_string_lossy())
     }
 
     /// MDM's inbound rules (#1663, crate::firewall): an enabled inbound rule that allows `exe`
@@ -11688,7 +11658,7 @@ pub mod netcheck {
                 r.name == crate::win32::REGISTERED_NAME
                     && !r.outbound
                     && !r.block
-                    && crate::netcheck::same_program(&r.program, exe)
+                    && same_program(&r.program, exe)
             })
             .map(|(r, rule)| {
                 // SAFETY: a COM call on the rule interface held here.
@@ -11703,7 +11673,7 @@ pub mod netcheck {
     /// shown for a program that starts listening and isn't allowed, and a block rule wins over
     /// any allow rule.
     fn blocks_inbound(r: &Rule, exe: &Path) -> bool {
-        r.enabled && !r.outbound && r.block && crate::netcheck::same_program(&r.program, exe)
+        r.enabled && !r.outbound && r.block && same_program(&r.program, exe)
     }
 
     /// Does Windows Firewall let other peers connect to `exe` (#1663): MDM's inbound rules for

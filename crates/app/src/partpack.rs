@@ -571,7 +571,7 @@ pub fn take(inc: &Incoming, folder: &Path, copying: &Copying) -> Result<PathBuf,
 /// address, referrer and page, and its request headers and cookies when the package has them.
 pub fn item(inc: &Incoming, id: u64, dest: PathBuf) -> Item {
     let url = inc.state.url.clone();
-    let category = Category::of_site(&inc.file_name, url.host_str());
+    let category = Category::of(&inc.file_name);
     let mut i = Item::new(id, url, dest, category);
     i.size = Some(inc.state.size);
     i.downloaded = inc.held();

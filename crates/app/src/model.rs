@@ -1977,13 +1977,6 @@ impl Item {
                 {
                     v.parts = job.progress().merge_failed.unwrap_or_default();
                 }
-                // The part files a program held as a stream's pieces were all in (#2541: a
-                // player Preview opened, before a Stop or not, or any other program): copied to
-                // the stream's file, they are Preview's leftovers, removed once it lets go. Taken
-                // as the run ends, whatever ended it, so none is missed.
-                if let Some(Job::Video { job, .. }) = self.live.as_ref().map(|l| &*l.dl) {
-                    keep_leftovers(&mut self.preview_made, job.preview_kept());
-                }
                 if status == Status::Complete {
                     self.finished = Some(now_stamp());
                     self.downloaded = self.size.unwrap_or(self.downloaded);

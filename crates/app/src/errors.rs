@@ -701,10 +701,10 @@ pub fn tools_and_advice(e: &tdm_tools::Error, name: &str) -> String {
 /// redirect, not the address the window shows; its name only, never a path or query), what
 /// happened, and the system's own description of the cause (Windows words it in its display
 /// language). The engine reads the error once for both its words and these
-/// (`mdm_engine::fault::http_failure`).
+/// (`tdm_engine::fault::http_failure`).
 fn http(e: &reqwest::Error) -> String {
-    use mdm_engine::fault::HttpWhat as W;
-    let f = mdm_engine::fault::http_failure(e);
+    use tdm_engine::fault::HttpWhat as W;
+    let f = tdm_engine::fault::http_failure(e);
     let what = match f.host.as_deref() {
         Some(host) => {
             let text = match f.what {

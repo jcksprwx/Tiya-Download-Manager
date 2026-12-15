@@ -241,7 +241,7 @@ async fn words_of(url: &str, opts: &Options) -> String {
             .await
     }
     .await;
-    mdm_engine::Error::from(res.expect_err("the request fails")).to_string()
+    tdm_engine::Error::from(res.expect_err("the request fails")).to_string()
 }
 
 /// #2730: a failed download names the server it was asking and what happened, never a bare
@@ -324,17 +324,17 @@ async fn a_silent_server_fails_the_download_after_two_silences() {
         }
     });
     let dir = tempfile::tempdir().unwrap();
-    let req = mdm_engine::Request {
+    let req = tdm_engine::Request {
         url: format!("http://127.0.0.1:{port}/file.bin").parse().unwrap(),
         headers: Default::default(),
-        dest: mdm_engine::Destination::Dir(dir.path().to_owned()),
+        dest: tdm_engine::Destination::Dir(dir.path().to_owned()),
     };
     let opts = Options {
         read_timeout: Duration::from_millis(400),
         retry_delay: Duration::from_millis(10),
         ..opts()
     };
-    let dl = mdm_engine::Download::start(req, opts);
+    let dl = tdm_engine::Download::start(req, opts);
     let got = tokio::time::timeout(Duration::from_secs(30), dl.wait())
         .await
         .expect("the download ends");

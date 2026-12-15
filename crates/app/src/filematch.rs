@@ -129,7 +129,7 @@ impl Excluded {
     }
 
     /// The files a torrent starts with: every one but padding files and the ones it names.
-    pub fn chosen(&self, files: &[mdm_torrent::FileEntry]) -> Vec<bool> {
+    pub fn chosen(&self, files: &[tdm_torrent::FileEntry]) -> Vec<bool> {
         files
             .iter()
             .map(|f| !f.padding && !self.excludes(&f.path))
@@ -517,7 +517,7 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         let ex = Excluded::new(&lines);
-        let file = |p: &str, padding: bool| mdm_torrent::FileEntry {
+        let file = |p: &str, padding: bool| tdm_torrent::FileEntry {
             path: std::path::PathBuf::from(p),
             size: 1,
             padding,

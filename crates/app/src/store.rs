@@ -147,20 +147,6 @@ fn forget(p: &Path) {
 
 pub(crate) fn load_from(p: &Path, mut empty: Loaded) -> Loaded {
     let p = p.to_owned();
-    // A list that is there, readable or not, or a generation of one: an earlier start's. Even
-    // when none of them reads, this isn't a first start (category folders, `Settings`).
-    let there = |q: &Path| {
-        !matches!(std::fs::symlink_metadata(q),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound)
-    };
-    empty.settings.category_folders_initialized |= there(&p)
-        || [
-            backup_path(&p),
-            generation_path(&p, 1),
-            generation_path(&p, 2),
-        ]
-        .iter()
-        .any(|g| there(g));
     // Only a list read from its own file is remembered; one from a generation is not.
     forget(&p);
     let parsed = match std::fs::read(&p) {
@@ -168,14 +154,14 @@ pub(crate) fn load_from(p: &Path, mut empty: Loaded) -> Loaded {
             .inspect(|_| remember(&p, &bytes))
             .or_else(|| {
                 // Damaged: keep it aside (never overwrite an earlier one) and use a generation.
-                let stamp = now_stamp();
-                if !keep_aside(&p, &aside_path(&p, &format!("{stamp}.bak"))) {
-                    // The only copy, still in its place: not saved over.
-                    blocked().lock().unwrap().insert(p.clone());
-                }
-                generation_or_aside(&p, stamp)
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs());
+                let _ = std::fs::rename(&p, p.with_extension(format!("json.corrupt-{stamp}.bak")));
+                blocked().lock().unwrap().insert(p.clone());
+                newest_generation(&p)
             }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => generation_or_aside(&p, now_stamp()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => newest_generation(&p),
         // There but unreadable: work from a generation, and don't save over the real list.
         Err(_) => {
             blocked().lock().unwrap().insert(p.clone());

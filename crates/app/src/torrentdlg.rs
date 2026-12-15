@@ -421,11 +421,6 @@ impl TorrentDialog {
         }
     }
 
-    /// Download Now, pressed on the next frame if it can be (`/show add-torrent:ok`).
-    pub fn press_download(&mut self) {
-        self.press_now = true;
-    }
-
     /// A new excluded list: kept for the settings, and this torrent's files it names unticked
     /// (the others as they were).
     fn apply_excluded(&mut self, names: Vec<String>) {
@@ -437,7 +432,6 @@ impl TorrentDialog {
         }
         self.excluded = names.clone();
         self.give_excluded = Some(names);
-        self.phone.tree = None;
         self.rebuild_files();
     }
 
@@ -1154,8 +1148,7 @@ impl TorrentDialog {
         let offers = self.offers_trackers();
         let now = !offers
             && (winui::button(ui, now_r, "Download Now", kind(ready, true), false, None).clicked()
-                || (ready && winui::enter_pressed(ui))
-                || (ready && std::mem::take(&mut self.press_now)));
+                || (ready && winui::enter_pressed(ui)));
         let later = winui::button(
             ui,
             later_r,
@@ -1365,8 +1358,6 @@ pub struct TorrentSettings {
     own_trackers: Option<TrackerBox>,
     /// Banned peers… (#2738): the addresses torrents never connect to, one a line.
     banned_box: Option<TrackerBox>,
-}
-
 }
 
 /// Torrent settings' guard rails for sharing (#2577) as OK gives them

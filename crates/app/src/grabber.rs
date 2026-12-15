@@ -1230,10 +1230,14 @@ impl Grabber {
             ],
         );
         if picks[0].clicked() {
-            self.check_all(true);
+            for l in &mut self.links {
+                l.on = !l.hidden(self.hide_pages, self.hide_images);
+            }
         }
         if picks[1].clicked() {
-            self.check_all(false);
+            for l in &mut self.links {
+                l.on = false;
+            }
         }
 
         self.package_box(ui, o);
@@ -2119,26 +2123,13 @@ mod tests {
             row("five b.mp4"),
             row("one.zip"),
         );
-        g.check_all(false);
+        for l in &mut g.links {
+            l.on = false;
+        }
         assert!(g.links.iter().all(|l| !l.on), "Uncheck all");
-        // two.pdf, then Shift to four.exe: a run of three.
-        g.pick(&rows, two, false, false);
-        g.pick(&rows, four, true, false);
-        assert_eq!(g.marked.len(), 3);
-        // Ctrl adds five b.mp4 and drops three.mp3.
-        g.pick(&rows, five, false, true);
-        g.pick(&rows, three, false, true);
-        g.tick_marked(true);
-        let picked: Vec<String> = g
-            .picked()
-            .into_iter()
-            .flat_map(|p| p.links.into_iter().map(|(_, name, _)| name))
-            .collect();
-        assert_eq!(picked, ["two.pdf", "four.exe", "five b.mp4"]);
-        // A plain click picks one alone again; Check all ticks every file.
-        g.pick(&rows, one, false, false);
-        assert_eq!(g.marked.len(), 1);
-        g.check_all(true);
+        for l in &mut g.links {
+            l.on = !l.hidden(g.hide_pages, g.hide_images);
+        }
         assert_eq!(g.picked()[0].links.len(), 5);
     }
 

@@ -81,7 +81,7 @@ impl Watch {
         let mut new = Vec::new();
         for (name, seen) in listing {
             // An empty file is one being written: looked at again next time.
-            if seen.0 == 0 || seen.0 > mdm_torrent::MAX_TORRENT_FILE {
+            if seen.0 == 0 || seen.0 > tdm_torrent::MAX_TORRENT_FILE {
                 continue;
             }
             if self.seen.get(&name) != Some(&seen) {

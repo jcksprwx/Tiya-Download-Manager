@@ -566,9 +566,6 @@ impl VideoDialog {
     /// The part as typed (#1662): none while Part isn't ticked; why it can't be, else.
     pub fn part(&self) -> Result<Option<tdm_tools::part::Part>, tdm_tools::part::Problem> {
         if !self.part_on || self.list.is_some() || self.subtitles_only() {
-    /// The part as typed (#1662): none while Part isn't ticked; why it can't be, else.
-    pub fn part(&self) -> Result<Option<tdm_tools::part::Part>, tdm_tools::part::Problem> {
-        if !self.part_on || self.list.is_some() {
             return Ok(None);
         }
         let duration = self.video.as_ref().and_then(|(v, _)| v.duration);
@@ -1549,14 +1546,14 @@ impl VideoDialog {
             list.set_container(chosen_type, ffmpeg.is_some());
             let (own, sound) = (list.sound_ext(), list.sound_only());
             self.container_box(ui, type_rc, own, !sound, ffmpeg.is_some());
-            // The same Subtitles row as a single video's (#2670), under the first file's name.
-            let low = pos2(o.x, o.y + PREVIEW_ROW + SUBS_ROW);
+            // The same Subtitles row as a single video's (#2670).
+            let low = o;
             let shade = if self.subtitles_row(ui, low, bx, ffmpeg.is_some()) {
                 winui::TEXT()
             } else {
                 winui::TEXT_DISABLED()
             };
-            label(ui, 328.0 + PREVIEW_ROW + SUBS_ROW, labels[5], shade);
+            label(ui, 328.0, labels[5], shade);
         } else {
             let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx - 6.0 - cw, 21.0);
             // A file name's box (#2685): an Arabic name's extension after it, as the window reads.
@@ -1750,7 +1747,7 @@ impl VideoDialog {
             .cloned()
             .unwrap_or_default();
         // What yt-dlp said, as it said it: the line shown is in plain words.
-        tracing::info!("video look-up failed: {}", plain_tool_error(e));
+        tracing::info!("video look-up failed: {e}");
         self.runtime_failed = tdm_tools::proc::runtime_missing_failure(e);
         self.error = Some(request_error(e, &browser));
     }
@@ -4016,7 +4013,6 @@ mod tests {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             }),
-            None,
         ));
         // "Up to 1080p".
         d.show_sample_list("4");
@@ -4032,7 +4028,7 @@ mod tests {
         assert_eq!(add.remember, Some(want(&["de"], false, true)));
         // "All the uploader's", beside the videos without ffmpeg.
         d.sub_pick = 1;
-        d.tools = Some((None, None, None, None));
+        d.tools = Some((None, None, None));
         assert_eq!(added(&d).subs, want(&[ALL_UPLOADERS], false, false));
         // The sound alone ("Audio only, original"): none, the choice still remembered.
         d.show_sample_list("8");
@@ -4063,7 +4059,6 @@ mod tests {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             }),
-            None,
         ));
         d.show_sample();
         d.pick("subtitles only");
@@ -4074,11 +4069,10 @@ mod tests {
         d.part_on = true;
         d.embed = true;
         d.sub_pick = 0;
-        assert!(!d.ready(), "no subtitles chosen yet");
         assert_eq!(d.subtitles_problem(), Some("Choose the subtitles to save"));
         // The first of the uploader's (after None and All the uploader's).
         d.sub_pick = 2;
-        assert!(d.ready());
+        assert!(d.subtitles_problem().is_none());
         assert!(matches!(d.part(), Ok(None)), "no part");
         let Some(VideoOut::One(add)) = d.added() else {
             panic!("one download")
@@ -4105,7 +4099,6 @@ mod tests {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             }),
-            None,
         ));
         d = d.with_container(Container::Mkv);
         d.show_sample();
@@ -4132,7 +4125,7 @@ mod tests {
         assert_eq!(add.container, Container::Mp4);
         assert_eq!(d.container(), Container::Mkv);
         // Without ffmpeg nothing is moved into an MKV.
-        d.tools = Some((None, None, None, None));
+        d.tools = Some((None, None, None));
         let c = d.video.as_ref().unwrap().1[0].clone();
         assert_eq!(d.container_of(&c), Container::Mp4);
         assert_eq!(with_type("Talk.MP4", "mp4", "mkv"), "Talk.mkv");

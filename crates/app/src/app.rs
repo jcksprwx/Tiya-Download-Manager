@@ -2605,6 +2605,38 @@ fn dir_exists_nonblocking(path: &std::path::Path, rt: &tokio::runtime::Handle) -
     }
 }
 
+const SORT_REFERER: usize = list::COLS;
+const SORT_PAGE: usize = list::COLS + 1;
+
+/// Short human-readable file type label for the download table.
+fn file_type_label(name: &str, torrent: bool, video: bool) -> String {
+    if torrent {
+        return crate::i18n::t("Torrent").to_owned();
+    }
+    let ext = std::path::Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_uppercase)
+        .unwrap_or_default();
+    if !ext.is_empty() {
+        return ext;
+    }
+    if video {
+        return crate::i18n::t("Video").to_owned();
+    }
+    crate::i18n::t("File").to_owned()
+}
+
+fn status_group(status: Status) -> &'static str {
+    match status {
+        Status::Downloading => "Downloading",
+        Status::Stopped => "Stopped",
+        Status::Queued => "Waiting",
+        Status::Complete => "Complete",
+        Status::Error => "Error",
+    }
+}
+
 /// The icon for a file name's extension (empty: none).
 fn file_icon(name: &str) -> IconKey {
     match name.rsplit_once('.') {
@@ -3683,9 +3715,7 @@ impl App {
         };
         let shown = self.items.iter().enumerate().filter(|(_, i)| match &queue {
             // As `in_view` decides a queue's: hidden while its phone Undo is offered.
-            Some(ids) => {
-                ids.contains(&i.id) && !(self.phone_trash.is_some() && self.in_trash(i.id))
-            }
+            Some(ids) => ids.contains(&i.id),
             None => self.in_view(self.view, i),
         });
         let Some((col, asc)) = self.list.sort else {
@@ -5117,11 +5147,6 @@ impl App {
                     d.set_create_folder(tab == "folder-on");
                 }
             }
-            "add-torrent" if tab == "ok" && crate::offscreen() => {
-                if let Some(d) = &mut self.torrent_dlg {
-                    d.press_download();
-                }
-            }
             // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
             // test copies).
             "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
@@ -6220,6 +6245,87 @@ impl App {
 
     /// Start or resume a download; `show` opens its progress dialog (IDM's default), unless
     /// Options → Downloads → Customize "Download progress" dialog turned it off (#1041).
+    /// A rename typed while a download had nothing on the disk yet (#1102) and still hasn't touched
+    /// the disk yet becomes its name now: there is no file to rename later, and the name it has
+    /// may be the reason it can't start (too long for its folder, #1102). A torrent, a gallery
+    /// and the files of a ZIP keep theirs (their names are folders or the server's).
+    ///
+    /// Whether a resume state at its place is its own is asked only with a rename to take, and
+    /// never of the disk on the window's thread: when it isn't known (`Item::resume_state_known`),
+    /// it is read beside the window (`StateReads::ask`) and the start waits for it (false; it
+    /// goes on in `apply_state_reads`), so it never starts before the answer is there.
+    fn rename_before_start(&mut self, id: u64, show: bool) -> bool {
+        let confirmed = self
+            .progress
+            .iter_mut()
+            .find(|p| p.id == id)
+            .and_then(Progress::take_confirmed_rename);
+        let load: crate::resumeread::Loader = self.state_load.clone();
+        let repaint = self.ui_ctx.clone();
+        let Some(item) = self.item(id) else {
+            return true;
+        };
+        if let Some(confirmed) = confirmed {
+            item.rename_on_complete = confirmed;
+        }
+        // Its state is being read for this start already: it goes on when the state comes.
+        if self.state_reads.waiting(id) {
+            self.state_reads.wait(id, show);
+            return false;
+        }
+        let Some(item) = self.item(id) else {
+            return true;
+        };
+        if item.downloaded > 0
+            || item.torrent.is_some()
+            || item.gallery.is_some()
+            || item.zip.is_some()
+            || item.remote.is_some()
+            || item.rename_on_complete.is_none()
+        {
+            return true;
+        }
+        match item.resume_state_known() {
+            Some(true) => return true,
+            Some(false) => {}
+            None => {
+                let dest = item.dest.clone();
+                // Taken as its own until the read comes, as at start: no other row takes its
+                // place meanwhile.
+                item.state_here = Some((dest.clone(), true));
+                if self
+                    .state_reads
+                    .ask(id, dest, load, move || repaint.request_repaint())
+                {
+                    self.state_reads.wait(id, show);
+                    return false;
+                }
+                // No thread to read it on: it keeps its name for now, as one whose state is
+                // its own does (the rename waits for its completion).
+                return true;
+            }
+        }
+        let Some(item) = self.item(id) else {
+            return true;
+        };
+        let Some(desired) = item.rename_on_complete.take() else {
+            return true;
+        };
+        let name =
+            crate::deferred_rename::build_renamed_file_name(&item.file_name, &desired, false);
+        let name = tdm_engine::naming::sanitize(&name);
+        item.dest = item.dest.with_file_name(&name);
+        item.file_name = name;
+        if let Some(video) = item.video.as_mut() {
+            video.named = true;
+        }
+        if item.status == Status::Error {
+            item.error = None;
+        }
+        self.dirty = true;
+        true
+    }
+
     fn start(&mut self, id: u64, show: bool) {
         let show = show && self.settings.show_progress;
         self.stopped_by_hand.remove(&id);
@@ -6260,6 +6366,12 @@ impl App {
                 ));
             }
             self.dirty = true;
+            return;
+        }
+        // A rename typed while it has nothing on the disk yet (one that failed at 0%, its name
+        // too long for its folder, #1102): taken as it starts, not only once it completes. When
+        // whether it has data of its own there is still to be read, the start waits for it.
+        if !self.rename_before_start(id, show) {
             return;
         }
         // A video from a page: yt-dlp, not the engine.
@@ -11228,7 +11340,7 @@ impl App {
                 dir,
                 files: None,
                 category,
-                start_now: (queue.is_none() || start) && !paused,
+                start_now: queue.is_none() || start,
                 from_magnet,
                 create_subfolder: true,
                 in_order: false,
@@ -12206,7 +12318,7 @@ impl App {
                 tracing::info!("draw with a software renderer from the next start");
                 self.settings.software_drawing = true;
                 self.dirty = true;
-                if crate::renderer::active() != Some(api) {
+                if !crate::renderer::software() {
                     self.notice = Some((
                         crate::i18n::mark("Draw with"),
                         crate::i18n::t(
@@ -16766,7 +16878,7 @@ impl App {
                         inc.state.size,
                         inc.state.segments.len()
                     );
-                    let cat = Category::of_site(&inc.file_name, inc.state.url.host_str());
+                    let cat = Category::of(&inc.file_name);
                     let folder = self.settings.save_dir(cat, &self.downloads);
                     self.part_import = Some(crate::partpack::ImportWindow::new(inc, folder));
                 }
@@ -17629,7 +17741,7 @@ impl App {
     /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
     fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
         let url = new.url.clone();
-        if self.duplicate_gate(&url, None, || {
+        if self.duplicate_gate(&url, || {
             Pending::Url(dialogs::NewUrl {
                 url: new.url.clone(),
                 login: new.login.clone(),
@@ -19882,9 +19994,6 @@ impl App {
                     {
                         self.toggle_torrent_order(id, false);
                     }
-                }
-                progress::Action::Choose { files, all, size } => {
-                    self.choose_files(id, files, all, size)
                 }
                 progress::Action::Files(change) => self.apply_files_change(id, change),
                 progress::Action::AddPeers => self.open_add_peers(id),
@@ -27555,6 +27664,7 @@ mod internet_shortcut_tests {
     }
 }
 
+#[cfg(test)]
 mod duration_column_tests {
     use super::*;
     use tdm_labserver::{Config, Faults, LabServer};

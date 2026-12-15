@@ -780,6 +780,7 @@ mod tests {
     /// (moved by the user) is not a new screen: no remapping.
     #[test]
     fn a_window_follows_a_screen_that_changed_size() {
+        let work = |x0, y0, x1, y1| Rect::from_min_max(pos2(x0, y0), pos2(x1, y1));
         let small = work(0.0, 0.0, 2560.0, 1440.0);
         let big = work(0.0, 0.0, 3840.0, 2160.0);
         let centred = Rect::from_center_size(pos2(1280.0, 720.0), vec2(1000.0, 600.0));
