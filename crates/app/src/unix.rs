@@ -5397,6 +5397,65 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 #[cfg(target_os = "macos")]
 pub use macos_hotkey::GlobalHotKeyOs;
 
+/// Whether `path` is on a local volume (`MNT_LOCAL`), whose Trash takes its files; a network
+/// one (SMB, NFS, AFP) deletes them for good (`crate::trash::Bins`, #2946). From the kernel's
+/// table of mounted volumes (`getfsstat` with `MNT_NOWAIT`: what it already knows, asking no
+/// drive) and the path alone: the longest mount point above it, as Linux reads its mount table.
+/// Nothing on the drive is looked at, so a dead network mount can't hold the window. True when
+/// the system can't tell (the Trash is then tried, and a file it turns down stays).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn local_volume(path: &std::path::Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(path) = std::path::absolute(path) else {
+        return true;
+    };
+    // SAFETY: a null buffer asks only how many volumes there are.
+    let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    if count <= 0 {
+        return true;
+    }
+    // Room for a few mounted meanwhile.
+    let room = count as usize + 8;
+    // SAFETY: plain C structs, all zeros valid values.
+    let mut table: Vec<libc::statfs> = vec![unsafe { std::mem::zeroed() }; room];
+    let bytes = (room * std::mem::size_of::<libc::statfs>()) as libc::c_int;
+    // SAFETY: `table` holds `room` structs, `bytes` long; getfsstat fills at most that many.
+    let filled = unsafe { libc::getfsstat(table.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+    if filled <= 0 {
+        return true;
+    }
+    table
+        .iter()
+        .take(filled as usize)
+        .filter_map(|st| {
+            // SAFETY: the kernel's NUL-terminated mount point, inside the struct.
+            let on = unsafe { std::ffi::CStr::from_ptr(st.f_mntonname.as_ptr()) };
+            let on = std::path::Path::new(std::ffi::OsStr::from_bytes(on.to_bytes()));
+            path.starts_with(on)
+                .then_some((on.components().count(), st.f_flags))
+        })
+        .max_by_key(|(depth, _)| *depth)
+        .is_none_or(|(_, flags)| flags & libc::MNT_LOCAL as u32 != 0)
+}
+
+/// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
+/// goes to the Trash of its volume.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn trash_item(file: &std::path::Path) -> std::io::Result<()> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    use std::io;
+    let path = std::path::absolute(file)?;
+    let path = NSString::from_str(&path.to_string_lossy());
+    #[allow(unused_unsafe)]
+    // SAFETY: a file URL made from a path, and the default file manager, on this thread.
+    let done = unsafe {
+        let url = NSURL::fileURLWithPath(&path);
+        NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None)
+    };
+    done.map_err(|e| io::Error::other(e.localizedDescription().to_string()))
+}
 
 #[cfg(test)]
 mod macos_focus_tests {
