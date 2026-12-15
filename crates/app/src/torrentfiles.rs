@@ -15,6 +15,9 @@ type FileRow = (usize, tdm_torrent::FileEntry, bool, u64);
 pub struct FilesChange {
     pub chosen: Option<(Vec<usize>, bool, u64)>,
     pub priorities: Option<Vec<u8>>,
+    /// Rename (#2738): part `depth` of file `index`'s path becomes the name
+    /// (`torrents::Act::Rename`).
+    pub rename: Option<(usize, usize, String)>,
 }
 
 pub struct TorrentFiles {
@@ -29,6 +32,36 @@ pub struct TorrentFiles {
     heading: String,
     /// The files as a folder tree with search (filetreeview.rs), made once they are drawn.
     view: Option<crate::filetreeview::FileTreeView>,
+    /// Read the files again (a rename was done): set by the app.
+    pub reload: bool,
+    /// What reading them again takes.
+    source: Source,
+    /// The new name asked for, while Rename's box is open.
+    renaming: Option<RenameBox>,
+    /// `/show torrent-files:rename[:<name>]`: Rename's box on the first row once the files are
+    /// read, and with a name (off the screens only), that name given at once.
+    asked: Option<Option<String>>,
+}
+
+/// Where the files are read from, again after a rename.
+struct Source {
+    host: crate::torrents::Host,
+    hash: String,
+    chosen: Option<Vec<usize>>,
+}
+
+/// Rename's box (#2738): the new name of a file or folder inside the torrent, checked as it is
+/// typed against the torrent's other files (`rename_plugin::plan`).
+struct RenameBox {
+    index: usize,
+    depth: usize,
+    /// Its name now.
+    old: String,
+    text: String,
+    error: Option<String>,
+    focused: bool,
+    /// OK at once (`/show torrent-files:rename:<name>`, off the screens).
+    auto: bool,
 }
 
 impl TorrentFiles {
@@ -95,12 +128,56 @@ impl TorrentFiles {
             id: item.id,
             heading,
             rows,
+        let source = Source {
+            host: host.clone(),
+            hash: spec.hash.clone(),
+            chosen: spec.files.clone(),
+        };
             base: root,
             complete,
             pending: None,
             levels: spec.priorities.clone(),
             view: None,
+            reload: false,
+            source,
+            renaming: None,
+            asked: None,
         })
+    }
+
+    /// `/show torrent-files:rename[:<name>]` (the screenshots, and a rename made without the
+    /// keyboard off the screens): Rename's box on the list's first row once it is read.
+    pub fn ask_rename(&mut self, name: Option<String>) {
+        self.asked = Some(name.filter(|_| crate::offscreen()));
+    }
+
+    fn reload_rows(&mut self) {
+        if !std::mem::take(&mut self.reload) {
+            return;
+        }
+        crate::torrent_rename::ensure_loaded();
+        let files = self
+            .source
+            .host
+            .get()
+            .and_then(|t| t.seen_files(&self.source.hash).map(|(f, _, _)| f))
+            .or_else(|| {
+                let bytes = std::fs::read(crate::torrents::torrent_file(&self.source.hash)?).ok()?;
+                tdm_torrent::files_from_bytes(&bytes).ok()
+            });
+        if let Some(files) = files {
+            for row in &mut self.rows {
+                if let Some(f) = files.get(row.0) {
+                    row.1 = f.clone();
+                }
+            }
+            if let Some(view) = &mut self.view {
+                let levels = view.tree.priorities();
+                let mut tree = build_tree(&self.rows, &levels);
+                tree.open_to(2);
+                view.replace(tree);
+            }
+        }
     }
 
     pub fn take_selection(&mut self) -> Option<FilesChange> {
@@ -108,6 +185,8 @@ impl TorrentFiles {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Option<FilesChange>> {
+        self.reload_rows();
+        let renamed = self.show_rename(ctx);
         let mut changed = None;
         let outcome = dialogs::window(
             ctx,
@@ -142,6 +221,8 @@ impl TorrentFiles {
                     );
                     view.tree.open_to(2);
                     view.priorities = true;
+                    // A torrent of one file keeps its name (Move/Rename says why).
+                    view.renames = self.rows.len() > 1;
                     view
                 });
                 view.double_click_opens = self.complete;
@@ -184,6 +265,27 @@ impl TorrentFiles {
                     dialogs::open_file(&self.base.join(&rows[k].1.path));
                 }
                 changed = update_from_tree(&mut view.tree, &mut self.rows);
+                if let Some(name) = self.asked.take()
+                    && let Some(&m) = view.tree.rows().first()
+                    && let Some(index) = view.tree.a_file_in(m)
+                {
+                    let mut b =
+                        RenameBox::new(index, usize::from(view.tree.depth(m)), view.tree.name(m));
+                    if let Some(name) = name {
+                        b.text = name;
+                        b.auto = true;
+                    }
+                    self.renaming = Some(b);
+                }
+                if let Some(m) = view.take_rename()
+                    && let Some(index) = view.tree.a_file_in(m)
+                {
+                    self.renaming = Some(RenameBox::new(
+                        index,
+                        usize::from(view.tree.depth(m)),
+                        view.tree.name(m),
+                    ));
+                }
                 // A phone: big buttons across the page (drawn to fit, as the table is).
                 let (open_r, folder_r, close_r) = if crate::app::phone::active(ui.ctx()) {
                     let (b, _) = crate::app::phone::button_rects(o, 407.0, 548.0, 3, false);
@@ -247,6 +349,9 @@ impl TorrentFiles {
                 }
             },
         );
+        if let Some(rename) = renamed {
+            changed.get_or_insert_with(FilesChange::default).rename = Some(rename);
+        }
         match outcome {
             Outcome::Open => {
                 self.pending = changed;
@@ -270,6 +375,162 @@ fn build_tree(rows: &[FileRow], levels: &[u8]) -> crate::filetree::FileTree {
             level: levels.get(*i).copied().unwrap_or(0),
             padding: f.padding,
         }),
+    ).with_renames(rows.len() > 1)
+}
+
+impl TorrentFiles {
+    /// Rename's box over the window, while it is open (#2738): the name, OK and Cancel. OK
+    /// gives the rename (index, depth, new name) once the name is one the torrent can take;
+    /// the same name closes it.
+    fn show_rename(&mut self, ctx: &egui::Context) -> Option<(usize, usize, String)> {
+        let rows = &self.rows;
+        let b = self.renaming.as_mut()?;
+        let out = {
+            let w = 420.0;
+            dialogs::window(
+                ctx,
+                &format!("torrent-rename-{}", self.id),
+                // i18n: title of the box that renames a file or folder inside a torrent (Torrent → Files..., right-click → Rename...)
+                "Rename",
+                [w, 150.0],
+                false,
+                winui::BG(),
+                |ui, o| {
+                    let p = ui.painter().clone();
+                    let prompt = crate::i18n::fmt(
+                        // i18n: Rename inside a torrent: above the box; {name} the file's or folder's name now. On the disk too, while it downloads or shares
+                        crate::i18n::t("New name for {name}:"),
+                        &[("name", &crate::i18n::isolate(&b.old))],
+                    );
+                    winui::fit(
+                        ui,
+                        &p,
+                        o.x + 14.0,
+                        o.y + 24.0,
+                        &prompt,
+                        winui::TEXT(),
+                        o.x + w - 14.0,
+                        "torrent-rename-prompt",
+                    );
+                    let before = b.text.clone();
+                    let field = winui::edit(
+                        ui,
+                        r(o, 14.0, 34.0, w - 28.0, 23.0),
+                        &mut b.text,
+                        true,
+                        false,
+                    );
+                    if !std::mem::replace(&mut b.focused, true) {
+                        field.request_focus();
+                    }
+                    if b.text != before {
+                        b.error = None;
+                    }
+                    let (line, color) = match &b.error {
+                        Some(e) => (e.clone(), winui::ERROR()),
+                        None => (
+                            // i18n: Rename inside a torrent: under the box
+                            crate::i18n::t("Renamed on the disk too; the torrent goes on sharing it under the new name.").to_owned(),
+                            winui::MUTED(),
+                        ),
+                    };
+                    let mark = crate::icons::Mark::of_ink(color);
+                    let x = winui::note_mark(ui, &p, o.x + 14.0, o.y + 78.0, mark);
+                    winui::paragraph(&p, x, o.y + 78.0, &line, color, o.x + w - 14.0, 14.0);
+                    let ok = winui::button(
+                        ui,
+                        r(o, w - 174.0, 116.0, 77.0, 21.0),
+                        "OK",
+                        ButtonKind::Default,
+                        false,
+                        None,
+                    )
+                    .clicked()
+                        || (field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    let ok = ok || std::mem::take(&mut b.auto);
+                    let cancel = winui::button(
+                        ui,
+                        r(o, w - 91.0, 116.0, 77.0, 21.0),
+                        "Cancel",
+                        ButtonKind::Normal,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    if cancel || winui::escape_pressed(ui) {
+                        Outcome::Closed
+                    } else if ok {
+                        match b.check(rows) {
+                            Ok(true) => {
+                                Outcome::Done(Some((b.index, b.depth, b.text.trim().to_owned())))
+                            }
+                            Ok(false) => Outcome::Done(None),
+                            Err(e) => {
+                                b.error = Some(e);
+                                Outcome::Open
+                            }
+                        }
+                    } else {
+                        Outcome::Open
+                    }
+                },
+            )
+        };
+        match out {
+            Outcome::Open => None,
+            Outcome::Closed => {
+                self.renaming = None;
+                None
+            }
+            Outcome::Done(rename) => {
+                self.renaming = None;
+                rename
+            }
+        }
+    }
+
+}
+
+impl RenameBox {
+    fn new(index: usize, depth: usize, old: &str) -> Self {
+        RenameBox {
+            index,
+            depth,
+            old: old.to_owned(),
+            text: old.to_owned(),
+            error: None,
+            focused: false,
+            auto: false,
+        }
+    }
+
+    /// Why the name typed can't be taken, or None (the same name: nothing to do, but fine).
+    fn check(&self, rows: &[FileRow]) -> Result<bool, String> {
+        let files = entries(rows);
+        tdm_torrent::rename_plugin::plan(&files, self.index, self.depth, &self.text)
+            .map(|p| !p.moved.is_empty())
+            .map_err(|e| crate::torrents::plan_error(&e))
+    }
+}
+
+/// The torrent's files by their index (padding files and any left out stand as padding), for
+/// `rename_plugin::plan`.
+fn entries(rows: &[FileRow]) -> Vec<tdm_torrent::FileEntry> {
+    let n = rows.iter().map(|r| r.0 + 1).max().unwrap_or(0);
+    let mut files = vec![
+        tdm_torrent::FileEntry {
+            path: PathBuf::new(),
+            size: 0,
+            padding: true,
+        };
+        n
+    ];
+    for (i, f, _, _) in rows {
+        files[*i] = f.clone();
+    }
+    files
+}
+
         true,
     )
 }
@@ -312,7 +573,11 @@ fn update_from_tree(
         (files, all, size)
     });
     let priorities = tree.take_priorities_changed().then(|| tree.priorities());
-    (chosen.is_some() || priorities.is_some()).then_some(FilesChange { chosen, priorities })
+    (chosen.is_some() || priorities.is_some()).then_some(FilesChange {
+        chosen,
+        priorities,
+        rename: None,
+    })
 }
 
 /// What each file has, from the torrent's saved piece map at `map` (`tdm_torrent::piece_map_file`):
