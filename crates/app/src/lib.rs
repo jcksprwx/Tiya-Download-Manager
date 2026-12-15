@@ -22,6 +22,7 @@ mod deleter;
 mod derive;
 mod dialogs;
 mod diskwatch;
+mod dropread;
 mod droptarget;
 mod edition;
 mod errors;
