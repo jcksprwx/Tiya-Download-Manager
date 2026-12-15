@@ -4546,7 +4546,7 @@ impl WhenDoneCountdown {
                     ),
                     (None, true) => {
                         // i18n: the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
-                        crate::i18n::t("After that, Mister Download Manager will exit.").to_owned()
+                        crate::i18n::t("After that, Tiya Download Manager will exit.").to_owned()
                     }
                     (None, false) => {
                         // i18n: the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
@@ -4561,7 +4561,7 @@ impl WhenDoneCountdown {
                 let sentence = match self.w.turn_off {
                     None => {
                         // i18n: the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
-                        crate::i18n::t("Mister Download Manager will exit in {n} seconds.")
+                        crate::i18n::t("Tiya Download Manager will exit in {n} seconds.")
                     }
                     Some(TurnOff::Sleep) => {
                         crate::i18n::t("The computer will go to sleep in {n} seconds.")

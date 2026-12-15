@@ -4695,7 +4695,7 @@ impl App {
             title: crate::i18n::mark("Torrents and Windows Firewall"),
             heading: crate::i18n::t(
                 // i18n: the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
-                "Let other peers connect to Mister Download Manager?",
+                "Let other peers connect to Tiya Download Manager?",
             )
             .to_owned(),
             body: crate::i18n::t(
@@ -17420,7 +17420,7 @@ impl App {
         } = found;
         if !refused.is_empty() {
             tracing::info!("{} dropped shortcuts refused", refused.len());
-            let title = crate::i18n::mark("Mister Download Manager");
+            let title = crate::i18n::mark("Tiya Download Manager");
             // A blank line between reasons: a translation's lines are flowed again, its
             // paragraphs kept (winui::paragraph).
             let why = refused.join("\n\n");
@@ -28742,7 +28742,7 @@ mod when_done_wait_tests {
         let waiting = t.step(1, t0);
         assert_eq!(
             t.lines(waiting)[1],
-            "After that, Mister Download Manager will exit."
+            "After that, Tiya Download Manager will exit."
         );
         // #2487: Exit counts down 10 s once nothing runs, and a Cancel in them keeps MDM open
         // (`answer`); then it acts.
@@ -28759,7 +28759,7 @@ mod when_done_wait_tests {
             t.lines(four_in),
             [
                 "No download is running any more.",
-                "Mister Download Manager will exit in 6 seconds."
+                "Tiya Download Manager will exit in 6 seconds."
             ]
         );
         assert!(matches!(

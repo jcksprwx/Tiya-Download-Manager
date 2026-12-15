@@ -1064,7 +1064,7 @@ impl OptionsDialog {
                         o.y + 100.0 + grown,
                         // i18n: Options → Export / Import settings: above Import from a file... and Paste text
                         crate::i18n::t(
-                            "Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.",
+                            "Bring settings from another Tiya Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.",
                         ),
                         LIGHT_TEXT(),
                         o.x + 416.0,
@@ -1211,7 +1211,7 @@ impl OptionsDialog {
                         o.y + 22.0 + 14.0 * lines as f32,
                         // i18n: Import settings: the settings were exported by a newer version of TDM
                         crate::i18n::t(
-                            "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.",
+                            "They come from a newer Tiya Download Manager: what this version doesn't know is kept for when it is updated.",
                         ),
                         LIGHT_TEXT(),
                         o.x + 606.0,
