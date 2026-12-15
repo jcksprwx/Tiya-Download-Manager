@@ -561,6 +561,39 @@ impl Properties {
             );
             fit(ui, 11.0, 396.0, &last_try);
         }
+        // A finished download: how long it took and how fast on average (#2433), in the Last try
+        // and Result lines' places (it has none). Nothing for one from before the time was kept.
+        if complete && let Some(time) = item.time_taken() {
+            let x1 = o.x + if phone { w - 11.0 } else { 250.0 };
+            let lines = [
+                Some(crate::i18n::fmt(
+                    // i18n: Properties of a finished download, a line in the place of "Last try": how long it took (only the time it was receiving data: pauses, queues and waits to retry don't count). {duration} like "6 min 12 sec"
+                    crate::i18n::t("Time taken  {duration}"),
+                    &[("duration", &time)],
+                )),
+                item.average_rate().map(|bps| {
+                    crate::i18n::fmt(
+                        // i18n: Properties of a finished download, under "Time taken": its average speed over the time it took. {rate} like "11.300 MB/sec"
+                        crate::i18n::t("Average speed  {rate}"),
+                        &[("rate", &crate::model::rate(bps))],
+                    )
+                }),
+            ];
+            for (k, line) in lines.iter().enumerate() {
+                if let Some(line) = line {
+                    winui::select_fit(
+                        ui,
+                        o.x + 11.0,
+                        o.y + 396.0 + 19.0 * k as f32,
+                        line,
+                        LIGHT_TEXT(),
+                        x1,
+                        false,
+                        ("props-taken", k),
+                    );
+                }
+            }
+        }
         // The dialog's own error (a bad address) takes the Result line's place while it lasts.
         // Both selected and copied like the values above (D2527).
         if let Some(e) = self.error.clone() {

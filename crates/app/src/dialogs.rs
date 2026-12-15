@@ -3326,6 +3326,30 @@ pub struct Complete {
     /// The file was dragged out of the box to a place MDM couldn't learn (#869): Open and Open
     /// folder say so.
     pub moved_away: bool,
+    /// How long it downloaded (#2433), milliseconds of active time; None for a download from
+    /// before the time was kept (no line then).
+    pub active_ms: Option<u64>,
+    /// Its average speed over that time, bytes/s.
+    pub average: Option<f64>,
+}
+
+/// Download complete's and Properties' line of how long a download took and how fast it went
+/// on average (#2433): None when its time isn't known. Written as it's shown, so the speed
+/// follows the bits-or-bytes setting.
+pub fn taken_line(active_ms: Option<u64>, average: Option<f64>) -> Option<String> {
+    let time = model::time(active_ms? as f64 / 1000.0);
+    Some(match average {
+        Some(bps) => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data: pauses, queues and waits to retry don't count) and its average speed over that time. {duration} like "6 min 12 sec", {rate} like "11.300 MB/sec"
+            crate::i18n::t("Time taken: {duration}, average speed: {rate}"),
+            &[("duration", &time), ("rate", &model::rate(bps))],
+        ),
+        None => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data), when no average speed can be given. {duration} like "6 min 12 sec"
+            crate::i18n::t("Time taken: {duration}"),
+            &[("duration", &time)],
+        ),
+    })
 }
 
 impl Complete {
@@ -3344,6 +3368,8 @@ impl Complete {
             opening: None,
             snooze: None,
             moved_away: i.moved_away,
+            active_ms: i.active_ms(),
+            average: i.average_rate(),
         }
     }
 
@@ -3391,15 +3417,31 @@ impl Complete {
                     ],
                 );
                 winui::text(&p, o.x + 51.0, o.y + 34.0, &line, winui::TEXT());
+                // How long it took and how fast (#2433), under the size; what follows moves down a
+                // line for it.
+                let taken = taken_line(self.active_ms, self.average);
+                if let Some(taken) = &taken {
+                    winui::select_fit(
+                        ui,
+                        o.x + 51.0,
+                        o.y + 47.0,
+                        taken,
+                        winui::TEXT(),
+                        o.x + 444.0,
+                        false,
+                        ("complete-taken", self.id),
+                    );
+                }
+                let note_y = if taken.is_some() { 60.0 } else { 52.0 };
                 // What didn't come with it (a video's subtitles the site refused), shortened to
                 // the window and whole on hover.
                 if let Some(warning) = &self.warning {
                     let mark = crate::icons::Mark::Warn;
-                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + 52.0, Some(mark));
+                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + note_y, Some(mark));
                     winui::select_fit(
                         ui,
                         x,
-                        o.y + 52.0,
+                        o.y + note_y,
                         warning,
                         mark.ink(),
                         o.x + 444.0,
@@ -3410,7 +3452,7 @@ impl Complete {
                     winui::select_fit(
                         ui,
                         o.x + 51.0,
-                        o.y + 52.0,
+                        o.y + note_y,
                         &self.notices.join(" "),
                         winui::ERROR(),
                         o.x + wide - 11.0,
@@ -7056,6 +7098,18 @@ pub fn ensure_replace_asked<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Download complete's time line (#2433): none for a download whose time isn't known, the
+    /// time alone without a speed, both when both are known, in the dialogs' own formats.
+    #[test]
+    fn the_time_taken_line_shows_only_what_is_known() {
+        assert_eq!(taken_line(None, Some(2_097_152.0)), None);
+        let alone = taken_line(Some(372_000), None).unwrap();
+        assert!(alone.contains(&model::time(372.0)), "{alone}");
+        let both = taken_line(Some(372_000), Some(2_097_152.0)).unwrap();
+        assert!(both.contains(&model::time(372.0)), "{both}");
+        assert!(both.contains(&model::rate(2_097_152.0)), "{both}");
+    }
 
     /// #2848: a window the user resized follows its least size both ways, what the user added
     /// kept, and is never made smaller than it.
