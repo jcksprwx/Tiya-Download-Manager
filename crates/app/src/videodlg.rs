@@ -126,6 +126,9 @@ pub struct VideoDialog {
     /// The choices list's scroll and selection.
     rows: winui::RowList,
     error: Option<String>,
+    /// The error is yt-dlp's look-up finding no format for want of a JavaScript runtime
+    /// (#3108, `tdm_tools::proc::runtime_missing_failure`): the runtime is offered with it.
+    runtime_failed: bool,
     focused: bool,
     /// Download Now (true) or Later, once chosen.
     start_now: Option<bool>,
@@ -313,6 +316,7 @@ impl VideoDialog {
             chosen: 0,
             rows: Default::default(),
             error: None,
+            runtime_failed: false,
             focused: false,
             start_now: None,
             auto_look: false,
@@ -449,6 +453,7 @@ impl VideoDialog {
         // The best, as `video-get` takes it by default (#1240).
         self.chosen = tdm_tools::resolve::pick(&choices, None).map_or(0, |p| p.index);
         self.rows = Default::default();
+        self.runtime_failed = false;
         self.error = choices
             .is_empty()
             .then(|| crate::i18n::t("No video this can download on that page").into());
@@ -762,15 +767,7 @@ impl VideoDialog {
                         self.list_listed();
                     }
                 }
-                Err(e) => {
-                    let browser = self
-                        .looking
-                        .as_ref()
-                        .map(|(_, b)| b)
-                        .cloned()
-                        .unwrap_or_default();
-                    self.error = Some(request_error(&e, &browser));
-                }
+                Err(e) => self.look_up_failed(&e),
             }
         }
         let installed = self
@@ -1119,6 +1116,7 @@ impl VideoDialog {
             // A list being listed stops (dropped).
             self.list = None;
             self.error = None;
+            self.runtime_failed = false;
         }
 
         // The status line: a helper missing or installing / looking up / the title.
@@ -1703,6 +1701,51 @@ impl VideoDialog {
         }
         Outcome::Open
     }
+}
+
+impl VideoDialog {
+    /// #852: YouTube looked up without a JavaScript runtime lists only some of its qualities;
+    /// #3108: or none, and the look-up fails ([`Self::look_up_failed`]).
+    fn runtime_note(&self) -> bool {
+        match &self.error {
+            None => self.video.as_ref().is_some_and(|(v, _)| v.needs_js_runtime),
+            Some(_) => self.runtime_failed,
+        }
+    }
+
+    /// The Look up failed with yt-dlp's message `e`: said in plain words, and the JavaScript
+    /// runtime offered when it is what was missing (#3108).
+    fn look_up_failed(&mut self, e: &str) {
+        let browser = self
+            .looking
+            .as_ref()
+            .map(|(_, b)| b)
+            .cloned()
+            .unwrap_or_default();
+        // What yt-dlp said, as it said it: the line shown is in plain words.
+        tracing::info!("video look-up failed: {}", plain_tool_error(e));
+        self.runtime_failed = tdm_tools::proc::runtime_missing_failure(e);
+        self.error = Some(request_error(e, &browser));
+    }
+
+    /// A YouTube Look up that failed for want of a JavaScript runtime, as yt-dlp says it
+    /// (`/show video-failed:runtime`, #3108); `video-failed`: another failure of the same words
+    /// without it (a runtime there).
+    pub fn show_sample_failure(&mut self, runtime_said: bool) {
+        self.page = "https://www.youtube.com/watch?v=aqz-KE-bpKQ".into();
+        self.looked_up = self.page.clone();
+        self.auto_look = false;
+        let e = format!(
+            "yt-dlp failed: [youtube] aqz-KE-bpKQ: Requested format is not available. Use --list-formats for a list of available formats{}",
+            if runtime_said {
+                format!(" ({})", tdm_tools::proc::NO_JS_RUNTIME)
+            } else {
+                String::new()
+            }
+        );
+        self.look_up_failed(&e);
+    }
+
 }
 
 impl VideoDialog {

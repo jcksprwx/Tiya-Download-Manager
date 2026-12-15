@@ -4885,6 +4885,14 @@ impl App {
                     v.show_sample_adaptive(tab == "runtime");
                 }
             }
+            // A YouTube Look up that found no format (#3108): `video-failed:runtime` for want of
+            // a JavaScript runtime, as yt-dlp says it; `video-failed` the same words without.
+            "video-failed" => {
+                self.run(Cmd::VideoPage, None, ctx);
+                if let Some(v) = &mut self.video_dlg {
+                    v.show_sample_failure(tab == "runtime");
+                }
+            }
             // A sample playlist (#69), its quality by its place in the list: `video-playlist:8`.
             "video-playlist" => {
                 self.run(Cmd::VideoPage, None, ctx);
