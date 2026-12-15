@@ -111,6 +111,9 @@ raw-window-handle = "0.6"
 # #2577: no sharing on a metered one).
 windows = { version = "0.62", default-features = false, features = ["std", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi", "Win32_Foundation", "Win32_UI_Shell", "Win32_NetworkManagement_WindowsFirewall", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole", "Win32_System_Wmi", "Foundation", "Foundation_Collections", "ApplicationModel_DataTransfer", "Storage", "Storage_Streams", "Networking", "Networking_Connectivity"] }
 windows-collections = { version = "0.3.2", default-features = false, features = ["std"] }
+# The Recycle Bin's progress sink (win32.rs `recycle`, #2661): a COM object of TDM's own, made
+# with windows-rs's `implement` macro, which names this crate (already in the tree through it).
+windows-core = { version = "0.62", default-features = false, features = ["std"] }
 windows-future = { version = "0.3.2", default-features = false, features = ["std"] }
 
 # The notification-area icon and its menu (tray.rs); Android has none (tray/none.rs).

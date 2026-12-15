@@ -360,6 +360,10 @@ pub struct Settings {
     /// which made every later delete (and, with this off, one never asked) take the finished
     /// files too; that key is no longer read, and goes with the next save.
     pub confirm_delete: bool,
+    /// Options → General (#2661): a finished file deleted with its download is deleted for good,
+    /// never sent to the Recycle Bin (the Trash). Off: it goes to the bin where its drive has
+    /// one. The delete question says which, either way.
+    pub delete_for_good: bool,
     /// Categories pane frame width (IDM: 143, frame x 6..149); dragged with the splitter.
     pub categories_width: u32,
     /// The main window as last left: position and size (x, y, width, height, in points at 100 %
@@ -482,6 +486,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -946,6 +956,7 @@ impl Default for Settings {
             hold_popups: true,
             double_click_open: false,
             confirm_delete: true,
+            delete_for_good: false,
             categories_width: 186,
             window: None,
             window_maximized: false,
@@ -984,6 +995,7 @@ impl Default for Settings {
             close_to_tray: true,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -2650,6 +2662,25 @@ mod tests {
             ..Settings::default()
         };
         assert!(read(serde_json::to_value(&s).unwrap()).private_notice_shown);
+    }
+
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
+        }
     }
 
     /// #1058: Torrent settings' switch is settled once, as the user chose it.

@@ -406,6 +406,10 @@ pub struct OptionsDialog {
     cat_edit: Option<crate::categories::CategoryDialog>,
     /// Save to → Restore the built-in categories: its question (#93).
     restore_ask: Option<crate::dialogs::Confirm>,
+    /// General → Keep download statistics unticked: whether to delete what is kept (#2434).
+    stats_ask: Option<crate::dialogs::Confirm>,
+    /// Its answer was Yes: the record is deleted when OK closes Options with it off.
+    delete_stats: bool,
     /// Connection caps the engine learned, shown as "(auto)" rows under Exceptions.
     learned: Vec<(String, u32)>,
     /// 7-Zip's program (Archives: RAR goes through it): the one chosen there, else the one
@@ -614,6 +618,8 @@ impl OptionsDialog {
             sub: None,
             cat_edit: None,
             restore_ask: None,
+            stats_ask: None,
+            delete_stats: false,
             learned,
             seven_zip: None,
             checking_7zip: None,
@@ -675,7 +681,10 @@ impl OptionsDialog {
     /// `Done(settings)` on OK.
     pub fn show(&mut self, ctx: &egui::Context, downloads: &std::path::Path) -> Outcome<Settings> {
         self.take_found(ctx);
-        let modal = self.sub.is_some() || self.cat_edit.is_some() || self.restore_ask.is_some();
+        let modal = self.sub.is_some()
+            || self.cat_edit.is_some()
+            || self.restore_ask.is_some()
+            || self.stats_ask.is_some();
         if modal || self.page != 0 {
             self.recording_hotkey = false;
         }
@@ -826,6 +835,20 @@ impl OptionsDialog {
                     self.category = self.category.min(cats.len() - 1);
                     self.cat_dir =
                         display_dir(&self.s.category_dir(cats[self.category], downloads));
+                }
+            }
+        }
+        // Keep download statistics unticked: Yes deletes the record on OK, No keeps it.
+        if let Some(d) = &mut self.stats_ask {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => {
+                    self.stats_ask = None;
+                    self.delete_stats = false;
+                }
+                Outcome::Done(()) => {
+                    self.stats_ask = None;
+                    self.delete_stats = true;
                 }
             }
         }
@@ -1424,11 +1447,12 @@ impl OptionsDialog {
             return;
         }
         let portable = tdm_ipc::portable_dir().is_some();
+        let was_stats_on = self.s.stats_record;
         let s = &mut self.s;
         if portable {
             s.launch_on_startup = false;
         }
-        let checks: [(f32, &mut bool, &str); 9] = [
+        let checks: [(f32, &mut bool, &str); 11] = [
             (
                 94.0,
                 &mut s.launch_on_startup,
@@ -1456,26 +1480,46 @@ impl OptionsDialog {
                 &mut s.confirm_delete,
                 crate::i18n::mark("Confirm before deleting downloads"),
             ),
+            // TDM's (#2661): a finished file deleted with its download goes for good instead of
+            // to the system's bin.
+            (
+                184.0,
+                &mut s.delete_for_good,
+                if cfg!(windows) {
+                    // i18n: checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
+                    crate::i18n::mark("Delete files for good, without the Recycle Bin")
+                } else {
+                    // i18n: checkbox, Options → General (macOS, Linux): a finished file deleted with its download is deleted for good, not moved to the Trash (unticked: it goes to the Trash where its drive has one)
+                    crate::i18n::mark("Delete files for good, without the Trash")
+                },
+            ),
             // MDM's: a private window's downloads saved in the list like any other (off: memory
             // only, gone when MDM closes). The rows below, and the browsers' group, a row lower,
             // its list a row shorter again (it scrolls).
             (
-                184.0,
+                202.0,
                 &mut s.keep_private_downloads,
                 // i18n: checkbox: downloads started from a browser's private (incognito) window are saved in MDM's download list like any other, so they are still there after MDM restarts
                 crate::i18n::mark("Keep private-window downloads in the list"),
             ),
+            // TDM's (#2434): the statistics record (stats.rs) kept, or not.
+            (
+                220.0,
+                &mut s.stats_record,
+                // i18n: checkbox, Options → General: TDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+                crate::i18n::mark("Keep download statistics"),
+            ),
             // MDM's (#63): Minimize hides the main window and progress windows in the tray too.
             // The browsers' group starts a row lower again, its list a row shorter (it scrolls).
             (
-                202.0,
+                238.0,
                 &mut s.minimize_to_tray,
                 // i18n: checkbox: the Minimize button hides MDM's windows to the notification area (system tray) instead of the taskbar
                 crate::i18n::mark("Minimize to the notification area"),
             ),
             // MDM's: the × hides the window in the notification area, or quits.
             (
-                220.0,
+                256.0,
                 &mut s.close_to_tray,
                 // i18n: checkbox: closing keeps MDM running, in the notification area when available or else the taskbar, instead of quitting
                 crate::i18n::mark("Keep running when closing the window"),
@@ -1484,7 +1528,7 @@ impl OptionsDialog {
             // unticked, it shows or hides the window as before. With MDM's other tray settings:
             // the rows are 18 apart (were 19 or 20) to make room, the rest of the page 9 lower.
             (
-                238.0,
+                274.0,
                 &mut s.tray_panel,
                 // i18n: checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
                 crate::i18n::mark("Show downloads when the notification area icon is clicked"),
@@ -1497,7 +1541,7 @@ impl OptionsDialog {
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
             // extensions: an IDM-era Chrome policy with no meaning for MDM's extension (MV3):
             // shown as IDM has it, greyed (D-021).
-            let enabled = !(portable && i == 0) && i != 2 && (i < 6 || tray);
+            let enabled = !(portable && i == 0) && i != 2 && (i < 8 || tray);
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
@@ -1511,22 +1555,54 @@ impl OptionsDialog {
                     )
                 });
             } else if i == 5 && check.hovered() {
+                check.on_hover_text(if cfg!(windows) {
+                    // i18n: tooltip of "Delete files for good, without the Recycle Bin" (Windows)
+                    crate::i18n::t(
+                        "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which",
+                    )
+                } else {
+                    // i18n: tooltip of "Delete files for good, without the Trash" (macOS, Linux)
+                    crate::i18n::t(
+                        "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which",
+                    )
+                });
+            } else if i == 6 && check.hovered() {
                 // i18n: tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
                 check.on_hover_text(crate::i18n::t(
                     "Checked, downloads from a browser's private window are saved in the list and are still there when TDM restarts; unchecked, they are kept in memory only and are gone when TDM closes. Their cookies are never saved",
                 ));
-            } else if i == 8 && check.hovered() {
+            } else if i == 7 && check.hovered() {
+                // i18n: tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+                check.on_hover_text(crate::i18n::t(
+                    "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
+                ));
+            } else if i == 10 && check.hovered() {
                 // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on MDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
                     "Checked, a click on TDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
                 ));
-            } else if i == 7 && check.hovered() {
+            } else if i == 9 && check.hovered() {
                 // i18n: tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
                 check.on_hover_text(crate::i18n::t(
                     "Checked, closing the window keeps TDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits TDM",
                 ));
             }
         }
+        // Unticked: whether the statistics kept so far go too (they do on OK, if so).
+        if was_stats_on && !s.stats_record {
+            self.stats_ask = Some(crate::dialogs::Confirm::new(
+                // i18n: the title of the question that comes when "Keep download statistics" is unticked in Options → General
+                crate::i18n::mark("Download statistics"),
+                // i18n: the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+                crate::i18n::t(
+                    "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.",
+                )
+                .to_owned(),
+            ));
+        } else if s.stats_record {
+            self.delete_stats = false;
+        }
+        let o = o + vec2(0.0, 36.0);
         // MDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
         // the main window (Windows and macOS).
         let hk_supported = cfg!(any(windows, target_os = "macos"));
@@ -7116,6 +7192,12 @@ impl OptionsDialog {
     /// Whether the phone's list asked for the Helpers window since the last call.
     pub fn take_programs_asked(&mut self) -> bool {
         std::mem::take(&mut self.programs_asked)
+    }
+
+    /// Whether Keep download statistics was unticked and its question answered Yes: the
+    /// record is to be deleted, as Options closes with OK (#2434).
+    pub fn take_delete_stats(&mut self) -> bool {
+        std::mem::take(&mut self.delete_stats)
     }
 
     /// A phone's Options (phone.rs): its sections as rows a finger can hit, each opening its page

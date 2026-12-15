@@ -4826,6 +4826,16 @@ pub struct ConfirmDelete {
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
+    /// The downloads whose finished files the question promises to the bin: the delete sends
+    /// exactly these there, and deletes no other for good instead (#2946).
+    pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
+    /// Options → General → "Delete files for good" is ticked (#2661): the files that don't go
+    /// to the bin go by the user's choice, not because the bin can't take them.
+    pub for_good: bool,
     dont_show: bool,
 }
 
@@ -4838,6 +4848,10 @@ impl ConfirmDelete {
             unfinished,
             files,
             finished,
+            binned: 0,
+            to_bin: Default::default(),
+            weighed: Default::default(),
+            for_good: false,
             dont_show: false,
         }
     }
@@ -4916,15 +4930,7 @@ it from Tiya Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = delete_warning(self.finished, self.binned, self.for_good);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -4975,6 +4981,75 @@ it from Tiya Download Manager list of downloads?",
             },
         )
     }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin, a Recycle Bin turned off or too small for the file), and why: the bin
+/// can't take them, or `for_good`, the user chose it in Options.
+fn delete_warning(finished: u64, binned: u64, for_good: bool) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        let text = if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Recycle Bin.",
+                "This also moves {n} finished files to the Recycle Bin.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Trash.",
+                "This also moves {n} finished files to the Trash.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(binned))],
+        ));
+    }
+    if good > 0 {
+        // These can't be restored: said, with why, before anything is deleted (#2661).
+        let text = if for_good {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good.",
+                "This also deletes {n} finished files for good.",
+            )
+        } else if cfg!(target_os = "android") {
+            // A phone has no bin at all.
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            )
+        } else if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Recycle Bin can't take it.",
+                "This also deletes {n} finished file for good: the Recycle Bin can't take them.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Trash can't take it.",
+                "This also deletes {n} finished file for good: the Trash can't take them.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
 }
 
 // ---- Confirm deletion of missing downloads (light) ---------------------------------------------

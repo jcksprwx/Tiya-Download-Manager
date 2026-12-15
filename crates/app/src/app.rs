@@ -564,6 +564,8 @@ enum Cmd {
     TellFriend,
     /// Help → Support MDM: the creator's GitHub Sponsors page in the browser.
     Support,
+    /// Downloads → Statistics..., Help → Statistics... (#2434).
+    Statistics,
     Exit,
     Stop,
     /// Stop active transfer if running and remove from list (via delete confirmation if enabled).
@@ -870,6 +872,69 @@ fn torrent_shares_folder(item: &Item) -> bool {
     item.torrent
         .as_ref()
         .is_some_and(|t| t.shares_folder(&item.dest))
+}
+
+/// Which deleted downloads' finished files go to the system's bin (#2661), decided once: by the
+/// delete question when one was asked, which said so (#2946: a file it promised to the bin is
+/// never deleted for good, even if its drive turns out to have no room for it then: it stays,
+/// and is said); else now, as it would have said.
+///
+/// A download that finished while the question was open (one of a mixed selection, deleted with
+/// its files ticked) was never weighed by it: its file is decided now, the same way, so it goes
+/// to the bin where it can, rather than for good. The question isn't asked again for it: the
+/// box was ticked for the whole selection, and the bin is the answer that loses nothing.
+pub(crate) struct BinChoice {
+    /// The question's answer: the downloads it weighed, and of those, the ones it promised to
+    /// the bin. None: no question.
+    asked: Option<(
+        std::collections::HashSet<u64>,
+        std::collections::HashSet<u64>,
+    )>,
+    /// Each folder's bin looked up once, by the list's size (no file looked at).
+    bins: crate::trash::Bins,
+    /// Options → General → "Delete files for good" (#2661): no file goes to the bin, and no
+    /// drive is asked whether it has one.
+    for_good: bool,
+}
+
+impl BinChoice {
+    /// No question was asked: each file decided as the question would have; with `for_good`
+    /// (the user's choice in Options) each one goes for good.
+    pub(crate) fn now(for_good: bool) -> BinChoice {
+        BinChoice {
+            asked: None,
+            bins: Default::default(),
+            for_good,
+        }
+    }
+
+    /// As the question said, for the downloads it `weighed`; `to_bin` are those it promised to
+    /// the bin. Those it didn't weigh are decided now (`for_good` as for [`Self::now`]).
+    fn asked(
+        weighed: std::collections::HashSet<u64>,
+        to_bin: std::collections::HashSet<u64>,
+        for_good: bool,
+    ) -> BinChoice {
+        BinChoice {
+            asked: Some((weighed, to_bin)),
+            bins: Default::default(),
+            for_good,
+        }
+    }
+
+    /// Whether `item`'s finished file goes to the bin. A torrent's files are the torrent's.
+    fn goes_to_bin(&mut self, item: &Item) -> bool {
+        match &self.asked {
+            Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
+            _ => {
+                !self.for_good
+                    && item.torrent.is_none()
+                    && self
+                        .bins
+                        .take(&item.dest, item.size.unwrap_or(item.downloaded))
+            }
+        }
+    }
 }
 
 fn torrent_claims(
@@ -1710,6 +1775,8 @@ pub struct App {
     speed_settings: Option<dialogs::SpeedSettings>,
     scheduler: Option<crate::scheduler::Scheduler>,
     options: Option<crate::options::OptionsDialog>,
+    /// Downloads → Statistics... (#2434).
+    stats_window: Option<crate::statswin::StatsWindow>,
     /// Downloads to finish off once stopped: Download File Info was cancelled after an early
     /// start (`None`: the download and its data go), or its file was given another place
     /// (`Some((dest, start))`: the data so far goes, it starts over there when `start`).
@@ -3058,6 +3125,7 @@ impl App {
             speed_settings: None,
             scheduler: None,
             options: None,
+            stats_window: None,
             category_dlg: None,
             category_for_file_info: None,
             grabber: None,
@@ -5625,6 +5693,18 @@ impl App {
                     self.options = self.options.take().map(|o| o.with_transfer(ctx, tab, path));
                 }
             }
+            // statistics:<tab> opens it on that tab (0 Summary, 1 Where from, 2 Reliability);
+            // statistics:reset with Reset statistics...'s question.
+            "statistics" => {
+                self.run(Cmd::Statistics, None, ctx);
+                if let Some(w) = &mut self.stats_window {
+                    if tab == "reset" {
+                        w.ask_reset();
+                    } else if let Ok(k) = tab.parse() {
+                        w.show_tab(k);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -6835,7 +6915,43 @@ impl App {
     /// the selection goes with them, the row that comes after them is selected, as in Explorer,
     /// so Delete can be pressed again. With `files`, their files go too, together, beside the
     /// window (#1170).
+    /// The statistics record's lines (#2434) for the downloads that just finished or failed.
+    fn record_stats(&self, finished: &[u64], failed: &[u64]) {
+        use crate::stats::{Entry, Outcome};
+        let now = unix_now();
+        let lines: Vec<Entry> = finished
+            .iter()
+            .map(|id| (id, Outcome::Finished))
+            .chain(failed.iter().map(|id| (id, Outcome::Failed)))
+            .filter_map(|(id, o)| {
+                let item = self.items.iter().find(|i| i.id == *id)?;
+                Some(Entry::of(item, o, now))
+            })
+            .collect();
+        crate::stats::record(&self.rt, self.settings.stats_record, lines);
+    }
+
+    /// Empties the statistics record (#2434), off the window's thread; an open Statistics
+    /// window shows it empty, and says so.
+    fn reset_stats(&mut self) {
+        if let Some(w) = &mut self.stats_window {
+            w.reset(&self.rt);
+        } else {
+            self.rt.spawn_blocking(|| {
+                if let Err(e) = crate::stats::reset() {
+                    tracing::warn!("statistics: the record couldn't be deleted: {e}");
+                }
+            });
+        }
+    }
+
     fn remove_downloads(&mut self, ids: &[u64], files: bool) {
+        self.remove_downloads_to(ids, files, BinChoice::now(self.settings.delete_for_good));
+    }
+
+    /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
+    /// delete question promised, or decided now when no question was asked (#2946).
+    fn remove_downloads_to(&mut self, ids: &[u64], files: bool, mut bin: BinChoice) {
         let before = self.shown_ids();
         let removed_paths: Vec<PathBuf> = ids
             .iter()
@@ -6846,7 +6962,7 @@ impl App {
         self.tests.forget(ids);
         let doomed = ids
             .iter()
-            .filter_map(|id| self.take_off_list(*id, files))
+            .filter_map(|id| self.take_off_list(*id, files, &mut bin))
             .collect();
         self.deleter.delete(doomed);
         for p in removed_paths {
@@ -6897,7 +7013,12 @@ impl App {
     /// disk: a finished file, or the data so far (a torrent's files when its session runs, which
     /// the session deletes). No disk here: the files are handed back, for [`crate::deleter`],
     /// their place held from now on.
-    fn take_off_list(&mut self, id: u64, files: bool) -> Option<crate::deleter::Doomed> {
+    fn take_off_list(
+        &mut self,
+        id: u64,
+        files: bool,
+        bin: &mut BinChoice,
+    ) -> Option<crate::deleter::Doomed> {
         // Not while it runs, nor while its files are being moved (#1739).
         if !self
             .item(id)
@@ -6917,6 +7038,15 @@ impl App {
         }
         let protected = self.claimed_paths(Some(id));
         self.release_link(id);
+        // Removed before it finished, with something downloaded (the list's Remove, the
+        // automation API, a share limit): a cancelled one, for the statistics (#2434).
+        if let Some(i) = self.item(id)
+            && i.status != Status::Complete
+            && i.downloaded > 0
+        {
+            let line = crate::stats::Entry::of(i, crate::stats::Outcome::Cancelled, unix_now());
+            crate::stats::record(&self.rt, self.settings.stats_record, vec![line]);
+        }
         let mut doomed = None;
         if let Some(spec) = self.item(id).and_then(|i| i.torrent.clone()) {
             let item = self.items.iter().find(|i| i.id == id).unwrap();
@@ -6940,12 +7070,17 @@ impl App {
             // is said if it can't go (open in a player); the row leaves the list all the same.
             let later = LeftoverSearch::of(&self.items, id, false)
                 .map(|s| Box::new(move || s.find()) as crate::deleter::Later);
-            doomed = Some(crate::deleter::Doomed::new(
-                i.file_name.clone(),
-                i.dest.clone(),
-                i.status == Status::Complete,
-                later,
-            ));
+            // Its finished file to the system's bin where it can be (#2661), as decided once.
+            let to_bin = bin.goes_to_bin(i);
+            doomed = Some(
+                crate::deleter::Doomed::new(
+                    i.file_name.clone(),
+                    i.dest.clone(),
+                    i.status == Status::Complete,
+                    later,
+                )
+                .binned(to_bin),
+            );
         }
         self.items.retain(|i| i.id != id);
         for q in &mut self.queues {
@@ -6975,13 +7110,33 @@ impl App {
                 .iter()
                 .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
                 .count() as u64;
-            self.confirm_delete = Some(dialogs::ConfirmDelete::new(
+            // Of those, which go to the system's bin (#2661): the question says which go for good
+            // (a drive with none, a bin turned off or too small for the file), and that answer
+            // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
+            // sizes (`trash::Bins`).
+            let mut bins = BinChoice::now(self.settings.delete_for_good);
+            let weighed: Vec<&Item> = gone
+                .iter()
+                .copied()
+                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
+                .collect();
+            let to_bin: std::collections::HashSet<u64> = weighed
+                .iter()
+                .filter(|i| bins.goes_to_bin(i))
+                .map(|i| i.id)
+                .collect();
+            let mut question = dialogs::ConfirmDelete::new(
                 gone.iter().map(|i| i.id).collect(),
                 first.file_name.clone(),
                 one && first.status != Status::Complete,
                 files,
                 finished,
-            ));
+            );
+            question.binned = to_bin.len() as u64;
+            question.to_bin = to_bin;
+            question.weighed = weighed.iter().map(|i| i.id).collect();
+            question.for_good = self.settings.delete_for_good;
+            self.confirm_delete = Some(question);
         } else {
             let ids: Vec<u64> = gone.into_iter().map(|i| i.id).collect();
             self.remove_downloads(&ids, false);
@@ -6991,8 +7146,19 @@ impl App {
     /// The delete question answered Yes: the downloads go, with their files if its box was
     /// ticked this time (never remembered, #1563); "Don't show this dialog again" turns the
     /// question off.
-    fn confirmed_delete(&mut self, ids: &[u64], files: bool, dont_show: bool) {
-        self.remove_downloads(ids, files);
+    fn confirmed_delete(&mut self, files: bool, dont_show: bool) {
+        let Some(question) = self.confirm_delete.take() else {
+            return;
+        };
+        self.remove_downloads_to(
+            &question.ids,
+            files,
+            BinChoice::asked(
+                question.weighed,
+                question.to_bin,
+                self.settings.delete_for_good,
+            ),
+        );
         if dont_show {
             self.settings.confirm_delete = false;
         }
@@ -11373,6 +11539,7 @@ impl App {
         let mut answer = ipc::api::ActAnswer::default();
         // The deleted ones' files, together beside the window (#1170).
         let mut doomed = Vec::new();
+        let mut bin = BinChoice::now(self.settings.delete_for_good);
         for &id in ids {
             let busy = self
                 .items
@@ -11411,7 +11578,7 @@ impl App {
                 }
                 _ if running => Some("running: pause it first"),
                 _ => {
-                    doomed.extend(self.take_off_list(id, action == "delete"));
+                    doomed.extend(self.take_off_list(id, action == "delete", &mut bin));
                     None
                 }
             };
@@ -12579,6 +12746,14 @@ impl App {
                     dialogs::raise(ctx, dialogs::dialog_viewport("options"));
                 }
             }
+            // The phone's page of it is still to come (#2434): the desktop window only.
+            Cmd::Statistics => {
+                if self.stats_window.is_none() {
+                    self.stats_window = Some(crate::statswin::StatsWindow::open(&self.rt));
+                } else {
+                    dialogs::raise(ctx, dialogs::dialog_viewport("statistics"));
+                }
+            }
             Cmd::Scheduler => {
                 if self.scheduler.is_none() {
                     self.scheduler = Some(crate::scheduler::Scheduler::new(
@@ -12827,6 +13002,7 @@ impl App {
                 }
             }
         }
+        self.record_stats(&finished, &failed);
         for id in failed {
             let e = self.failures.entry(id).or_insert((now, 0));
             *e = (now, e.1 + 1);
@@ -13592,6 +13768,8 @@ impl App {
                     ],
                 ),
                 Sep,
+                // i18n: menu item: opens the Statistics window (how much, how fast and from where TDM downloaded)
+                I("Stat&istics...", Cmd::Statistics, true, false),
                 I("&Options", Cmd::Options, true, false),
             ],
             3 => vec![
@@ -13683,6 +13861,7 @@ impl App {
                 I("&Report a problem", Cmd::ReportProblem, true, false),
                 Sep,
                 I("Check for &updates...", Cmd::CheckUpdates, true, false),
+                I("Stat&istics...", Cmd::Statistics, true, false),
                 Sep,
                 I("&About Tiya Download Manager", Cmd::About, true, false),
                 I("Tell a &friend", Cmd::TellFriend, true, false),
@@ -18909,9 +19088,7 @@ impl App {
                 Outcome::Open => {}
                 Outcome::Closed => self.confirm_delete = None,
                 Outcome::Done((files, dont_show)) => {
-                    let ids = std::mem::take(&mut d.ids);
-                    self.confirm_delete = None;
-                    self.confirmed_delete(&ids, files, dont_show);
+                    self.confirmed_delete(files, dont_show);
                 }
             }
         }
@@ -19607,16 +19784,39 @@ impl App {
                     self.options = None;
                 }
                 Outcome::Done(new) => {
+                    let delete_stats = d.take_delete_stats();
                     let new = Settings::merge_changes(&self.settings, &d.from, &new);
                     self.options = None;
                     let before = self.settings.clone();
                     self.apply_options(new);
+                    // Keep download statistics unticked, and the statistics kept asked deleted.
+                    if crate::stats::delete_after_options(
+                        before.stats_record,
+                        self.settings.stats_record,
+                        delete_stats,
+                    ) {
+                        self.reset_stats();
+                    }
                     // Imported settings (#1891) may change the look, which View sets elsewhere,
                     // and the speed limiter's or the torrents' sharing, which their own dialogs
                     // set: what runs follows.
                     self.follow_look(&before, ctx);
                     self.follow_running(&before);
                 }
+            }
+        }
+        if let Some(w) = &mut self.stats_window {
+            // Its Turn on: Options → General → Keep download statistics, saved.
+            let was_on = self.settings.stats_record;
+            let open = matches!(
+                w.show(ctx, &self.rt, &mut self.settings.stats_record),
+                Outcome::Open
+            );
+            if self.settings.stats_record != was_on {
+                self.dirty = true;
+            }
+            if !open {
+                self.stats_window = None;
             }
         }
         if let Some(mut s) = self.scheduler.take() {
@@ -26640,8 +26840,7 @@ mod delete_tests {
         assert!(!ask.files, "Delete All Completed starts unticked");
         assert_eq!((ask.ids.clone(), ask.finished), (vec![1, 2], 2));
         // Yes with the box ticked this time: those files go.
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
         assert!(!files[0].exists() && !files[1].exists());
         // The next Delete starts unticked again.
@@ -26733,13 +26932,133 @@ mod delete_tests {
         let mut app = app_from_052(vec![item], false);
         let ctx = egui::Context::default();
         app.run(Cmd::RemoveWithFiles, Some(1), &ctx);
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
 
         assert!(!main_video.exists(), "main video deleted");
         assert!(!chapter_1.exists(), "chapter file deleted");
         assert!(user_file.exists(), "Song - Live.mp4 must survive deletion");
+    }
+
+    /// #2946: the delete does what the question said, deciding nothing again. A file it
+    /// promised to the bin (the list's size fitted) that the bin then turns down (bigger on the
+    /// disk than the list said) stays on the disk and is said, never deleted for good; one it
+    /// said goes for good does, the bin never asked.
+    #[test]
+    fn a_file_the_question_promised_to_the_bin_is_never_deleted_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let removed: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        let (tx, told) = std::sync::mpsc::channel();
+        let tx = Mutex::new(tx);
+        app.deleter = crate::deleter::Deleter::with_bin(
+            {
+                let removed = removed.clone();
+                move |p| {
+                    removed.lock().unwrap().push(p.to_owned());
+                    std::fs::remove_file(p)
+                }
+            },
+            {
+                let asked_bin = asked_bin.clone();
+                move |p| {
+                    asked_bin.lock().unwrap().push(p.to_owned());
+                    Err(std::io::Error::other("too big for the bin"))
+                }
+            },
+            move |f| {
+                let _ = tx.lock().unwrap().send(f);
+            },
+        );
+        app.ask_delete(vec![1, 2], true);
+        // What the question promised, whatever this machine's bins are: 1 to the bin, 2 not.
+        let question = app.confirm_delete.as_mut().expect("the question is shown");
+        question.to_bin = [1].into();
+        question.binned = 1;
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        let removed = removed.lock().unwrap().clone();
+        assert!(
+            files[0].exists(),
+            "promised to the bin, turned down there: kept"
+        );
+        assert!(!removed.contains(&files[0]), "{removed:?}");
+        assert!(!files[1].exists() && removed.contains(&files[1]));
+        assert_eq!(*asked_bin.lock().unwrap(), vec![files[0].clone()]);
+        let told = told.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].error, "too big for the bin");
+    }
+
+    /// #2946: what the question weighed is kept; a download that finished while it was open
+    /// (one of a mixed selection) was never weighed, and its file is decided then, the same
+    /// way: to the bin where its drive has room, for good where it has none.
+    #[test]
+    fn a_download_finished_while_asked_is_decided_at_the_delete() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut items, _) = three(dir.path());
+        items[2].status = Status::Complete;
+        let asked = |room| BinChoice {
+            asked: Some(([1, 2].into(), [1].into())),
+            bins: crate::trash::Bins::knowing(dir.path(), room),
+            for_good: false,
+        };
+        let mut with_bin = asked(Some(u64::MAX));
+        assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
+        assert!(!with_bin.goes_to_bin(&items[1]), "said to go for good");
+        assert!(
+            with_bin.goes_to_bin(&items[2]),
+            "not weighed: its drive has a bin"
+        );
+        let mut no_bin = asked(None);
+        assert!(
+            no_bin.goes_to_bin(&items[0]),
+            "the question's answer stands"
+        );
+        assert!(
+            !no_bin.goes_to_bin(&items[2]),
+            "not weighed: its drive has none"
+        );
+    }
+
+    /// #2661: Options → General → "Delete files for good": no file goes to the bin, even on a
+    /// drive that has one, the question says so (none promised to the bin, all for good, by the
+    /// user's choice), and the files are deleted, the bin never asked.
+    #[test]
+    fn delete_for_good_sends_nothing_to_the_bin() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut choice = BinChoice {
+            asked: None,
+            bins: crate::trash::Bins::knowing(dir.path(), Some(u64::MAX)),
+            for_good: true,
+        };
+        assert!(!choice.goes_to_bin(&items[0]), "its drive has a bin");
+        let mut app = app_from_052(items, true);
+        app.settings.delete_for_good = true;
+        let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        app.deleter = crate::deleter::Deleter::with_bin(
+            |p| std::fs::remove_file(p),
+            {
+                let asked_bin = asked_bin.clone();
+                move |p| {
+                    asked_bin.lock().unwrap().push(p.to_owned());
+                    Ok(())
+                }
+            },
+            |_| {},
+        );
+        app.ask_delete(vec![1, 2], true);
+        let question = asked(&app);
+        assert_eq!((question.finished, question.binned), (2, 0));
+        assert!(question.to_bin.is_empty());
+        assert!(question.for_good, "it says why: the user's choice");
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        assert!(!files[0].exists() && !files[1].exists(), "deleted");
+        assert!(asked_bin.lock().unwrap().is_empty(), "the bin never asked");
     }
 }
 

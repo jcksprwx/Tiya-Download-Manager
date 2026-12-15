@@ -4435,43 +4435,22 @@ pub fn trim_heap() {
 }
 
 /// Move `files` to the Trash (an archive and its volumes after extracting, #37), with the
-/// system's own tool: `gio trash` (GLib's, on most Linux desktops) or `trash-put`; on macOS
-/// `trash` (macOS 14 and later), else the Finder. False when none could: the files are kept.
-pub fn to_trash(files: &[PathBuf]) -> bool {
-    if files.is_empty() {
-        return true;
-    }
+/// Trash can't take it: a file on another drive): `gio trash` (GLib's, on most Linux desktops)
+/// or `trash-put`. Neither deletes for good: false when neither could, and the file is kept.
+/// A tool's success counts only with the file gone from its place (as Windows' is checked:
+/// `win32::recycle`): one that answers 0 and leaves it there didn't take it.
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+pub fn to_trash(file: &Path) -> bool {
     let run = |cmd: &mut Command| {
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success())
+            && !file.exists()
     };
-    if cfg!(target_os = "macos") {
-        if run(Command::new("trash").args(files)) {
-            return true;
-        }
-        // The Finder moves them as a person would (it may ask once to let MDM drive it).
-        let list: Vec<String> = files
-            .iter()
-            .map(|f| {
-                let p = f
-                    .display()
-                    .to_string()
-                    .replace('\\', "\\\\")
-                    .replace('"', "\\\"");
-                format!("POSIX file \"{p}\"")
-            })
-            .collect();
-        let script = format!(
-            "tell application \"Finder\" to delete {{{}}}",
-            list.join(", ")
-        );
-        return run(Command::new("osascript").arg("-e").arg(script));
-    }
-    run(Command::new("gio").arg("trash").arg("--").args(files))
-        || run(Command::new("trash-put").arg("--").args(files))
+    run(Command::new("gio").arg("trash").arg("--").arg(file))
+        || run(Command::new("trash-put").arg("--").arg(file))
 }
 
 /// Is process `pid` still running?
@@ -5417,6 +5396,7 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 
 #[cfg(target_os = "macos")]
 pub use macos_hotkey::GlobalHotKeyOs;
+
 
 #[cfg(test)]
 mod macos_focus_tests {
