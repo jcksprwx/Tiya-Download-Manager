@@ -104,6 +104,7 @@ mod torrent_rename;
 mod torrentdlg;
 mod torrentfiles;
 mod torrents;
+mod torrentwatch;
 mod transfer;
 #[cfg(not(target_os = "android"))]
 mod tray;
