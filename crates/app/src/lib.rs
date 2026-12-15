@@ -90,6 +90,7 @@ mod sharecap;
 mod sharelimits;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
+mod pagefiles;
 mod setup;
 mod sitewait;
 #[cfg(windows)]

@@ -836,6 +836,10 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -1096,6 +1100,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
