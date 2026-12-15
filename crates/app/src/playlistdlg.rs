@@ -34,6 +34,8 @@ pub struct PlaylistAdd {
     pub start_now: bool,
     /// What the browser's request for the page carried, for each look-up.
     pub context: tdm_ipc::Command,
+    /// The file each video is saved in (#2667): MKV only for a video quality with ffmpeg.
+    pub container: tdm_tools::video::Container,
 }
 
 /// One of the qualities offered for a whole list (its videos aren't looked up one by one).
@@ -147,6 +149,9 @@ pub struct PlaylistView {
     sound: bool,
     error: Option<String>,
     confirm: Option<(Confirm, bool)>,
+    /// The videos go into MKVs (#2667): the window's file type, for a video quality with
+    /// ffmpeg ([`Self::set_container`]); the preview and the rows' icons say `.mkv` then.
+    mkv: bool,
 }
 
 impl PlaylistView {
@@ -176,6 +181,7 @@ impl PlaylistView {
             sound: false,
             error: None,
             confirm: None,
+            mkv: false,
         };
         v.list_from(1);
         v
@@ -232,6 +238,7 @@ impl PlaylistView {
             sound: picks[pick].sound_only(),
             error: None,
             confirm: None,
+            mkv: false,
         }
     }
 
@@ -455,7 +462,7 @@ impl PlaylistView {
         self.rows.name = crate::i18n::t("Videos");
         let (entries, checked) = (&self.entries, &self.checked);
         // Each video after the icon of the file it will give (the quality chosen's type).
-        let file = format!("video.{}", self.ext);
+        let file = format!("video.{}", self.saved_ext());
         let mut toggle = None;
         let ev = winui::row_list(
             ui,
@@ -675,9 +682,11 @@ impl PlaylistView {
         start_now: bool,
         context: &tdm_ipc::Command,
         category: crate::model::Category,
+        container: tdm_tools::video::Container,
     ) -> PlaylistAdd {
         let picks = picks(merge);
         let pick = &picks[self.pick.min(picks.len() - 1)];
+        let container = self.container_for(merge, container);
         let entries = self
             .entries
             .iter()
@@ -695,11 +704,29 @@ impl PlaylistView {
         PlaylistAdd {
             entries,
             selector,
-            ext: pick.ext,
+            ext: match container {
+                tdm_tools::video::Container::Mkv => "mkv",
+                tdm_tools::video::Container::Mp4 => pick.ext,
+            },
             folder: folder.join(tdm_engine::naming::sanitize(&self.title)),
             category,
             start_now,
             context: context.clone(),
+            container,
+        }
+    }
+
+    /// The file the chosen quality's videos go into when `chosen` is asked for (#2667): an MKV
+    /// for a video quality with ffmpeg (`merge`), else as before.
+    pub fn container_for(
+        &self,
+        merge: bool,
+        chosen: tdm_tools::video::Container,
+    ) -> tdm_tools::video::Container {
+        if merge && !self.sound {
+            chosen
+        } else {
+            tdm_tools::video::Container::Mp4
         }
     }
 }

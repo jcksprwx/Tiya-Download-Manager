@@ -548,7 +548,7 @@ pub struct Settings {
     /// Off.
     pub exit_when_all_done: bool,
     /// Options → Connection: "Retries when a download fails" (#2694): a download that failed
-    /// for a reason that may pass (`mdm_engine::Error::transient`: the network, a busy or
+    /// for a reason that may pass (`tdm_engine::Error::transient`: the network, a busy or
     /// unreachable server, a timeout) starts again this many times, a short wait apart, before
     /// it is listed as failed; it keeps its place in its queue meanwhile. 0 (the default): off.
     pub retry_failed: u32,
@@ -758,6 +758,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: tdm_tools::video::Container,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -1035,6 +1039,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),

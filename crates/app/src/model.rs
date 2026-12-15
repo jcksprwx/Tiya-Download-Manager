@@ -1208,6 +1208,13 @@ pub struct VideoSpec {
     /// list saved before parts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<tdm_tools::part::Part>,
+    /// The file it is saved in (#2667): MP4, or MKV (every stream copied as it comes). MP4 in a
+    /// list saved before the choice, and not written for it.
+    #[serde(
+        default,
+        skip_serializing_if = "tdm_tools::video::Container::is_default"
+    )]
+    pub container: tdm_tools::video::Container,
 }
 
 /// Monotonic awake time in microseconds (pauses while the computer sleeps on every OS).
@@ -1311,8 +1318,8 @@ fn account(
 /// Every connection of a download waits to retry, none connects or receives (#2433): the
 /// time until one does isn't time spent downloading. Its first request too (`Probing`): a busy
 /// server's "trying again in 5 s" before any data.
-fn waiting_to_retry(s: &mdm_engine::Snapshot) -> bool {
-    use mdm_engine::download::ConnStatus;
+fn waiting_to_retry(s: &tdm_engine::Snapshot) -> bool {
+    use tdm_engine::download::ConnStatus;
     matches!(s.state, State::Probing | State::Downloading)
         && s.connections
             .iter()
@@ -2901,6 +2908,7 @@ mod file_address_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -3177,6 +3185,7 @@ mod tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         it
     }
@@ -4094,10 +4103,10 @@ mod duration_tests {
     /// too; not while one still connects or receives, nor once it is done.
     #[test]
     fn waiting_to_retry_is_every_connection_waiting() {
-        use mdm_engine::download::{ConnStatus, ConnView};
+        use tdm_engine::download::{ConnStatus, ConnView};
         let url: Url = "https://files.example.com/a.bin".parse().unwrap();
-        let p = mdm_tools::video::Progress {
-            state: mdm_tools::video::State::Running,
+        let p = tdm_tools::video::Progress {
+            state: tdm_tools::video::State::Running,
             downloaded: 0,
             total: None,
             speed: 0.0,
@@ -4119,7 +4128,7 @@ mod duration_tests {
             speed: 0,
             mirror: None,
         };
-        let busy = || ConnStatus::Retrying(mdm_engine::Error::BotCheck);
+        let busy = || ConnStatus::Retrying(tdm_engine::Error::BotCheck);
         let mut s = tool_snapshot(p, &url);
         s.connections = vec![];
         assert!(!waiting_to_retry(&s), "no connection: not waiting");

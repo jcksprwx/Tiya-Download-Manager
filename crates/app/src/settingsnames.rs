@@ -957,6 +957,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "video_container",
+        // i18n: Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+        crate::i18n::mark("Video file type"),
+        How::Plain,
+    ),
+    (
         "video_sound_language",
         crate::i18n::mark("Videos' sound"),
         How::With(sound_language),
