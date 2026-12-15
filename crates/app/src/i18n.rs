@@ -175,6 +175,114 @@ pub fn isolate(value: &str) -> String {
     craft_i18n::isolate(value)
 }
 
+/// A file name shown where interface text goes, alone or in a sentence (#2685), so that its
+/// extension follows it as the window reads. In a left-to-right interface, a left-to-right
+/// isolate: an Arabic name reads right to left inside it and `.mp4` comes after it, on the right
+/// (as a first-strong isolate, [`isolate`], it was laid out right to left and `mp4.` stood ahead
+/// of the name, at its left). In a right-to-left interface, craft-i18n's file name: a
+/// first-strong isolate with a left-to-right mark before a short extension, so an Arabic name's
+/// extension comes after it, on its left, and reads `.mp4` (not `mp4.`), and a Latin name reads
+/// left to right.
+pub fn file_name(name: &str) -> String {
+    file_name_in(name, rtl())
+}
+
+fn file_name_in(name: &str, rtl: bool) -> String {
+    if rtl {
+        craft_i18n::file_name(name, craft_i18n::Direction::Rtl)
+    } else {
+        craft_i18n::ltr(name)
+    }
+}
+
+/// Whether text `s` is laid out right to left where interface text goes (MDM's own drawing,
+/// [`crate::winui`]): in a right-to-left interface, unless every letter it has outside its
+/// isolates is a left-to-right one (#2731). That is text MDM doesn't translate, shown alone: a
+/// site's English error, an address, a Latin name, an English text with no translation yet. It
+/// reads in its own direction, as it does inside a translated sentence (where [`fmt`] isolates
+/// it), so its brackets and full stop stay at its end. Text with a right-to-left letter is
+/// translated text, right to left even when a Latin word starts it; text with no letter (a
+/// number, a time) takes the interface's direction.
+pub fn reads_rtl(s: &str) -> bool {
+    reads_rtl_in(s, rtl())
+}
+
+/// [`reads_rtl`] in an interface whose direction is given (a surface's, [`crate::winui::rtl`]).
+pub(crate) fn reads_rtl_in(s: &str, rtl: bool) -> bool {
+    if !rtl {
+        return false;
+    }
+    let (mut depth, mut ltr_letter) = (0usize, false);
+    for c in s.chars() {
+        match c {
+            '\u{2066}'..='\u{2068}' => depth += 1,
+            '\u{2069}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => match strong(c) {
+                Some(true) => return true,
+                Some(false) => ltr_letter = true,
+                None => {}
+            },
+            _ => {}
+        }
+    }
+    !ltr_letter
+}
+
+/// The lines a paragraph `lines` was broken into for drawing one by one, each laid out as it is
+/// in its paragraph: a value isolated in it ([`ltr`], [`isolate`], [`fmt`]) that a break cuts is
+/// closed at the line's end and opened again at the next line's start, in the direction it took
+/// (a first-strong one's, from its first letter in the whole value); and in a right-to-left
+/// interface, a line whose own letters would give it another direction than its paragraph's
+/// ([`reads_rtl`]: a line of an English address in an Arabic sentence) starts with the
+/// paragraph's mark (RLM or LRM, drawn as nothing).
+pub fn lines_of_paragraph(lines: Vec<String>) -> Vec<String> {
+    lines_of_paragraph_in(lines, rtl())
+}
+
+fn lines_of_paragraph_in(lines: Vec<String>, rtl: bool) -> Vec<String> {
+    const LRI: char = '\u{2066}';
+    const RLI: char = '\u{2067}';
+    const FSI: char = '\u{2068}';
+    const PDI: char = '\u{2069}';
+    let whole: Vec<char> = lines.iter().flat_map(|l| l.chars()).collect();
+    let paragraph_rtl = reads_rtl_in(&whole.iter().collect::<String>(), rtl);
+    // The isolates open at each point, as the initiator that opens them again.
+    let mut open: Vec<char> = Vec::new();
+    let mut at = 0usize;
+    let mut out = Vec::with_capacity(lines.len());
+    for line in lines {
+        let mut s: String = open.iter().collect();
+        for c in line.chars() {
+            at += 1;
+            match c {
+                LRI | RLI => open.push(c),
+                FSI => open.push(match first_strong(&whole[at..]) {
+                    Some(true) => RLI,
+                    _ => LRI,
+                }),
+                PDI => {
+                    open.pop();
+                }
+                _ => {}
+            }
+        }
+        s.push_str(&line);
+        s.extend(std::iter::repeat_n(PDI, open.len()));
+        if rtl && reads_rtl_in(&s, rtl) != paragraph_rtl {
+            s.insert(
+                0,
+                if paragraph_rtl {
+                    '\u{200F}'
+                } else {
+                    '\u{200E}'
+                },
+            );
+        }
+        out.push(s);
+    }
+    out
+}
+
 /// Text MDM hands to the system to draw (#919): a window's title (the taskbar, its preview and
 /// tip, Alt+Tab), the notification-area icon's tip, a file dialog's title. MDM's own drawing
 /// keeps a file name or a number apart from the sentence around it with Unicode's isolates
@@ -464,6 +572,37 @@ mod tests {
                 !matches!(*c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
             })
             .collect()
+    }
+
+    /// #2685: a file name in a sentence (a playlist's "First file: {name}") keeps its extension
+    /// after it as the window reads: in a left-to-right window on its right, in a right-to-left
+    /// one on its left and read as `.mp4`; a Latin name reads left to right in both.
+    #[test]
+    fn a_file_name_keeps_its_extension_after_it() {
+        let arabic = "\u{633}\u{648}\u{631}\u{629} (1).mp4"; // data
+        let letters: String = "\u{633}\u{648}\u{631}\u{629}".chars().rev().collect();
+        // As a first-strong isolate in English (what the preview line did): `mp4.` ahead of it.
+        let before = shown(
+            &fmt("First file: {name}", &[("name", &isolate(arabic))]),
+            Some(false),
+        );
+        assert!(before.starts_with("First file: mp4."), "{before:?}");
+        let ltr_shown = shown(
+            &fmt(
+                "First file: {name}",
+                &[("name", &file_name_in(arabic, false))],
+            ),
+            Some(false),
+        );
+        assert!(ltr_shown.ends_with(".mp4"), "{ltr_shown:?}");
+        assert!(ltr_shown.contains(&letters), "{ltr_shown:?}");
+        let rtl_shown = shown(&file_name_in(arabic, true), Some(true));
+        assert!(rtl_shown.starts_with(".mp4"), "{rtl_shown:?}");
+        assert!(rtl_shown.ends_with(&letters), "{rtl_shown:?}");
+        for rtl in [false, true] {
+            let latin = shown(&file_name_in("video (1).mp4", rtl), Some(rtl));
+            assert_eq!(latin, "video (1).mp4", "rtl {rtl}");
+        }
     }
 
     /// #919: what goes to the system has no isolate (Windows 10's taskbar drew them as boxes),

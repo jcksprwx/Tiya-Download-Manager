@@ -69,6 +69,7 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("scheduler_size", Left::Machine),
     ("column_widths", Left::Machine),
     ("file_info_width", Left::Machine),
+    ("video_size", Left::Machine),
     // How this computer draws TDM (its graphics, its desktop session).
     ("renderer", Left::Machine),
     ("window_system", Left::Machine),
@@ -1730,6 +1731,7 @@ mod tests {
             scheduler_size: Some([1, 2]),
             column_widths: vec![("sched-files".into(), vec![300, 60, 80, 70])],
             file_info_width: Some(1),
+            video_size: Some([1, 2]),
             torrent_associations: Some(true),
             language: Some("de".into()),
             browsers: vec![("Brave".into(), true)],
