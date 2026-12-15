@@ -34,6 +34,7 @@ mod filetree;
 mod filetreeview;
 mod find;
 mod finish;
+mod firewall;
 mod freshlink;
 mod gallerydlg;
 mod grabber;
@@ -440,6 +441,14 @@ pub fn main() -> std::process::ExitCode {
     // the system's keychain with it (#44).
     if std::env::args().nth(1).as_deref() == Some("--forget-sign-ins") {
         return secrets::forget_all();
+    }
+    // Torrents and Windows Firewall (#1663, firewall.rs): Allow's elevated helper adds this
+    // program's inbound rules; the uninstaller's (and Torrent settings' Remove) takes them away.
+    #[cfg(windows)]
+    match std::env::args().nth(1).as_deref() {
+        Some(firewall::ALLOW) => return firewall::allow_main(),
+        Some(firewall::REMOVE) => return firewall::remove_main(),
+        _ => {}
     }
     // The local time's offset, asked on a thread of its own from now on (#536).
     clock::start();
