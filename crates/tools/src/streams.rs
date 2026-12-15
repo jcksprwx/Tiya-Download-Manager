@@ -522,6 +522,9 @@ pub struct Current {
     limiter: Arc<tdm_engine::limiter::Limiter>,
     /// An engine download is under way or ending: its resume state isn't saved yet.
     busy: AtomicBool,
+    /// Part files a program (a player Preview opened) held as their stream's pieces were all
+    /// in: copied to the stream's file instead, each left to remove once the program lets go.
+    kept: Mutex<Vec<PathBuf>>,
 }
 
 impl Current {
@@ -532,6 +535,7 @@ impl Current {
             limit: Mutex::new(limit),
             limiter: Arc::new(tdm_engine::limiter::Limiter::new(limit)),
             busy: AtomicBool::new(false),
+            kept: Mutex::new(Vec::new()),
         }
     }
 
@@ -571,6 +575,12 @@ impl Current {
     pub fn limiter(&self) -> Arc<tdm_engine::limiter::Limiter> {
         self.limiter.clone()
     }
+
+    /// The part files a player held as their stream ended ([`Current::kept`]), every one since
+    /// the download started: Preview's leftovers, to remove once it lets go.
+    pub fn kept(&self) -> Vec<PathBuf> {
+        self.kept.lock().unwrap().clone()
+    }
 }
 
 /// What the engine's part showed last: the streams' segments one after another, the
@@ -583,6 +593,9 @@ pub struct View {
     /// The address the stream under way comes from, as yt-dlp gave it (#795): the windows'
     /// "Address", the page being the web page it was obtained from.
     pub address: Option<Url>,
+    /// The stream under way in pieces, joined so far from its start (#2541): what Preview
+    /// plays. None for a stream that comes as one file, and once its pieces are all joined.
+    pub growing: Option<crate::pieces::Growing>,
 }
 
 /// How the engine's part of a run ended.
@@ -901,6 +914,7 @@ fn fetch_pieces(
                 connections,
                 server: None,
                 address: Some(s.url.clone()),
+                growing: shared.growing(),
             },
         );
         if report.stopped() && !cancelled {
@@ -912,6 +926,26 @@ fn fetch_pieces(
     let ended = engine.handle.block_on(task);
     for note in shared.take_notes() {
         report.note(format!("Format {}: {note}", s.format_id));
+    }
+    if let Some(part) = shared.kept() {
+        current.kept.lock().unwrap().push(part);
+    }
+    // The stream's pieces no longer grow (joined, stopped or failed): nothing to Preview of it.
+    {
+        let sizes = sizes(plan, known);
+        let (before, total) = sums(&sizes, i);
+        report.progress(
+            before.saturating_add(shared.downloaded()),
+            total,
+            0.0,
+            View {
+                segments: segments(&sizes, i, &shared.segments(known[i].unwrap_or(0))),
+                connections: Vec::new(),
+                server: None,
+                address: Some(s.url.clone()),
+                growing: None,
+            },
+        );
     }
     *current.pieces.lock().unwrap() = None;
     current.busy.store(false, Ordering::Release);
@@ -978,6 +1012,7 @@ fn follow(
                 connections: s.connections.clone(),
                 server: s.server.clone(),
                 address: Some(plan.streams[i].url.clone()),
+                growing: None,
             },
         );
         if matches!(
