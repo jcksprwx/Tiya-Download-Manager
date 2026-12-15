@@ -601,8 +601,11 @@ impl Error {
     }
 
     /// A failure of the first request that a later try may not have: a busy server (429, 503),
-    /// a server error (500, 502, 504), a network that failed to connect or went quiet.
-    fn transient(&self) -> bool {
+    /// a server that is down for now (`server_down`), a network that failed to connect or went
+    /// quiet. Never a missing file (404), a refused sign-in (401, 403), a full disk or a file
+    /// that changed. The app tries a download that failed for one of these again a few times
+    /// (Options → Connection, #2694), with [`download_retry_wait`] between the tries.
+    pub fn transient(&self) -> bool {
         match self {
             Error::Throttled(..) => true,
             Error::Status(s) => matches!(s.as_u16(), 408 | 500 | 502 | 504 | 507 | 520..=524),
@@ -686,6 +689,16 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
         }
         _ => None,
     }
+}
+
+/// How long the app waits before it starts a download that failed with a passing reason
+/// (`Error::transient`) again, for the `retried`th time (from 1, #2694). The same policy as a
+/// connection's own tries (`retry_wait`), counted on from the last of them: the download's own
+/// `max_retries` quick tries are over, so the wait goes on doubling from there (16 s, then 30 s);
+/// a busy server's Retry-After wins.
+pub fn download_retry_wait(e: &Error, retried: u32) -> Duration {
+    let opts = Options::default();
+    retry_wait(&opts, opts.max_retries + retried.max(1), e).unwrap_or(opts.retry_delay)
 }
 
 /// A network error in words a user can act on, with its deepest cause ("connection refused",
