@@ -136,6 +136,8 @@ mod whereis;
 mod win32;
 mod winui;
 #[cfg(any(target_os = "linux", test))]
+mod xdgapps;
+#[cfg(any(target_os = "linux", test))]
 mod xdgicons;
 mod zippreview;
 
