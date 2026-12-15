@@ -706,6 +706,12 @@ pub struct Item {
     /// resume after a restart asks the same way.
     #[serde(default, skip_serializing_if = "OwnRequest::is_empty")]
     pub own: OwnRequest,
+    /// Imported unfinished from another computer's export (#2698, partpack.rs), and not finished
+    /// yet: when its resume finds that the file changed on the server since (`FileChanged`), it
+    /// starts again from the beginning, said in a message and its log, instead of failing.
+    /// Saved with the list, so a resume after a restart does the same.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_package: bool,
     #[serde(skip)]
     pub live: Option<Live>,
     /// The session's temporary view while a torrent is being checked; never saved.
@@ -1666,6 +1672,7 @@ impl Item {
             private_window: false,
             file_url: None,
             own: OwnRequest::default(),
+            from_package: false,
             live: None,
             torrent_check: None,
             sharing: Default::default(),

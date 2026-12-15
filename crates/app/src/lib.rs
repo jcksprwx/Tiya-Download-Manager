@@ -59,6 +59,7 @@ mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod partpack;
 mod playlistdlg;
 mod preview;
 mod progress;

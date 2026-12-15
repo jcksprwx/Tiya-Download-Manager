@@ -620,7 +620,7 @@ fn fallback_name(i: &Item) -> String {
 /// Whether `name` is a file name an imported download may have: one plain name (no folder,
 /// drive or stream in it, no trailing dot or space), not a device's (CON, NUL, COM1...): as MDM
 /// itself names a file.
-fn plain_file_name(name: &str) -> bool {
+pub(crate) fn plain_file_name(name: &str) -> bool {
     tdm_engine::folder::plain_name(name)
         && name != ".."
         && tdm_engine::naming::sanitize(name) == name
