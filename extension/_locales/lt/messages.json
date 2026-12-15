@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Slėpti atsisiuntimo mygtuką viso ekrano režimu"
   },
+  "popup_video_miniplayer": {
+    "message": "Rodyti atsisiuntimo mygtuką virš YouTube mini grotuvo"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Kai puslapis yra viso ekrano režimu, jo vaizdo įrašuose nerodomas mygtukas „Atsisiųsti vaizdo įrašą“"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Tik garsas"
   },
+  "video_filter_silent": {
+    "message": "Tik vaizdas, be garso"
+  },
   "video_filter_kind": {
     "message": "Rodyti"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Serveris nepasiektas"
+  },
+  "video_subs": {
+    "message": "Subtitrai"
+  },
+  "video_sub_none": {
+    "message": "Nėra"
+  },
+  "popup_video_qualities": {
+    "message": "Vaizdo įrašas šiame puslapyje"
   }
 }

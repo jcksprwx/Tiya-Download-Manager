@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Скрывать кнопку загрузки в полноэкранном режиме"
   },
+  "popup_video_miniplayer": {
+    "message": "Показывать кнопку загрузки над мини-проигрывателем YouTube"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Пока страница находится в полноэкранном режиме, её видео не показывают кнопку «Загрузить видео»"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Только аудио"
   },
+  "video_filter_silent": {
+    "message": "Только видео, без звука"
+  },
   "video_filter_kind": {
     "message": "Показать"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Сервер недоступен"
+  },
+  "video_subs": {
+    "message": "Субтитры"
+  },
+  "video_sub_none": {
+    "message": "Нет"
+  },
+  "popup_video_qualities": {
+    "message": "Видео на этой странице"
   }
 }

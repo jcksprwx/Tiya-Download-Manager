@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Skjul nedlastingsknappen i fullskjerm"
   },
+  "popup_video_miniplayer": {
+    "message": "Vis nedlastingsknappen over YouTubes minispiller"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Mens siden er i fullskjerm, viser videoene ingen nedlastingsknapp"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Bare lyd"
   },
+  "video_filter_silent": {
+    "message": "Bare video, uten lyd"
+  },
   "video_filter_kind": {
     "message": "Vis"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Fikk ikke kontakt med serveren"
+  },
+  "video_subs": {
+    "message": "Undertekster"
+  },
+  "video_sub_none": {
+    "message": "Ingen"
+  },
+  "popup_video_qualities": {
+    "message": "Video på denne siden"
   }
 }

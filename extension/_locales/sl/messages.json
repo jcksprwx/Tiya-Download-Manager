@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Skrij gumb za prenos v celozaslonskem načinu"
   },
+  "popup_video_miniplayer": {
+    "message": "Prikaži gumb za prenos nad mini predvajalnikom YouTube"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Ko je stran v celozaslonskem načinu, se na videoposnetkih ne prikaže gumb Prenesi video"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Samo zvok"
   },
+  "video_filter_silent": {
+    "message": "Samo video, brez zvoka"
+  },
   "video_filter_kind": {
     "message": "Pokaži"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Strežnik ni dosegljiv"
+  },
+  "video_subs": {
+    "message": "Podnapisi"
+  },
+  "video_sub_none": {
+    "message": "Brez"
+  },
+  "popup_video_qualities": {
+    "message": "Videoposnetek na tej strani"
   }
 }

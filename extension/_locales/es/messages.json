@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Ocultar el botón de descarga en pantalla completa"
   },
+  "popup_video_miniplayer": {
+    "message": "Mostrar el botón de descarga sobre el minirreproductor de YouTube"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Mientras la página está en pantalla completa, sus vídeos no muestran el botón Descargar vídeo"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Solo audio"
   },
+  "video_filter_silent": {
+    "message": "Solo vídeo, sin sonido"
+  },
   "video_filter_kind": {
     "message": "Mostrar"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Servidor no alcanzado"
+  },
+  "video_subs": {
+    "message": "Subtítulos"
+  },
+  "video_sub_none": {
+    "message": "Ninguno"
+  },
+  "popup_video_qualities": {
+    "message": "Vídeo en esta página"
   }
 }

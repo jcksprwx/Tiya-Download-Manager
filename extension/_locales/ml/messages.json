@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "ഫുൾ സ്ക്രീനിൽ ഡൗൺലോഡ് ബട്ടൺ മറയ്ക്കുക"
   },
+  "popup_video_miniplayer": {
+    "message": "YouTube-ന്റെ മിനിപ്ലെയറിന് മുകളിൽ ഡൗൺലോഡ് ബട്ടൺ കാണിക്കുക"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "പേജ് ഫുൾ സ്ക്രീനിൽ ആയിരിക്കുമ്പോൾ, അതിലെ വീഡിയോകളിൽ ഡൗൺലോഡ് വീഡിയോ ബട്ടൺ കാണിക്കില്ല"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "ഓഡിയോ മാത്രം"
   },
+  "video_filter_silent": {
+    "message": "വീഡിയോ മാത്രം, ശബ്ദമില്ലാതെ"
+  },
   "video_filter_kind": {
     "message": "കാണിക്കുക"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "സെർവറിൽ എത്തിച്ചേരാനായില്ല"
+  },
+  "video_subs": {
+    "message": "സബ്‌ടൈറ്റിലുകൾ"
+  },
+  "video_sub_none": {
+    "message": "ഒന്നുമില്ല"
+  },
+  "popup_video_qualities": {
+    "message": "ഈ പേജിലെ വീഡിയോ"
   }
 }

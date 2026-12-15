@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Sembunyikan butang muat turun dalam skrin penuh"
   },
+  "popup_video_miniplayer": {
+    "message": "Tunjukkan butang muat turun di atas pemain mini YouTube"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Semasa halaman dalam skrin penuh, videonya tidak menunjukkan butang Muat turun video"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Audio sahaja"
   },
+  "video_filter_silent": {
+    "message": "Video sahaja, tanpa bunyi"
+  },
   "video_filter_kind": {
     "message": "Tunjuk"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Pelayan tidak dapat dicapai"
+  },
+  "video_subs": {
+    "message": "Sari kata"
+  },
+  "video_sub_none": {
+    "message": "Tiada"
+  },
+  "popup_video_qualities": {
+    "message": "Video pada halaman ini"
   }
 }

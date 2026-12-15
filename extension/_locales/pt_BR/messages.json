@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Ocultar o botão de download em tela cheia"
   },
+  "popup_video_miniplayer": {
+    "message": "Mostrar o botão de download sobre o miniplayer do YouTube"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Enquanto a página estiver em tela cheia, seus vídeos não mostrarão o botão Baixar vídeo"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Somente áudio"
   },
+  "video_filter_silent": {
+    "message": "Somente vídeo, sem som"
+  },
   "video_filter_kind": {
     "message": "Mostrar"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Não foi possível acessar o servidor"
+  },
+  "video_subs": {
+    "message": "Legendas"
+  },
+  "video_sub_none": {
+    "message": "Nenhuma"
+  },
+  "popup_video_qualities": {
+    "message": "Vídeo nesta página"
   }
 }

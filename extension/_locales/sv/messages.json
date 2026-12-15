@@ -423,6 +423,9 @@
   "popup_video_hide_fullscreen": {
     "message": "Dölj nedladdningsknappen i helskärm"
   },
+  "popup_video_miniplayer": {
+    "message": "Visa nedladdningsknappen över YouTubes minispelare"
+  },
   "popup_video_hide_fullscreen_title": {
     "message": "Medan sidan är i helskärm visas ingen nedladdningsknapp för dess videor"
   },
@@ -845,6 +848,9 @@
   "video_filter_audio": {
     "message": "Endast ljud"
   },
+  "video_filter_silent": {
+    "message": "Endast video, utan ljud"
+  },
   "video_filter_kind": {
     "message": "Visa"
   },
@@ -938,5 +944,14 @@
   },
   "status_unreachable": {
     "message": "Servern kunde inte nås"
+  },
+  "video_subs": {
+    "message": "Undertexter"
+  },
+  "video_sub_none": {
+    "message": "Inga"
+  },
+  "popup_video_qualities": {
+    "message": "Video på den här sidan"
   }
 }
