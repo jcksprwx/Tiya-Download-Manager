@@ -77,6 +77,9 @@ pub struct CaptureRules {
     /// own torrent client (#1058), though TORRENT is in File types. None (not decided yet: an
     /// app that hasn't started since its update): taken, as before (`takes_torrents`).
     pub torrent_handler: Option<bool>,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): on, the add-on
+    /// leaves magnet links to the browser whatever `torrent_handler` says.
+    pub torrent_no_magnets: bool,
 }
 
 /// Options → Download panels → Button size's scale steps (#1923), in percent.
@@ -107,6 +110,7 @@ impl Default for CaptureRules {
             capture_opened: true,
             capture_min_kb: 0,
             torrent_handler: None,
+            torrent_no_magnets: false,
         }
     }
 }
@@ -206,6 +210,13 @@ impl CaptureRules {
     /// Does the browser hand a .torrent over (Torrent settings' switch on, or not decided yet)?
     pub fn takes_torrents(&self) -> bool {
         self.torrent_handler != Some(false)
+    }
+
+    /// Does the add-on hold a plain click on a `magnet:` link for TDM (#2025)? Only the switch
+    /// that opens magnet links with TDM says so, unless "Leave magnet links to another
+    /// program" (#2669) is on.
+    pub fn takes_magnets(&self) -> bool {
+        self.torrent_handler != Some(false) && !self.torrent_no_magnets
     }
 
     /// Is a file of `size` bytes (the browser's figure, when it has one) too small to take?
@@ -971,7 +982,19 @@ mod tests {
             serde_json::from_str(r#"{"auto_types":"TORRENT","torrent_associations":false}"#)
                 .unwrap();
         assert_eq!(before.torrent_handler, None);
-        assert!(before.takes_torrents());
+        assert!(before.takes_torrents() && before.takes_magnets());
+        // #2669: "Leave magnet links to another program": .torrent files still taken, magnet
+        // links never, whatever the switch above says (undecided too).
+        for handler in ["true", "null"] {
+            let rules: CaptureRules = serde_json::from_str(&format!(
+                r#"{{"torrent_handler":{handler},"torrent_no_magnets":true}}"#
+            ))
+            .unwrap();
+            assert!(
+                rules.takes_torrents() && !rules.takes_magnets(),
+                "{handler}"
+            );
+        }
         assert!(Declined::Torrents.reason().contains("Torrent settings"));
     }
 
