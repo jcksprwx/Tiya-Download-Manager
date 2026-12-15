@@ -33,8 +33,8 @@ struct ListFile {
     version: u32,
 }
 
-/// The list format written now.
-const VERSION: u32 = 2;
+/// The list format written now (a list backup says it too, listbackup.rs).
+pub(crate) const VERSION: u32 = 2;
 
 pub struct Loaded {
     pub next_id: u64,
@@ -98,7 +98,7 @@ fn blocked() -> &'static Mutex<HashSet<PathBuf>> {
     BLOCKED.get_or_init(Default::default)
 }
 
-fn load_from(p: &Path, empty: Loaded) -> Loaded {
+pub(crate) fn load_from(p: &Path, mut empty: Loaded) -> Loaded {
     let p = p.to_owned();
     let parsed = match std::fs::read(&p) {
         Ok(bytes) => parse_bytes(&bytes).or_else(|| {
@@ -231,7 +231,7 @@ fn keep_generations(p: &Path) {
 
 /// The list written here and now (tests; the app hands it to its [`Saver`]).
 #[cfg(test)]
-fn save_to(
+pub(crate) fn save_to(
     p: &Path,
     next_id: u64,
     items: &[Item],

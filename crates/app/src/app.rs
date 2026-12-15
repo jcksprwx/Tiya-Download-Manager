@@ -566,6 +566,10 @@ enum Cmd {
         ef2: bool,
     },
     ImportClipboard,
+    /// Tasks → Export / Import → Download list backup... (#2723): the whole list, its queues,
+    /// categories and settings in one file, and back.
+    ExportList,
+    ImportList,
     /// Download again from the start (File menu, right-click), after asking.
     Redownload,
     /// Move the file or rename it (right-click, Ctrl+M).
@@ -1569,6 +1573,10 @@ pub struct App {
     /// The browser extension's offer (extension.rs), and whether this run has weighed it.
     extension: Option<crate::extension::Extension>,
     extension_weighed: bool,
+    /// Tasks → Export / Import → Download list backup... (#2723): a backup being written or
+    /// read, and the Import download list window once one is read.
+    list_backup: crate::listbackup::Work,
+    list_import: Option<crate::listbackup::ImportWindow>,
     /// Mesa's software renderer's offer (softgl.rs, #476: Windows, where WARP draws), the list
     /// read for the start's offer, and whether this run has weighed it.
     #[cfg(windows)]
@@ -2762,6 +2770,8 @@ impl App {
             shown_existing: None,
             extension: None,
             extension_weighed: false,
+            list_backup: Default::default(),
+            list_import: None,
             #[cfg(windows)]
             soft_gl: None,
             #[cfg(windows)]
@@ -4958,6 +4968,15 @@ impl App {
             // Tasks → Import, as its dialog answers: `import:<path>` (tests of a large or wrong
             // file without the system's dialog, #805).
             "import" => self.import_file(std::path::Path::new(tab)),
+            // Tasks → Export / Import → Download list backup..., as their dialogs answer (#2723):
+            // `list-export:<file>` and `list-import:<file>`, off-screen test copies only (a person
+            // picks the file in its dialog).
+            "list-export" if crate::offscreen() && !tab.is_empty() => {
+                self.save_list_backup(PathBuf::from(tab));
+            }
+            "list-import" if crate::offscreen() && !tab.is_empty() => {
+                self.list_backup.open(ctx, PathBuf::from(tab));
+            }
             // View → Theme → a theme, as the menu picks it (#45): `theme:native` (tests of the
             // live switch without a click).
             "theme" => {
@@ -4981,6 +5000,9 @@ impl App {
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
+                    // menu:0:export / menu:0:import: Tasks → Export / Import (#2723).
+                    "export" => "E&xport",
+                    "import" => "&Import",
                     _ => "",
                 };
                 let at = self
@@ -11651,6 +11673,8 @@ impl App {
             // Read now, off the window's thread; what it holds opens Link grabber when it comes
             // (`import_from_clipboard`).
             Cmd::ImportClipboard => self.import_clip = Some(crate::clipboard::Prefill::ask()),
+            Cmd::ExportList => self.export_list(),
+            Cmd::ImportList => self.import_list(),
             Cmd::LinkGrabber => {
                 self.show_import(Vec::new(), String::new());
                 dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
@@ -12432,6 +12456,8 @@ impl App {
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
+        // Tasks → Export's address lists: only with downloads to list.
+        let any = !self.items.is_empty();
         #[allow(unused_mut)]
         let mut menu = match index {
             0 => vec![
@@ -12468,17 +12494,20 @@ impl App {
                 // i18n: verb: save the download list to a file
                 Sub(
                     "E&xport",
-                    !self.items.is_empty(),
+                    true,
                     vec![
+                        // i18n: Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+                        I("&Download list backup...", Cmd::ExportList, true, false),
+                        Sep,
                         I(
                             "To &IDM export file...",
                             Cmd::Export { ef2: true },
-                            true,
+                            any,
                             false,
                         ),
-                        I("To &text file...", Cmd::Export { ef2: false }, true, false),
+                        I("To &text file...", Cmd::Export { ef2: false }, any, false),
                         // i18n: Tasks → Export submenu: copy every download address to the clipboard
-                        I("To &clipboard", Cmd::ExportClipboard, true, false),
+                        I("To &clipboard", Cmd::ExportClipboard, any, false),
                     ],
                 ),
                 // i18n: verb: load downloads from a file
@@ -12486,6 +12515,9 @@ impl App {
                     "&Import",
                     true,
                     vec![
+                        // i18n: Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+                        I("&Download list backup...", Cmd::ImportList, true, false),
+                        Sep,
                         I(
                             "From &IDM export file...",
                             Cmd::Import { ef2: true },
@@ -15505,6 +15537,143 @@ impl App {
         crate::copy_text(ctx, text);
     }
 
+    /// Tasks → Export → Download list backup... (#2723): the system's Save dialog; the list is
+    /// written once it is answered (`poll_picks`).
+    fn export_list(&mut self) {
+        // i18n: title of the Save dialog of Tasks → Export → Download list backup...
+        let title = crate::i18n::t("Export download list").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::listbackup::PICK_EXPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter("JSON", &["json"])
+                .set_file_name(crate::listbackup::FILE_NAME)
+                .save_file()
+        });
+    }
+
+    /// Tasks → Import → Download list backup... (#2723): the system's Open dialog; the file is
+    /// read once it is answered, then shown in Import download list.
+    fn import_list(&mut self) {
+        let title = crate::i18n::t("Import download list").to_owned();
+        let all = crate::i18n::t("All files").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::listbackup::PICK_IMPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter("JSON", &["json"])
+                .add_filter(all, &["*"])
+                .pick_file()
+        });
+    }
+
+    /// The list as a backup, written to `path` beside the window's thread.
+    fn save_list_backup(&mut self, path: PathBuf) {
+        let ctx = self.ui_ctx.clone();
+        self.list_backup
+            .save(&ctx, path, &self.items, &self.queues, &self.settings);
+    }
+
+    /// Each frame: a backup written or read since, and the Import download list window.
+    fn list_backup_frame(&mut self, ctx: &egui::Context) {
+        use crate::listbackup::{Answer, Done};
+        for done in self.list_backup.poll() {
+            match done {
+                Done::Saved(path, n, Ok(())) => {
+                    tracing::info!("list backup: {n} downloads saved to {}", path.display());
+                    self.notice = Some((
+                        crate::i18n::mark("Export download list"),
+                        crate::listbackup::saved_text(&path, n),
+                    ));
+                }
+                Done::Saved(path, _, Err(e)) => {
+                    tracing::warn!("list backup: {}: {e}", path.display());
+                    self.notice = Some((
+                        crate::i18n::mark("Export download list"),
+                        crate::i18n::fmt(
+                            crate::i18n::t("The list could not be saved: {error}"),
+                            &[("error", &e.to_string())],
+                        ),
+                    ));
+                }
+                Done::Read(path, Ok(incoming)) => {
+                    let plan = crate::listbackup::plan(
+                        &incoming,
+                        &self.items,
+                        &self.queues,
+                        &self.settings.custom_categories,
+                        self.next_id,
+                        &|cat| self.settings.save_dir(cat, &self.downloads),
+                    );
+                    tracing::info!(
+                        "list backup: {} read: {} downloads, {} new, {} to the Downloads folder, {} unread",
+                        path.display(),
+                        incoming.items.len(),
+                        plan.add.len(),
+                        plan.moved,
+                        incoming.unread
+                    );
+                    self.list_import =
+                        Some(crate::listbackup::ImportWindow::new(path, incoming, plan));
+                }
+                Done::Read(path, Err(why)) => {
+                    tracing::warn!("list backup: {} not read: {why}", path.display());
+                    self.notice = Some((crate::i18n::mark("Import download list"), why));
+                }
+            }
+        }
+        let Some(w) = &mut self.list_import else {
+            return;
+        };
+        match w.show(ctx) {
+            Outcome::Open => {}
+            Outcome::Closed | Outcome::Done(Answer::Cancel) => self.list_import = None,
+            Outcome::Done(Answer::Import { settings }) => {
+                let Some(w) = self.list_import.take() else {
+                    return;
+                };
+                // Worked out again with the list as it is now: nothing in it is changed.
+                let plan = crate::listbackup::plan(
+                    &w.incoming,
+                    &self.items,
+                    &self.queues,
+                    &self.settings.custom_categories,
+                    self.next_id,
+                    &|cat| self.settings.save_dir(cat, &self.downloads),
+                );
+                let (added, same) = (plan.add.len(), plan.same);
+                self.take_list_backup(plan);
+                tracing::info!("list backup imported: {added} added, {same} in the list already");
+                self.notice = Some((
+                    crate::i18n::mark("Import download list"),
+                    crate::listbackup::imported_text(added, same),
+                ));
+                // The settings through Options' own import review: each change seen first.
+                if settings && let Some(text) = w.incoming.settings {
+                    self.run(Cmd::Options, None, ctx);
+                    self.options = self.options.take().map(|o| o.with_import_text(ctx, text));
+                    self.raise_options = true;
+                }
+            }
+        }
+    }
+
+    /// An import's downloads, queues and categories into the list ([`crate::listbackup::plan`]):
+    /// only additions.
+    fn take_list_backup(&mut self, plan: crate::listbackup::Plan) {
+        // Stopped as by the user: a running queue they join doesn't start them; Start does.
+        self.stopped_by_hand.extend(
+            plan.add
+                .iter()
+                .filter(|i| i.status == Status::Stopped)
+                .map(|i| i.id),
+        );
+        self.items.extend(plan.add);
+        self.next_id = self.next_id.max(plan.next_id);
+        self.queues = plan.queues;
+        if plan.new_categories > 0 {
+            self.settings.custom_categories = plan.categories;
+            crate::model::set_custom(&self.settings.custom_categories);
+        }
+        self.dirty = true;
+    }
+
     /// The window's place and size, the Categories pane and the node shown, kept in the
     /// settings as they change (so they come back at the next start).
     fn remember_layout(&mut self, ctx: &egui::Context) {
@@ -15743,6 +15912,12 @@ impl App {
         }
         if let Some(path) = winui::picked(ctx, "app-import") {
             self.import_file(&path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_EXPORT) {
+            self.save_list_backup(path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_IMPORT) {
+            self.list_backup.open(ctx, path);
         }
         if let Some(path) = winui::picked(ctx, "app-theme-file") {
             self.add_theme_file(&path, ctx);
@@ -16657,6 +16832,9 @@ impl App {
                 }
                 Outcome::Closed => self.extension = None,
             }
+        }
+        if !self.headless {
+            self.list_backup_frame(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
