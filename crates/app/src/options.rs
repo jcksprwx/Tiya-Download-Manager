@@ -1454,36 +1454,36 @@ impl OptionsDialog {
         }
         let checks: [(f32, &mut bool, &str); 11] = [
             (
-                94.0,
+                90.0,
                 &mut s.launch_on_startup,
                 crate::i18n::mark("Launch Tiya Download Manager on startup"),
             ),
             (
-                112.0,
+                105.0,
                 &mut s.clipboard_autostart,
                 crate::i18n::mark("Offer to download links copied to the clipboard"),
             ),
             (
-                130.0,
+                120.0,
                 &mut s.mv2_extensions,
                 crate::i18n::mark("Extend the availability of Manifest 2 Chrome extensions"),
             ),
             (
-                148.0,
+                135.0,
                 &mut s.advanced_integration,
                 crate::i18n::mark("Use advanced browser integration"),
             ),
             // MDM's: turns back on the delete confirmation that "Don't show this dialog again"
             // turned off. The browsers' group below starts a row lower for it.
             (
-                166.0,
+                150.0,
                 &mut s.confirm_delete,
                 crate::i18n::mark("Confirm before deleting downloads"),
             ),
             // TDM's (#2661): a finished file deleted with its download goes for good instead of
             // to the system's bin.
             (
-                184.0,
+                165.0,
                 &mut s.delete_for_good,
                 if cfg!(windows) {
                     // i18n: checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
@@ -1497,14 +1497,14 @@ impl OptionsDialog {
             // only, gone when MDM closes). The rows below, and the browsers' group, a row lower,
             // its list a row shorter again (it scrolls).
             (
-                202.0,
+                180.0,
                 &mut s.keep_private_downloads,
                 // i18n: checkbox: downloads started from a browser's private (incognito) window are saved in MDM's download list like any other, so they are still there after MDM restarts
                 crate::i18n::mark("Keep private-window downloads in the list"),
             ),
             // TDM's (#2434): the statistics record (stats.rs) kept, or not.
             (
-                220.0,
+                195.0,
                 &mut s.stats_record,
                 // i18n: checkbox, Options → General: TDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
                 crate::i18n::mark("Keep download statistics"),
@@ -1512,23 +1512,22 @@ impl OptionsDialog {
             // MDM's (#63): Minimize hides the main window and progress windows in the tray too.
             // The browsers' group starts a row lower again, its list a row shorter (it scrolls).
             (
-                238.0,
+                210.0,
                 &mut s.minimize_to_tray,
                 // i18n: checkbox: the Minimize button hides MDM's windows to the notification area (system tray) instead of the taskbar
                 crate::i18n::mark("Minimize to the notification area"),
             ),
             // MDM's: the × hides the window in the notification area, or quits.
             (
-                256.0,
+                225.0,
                 &mut s.close_to_tray,
                 // i18n: checkbox: closing keeps MDM running, in the notification area when available or else the taskbar, instead of quitting
                 crate::i18n::mark("Keep running when closing the window"),
             ),
             // MDM's (#1365): a click on the tray icon shows the downloads panel (traypanel.rs);
-            // unticked, it shows or hides the window as before. With MDM's other tray settings:
-            // the rows are 18 apart (were 19 or 20) to make room, the rest of the page 9 lower.
+            // unticked, it shows or hides the window as before.
             (
-                274.0,
+                240.0,
                 &mut s.tray_panel,
                 // i18n: checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
                 crate::i18n::mark("Show downloads when the notification area icon is clicked"),
@@ -1602,7 +1601,7 @@ impl OptionsDialog {
         } else if s.stats_record {
             self.delete_stats = false;
         }
-        let o = o + vec2(0.0, 36.0);
+        let o = o + vec2(0.0, 2.0);
         // MDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
         // the main window (Windows and macOS).
         let hk_supported = cfg!(any(windows, target_os = "macos"));
