@@ -8,14 +8,10 @@ release is made. It describes what happens now, not a plan.
 - **Maintainer:** Ahmed Nefzaoui ([@anefzaoui](https://github.com/anefzaoui)) created MDM and
   maintains it alone. He is the only person who can merge pull requests, push version tags and
   publish releases, and the one who reviews and approves every change.
-- **Contributors:** anyone who reports a bug, suggests an idea or sends a pull request. How to
-  build MDM and what CI checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Contributors:** anyone who reports a bug, suggests an idea or sends a pull request.
 - **Translators:** contributors who review a language. The catalogs start as machine
   translations; a native speaker fixes a row and removes its `#, machine` mark, and from then on
-  that row is theirs: it is never machine-translated again
-  ([Translations](CONTRIBUTING.md#translations)).
-
-Everyone who takes part follows the [Code of conduct](CODE_OF_CONDUCT.md).
+  that row is theirs: it is never machine-translated again.
 
 ## How decisions are made
 
@@ -44,8 +40,7 @@ A request that goes against them is declined, with the reason.
 
 Every change, the maintainer's included, goes through a pull request:
 
-1. CI runs the checks listed in [CONTRIBUTING.md](CONTRIBUTING.md#before-you-open-a-pull-request)
-   (formatting, lints, tests, the translation catalogs, the browser extension's tests).
+1. CI runs the workspace checks (formatting, lints, tests, the translation catalogs, the browser extension's tests).
 2. The maintainer reviews it against [REVIEW.md](REVIEW.md), read from `main`, never from the pull
    request under review. A pull request that changes the review rules, the CI workflows or the
    tests gets the stricter review.

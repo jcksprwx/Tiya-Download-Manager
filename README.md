@@ -230,7 +230,7 @@ See [TDM_BUILD_GUIDE.md](TDM_BUILD_GUIDE.md), [TDM_ARCHITECTURE.md](TDM_ARCHITEC
 ## Contributing & Community
 
 Bug reports and feature ideas are welcome in [Issues](https://github.com/jcksprwx/Tiya-Download-Manager/issues/new/choose) (or via **Help → Report a problem** inside the app).  
-See [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
+See [GOVERNANCE.md](GOVERNANCE.md) for project governance and review details.
 
 <details>
 <summary><b>Contributors &amp; Star History</b></summary>

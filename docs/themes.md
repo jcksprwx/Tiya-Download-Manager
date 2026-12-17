@@ -181,7 +181,6 @@ Made something others would like? Open a
 
 Not sure yet? Show it in the
 [discussions](https://github.com/jcksprwx/Tiya-Download-Manager/discussions) first.
-[CONTRIBUTING.md](../CONTRIBUTING.md) explains how pull requests work here.
 
 ## Next steps
 

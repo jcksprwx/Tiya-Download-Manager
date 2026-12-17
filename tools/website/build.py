@@ -612,7 +612,6 @@ def header(section: str = "") -> str:
           <nav class="menu-panel" aria-label="Main">
             {links}
             <a href="/languages.html">Languages</a>
-            <a href="/contributing.html">Contribute</a>
             <a href="{REPO}">GitHub</a>
             <a href="{SPONSORS}">Sponsor</a>
           </nav>
@@ -696,7 +695,6 @@ def footer() -> str:
             <li><a href="{REPO}/issues/new?template=bug.yml">Report a bug</a></li>
             <li><a href="{REPO}/releases">Releases</a></li>
             <li><a href="/news.html">What's new</a></li>
-            <li><a href="/contributing.html">Contributing</a></li>
             <li><a href="/contributors.html">Contributors</a></li>
             <li><a href="/press.html">Press and mentions</a></li>
             <li><a href="/news.xml">News feed</a></li>
@@ -896,7 +894,6 @@ SOFTWARE_LD = {
 
 # Repository files that have a page here: links to them stay on the site.
 ON_SITE = {
-    "CONTRIBUTING.md": "/contributing.html",
     "SECURITY.md": "/security.html",
     "LICENSE": "/license.html",
     "CHANGELOG.md": "/news.html",
@@ -1316,7 +1313,6 @@ def build_contributors() -> None:
           f"""{page_head("Contributors", lede, trail, fine)}
     <div class="wrap crew-page">
       {body}
-      <p class="crew-join"><a class="btn btn-line" href="/contributing.html">Join them: the contributing guide</a></p>
     </div>""", jsonld=[crumbs_ld(trail)], priority="0.5")
 
 
@@ -1673,7 +1669,7 @@ def build_languages() -> None:
         <li>Correct the translation in the third column and delete the row's <code>#, machine</code> line.</li>
         <li>Propose the change with GitHub's pencil button. Your name goes into the release notes.</li>
       </ol>
-      <p>The full guide is in the <a href="/contributing.html">contributing guide</a>, and <a href="/help/languages.html">Languages</a> in the help explains the picker and right-to-left layouts.</p>
+      <p><a href="/help/languages.html">Languages</a> in the help explains the picker and right-to-left layouts.</p>
       {cta_band()}
     </div>"""
     write("/languages.html", f"{NAME} in {len(rows)} languages — translations",
@@ -1684,31 +1680,8 @@ def build_languages() -> None:
 # ---- Repository documents shown as pages --------------------------------------------------------
 
 def build_repo_pages() -> None:
-    """CONTRIBUTING.md as /contributing.html, its links kept working on the site."""
-    f = ROOT / "CONTRIBUTING.md"
-    text = f.read_text("utf-8")
-    text = re.sub(r"(!?\[[^\]]*\])\(([^)\s]+)\)", lambda m: f"{m.group(1)}({doc_link(m.group(2), f)})", text)
-    lines = text.splitlines()
-    # The page's lede says what the file's first paragraph does.
-    rest = "\n".join(lines[1:]).strip().split("\n\n", 1)[1]
-    path = "/contributing.html"
-    trail = [("Home", "/"), ("Contributing", path)]
-    lede = ("Bug reports, ideas, translation fixes and pull requests are all welcome. "
-            f'Everything happens in the open on <a href="{REPO}">GitHub</a>.')
-    body = f"""{page_head("Contribute to Tiya Download Manager", lede, trail)}
-    <div class="wrap narrow prose page-body">
-      <div class="contrib-ways">
-        <a href="{REPO}/issues/new?template=bug.yml"><b>Report a bug</b><span>Something broken or odd? Tell us what you saw.</span></a>
-        <a href="/languages.html"><b>Fix a translation</b><span>Five minutes on GitHub, no programming.</span></a>
-        <a href="{REPO}/issues"><b>Pick an issue</b><span>See what's open and lend a hand.</span></a>
-        <a href="{REPO}"><b>Star the project</b><span>It helps other people find it.</span></a>
-      </div>
-      {md(rest)}
-      {page_tools("CONTRIBUTING.md", path, "Contributing")}
-    </div>"""
-    write(path, f"Contribute — {NAME}",
-          "How to help Tiya Download Manager: report bugs, fix translations, build it from source and send pull requests. The checks CI runs and the project's rules.",
-          body, jsonld=[crumbs_ld(trail)], priority="0.5")
+    """Repository pages (contributing page removed)."""
+    return
 
 
 def bench_report() -> str:
@@ -2195,7 +2168,7 @@ def build_themes() -> None:
             <li>screenshots of the main window in its light and its dark side;</li>
             <li>a <code>SOURCES.txt</code> beside any icons, saying who drew them and under which licence. Icons must be your own or under a licence that lets TDM share them (GPL-3.0), never copied from another program.</li>
           </ul>
-          <p>Not sure yet? <a href="{REPO}/discussions">Show it in the discussions</a> first. The <a href="/contributing.html">contributing guide</a> explains how pull requests work here.</p>
+          <p>Not sure yet? <a href="{REPO}/discussions">Show it in the discussions</a> first.</p>
         </li>
       </ol>
       {page_tools("website/content/themes.toml", "/themes.html", "Themes")}
