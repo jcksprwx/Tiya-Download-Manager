@@ -1020,6 +1020,8 @@ pub fn outdated(tool: Tool, message: &str) -> bool {
                 "requested format is not available",
                 "no video formats found",
                 "is older than 90 days",
+                // YouTube to an outdated release with signed-in cookies (#2973; yt-dlp 2026.03.17, 2026-12-15).
+                "the page needs to be reloaded",
                 // YouTube to a player client it no longer serves (yt-dlp 2025.06.30, 2026-11-20).
                 "not available on this app",
             ]) && !any(&[
@@ -1748,6 +1750,7 @@ mod tests {
             "yt-dlp failed: [youtube] jNQXAC9IVRw: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed.".to_owned(),
             "yt-dlp failed: [youtube] jNQXAC9IVRw: Signature solving failed: Some formats may be missing.".to_owned(),
             "yt-dlp failed: No video formats found!".to_owned(),
+            "yt-dlp failed: [youtube] aqz-KE-bpKQ: The page needs to be reloaded.".to_owned(),
             fixture("bot-check.stderr"),
             fixture("api-403.stderr"),
             fixture("stream-403.stderr"),
