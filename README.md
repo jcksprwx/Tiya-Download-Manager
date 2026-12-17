@@ -1,28 +1,30 @@
 <div align="center">
 
-<img src="art/Tiya%20Download%20Manager.png" alt="Tiya Download Manager logo" width="140">
+<img src="art/Tiya%20Download%20Manager.png" alt="Tiya Download Manager logo" width="136">
 
 # Tiya Download Manager (TDM)
 
-**A fast, free, open-source download manager for Windows, Linux, and macOS.**  
-*Multi-connection acceleration, crash-safe resume, torrents, web video capture, browser integration, and 87 languages — with zero ads, trials, or sign-ups.*
+**Fast, free, open-source download manager for Windows, Linux, and macOS.**  
+*Multi-connection acceleration · Crash-safe resume · BitTorrent · Web video & playlist capture · Download statistics · Mini mode · 87 languages — zero ads, trials, or sign-ups.*
 
 <p>
   <a href="https://tdm.pages.dev"><img src="https://img.shields.io/badge/Website-tdm.pages.dev-1f63d6?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Website"></a>
-  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20Release-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release"></a>
-  <a href="docs/README.md"><img src="https://img.shields.io/badge/Docs-User%20Guide-475569?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation"></a>
+  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases/latest"><img src="https://img.shields.io/badge/Download-Stable%20Release-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Download Stable Release"></a>
+  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases"><img src="https://img.shields.io/badge/Beta-Pre--Releases-d97706?style=for-the-badge&logo=github&logoColor=white" alt="Beta Pre-Releases"></a>
+  <a href="docs/README.md"><img src="https://img.shields.io/badge/Docs-User%20Guide-475569?style=for-the-badge&logo=readthedocs&logoColor=white" alt="User Guide"></a>
 </p>
 
 <p>
   <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases/latest"><img src="https://img.shields.io/github/v/release/jcksprwx/Tiya-Download-Manager?style=flat-square&logo=github&color=2a78d6" alt="Latest release"></a>
+  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases"><img src="https://img.shields.io/github/v/release/jcksprwx/Tiya-Download-Manager?include_prereleases&style=flat-square&logo=github&label=beta&color=d97706" alt="Latest beta"></a>
   <a href="https://github.com/jcksprwx/Tiya-Download-Manager/releases"><img src="https://img.shields.io/github/downloads/jcksprwx/Tiya-Download-Manager/total?style=flat-square&logo=github&color=16a34a" alt="Total downloads"></a>
-  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/jcksprwx/Tiya-Download-Manager/release.yml?style=flat-square&logo=github&label=release%20build" alt="Release build"></a>
+  <a href="https://github.com/jcksprwx/Tiya-Download-Manager/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/jcksprwx/Tiya-Download-Manager/release.yml?style=flat-square&logo=github&label=build" alt="Release build"></a>
   <a href="https://github.com/jcksprwx/Tiya-Download-Manager/stargazers"><img src="https://img.shields.io/github/stars/jcksprwx/Tiya-Download-Manager?style=flat-square&logo=github&color=eab308" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jcksprwx/Tiya-Download-Manager?style=flat-square&color=64748b" alt="GPL-3.0 license"></a>
 </p>
 
 <p>
-  <sub>Maintained by <b>Rituraj</b> · Derived from <a href="https://github.com/anefzaoui/misterdownloadmanager">Mister Download Manager</a> (GPL-3.0-or-later)</sub>
+  <sub>Maintained by <b>Rituraj</b> (<code>jcksprwx</code>) · Derived from <a href="https://github.com/anefzaoui/misterdownloadmanager">Mister Download Manager</a> (GPL-3.0-or-later)</sub>
 </p>
 
 <br>
@@ -31,41 +33,80 @@
 
 </div>
 
+<p align="center">
+  <a href="#highlights"><b>Highlights</b></a> ·
+  <a href="#download"><b>Download</b></a> ·
+  <a href="#why-tiya-download-manager"><b>Benchmarks</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#screenshots"><b>Screenshots</b></a> ·
+  <a href="#for-developers"><b>Build from Source</b></a> ·
+  <a href="docs/getting-started.md"><b>Getting Started</b></a>
+</p>
+
 ---
+
+## Highlights
 
 <table align="center">
   <tr>
-    <td align="center" width="210">
-      <img src="docs/images/icons/faster.png" width="68" alt=""><br>
-      <h3>5× Faster</h3>
-      <sub>1 GB file in 1 s vs 5.5 s on a local test server</sub>
+    <td align="center" width="215">
+      <img src="docs/images/icons/faster.png" width="64" alt=""><br>
+      <b>5× Faster Engine</b><br>
+      <sub>Dynamic multi-connection splitting with live segment rebalancing</sub>
     </td>
-    <td align="center" width="210">
-      <img src="docs/images/icons/languages.png" width="68" alt=""><br>
-      <h3>87 Languages</h3>
-      <sub>Full RTL support &amp; machine + native translations</sub>
+    <td align="center" width="215">
+      <img src="docs/images/icons/torrent.png" width="64" alt=""><br>
+      <b>Video &amp; BitTorrent</b><br>
+      <sub>4K/MKV/subtitles via yt-dlp, HLS/DASH preview &amp; full torrent client</sub>
     </td>
-    <td align="center" width="210">
-      <img src="docs/images/icons/free.png" width="68" alt=""><br>
-      <h3>100% Free</h3>
-      <sub>GPL-3.0 open source — no trial, no ads, ever</sub>
+    <td align="center" width="215">
+      <img src="docs/images/icons/languages.png" width="64" alt=""><br>
+      <b>87 Languages</b><br>
+      <sub>Full RTL layout support, 10 themes (Classic default) &amp; UI scaling</sub>
     </td>
-    <td align="center" width="210">
-      <img src="docs/images/icons/torrent.png" width="68" alt=""><br>
-      <h3>Torrents &amp; Video</h3>
-      <sub>Magnet links, .torrent files, yt-dlp &amp; gallery-dl</sub>
+    <td align="center" width="215">
+      <img src="docs/images/icons/free.png" width="64" alt=""><br>
+      <b>100% Free &amp; Open</b><br>
+      <sub>GPL-3.0, Stable &amp; Beta channels, SHA-256 verified auto-updater</sub>
     </td>
   </tr>
 </table>
 
-<p align="center">
-  <a href="#download"><b>Download</b></a> ·
-  <a href="#why-tiya-download-manager"><b>Why TDM?</b></a> ·
-  <a href="#screenshots"><b>Screenshots</b></a> ·
-  <a href="#features"><b>Features</b></a> ·
-  <a href="#for-developers"><b>Build from Source</b></a> ·
-  <a href="docs/getting-started.md"><b>Getting Started</b></a>
-</p>
+---
+
+## Download
+
+Get the latest **Stable** or **Beta** builds from **[GitHub Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases)** or **[tdm.pages.dev](https://tdm.pages.dev)** — or switch between **Stable** and **Beta** channels anytime inside the app.
+
+### Windows (10 & 11 — x64, ARM64)
+| Package | Description |
+| --- | --- |
+| **`TiyaDownloadManager-*-setup.exe`** | **Recommended.** Full Windows installer (`\TiyaApps\`, browser integration, Start Menu, auto-updates). |
+| `TiyaDownloadManager-*-portable.zip` | Portable edition — unzip and run anywhere; settings stay in the `data` folder. |
+| `TiyaDownloadManager-*-x64.zip` | Standalone binaries without installer. |
+| `TiyaDownloadManager-*-*-arm64.*` | Native builds for **Windows on ARM** (Snapdragon & ARM64 PCs). |
+
+> [!NOTE]
+> Windows SmartScreen may show *"Windows protected your PC"* because releases are currently unsigned. Click **More info → Run anyway** to proceed.
+
+### Linux (x86_64 & ARM64)
+| Package | Distros / Usage |
+| --- | --- |
+| `TiyaDownloadManager-*-linux-*.deb` | Ubuntu, Debian, Mint, Pop!_OS (`sudo apt install ./<file>.deb`) |
+| `TiyaDownloadManager-*-linux-*.rpm` | Fedora, openSUSE, RHEL (`sudo dnf install ./<file>.rpm`) |
+| `TiyaDownloadManager-*-linux-*.AppImage` | Any Linux distro (`chmod +x` and run) |
+| `TiyaDownloadManager-*-linux-*.tar.gz` | Plain binaries + browser extension |
+
+### macOS (Apple Silicon & Intel)
+| Package | Architecture |
+| --- | --- |
+| `TiyaDownloadManager-*-macos-arm64-experimental.dmg` | Apple Silicon (M1+) |
+| `TiyaDownloadManager-*-macos-x86_64-experimental.dmg` | Intel Macs |
+
+### Browser Extension & Mobile
+* **Chromium (Chrome, Edge, Brave, Opera, Vivaldi):** Included in the Windows installer, or load `tdm-chromium.zip` from Releases ([setup guide](docs/browser-integration.md)).
+* **Firefox:** Install `tdm-firefox.xpi` from Releases ([setup guide](docs/browser-integration.md)).
+* **Android (source preview):** See [android/README.md](android/README.md).
 
 ---
 
@@ -93,43 +134,61 @@
 | Open source | **Yes (GPL-3.0)** | No |
 <!-- compare:end -->
 
-> Measured on the same computer against a local loopback test server at default settings ([methodology](#benchmark-methodology)).
+<details>
+<summary><b>Benchmark methodology (local loopback test server)</b></summary>
+
+Both programs downloaded identical files from the local test server ([`crates/labserver`](crates/labserver)) across seven scenarios at default settings (median of alternating runs on the same machine):
+* **Large file (1 GB):** TDM `1.0 s` vs IDM `5.5 s`
+* **Small file:** TDM `instant` vs IDM `3.1 s`
+* **Shaky connection:** TDM `1.6 s` vs IDM `5.4 s`
+
+</details>
 
 ---
 
-## Download
+## Features
 
-Grab the latest installers and packages from **[GitHub Releases](https://github.com/jcksprwx/Tiya-Download-Manager/releases/latest)** or **[tdm.pages.dev](https://tdm.pages.dev)**.
-
-### Windows (10 & 11 — x64, ARM64)
-| Package | Description |
-| --- | --- |
-| **`TiyaDownloadManager-*-setup.exe`** | **Recommended.** Full Windows installer with browser integration & language setup. |
-| `TiyaDownloadManager-*-portable.zip` | Portable build — unzip and run anywhere, settings stay in the folder. |
-| `TiyaDownloadManager-*-x64.zip` | Standalone binaries without installer. |
-| `TiyaDownloadManager-*-*-arm64.*` | Native builds for **Windows on ARM** (Snapdragon & ARM64 PCs). |
-
-> [!NOTE]
-> On Windows, SmartScreen may show *"Windows protected your PC"* because releases are currently unsigned. Click **More info → Run anyway** to proceed.
-
-### Linux (x86_64 & ARM64)
-| Package | Distros / Usage |
-| --- | --- |
-| `TiyaDownloadManager-*-linux-*.deb` | Ubuntu, Debian, Mint, Pop!_OS (`sudo apt install ./<file>.deb`) |
-| `TiyaDownloadManager-*-linux-*.rpm` | Fedora, openSUSE, RHEL (`sudo dnf install ./<file>.rpm`) |
-| `TiyaDownloadManager-*-linux-*.AppImage` | Any Linux distro (`chmod +x` and run) |
-| `TiyaDownloadManager-*-linux-*.tar.gz` | Plain binaries + browser extension |
-
-### macOS (Apple Silicon & Intel)
-| Package | Architecture |
-| --- | --- |
-| `TiyaDownloadManager-*-macos-arm64-experimental.dmg` | Apple Silicon (M1+) |
-| `TiyaDownloadManager-*-macos-x86_64-experimental.dmg` | Intel Macs |
-
-### Browser Extension & Android
-- **Chromium (Chrome, Edge, Brave, Opera, Vivaldi):** Included in the Windows installer, or download `tdm-chromium.zip` from Releases and load unpacked ([setup guide](docs/browser-integration.md)).
-- **Firefox:** Download `tdm-firefox.xpi` from Releases or install via [browser integration guide](docs/browser-integration.md).
-- **Android (source preview):** See [android/README.md](android/README.md).
+<table>
+  <tr>
+    <td valign="top" width="50%">
+      <h3>⚡ Download Engine &amp; Reliability</h3>
+      <ul>
+        <li><b>Multi-Connection Acceleration:</b> Splits files into parallel HTTP/HTTPS streams with live segment rebalancing and running connection counts.</li>
+        <li><b>Crash-Safe Resume &amp; Backups:</b> Atomic <code>.tdm.part</code> / <code>.tdm.json</code> state, automatic generationed list backups, and portable unfinished download export/import.</li>
+        <li><b>Mirrors &amp; Expired Link Renewal:</b> Multi-mirror segment downloading, CDN byte-compare without ETags, and one-click refresh for expired links &amp; video URLs.</li>
+        <li><b>Per-Site Rules &amp; Privacy:</b> Custom <code>User-Agent</code>, headers, per-site proxies, VPN kill-switch binding, encrypted DNS, and MD5/SHA-256 verification.</li>
+      </ul>
+    </td>
+    <td valign="top" width="50%">
+      <h3>🎬 Video, Playlists &amp; Browser Extension</h3>
+      <ul>
+        <li><b>Video &amp; Gallery Capture:</b> 4K/60fps, <b>Save as MKV</b>, audio-only with cover art, multi-language audio tracks, and <b>Subtitles only</b> (single videos &amp; playlists) via <code>yt-dlp</code> &amp; <code>gallery-dl</code>.</li>
+        <li><b>Streamed Video Preview:</b> Preview HLS &amp; DASH streams while they are still downloading.</li>
+        <li><b>Smart <code>yt-dlp</code> Recovery:</b> Detects missing JS runtimes and outdated system <code>yt-dlp</code> errors, offering managed Node.js or TDM's own auto-updated <code>yt-dlp</code>.</li>
+        <li><b>Browser Popup Controls:</b> Chrome, Edge, Firefox, Brave, Opera &amp; Vivaldi — <b>Pause on this site</b>, quality picker, video-only / no-sound modes, and bulk page link/image capture.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <h3>🌐 Full BitTorrent Client</h3>
+      <ul>
+        <li><b>Magnet, <code>.torrent</code> &amp; RSS:</b> Watched <code>.torrent</code> folder, multi-open, and optional magnet association switch.</li>
+        <li><b>Protocol Encryption &amp; Web Seeds:</b> Encrypted peer connections (qBittorrent/libtorrent MSE compatible), HTTP/HTTPS web seeds, and auto-stop when enough seeds are sharing.</li>
+        <li><b>In-Torrent Controls:</b> Search/filter files (text, globs, <code>/regex/</code>), per-file/folder priority, live file/folder rename, tracker editor, peer add/ban, and per-torrent share limits.</li>
+      </ul>
+    </td>
+    <td valign="top" width="50%">
+      <h3>📊 Productivity, Stats &amp; Customization</h3>
+      <ul>
+        <li><b>Download Statistics &amp; Mini Mode:</b> <b>Summary</b> (daily bar chart, total data, avg speed), <b>Where from</b>, and <b>Reliability</b> tabs, plus a compact floating <b>Mini mode</b> window.</li>
+        <li><b>Recycle Bin / Trash &amp; Smart List:</b> Sends deleted finished files safely to Recycle Bin / Trash (never silently deleting if refused), virtualized list for thousands of rows, 19 columns, and <b>Delete Missing</b>.</li>
+        <li><b>Link Grabber &amp; Queues:</b> Web-page file picking, magnet &amp; Batch download tabs, drag-and-drop onto queues, <code>.url</code> / <code>.desktop</code> shortcuts, and <b>Exit when done</b> countdown.</li>
+        <li><b>Themes, CLI &amp; MCP:</b> 10 themes (<b>Classic</b> default), software drawing fallback, <code>TiyaDownloadManager-cli</code>, HTTP API, and <code>TiyaDownloadManager-mcp</code> for AI assistants (<a href="docs/ai-assistants.md">guide</a>).</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -137,43 +196,8 @@ Grab the latest installers and packages from **[GitHub Releases](https://github.
 
 <p align="center">
   <img src="docs/images/main-dark.webp" alt="Tiya Download Manager dark mode" width="880"><br>
-  <sub><b>Native Dark Mode</b>: follows your OS theme automatically.</sub>
+  <sub><b>Native Dark Mode</b> — follows your OS theme automatically, or choose from 10 built-in themes.</sub>
 </p>
-
----
-
-## Features
-
-### Engine & Reliability
-- **Dynamic Multi-Connection Segmentation:** Splits files into parallel HTTP/HTTPS streams and dynamically rebalances segments until the last byte.
-- **Crash-Safe `.tdm.part` / `.tdm.json` Resume:** Atomic state persistence with automatic migration from legacy `.mdm.*` / `.idmnext.*` partial files.
-- **Per-Site Rules & Security:** Custom `User-Agent`, headers, connection counts, per-site proxies, VPN interface binding with kill-switch, and encrypted DNS.
-- **Checksum Verification:** Automatic MD5/SHA-256 verification against published digests (e.g. GitHub Releases & Hugging Face).
-
-### Browser, Video & Torrents
-- **Browser Integration:** Captures downloads from Chrome, Edge, Firefox, Brave, Opera, Vivaldi, and more, plus **Download all images/links** on any page.
-- **Video & Gallery Capture:** One-click quality picker (4K/60fps, audio-only with cover art, multi-language audio tracks, subtitles) via `yt-dlp` and `gallery-dl`.
-- **Full BitTorrent Client:** Magnet links, `.torrent` files, RSS feeds, sequential downloading, custom trackers, and ratio/seed limits.
-- **Smart Link Grabber:** Unwraps `thunder://`, `flashget://`, `qqdl://`, Click'n'Load, FTP/HTTP index directories, and previews remote `.zip` contents before downloading.
-
-### Automation, AI & Customization
-- **CLI & Headless Server:** Full command-line interface (`TiyaDownloadManager-cli`), local HTTP API, and Docker/NAS headless mode ([docs/server.md](docs/server.md)).
-- **MCP Server for AI Assistants:** Built-in `TiyaDownloadManager-mcp` lets Claude, Cursor, and VS Code manage downloads directly ([docs/ai-assistants.md](docs/ai-assistants.md)).
-- **Themes & Accessibility:** 10 built-in themes (Classic, Native, High Contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Tiya) + custom theme files, UI scaling up to 200%, full keyboard navigation, and screen reader support.
-
----
-
-## Benchmark Methodology
-
-<details>
-<summary><b>Click to expand local benchmark details (TDM vs IDM 6.42)</b></summary>
-
-Both programs downloaded identical files from the local test server ([`crates/labserver`](crates/labserver)) across seven scenarios at default settings (median of alternating runs on the same machine):
-- **Large file (1 GB):** TDM `1.0 s` vs IDM `5.5 s`
-- **Small file:** TDM `instant` vs IDM `3.1 s`
-- **Shaky connection:** TDM `1.6 s` vs IDM `5.4 s`
-
-</details>
 
 ---
 
@@ -181,13 +205,13 @@ Both programs downloaded identical files from the local test server ([`crates/la
 
 ### Build from Source
 Prerequisites: [Rust](https://rustup.rs/) (latest stable), plus platform dependencies:
-- **Windows:** Visual Studio Build Tools (MSVC), NASM (for `btls-sys`), and Inno Setup 6 (optional, for installer).
-- **Linux (Ubuntu/Debian):**
+* **Windows:** Visual Studio Build Tools (MSVC), NASM (for `btls-sys`), and Inno Setup 6 (optional, for installer).
+* **Linux (Ubuntu/Debian):**
   ```bash
   sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
     libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev cmake libclang-dev
   ```
-- **macOS:** Xcode Command Line Tools (`xcode-select --install`).
+* **macOS:** Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
 # Clone and run tests
@@ -199,7 +223,7 @@ cargo test --workspace -- --skip a_native_crash
 cargo build --release -p tdm-app -p tdm-nmhost -p tdm-cli -p tdm-mcp
 ```
 
-See [TDM_BUILD_GUIDE.md](TDM_BUILD_GUIDE.md) and [TDM_ARCHITECTURE.md](TDM_ARCHITECTURE.md) for workspace structure and packaging scripts.
+See [TDM_BUILD_GUIDE.md](TDM_BUILD_GUIDE.md), [TDM_ARCHITECTURE.md](TDM_ARCHITECTURE.md), and [docs/server.md](docs/server.md) for workspace structure, packaging scripts, and headless server setup.
 
 ---
 
