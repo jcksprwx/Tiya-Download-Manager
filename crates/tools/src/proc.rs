@@ -419,6 +419,11 @@ pub fn cookie_trouble(line: &str) -> bool {
 static PROXY: std::sync::RwLock<tdm_engine::Proxy> =
     std::sync::RwLock::new(tdm_engine::Proxy::None);
 
+/// The proxy setting the helpers' runs (and the checks made for them) follow.
+pub(crate) fn proxy() -> tdm_engine::Proxy {
+    PROXY.read().unwrap().clone()
+}
+
 /// The proxy every helper run goes through (the app's setting).
 pub fn set_proxy(proxy: tdm_engine::Proxy) {
     if *PROXY.read().unwrap() != proxy {

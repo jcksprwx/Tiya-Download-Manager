@@ -668,6 +668,10 @@ pub struct Config {
     /// LSD, UDP trackers, UPnP and incoming connections around it, so with a proxy those are off
     /// and UDP trackers dropped (`trackers`).
     pub proxy: Option<String>,
+    /// Options → Proxy / Socks says "No proxy/socks" (#2730): without `proxy`, HTTP trackers
+    /// are asked directly, around the system's and the environment's proxy (which their client
+    /// takes otherwise, as reqwest does).
+    pub direct: bool,
     /// A blocklist MDM converted (`blocklist::convert`, P2P lines): peers in it are refused.
     pub blocklist: Option<PathBuf>,
     /// Peers banned by hand (#2738, Peers tab → Ban): never connected to, whoever names them,
@@ -810,6 +814,7 @@ impl Config {
             dht: true,
             lsd: true,
             proxy: None,
+            direct: false,
             blocklist: None,
             banned: Vec::new(),
             offline: false,
@@ -1216,7 +1221,7 @@ impl Torrents {
         let banned = Arc::new(std::sync::RwLock::new(
             cfg.banned.iter().copied().collect::<HashSet<IpAddr>>(),
         ));
-        let guard = tracker_http::Guard::new(cfg.proxy.as_deref());
+        let guard = tracker_http::Guard::new(cfg.proxy.as_deref(), cfg.direct);
         let opts = |port: u16| SessionOptions {
             dht: dht(),
             listen: listener(&cfg, port),

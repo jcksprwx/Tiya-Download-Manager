@@ -166,3 +166,177 @@ fn a_password_in_the_proxy_switch_is_refused() {
         assert!(err.contains(says), "{err}");
     }
 }
+
+/// `get` with the proxy variables set to `proxy`, the settings of `data` (none: the defaults,
+/// Use system settings).
+async fn get_with_variables(url: String, data: &Path, proxy: String) -> Output {
+    let data = data.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let out = tempfile::tempdir().unwrap();
+        let mut cmd = Command::new(APP);
+        cmd.arg(tdm_cli::FLAG)
+            .args(["--json", "get", &url, "-c", "2", "-o"])
+            .arg(out.path())
+            .env("MDM_DATA_DIR", &data)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy");
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+        ] {
+            cmd.env(name, &proxy);
+        }
+        cmd.output().unwrap()
+    })
+    .await
+    .unwrap()
+}
+
+/// #2228: on Windows, Use system settings is Windows' own settings, as in browsers: a
+/// `HTTP_PROXY` variable left behind by a proxy that no longer runs (here a port that refuses)
+/// turned every download away with "the target computer actively refused it", while the
+/// browser downloaded the same file.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+async fn windows_system_settings_leave_the_proxy_variables_out() {
+    let lab = lab().await;
+    let url = lab.url("/gen/512K?seed=8");
+    // A computer whose Windows settings name a proxy can't show it: that one would be used.
+    if tdm_engine::net::system_proxy(&url::Url::parse(&url).unwrap()).is_some() {
+        eprintln!("skipped: Windows' own proxy settings are on here");
+        return;
+    }
+    let closed = tokio::net::TcpSocket::new_v4().unwrap();
+    closed.bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let dead = format!("http://127.0.0.1:{}", closed.local_addr().unwrap().port());
+    let data = tempfile::tempdir().unwrap();
+    // Straight to the lab: through the variables' proxy it would fail.
+    ok(&get_with_variables(url, data.path(), dead).await);
+    assert!(!lab.log().is_empty());
+}
+
+/// On Linux and macOS, Use system settings takes the proxy variables, as their programs do.
+#[cfg(not(windows))]
+#[tokio::test(flavor = "multi_thread")]
+async fn system_settings_take_the_proxy_variables() {
+    let lab = lab().await;
+    let data = tempfile::tempdir().unwrap();
+    let through = format!("http://127.0.0.1:{}", lab.addr().port());
+    ok(&get_with_variables(
+        format!("http://{SITE}/gen/512K?seed=9"),
+        data.path(),
+        through,
+    )
+    .await);
+    proxied(&lab);
+}
+
+/// A data folder whose list says it was saved in list format `version` (None: a list from before
+/// the format had a number), with `settings`.
+fn data_saved_as(version: Option<u32>, settings: serde_json::Value) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut list = serde_json::json!({ "next_id": 1, "items": [], "settings": settings });
+    if let Some(v) = version {
+        list["version"] = v.into();
+    }
+    std::fs::write(dir.path().join("downloads.json"), list.to_string()).unwrap();
+    dir
+}
+
+/// The list format this version saves (`store::VERSION`), which no version before #2730 wrote.
+const LIST_NOW: u32 = 3;
+
+/// `get url` with a system's proxy at `proxy` (#2730): the test copy's Windows settings
+/// (`MDM_TEST_SYSTEM_PROXY`, never the computer's own), and the proxy variables too, as a proxy
+/// program sets them and Linux and macOS read them.
+async fn get_with_systems_proxy(url: String, data: &Path, proxy: String) -> Output {
+    let data = data.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let out = tempfile::tempdir().unwrap();
+        let mut cmd = Command::new(APP);
+        cmd.arg(tdm_cli::FLAG)
+            .args(["--json", "get", &url, "-c", "2", "-o"])
+            .arg(out.path())
+            .env("MDM_DATA_DIR", &data)
+            .env("MDM_TEST_SYSTEM_PROXY", &proxy)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy");
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+        ] {
+            cmd.env(name, &proxy);
+        }
+        cmd.output().unwrap()
+    })
+    .await
+    .unwrap()
+}
+
+/// The test HTTP proxy that stands for the system's (#2730): it records every request.
+async fn systems_proxy() -> mdm_labserver::httpproxy::HttpProxy {
+    mdm_labserver::httpproxy::HttpProxy::start("127.0.0.1:0".parse().unwrap(), Default::default())
+        .await
+        .unwrap()
+}
+
+/// #2730: "No proxy/socks" goes straight to the server, whatever the system's proxy and the proxy
+/// variables say, with "Use proxy/socks from a browser's request if there are download errors"
+/// ticked (as it is by default) or not, chosen by a click or not. Before, with the box ticked it
+/// went through the system's proxy. The look-up and the download: the proxy is never asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_proxy_goes_straight_to_the_server() {
+    for (from_browser, chosen) in [(true, true), (true, false), (false, true)] {
+        let lab = lab().await;
+        let proxy = systems_proxy().await;
+        let data = data_saved_as(
+            Some(LIST_NOW),
+            serde_json::json!({
+                "proxy_mode": 0,
+                "proxy_from_browser": from_browser,
+                "proxy_none_chosen": chosen,
+            }),
+        );
+        let out =
+            get_with_systems_proxy(lab.url("/gen/512K?seed=11"), data.path(), proxy.url()).await;
+        ok(&out);
+        assert!(
+            proxy.seen().is_empty(),
+            "box {from_browser}, chosen {chosen}: the system's proxy was asked: {:?}",
+            proxy.seen()
+        );
+        assert!(!lab.log().is_empty(), "the lab was asked directly");
+    }
+}
+
+/// #2730: a setting never chosen (a new list, or no proxy setting in it) is "Use system
+/// settings": the system's proxy carries the download. So is "No proxy/socks" with the browser's
+/// box ticked in a list saved before #2730 (it went through the system's proxy then): it is
+/// switched once, on loading.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_setting_never_chosen_goes_through_the_systems_proxy() {
+    let old_no_proxy = serde_json::json!({ "proxy_mode": 0, "proxy_from_browser": true });
+    for (version, settings) in [
+        (Some(LIST_NOW), serde_json::json!({})),
+        (None, old_no_proxy.clone()),
+        (Some(2), old_no_proxy),
+    ] {
+        let lab = lab().await;
+        let proxy = systems_proxy().await;
+        let data = data_saved_as(version, settings.clone());
+        let url = lab.url("/gen/512K?seed=12");
+        ok(&get_with_systems_proxy(url, data.path(), proxy.url()).await);
+        assert!(
+            !proxy.seen().is_empty(),
+            "list {version:?} {settings}: the system's proxy wasn't asked"
+        );
+    }
+}

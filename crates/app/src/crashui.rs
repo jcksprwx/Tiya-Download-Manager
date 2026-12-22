@@ -246,6 +246,21 @@ impl ReportWindow {
     }
 }
 
+/// How the monitor connects (the known issue's search, the release's symbols): as MDM's own
+/// downloads do ([`crate::settings::own_net`]), with the proxy and DNS of the settings `saved`
+/// (#2730: "No proxy/socks" is direct here too); the system's when there are none.
+fn monitor_net(saved: Option<&crate::settings::Settings>) -> tdm_engine::Options {
+    let net = crate::settings::own_net();
+    match saved {
+        Some(s) => tdm_engine::Options {
+            proxy: s.proxy(),
+            dns: s.dns(),
+            ..net
+        },
+        None => net,
+    }
+}
+
 /// Read the dump, fetch the release's symbols when its stacks lack them and read it again, then
 /// look for the issue already filed: on a thread, the window repainted at each step.
 fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
@@ -281,12 +296,18 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         else {
             return;
         };
+        // Options → Proxy / Socks and DNS as saved: "No proxy/socks" goes straight to GitHub
+        // (#2730). This process runs no window that would share them.
+        let net = monitor_net(crate::store::settings_only().as_ref());
         // The certificates MDM's own connections trust (the system's, Mozilla's where it lacks a
         // root: tdm_engine::tls, #1546).
-        let Ok(http) = tdm_engine::tls::configure(reqwest::Client::builder())
-            .user_agent(concat!("TiyaDownloadManager/", env!("CARGO_PKG_VERSION")))
-            .timeout(Duration::from_secs(120))
-            .build()
+        let Ok(http) = tdm_engine::tls::configure(tdm_engine::net::own_proxy(
+            reqwest::Client::builder(),
+            &net.proxy,
+        ))
+        .user_agent(concat!("TiyaDownloadManager/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(120))
+        .build()
         else {
             return;
         };
@@ -300,12 +321,7 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             let progress = move |done: u64, total: Option<u64>| {
                 set(&sh, &cx, |s| s.fetching = Some((done, total)));
             };
-            let fetched = rt.block_on(tdm_crash::symbols::fetch(
-                &data,
-                v,
-                crate::settings::own_net(),
-                &progress,
-            ));
+            let fetched = rt.block_on(tdm_crash::symbols::fetch(&data, v, net.clone(), &progress));
             set(&shared, &ctx, |s| s.fetching = None);
             match fetched {
                 Ok(()) => {
@@ -841,7 +857,7 @@ fn fields(notes: &Notes, kind: Kind, signature: &str, what: &str) -> github::Fie
 
 #[cfg(test)]
 mod tests {
-    use super::{GlFailure, gl_failure};
+    use super::{GlFailure, gl_failure, monitor_net};
     use tdm_crash::analyze::{Analysis, Frame, Thread};
     use tdm_crash::protocol::{Freeze, Kind, Notes, Session};
     use tdm_crash::report::Made;
@@ -994,5 +1010,29 @@ mod tests {
                 "{id} isn't a text field"
             );
         }
+    }
+
+    /// #2730: the monitor connects as the saved settings say, not as a process without them:
+    /// "No proxy/socks" straight to GitHub (the system's proxy never asked), "Use system
+    /// settings" and a manual proxy as they are, and the system's settings with nothing saved.
+    #[test]
+    fn the_monitor_connects_as_the_saved_settings_say() {
+        use crate::settings::Settings;
+        use tdm_engine::Proxy;
+        let none = Settings {
+            proxy_mode: 0,
+            ..Settings::default()
+        };
+        assert_eq!(monitor_net(Some(&none)).proxy, Proxy::Direct);
+        assert_eq!(monitor_net(Some(&Settings::default())).proxy, Proxy::System);
+        let manual = Settings {
+            proxy_mode: 3,
+            proxy_host: "127.0.0.1".into(),
+            proxy_port: "3128".into(),
+            ..Settings::default()
+        };
+        assert_eq!(monitor_net(Some(&manual)).proxy, manual.proxy());
+        assert_ne!(manual.proxy(), Proxy::System);
+        assert_eq!(monitor_net(None).proxy, crate::settings::own_net().proxy);
     }
 }
