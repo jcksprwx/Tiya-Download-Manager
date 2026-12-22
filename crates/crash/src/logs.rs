@@ -355,7 +355,8 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Rolling {
 }
 
 /// Start logging into `<data>/logs`: MDM's own crates at `info`, everything else (egui, winit,
-/// the network stack) at `warn`; `MDM_LOG` overrides it with an `EnvFilter` (e.g.
+/// the network stack) at `warn` (the FTP library's "transfer stream dropped" notice, which every
+/// stopped part of a transfer makes at `warn`, at `error`); `MDM_LOG` overrides it with an `EnvFilter` (e.g.
 /// `MDM_LOG=debug`). Returns false when the folder can't be written (MDM runs on without a log).
 pub fn init(data: &Path, name: &'static str) -> bool {
     use tracing_subscriber::EnvFilter;
@@ -366,7 +367,7 @@ pub fn init(data: &Path, name: &'static str) -> bool {
     let filter = std::env::var("MDM_LOG")
         .ok()
         .and_then(|f| EnvFilter::try_new(f).ok())
-        .unwrap_or_else(|| EnvFilter::new("warn,minidump=error,minidump_processor=error,minidump_unwind=error,breakpad_symbols=error,mdm=info,tdm_app=info,misterdownloadmanager=info,tdm_engine=info,tdm_torrent=info,tdm_crash=info,tdm_tools=info,tdm_ipc=info"));
+        .unwrap_or_else(|| EnvFilter::new("warn,suppaftp=error,minidump=error,minidump_processor=error,minidump_unwind=error,breakpad_symbols=error,mdm=info,tdm_app=info,misterdownloadmanager=info,tdm_engine=info,tdm_torrent=info,tdm_crash=info,tdm_tools=info,tdm_ipc=info"));
     tracing_subscriber::fmt()
         .with_writer(writer)
         .with_ansi(false)
