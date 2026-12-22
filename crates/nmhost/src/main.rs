@@ -1362,9 +1362,18 @@ fn start_detached(app: &std::path::Path) -> io::Result<std::process::Child> {
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
+        // The browser's own libraries, not the app's: Vivaldi preloads its libffmpeg.so in all
+        // it starts, and the system ffmpeg MDM runs crashed with it (#3212).
+        for var in BROWSER_LOADER_VARS {
+            cmd.env_remove(var);
+        }
     }
     cmd.spawn()
 }
+
+/// Loader variables a browser sets for itself that the app it starts must not inherit (#3212).
+#[cfg(unix)]
+const BROWSER_LOADER_VARS: [&str; 2] = ["LD_PRELOAD", "LD_AUDIT"];
 
 fn exe_dir() -> Result<PathBuf, String> {
     std::env::current_exe()
@@ -2077,8 +2086,8 @@ mod tests {
         assert_eq!(bundle_of(std::path::Path::new("/usr/bin/nmhost")), None);
     }
 
-    /// The Chrome Web Store's copy and the app folder's (unpacked) both connect, and both are
-    /// served: the manifest's allowed_origins and the host's own caller check agree.
+    /// The Chrome Web Store's copy, Edge Add-ons' and the app folder's (unpacked) all connect,
+    /// and all are served: the manifest's allowed_origins and the host's own caller check agree.
     #[test]
     fn store_and_unpacked_extensions_both_allowed() {
         let manifest = chromium_manifest(&this_program().unwrap());

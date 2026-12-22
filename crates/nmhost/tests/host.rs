@@ -250,6 +250,25 @@ fn what_is_left_to_the_browser_is_logged() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The copy installed from Microsoft Edge Add-ons, which gives it its own ID, is served like the
+/// Chrome Web Store's: the host answers it.
+#[test]
+fn the_edge_addons_copy_is_served() {
+    let dir = data_dir("edge-addons", serde_json::json!({}));
+    let (replies, ok) = run(
+        &dir,
+        "chrome-extension://hboeebimpjfagammfmiepdadlgmoddag/",
+        &[serde_json::json!({ "rules": true, "userAgent": UA })],
+    );
+    assert!(ok, "refused: {replies:?}");
+    assert_eq!(
+        replies.first().map(|r| &r["ok"]),
+        Some(&serde_json::json!(true)),
+        "{replies:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn strangers_are_refused() {
     let dir = data_dir("strangers", serde_json::json!({}));

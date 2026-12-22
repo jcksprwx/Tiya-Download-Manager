@@ -129,8 +129,9 @@ mod tests {
         assert_eq!(store_page().is_some(), store_id().is_some());
     }
 
-    /// The store's copy and the app folder's (unpacked) both reach the host: the manifests'
-    /// allowed_origins and the host's own caller check are this list.
+    /// The stores' copies (Chrome Web Store, Edge Add-ons) and the app folder's (unpacked) all
+    /// reach the host: the manifests' allowed_origins and the host's own caller check are this
+    /// list. The store page stays the Chrome Web Store's.
     #[test]
     fn store_and_unpacked_both_served() {
         assert_eq!(STORE_ID, "STORE_ID_PENDING");
