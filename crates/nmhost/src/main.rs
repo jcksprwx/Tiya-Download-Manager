@@ -259,6 +259,10 @@ struct PickAsk {
     token: String,
     choice: usize,
     store_id: Option<String>,
+    sub_lang: Option<String>,
+    sub_auto: Option<bool>,
+    /// The menu's "Subtitles only" (#2731).
+    subs_only: bool,
 }
 
 /// A download the extension left to the browser: why (a `Declined` code, or `site-access`:
@@ -801,6 +805,16 @@ fn menu_command(
                     token: token(&p.token).ok_or(lookup::USE_WINDOW)?,
                     choice: p.choice,
                     store_id: store(&p.store_id),
+                    // Empty kept: the menu's "None" chip (no subtitles), not "not asked"
+                    // (Options' subtitles).
+                    sub_lang: p
+                        .sub_lang
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| s.len() <= 64)
+                        .map(str::to_owned),
+                    sub_auto: p.sub_auto,
+                    subs_only: p.subs_only,
                 }),
                 private: m.private,
                 ..Default::default()
@@ -2565,9 +2579,108 @@ mod tests {
                 token: "abc".into(),
                 choice: 2,
                 store_id: Some("firefox-private".into()),
+                sub_lang: None,
+                sub_auto: None,
+                subs_only: false,
             })
         );
         assert!(cmd.private && cmd.startup && cmd.wants_reply());
+        // Subtitles on video, videoLookup and subLang/subAuto on videoPick.
+        let with_subs: Message = serde_json::from_str(
+            r#"{
+                "video": true,
+                "url": "https://videos.test/watch",
+                "src": "https://cdn.test/master.m3u8",
+                "subs": [
+                    {"url": "https://cdn.test/tr.vtt", "lang": "tr", "name": "Türkçe", "ext": "VTT", "referer": "https://videos.test/"},
+                    {"url": "javascript:alert(1)", "lang": "en"},
+                    {"url": "https://cdn.test/bad url.srt", "lang": "de"},
+                    {"url": "http://127.0.0.1:8080/secret.vtt", "lang": "en"},
+                    {"url": "http://localhost/local.vtt", "lang": "en"},
+                    {"url": "http://192.168.1.2/lan.vtt", "lang": "en"},
+                    {"url": "http://[::1]/loop.vtt", "lang": "en"},
+                    {"url": "http://169.254.169.254/latest.vtt", "lang": "en"},
+                    {"url": "http://0.0.0.0/any.vtt", "lang": "en"}
+                ]
+            }"#,
+        )
+        .unwrap();
+        let sub_cmd = video_command(&with_subs, &rules, browser(&with_subs)).unwrap();
+        assert_eq!(sub_cmd.external_subs.len(), 1);
+        assert_eq!(sub_cmd.external_subs[0].url, "https://cdn.test/tr.vtt");
+        assert_eq!(sub_cmd.external_subs[0].lang.as_deref(), Some("tr"));
+        assert_eq!(sub_cmd.external_subs[0].ext.as_deref(), Some("vtt"));
+        // A local page may capture local subtitles (e.g. the lab server).
+        let local_subs: Message = serde_json::from_str(
+            r#"{
+                "video": true,
+                "url": "http://127.0.0.1:8765/watch",
+                "subs": [{"url": "http://127.0.0.1:8765/tr.vtt", "lang": "tr"}]
+            }"#,
+        )
+        .unwrap();
+        let local_cmd = video_command(&local_subs, &rules, browser(&local_subs)).unwrap();
+        assert_eq!(local_cmd.external_subs.len(), 1);
+        assert_eq!(
+            local_cmd.external_subs[0].url,
+            "http://127.0.0.1:8765/tr.vtt"
+        );
+        let mut many_subs = Vec::new();
+        for i in 0..40 {
+            many_subs.push(SubIn {
+                url: format!("https://cdn.test/{i}.vtt"),
+                ..Default::default()
+            });
+        }
+        let capped = Message {
+            video_lookup: Some(LookupAsk {
+                page: "https://videos.test/w".into(),
+                ..Default::default()
+            }),
+            subs: many_subs,
+            ..Default::default()
+        };
+        let cap_cmd = menu_command(MenuAsk::Lookup, &capped, &rules, "").unwrap();
+        assert_eq!(cap_cmd.external_subs.len(), 32);
+        let pick_sub: Message = serde_json::from_str(
+            r#"{"videoPick":{"token":"abc","choice":0,"subLang":"ext:0","subAuto":false}}"#,
+        )
+        .unwrap();
+        let pick_cmd = menu_command(MenuAsk::Pick, &pick_sub, &rules, "").unwrap();
+        assert_eq!(
+            pick_cmd.video_pick,
+            Some(tdm_ipc::VideoPick {
+                token: "abc".into(),
+                choice: 0,
+                store_id: None,
+                sub_lang: Some("ext:0".into()),
+                sub_auto: Some(false),
+                subs_only: false,
+            })
+        );
+        // The menu's Subtitles only (#2731): passed on as asked, its place beyond every list.
+        let subs_only: Message = serde_json::from_str(
+            r#"{"videoPick":{"token":"abc","choice":1048576,"subsOnly":true}}"#,
+        )
+        .unwrap();
+        let cmd = menu_command(MenuAsk::Pick, &subs_only, &rules, "").unwrap();
+        assert!(cmd.video_pick.is_some_and(|p| p.subs_only
+            && p.sub_lang.is_none()
+            && p.choice == tdm_ipc::SUBS_ONLY_CHOICE));
+        // The menu's subtitle chips: "None" (an empty subLang) reaches the app as no subtitles,
+        // not as nothing asked (which saves Options' subtitles); a language trimmed; an
+        // overlong one dropped.
+        let sub = |lang: &str| {
+            let m: Message = serde_json::from_value(serde_json::json!(
+                { "videoPick": { "token": "abc", "choice": 0, "subLang": lang } }
+            ))
+            .unwrap();
+            let cmd = menu_command(MenuAsk::Pick, &m, &rules, "").unwrap();
+            cmd.video_pick.unwrap().sub_lang
+        };
+        assert_eq!(sub(""), Some(String::new()), "None");
+        assert_eq!(sub(" de "), Some("de".to_owned()));
+        assert_eq!(sub(&"x".repeat(65)), None);
         // No token: answered without asking the app.
         let blank: Message = serde_json::from_str(r#"{"videoPoll":{"token":" "}}"#).unwrap();
         assert_eq!(

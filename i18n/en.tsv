@@ -2604,6 +2604,29 @@
 #. text in remote.rs
 #. remote control page (on a phone): no pairing code is shown in MDM; "Pair a device" is MDM's button
 	MDM shows no code now. Click Pair a device there first.	MDM shows no code now. Click Pair a device there first.
+#. text in videophone.rs
+#. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {proxy} = the proxy set in MDM's Options (host:port)
+	MDM's connections go through the proxy {proxy} set in Options, which doesn't answer.	MDM's connections go through the proxy {proxy} set in Options, which doesn't answer.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {proxy} = the system's proxy (host:port) that every connection goes through
+	MDM's connections go through the system's proxy {proxy}, which doesn't answer.	MDM's connections go through the system's proxy {proxy}, which doesn't answer.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+	MDM's default list	MDM's default list
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
+#. {error} = an error message (keep the braces as they are)
+	MDM's ffmpeg can't start, and MDM couldn't install it again: {error}. Resume tries once more	MDM's ffmpeg can't start, and MDM couldn't install it again: {error}. Resume tries once more
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't start; {folder} = the folder ffmpeg is in, to allow in the security program (antivirus); Resume = the button. Keep it short: it has five lines
+	MDM's ffmpeg can't start, even installed again: a security program may be removing or blocking it. Allow this folder there, then press Resume after 10 minutes: {folder}	MDM's ffmpeg can't start, even installed again: a security program may be removing or blocking it. Allow this folder there, then press Resume after 10 minutes: {folder}
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 	MDM's list of checked ffmpeg builds can't be read ({detail})	MDM's list of checked ffmpeg builds can't be read ({detail})
@@ -4171,8 +4194,16 @@
 #. message or event log entry in the main window
 #. {version} = a version number; {format} = a video format code (keep the braces as they are)
 	Started with yt-dlp {version} ({format})	Started with yt-dlp {version} ({format})
-#. text in helpers.rs
+#. text in android.rs
+#. the phone's notification while Mister Download Manager, closed, waits a moment for a queue's start time to start it; {queue} = the queue's name
+#. {queue} = a queue name such as "Main queue" (keep the braces as they are)
+	Starting the queue "{queue}" at its start time	Starting the queue "{queue}" at its start time
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
+#. a video download's status once its page is read, while the video tool chooses its streams and the first connection is made, before any byte comes
+	Starting the video's download…	Starting the video's download…
+#. text in helpers.rs; text in the download list (sizes, speeds, status)
 #. the first start's video helpers: a helper's download has started, its size not known yet
+#. a video download's status in the list's narrow Status column, before its first byte (its page read, its streams chosen, the first connection made)
 #. the trailing ... means it is still going on: keep it
 	Starting...	Starting...
 #. text in the Download video window
@@ -4523,6 +4554,15 @@
 #. text in errors.rs
 #. why a file taken out of a ZIP on its server failed (#1775): its bytes aren't what the ZIP's list of files says (its size or its CRC-32 checksum)
 	the file in the ZIP doesn't match the ZIP's list of files (its size or checksum): download the whole archive	the file in the ZIP doesn't match the ZIP's list of files (its size or checksum): download the whole archive
+#. text in partpack.rs
+#. Import unfinished download: another download of MDM is saving to the same place right now
+	The file is in use	The file is in use
+#. text in phonesystem.rs
+#. why a download failed (phone): the server says the file doesn't exist (404)
+	The file isn't on the server any more (404). Check the address.	The file isn't on the server any more (404). Check the address.
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed: the file it saved has no picture (only sound, or nothing to play), though the quality chosen is a video; {quality} = yt-dlp's format number and size, e.g. "2854 1920x1080"; {files} = the saved file's name, left in the download folder; "Also delete the file from disk" is the Delete box's choice
+	the file it saved has no picture, though the quality chosen ({quality}) is a video. The file stays in the folder ({files}); deleting the download with "Also delete the file from disk" removes it	the file it saved has no picture, though the quality chosen ({quality}) is a video. The file stays in the folder ({files}); deleting the download with "Also delete the file from disk" removes it
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	The file matches ({algorithm})	The file matches ({algorithm})
@@ -4739,6 +4779,12 @@
 	The User-Agent has a character a header can't hold	The User-Agent has a character a header can't hold
 #. text in a download's Properties window
 	The web page from which this file was obtained:	The web page from which this file was obtained:
+#. text in phonesystem.rs
+#. the phone's Help page: the user guide's contents (its first page)
+	The whole guide	The whole guide
+#. text in a dialog box
+#. button: download every video of the playlist the pasted link names
+	The whole playlist	The whole playlist
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
@@ -4852,6 +4898,12 @@
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	this isn't a ZIP archive MDM can look inside on the server: download the whole file
+#. text in settingsio.rs
+#. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.
+#. text in a dialog box
+#. asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+	This link opens a video in a playlist. Download only this video, or every video of the playlist?	This link opens a video in a playlist. Download only this video, or every video of the playlist?
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 	This list has no videos	This list has no videos
@@ -4914,6 +4966,12 @@
 	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	This version of Mister Download Manager, from Google Play, doesn't download from {site}.
 #. text in errors.rs
 	this version's helpers come with the app and are updated with it	this version's helpers come with the app and are updated with it
+#. text in a dialog box
+#. button: download only the video the pasted link opens, not its playlist
+	This video	This video
+#. text in videophone.rs
+#. the phone's Download video page: why Subtitles can't be chosen: the video has none
+	This video has no subtitles	This video has no subtitles
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 	This video is protected (DRM): no tool can save it.	This video is protected (DRM): no tool can save it.
@@ -5337,6 +5395,12 @@
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 	Video helpers	Video helpers
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+	Video id	Video id
+#. text in a dialog box
+#. title of the question asked when a pasted YouTube link names a video and its playlist
+	Video in a playlist	Video in a playlist
 #. text in the Download video window
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	Video lookups use yt-dlp (about 23 MB, checked against its signature).
 #. text in playlistdlg.rs
@@ -5563,6 +5627,9 @@
 #. text in a download's progress window
 #. progress window, a video's line: the stream is copy-protected (DRM), left to the helper program yt-dlp, which refuses it
 	yt-dlp downloads it itself: protected (DRM)	yt-dlp downloads it itself: protected (DRM)
+#. text in a download's progress window
+#. progress window, a video's line: the video site's bot check refused MDM's own downloader (and its browser-like connection), so the helper program yt-dlp downloads the video itself
+	yt-dlp downloads it itself: the site refused MDM's connection	yt-dlp downloads it itself: the site refused MDM's connection
 #. text in a download's progress window
 #. progress window, a video's line: {protocol} = a streaming protocol's short name (rtmp, rtsp, mms); MDM's own downloader doesn't speak it, so the helper program yt-dlp downloads it
 	yt-dlp downloads it itself: {protocol}	yt-dlp downloads it itself: {protocol}
@@ -6544,6 +6611,12 @@ extension	Start Mister Download Manager	Start Mister Download Manager
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when it has just started and nothing has come yet
 #. the trailing ... means it is still going on: keep it
 extension	Starting...	Starting...
+#. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+extension	Subtitles	Subtitles
+#. text in the browser extension
+#. command in the menu of the download button over a video, shown when the video has subtitles: downloads only the video's subtitles (as .srt files), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+extension	Subtitles only	Subtitles only
 #. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 extension	Support MDM	Support MDM

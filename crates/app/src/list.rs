@@ -545,6 +545,9 @@ pub struct Row {
     /// Complete with a warning (#2064: its server's checksum didn't match the file kept): the
     /// warning mark stands in for its status icon, in every theme.
     pub warned: bool,
+    /// Under way with nothing to measure yet (a video before its first byte: its page read, its
+    /// streams chosen): a turning ring stands in for its status icon.
+    pub busy: bool,
     pub icon: IconKey,
     /// In a queue: the Q column shows a queue icon (IDM: stacked files).
     pub queued: bool,
@@ -1376,6 +1379,9 @@ pub fn show(
                             pos2(x, icon_y),
                             sel,
                         );
+                    } else if row.busy {
+                        let at = screen(Rect::from_min_size(pos2(x, top), egui::vec2(16.0, 16.0)));
+                        crate::torrentdlg::spinner_on(&clip, at.center(), 5.0, sel);
                     } else {
                         winui::status_icon(ui, &clip, row.status_icon, pos2(x, icon_y), sel);
                     }
@@ -2380,6 +2386,7 @@ mod tests {
             status_group: status,
             status_icon: crate::icons::StatusIcon::Complete,
             warned: false,
+            busy: false,
             icon: IconKey::Silk("page_white"),
             queued,
             cells,
@@ -2761,6 +2768,7 @@ mod tests {
                 status_group: "Complete",
                 status_icon: crate::icons::StatusIcon::Complete,
                 warned: false,
+                busy: false,
                 icon: IconKey::Silk("page_white"),
                 queued: false,
                 cells: std::array::from_fn(|c| match c {
@@ -2917,6 +2925,7 @@ mod tests {
                     status_group: "Complete",
                     status_icon: crate::icons::StatusIcon::Complete,
                     warned: false,
+                    busy: false,
                     icon: IconKey::Silk("page_white"),
                     queued: false,
                     cells: std::array::from_fn(|c| match c {

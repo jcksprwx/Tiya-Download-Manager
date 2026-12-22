@@ -408,6 +408,9 @@
   "video_part": {
     "message": "Unduh sebagian dari sini..."
   },
+  "video_subs_only": {
+    "message": "Hanya subtitel"
+  },
   "video_failed": {
     "message": "Tiya Download Manager tidak terinstal atau tidak dimulai"
   },

@@ -3389,6 +3389,166 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     throw new Error(`${name}: no end`);
   };
   const make = (names, value) => new Function(`${names.map(fn).join("\n")}\nreturn ${value};`)();
+  // A selected quality is sent directly; SENT stays neutral, BUSY leaves it retryable, and stale choices fail closed.
+  {
+    const messages = [];
+    const statuses = [];
+    const windows = [];
+    const context = {
+      LOOKUP_MS: 60000, t: (key) => key, endStatus() {},
+      within: (promise) => promise,
+      setStatus: (status) => statuses.push(status),
+      showFlash: (action) => statuses.push(action),
+      useWindow: (...args) => { windows.push(args); },
+      send: async (message) => { messages.push({ ...message }); return { lookup: { state: "sent" } }; },
+    };
+    vm.createContext(context);
+    vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick"].map(fn).join("\n"), context);
+    const look = { token: "lookup-one", picked: false, choices: [{ label: "720p MP4" }] };
+    await context.pick({}, look, 0);
+    assert.deepEqual(messages, [{ type: "video-pick", token: "lookup-one", choice: 0 }]);
+    // #2731: the menu's Subtitles only: the window's choice instead of the row's, with the
+    // subtitles picked among the menu's chips, else none named (MDM picks the language).
+    {
+      const subsLook = (token) => ({ state: "ready", subs_only: true, token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }] });
+      const SUBS = 1048576;
+      const sent = [];
+      const said = [];
+      const c2 = { ...context, subPick: undefined, subPickAuto: false, showFlash: (a, l, words) => said.push(words), send: async (m) => { sent.push({ ...m }); return { lookup: { state: "sent" } }; } };
+      vm.createContext(c2);
+      vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick", "subsOnlyOffered"].map(fn).join("\n"), c2);
+      await c2.pick({}, subsLook("s1"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s1", choice: SUBS, subsOnly: true }, "no language named: MDM picks");
+      c2.subPick = "";
+      await c2.pick({}, subsLook("s2"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s2", choice: SUBS, subsOnly: true }, "None among the chips: MDM picks too");
+      c2.subPick = "en";
+      c2.subPickAuto = true;
+      await c2.pick({}, subsLook("s3"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s3", choice: SUBS, subsOnly: true, subLang: "en", subAuto: true }, "the chip picked");
+      assert.deepEqual(said, ["video_subs_only", "video_subs_only", "video_subs_only"], "the button says what it saved");
+      // This add-on with an older MDM (0.6.0's look-ups never say subs_only): nothing is sent,
+      // not even a quality; and the place it names is past every menu's (0.6.0 takes < 96 and
+      // refuses the rest), so no MDM can read it as a quality.
+      const older = { ...subsLook("old"), subs_only: undefined };
+      const before = sent.length;
+      await c2.pick({}, older, SUBS, true);
+      assert.equal(sent.length, before, "an older MDM's look-up: no Subtitles only pick");
+      assert.equal(older.picked, false);
+      assert.ok(source.includes("const SUBS_ONLY_CHOICE = 1048576;") && SUBS >= 96, "the place no menu has");
+      // An older add-on with this MDM: it never sends subsOnly, and its quality picks are as
+      // before (the app's side: videolookup's subtitles_only_from_the_menu).
+      // Offered once the look-up says so, never before it ends, from an older app or for a file.
+      const offered = c2.subsOnlyOffered;
+      assert.equal(offered({ state: "ready", token: "t", subs_only: true }), true);
+      for (const l of [null, { state: "pending", token: "t", subs_only: true }, { state: "ready", token: "t" }, { state: "ready", token: "t", subs_only: false }, { state: "ready", token: "", subs_only: true }, { state: "ready", token: "t", subs_only: true, file: "a.mp4" }]) {
+        assert.equal(offered(l), false, JSON.stringify(l));
+      }
+      // The menu's item: hidden until then, under "Download a part from here...", and its click
+      // picks the window's choice from the same look-up.
+      assert.ok(/data-act="part">[\s\S]*?<\/button>\s*<button role="menuitem" data-act="subs" hidden>/.test(source), "its item, hidden, under the part's");
+      assert.ok(source.includes('item("subs").hidden = !subsOnlyOffered(look);'), "shown as the look-up says");
+      assert.ok(/if \(act === "subs"\) return download\(\{ subsOnly: true, token:/.test(source), "its click downloads from the look-up");
+      assert.ok(/if \(row && row\.subsOnly\) \{\s*if \(!subsOnlyOffered\(l\)\) return setStatus\([^;]*;\s*return await pick\(j, l, SUBS_ONLY_CHOICE, true\);/.test(fn("download")), "as the window's Subtitles only, only where the app offered it");
+      ok("#2731: the video button's menu offers Subtitles only when its look-up found subtitles, and sends it with the language picked, else none");
+    }
+    assert.equal(statuses.at(-1).text, "video_sent");
+    const busyLook = { token: "lookup-two", picked: false, choices: [{}] };
+    context.send = async () => ({ lookup: { state: "busy" } });
+    await context.pick({}, busyLook, 0);
+    assert.equal(busyLook.picked, false, "BUSY permits retry");
+    assert.equal(statuses.at(-1).text, "video_busy");
+    const windowLook = { token: "lookup-three", picked: false, played: "https://video.test/played.mp4", file: true, choices: [{}] };
+    const windowJob = { asked: { src: "https://video.test/original" } };
+    context.send = async () => ({ lookup: { state: "use-window" } });
+    await context.pick(windowJob, windowLook, 0);
+    assert.equal(windows.length, 1, "app USE_WINDOW calls the native window once");
+    assert.equal(windows[0][0].asked.src, windowLook.played, "window fallback uses the tab's played file");
+    assert.equal(windows[0][0].asked.played, windowLook.played);
+    const goneLook = { token: "lookup-four", picked: false, played: "https://video.test/gone.mp4", file: true, choices: [{}] };
+    context.send = async () => ({ lookup: { state: "gone" } });
+    await context.pick({ asked: { src: "old" } }, goneLook, 0);
+    assert.equal(windows.length, 2, "a forgotten lookup calls the native window once");
+    assert.equal(windows[1][0].asked.src, goneLook.played);
+    const fallbackLook = { token: "lookup-five", picked: false, played: "https://video.test/fallback.mp4", file: true, choices: [{}] };
+    context.send = async () => ({ fallback: true });
+    await context.pick({ asked: { src: "old" } }, fallbackLook, 0);
+    assert.equal(windows.length, 3, "an unavailable native reply calls the native window once");
+    assert.equal(windows[2][0].asked.src, fallbackLook.played);
+    assert.ok(!fn("pick").includes("startNow"));
+    ok("video pick: direct selection, neutral SENT, BUSY retry, and app fallback window");
+  }
+  // Execute download() itself with only its page and app dependencies stubbed. A menu row is
+  // valid only for the ready look-up it came from; an expired row must never fall back to a
+  // fresh look-up or the Download video window.
+  {
+    const statuses = [];
+    const calls = [];
+    let activeLook;
+    const context = {
+      busy: false,
+      video: { currentSrc: "", getBoundingClientRect: () => ({}) },
+      held: { d: { src: "", url: "https://video.test/watch", at: null, drm: false } },
+      location: { href: "https://video.test/watch" },
+      landedAt: "https://video.test/watch",
+      document: { title: "A video", querySelector: () => null },
+      closeMenu() {}, tipOff() {}, render() {},
+      mediaOf: (v) => v,
+      domSubtitles: () => [],
+      lookKey: () => "video-key",
+      lookOf: () => activeLook,
+      usable: (l) => Boolean(l),
+      startLook: (...args) => { calls.push(["startLook", ...args]); return activeLook; },
+      lookupAction: () => ({ act: "offer" }),
+      bestOf: (l) => l.choices[0],
+      qualityName: () => "720p",
+      t: (key) => key,
+      setStatus: (status) => statuses.push(status),
+      within: (p) => p,
+      useWindow: (...args) => { calls.push(["useWindow", ...args]); },
+      send: (...args) => { calls.push(["send", ...args]); },
+      LOOKUP_MS: 60000,
+    };
+    vm.createContext(context);
+    vm.runInContext(`${fn("download")}\nglobalThis.runDownload = download; globalThis.isBusy = () => busy;`, context);
+    const ready = (overrides = {}) => ({ token: "live-token", state: "ready", picked: false, choices: [{}, {}, {}], ...overrides });
+    const rejected = [
+      ["stale token", ready(), { token: "expired-token", choice: 1 }],
+      ["missing look-up", null, { token: "live-token", choice: 1 }],
+      ["already picked", ready({ picked: true }), { token: "live-token", choice: 1 }],
+      ["non-ready look-up", ready({ state: "pending" }), { token: "live-token", choice: 1 }],
+      ["mismatched token", ready({ token: "other-token" }), { token: "live-token", choice: 1 }],
+    ];
+    for (const [label, look, row] of rejected) {
+      activeLook = look;
+      calls.length = 0;
+      statuses.length = 0;
+      await context.runDownload(row);
+      assert.deepEqual(calls.map(([name]) => name), [], `${label}: no lookup, window, pick, or send`);
+      assert.equal(statuses.at(-1)?.text, "video_choice_expired", `${label}: expired warning`);
+      assert.equal(context.isBusy(), false, `${label}: busy released`);
+    }
+
+    activeLook = ready();
+    calls.length = 0;
+    statuses.length = 0;
+    let release;
+    context.pick = (...args) => {
+      calls.push(["pick", ...args]);
+      return new Promise((resolve) => { release = resolve; });
+    };
+    const first = context.runDownload({ token: "live-token", choice: 2 });
+    const second = context.runDownload({ token: "live-token", choice: 2 });
+    await second;
+    assert.deepEqual(calls.map(([name]) => name), ["pick"], "a repeated in-flight click submits once, without lookup or window fallback");
+    assert.equal(calls[0][2].token, "live-token");
+    assert.equal(calls[0][3], 2, "the selected non-first choice reaches pick unchanged");
+    assert.equal(context.isBusy(), true, "busy remains held for the pending pick");
+    release();
+    await first;
+    assert.equal(context.isBusy(), false, "busy released after pick completes");
+    ok("video download: stale rows fail closed; exact choice sent once while busy");
+  }
   // 100 ms before the first question, then the old backoff's target (1 s x 1.25^n, 2 s at most)
   // less what the last answer took (50 ms at least): an older app (60 ms) is asked as seldom as
   // before, a newer one (holding the answer ~1.5 s) is asked again almost at once early on.
@@ -3669,7 +3829,76 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   assert.ok(fn("spot").includes("if (menuOpen && auto.v === video && auto.at) return auto.at;"), "spot: still while its menu is open");
   assert.equal(source.match(/innerHTML/g).length, 1, "markup only for the fixed parts");
   assert.ok(!/insertAdjacentHTML|outerHTML|setInterval/.test(source));
-  assert.ok(/send\(\{ type: "video-pick", token: l\.token, choice: i \}\)/.test(fn("pick")), "a pick: the token and the row's number");
+  const pickSource = fn("pick");
+  assert.ok(/type: "video-pick", token: l\.token, choice: i/.test(pickSource), "a pick: the token and the row's number");
+  assert.ok(/subLang: subPick/.test(pickSource) && /subAuto: true/.test(pickSource), "a chosen subtitle goes with the pick");
+  // The menu's subtitle chips: fillFilters is given the video's look-up. The page's own look()
+  // (the pointer's scan, a function) has no subtitles, which left the chips out (0.6.0). The chip
+  // shown checked is the app's `default_sub` (snake_case, as the app sends it), else "None".
+  // Only from an app that says `subs_only` (0.6.1 on): 0.6.0's host turns "None" into Options'
+  // subtitles, so with it the menu stays as in 0.6.0, without chips.
+  {
+    const el = (tag) => ({
+      localName: tag, children: [], dataset: {}, attrs: {}, className: "", textContent: "", hidden: false,
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      append(...c) { this.children.push(...c); },
+    });
+    const filters = { hidden: true, children: [], replaceChildren(...c) { this.children = c; } };
+    const context = { document: { createElement: el }, filters, t: (k) => k, subPick: undefined, look: null };
+    vm.createContext(context);
+    // As on the page: a top-level look() beside fillFilters.
+    vm.runInContext(`function look() {}\nconst span = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });\nfunction filterGroups() { return []; }\n${fn("fillFilters")}\nglobalThis.fill = (l) => fillFilters({}, l);`, context);
+    const chips = (l) => {
+      context.fill(l);
+      const g = filters.children.find((x) => x.attrs["aria-label"] === "video_subs");
+      return g ? g.children.filter((b) => b.localName === "button").map((b) => [b.dataset.sub, b.attrs["aria-checked"] === "true", b.dataset.auto === "1"]) : null;
+    };
+    const subtitles = [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }];
+    assert.equal(chips({ subtitles, default_sub: "de" }), null, "an app without subs_only (0.6.0): no chips");
+    assert.equal(filters.hidden, true, "nothing shown");
+    const flag = { subs_only: true };
+    assert.deepEqual(chips({ ...flag, subtitles, default_sub: "de" }), [["", false, false], ["de", true, false], ["en", false, true]], "the chips, the app's choice checked");
+    assert.equal(filters.hidden, false, "shown");
+    assert.deepEqual(chips({ ...flag, subtitles }), [["", true, false], ["de", false, false], ["en", false, true]], "no choice from the app: None");
+    assert.deepEqual(chips({ ...flag, subtitles, defaultSub: "de" }).map((c) => c[1]), [true, false, false], "the field is default_sub");
+    context.subPick = "en";
+    assert.deepEqual(chips({ ...flag, subtitles, default_sub: "de" }).map((c) => c[1]), [false, false, true], "the chip clicked stays checked");
+    context.subPick = undefined;
+    assert.equal(chips({ ...flag, choices: [{}] }), null, "no subtitles: no chips");
+    assert.ok(fn("fillMenu").includes("fillFilters(m.kept, look)"), "fillMenu gives fillFilters the video's look-up");
+  }
+  // Each version mix, as the pick sends it: no chip clicked sends what an add-on without chips
+  // always sent (no subLang: the app's Options choice, the chip shown checked); a chip clicked
+  // adds subLang (and subAuto for automatic captions); "None" sends an empty one, which the
+  // host passes on as none. To an app without subs_only (0.6.0: no chips) nothing new is sent,
+  // even with a chip's choice left over.
+  {
+    const messages = [];
+    const context = {
+      LOOKUP_MS: 60000, t: (key) => key, endStatus() {}, within: (promise) => promise,
+      setStatus() {}, showFlash() {}, useWindow() {}, subPick: undefined, subPickAuto: false,
+      send: async (message) => { messages.push({ ...message }); return { lookup: { state: "sent" } }; },
+    };
+    vm.createContext(context);
+    vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick"].map(fn).join("\n"), context);
+    const lk = (token, subsOnly = true) => ({ token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }], default_sub: "de", ...(subsOnly ? { subs_only: true } : {}) });
+    await context.pick({}, lk("c1"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c1", choice: 0 }, "no chip clicked: as before");
+    context.subPick = "de";
+    await context.pick({}, lk("c2"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c2", choice: 0, subLang: "de" });
+    context.subPick = "en";
+    context.subPickAuto = true;
+    await context.pick({}, lk("c3"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c3", choice: 0, subLang: "en", subAuto: true });
+    context.subPick = "";
+    await context.pick({}, lk("c4"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c4", choice: 0, subLang: "" }, "None: none");
+    context.subPick = "de";
+    context.subPickAuto = false;
+    await context.pick({}, lk("c5", false), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c5", choice: 0 }, "an app without subs_only (0.6.0): as before");
+  }
   assert.equal(source.split('"video-lookup"').length, 2, "one lookup message");
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
@@ -6937,6 +7166,400 @@ const until = async (what, ms, check) => {
     ],
   );
   ok("#1540: the cookies the browser sent where the download ended go too, for that host only");
+}
+// Subtitles: external .vtt/.srt sniffing (rejecting sprites & YouTube timedtext), DOM <track> +
+// network subs merge on videoLookup/video, and subLang/subAuto forwarding on videoPick.
+// (a fake player page with <track> elements, as the extension's tests fake its APIs)
+{
+  const askMsg = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));
+  // 1. Sniffing .vtt/.srt, rejecting sprites/thumbnails & YouTube /api/timedtext, plus popup tag/meta.
+  const tab = { id: 91, url: "https://watch.example/ep1", title: "Episode 1", incognito: false };
+  const { api, listeners } = fakeApi({ firefox: false, rules: { videoLookup: true }, tabs: { 91: tab } });
+  load(api, false);
+  listeners.tabUpdated(91, { url: tab.url });
+  await settle();
+  listeners.responseStarted({
+    tabId: 91,
+    frameId: 0,
+    type: "xmlhttprequest",
+    url: "https://cdn.example/subs/turkish.tr.vtt",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "text/vtt; charset=utf-8" }],
+  });
+  listeners.responseStarted({
+    tabId: 91,
+    frameId: 0,
+    type: "xmlhttprequest",
+    url: "https://cdn.example/subs/thumbnails_sprite.vtt",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "text/vtt" }],
+  });
+  listeners.responseStarted({
+    tabId: 91,
+    frameId: 0,
+    type: "xmlhttprequest",
+    url: "https://www.youtube.com/api/timedtext?v=abc&lang=en",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "text/vtt" }],
+  });
+  await settle();
+  const { media: listed } = await popupAsk(listeners, { type: "media", tab: 91 });
+  assert.equal(listed.length, 1, "sprite VTT and YouTube timedtext are ignored");
+  assert.deepEqual([listed[0].kind, listed[0].ext, listed[0].lang], ["sub", "vtt", "tr"]);
+  const popupSrc = readText("../../extension/popup.js");
+  const tagOfSrc = popupSrc.slice(popupSrc.indexOf("function tagOf("), popupSrc.indexOf("\n}\n", popupSrc.indexOf("function tagOf(")) + 3);
+  const nameOfSrc = popupSrc.slice(popupSrc.indexOf("function nameOf("), popupSrc.indexOf("\n}\n", popupSrc.indexOf("function nameOf(")) + 3);
+  const shown = new Function(`const TYPES = {}; ${tagOfSrc}\n${nameOfSrc}\nreturn [tagOf, nameOf];`)();
+  assert.equal(shown[0]({ kind: "sub", url: listed[0].url }), "VTT");
+  assert.equal(shown[0]({ kind: "sub", url: "https://cdn.example/sub?id=1" }), "SUB");
+}
+{
+  const askMsg = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));
+  // 2. DOM <track> + network subtitle merge on videoLookup & video, plus subLang on videoPick.
+  const ready = { state: "ready", token: "t-sub", choices: [{ label: "720p MP4", ext: "mp4" }], subtitles: [{ code: "ext:0", label: "Turkish" }] };
+  const tab = { id: 92, url: "https://watch.example/ep2", title: "Episode 2", incognito: false };
+  const { api, calls, listeners } = fakeApi({
+    firefox: false,
+    rules: { videoLookup: true },
+    tabs: { 92: tab },
+    lookup: (m) => (m.videoPick ? { ok: true, lookup: { state: "started" } } : { ok: true, lookup: ready }),
+  });
+  load(api, false);
+  listeners.tabUpdated(92, { url: tab.url });
+  await settle();
+  const from = { id: "ours", url: tab.url, frameId: 0, tab };
+  listeners.responseStarted({
+    tabId: 92,
+    frameId: 0,
+    type: "xmlhttprequest",
+    url: "https://cdn.example/subs/en.srt",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "application/x-subrip" }],
+  });
+  await settle();
+  await askMsg(listeners, {
+    type: "video-lookup",
+    src: "https://cdn.example/video.m3u8",
+    url: tab.url,
+    title: "Episode 2",
+    subs: [{ url: "https://cdn.example/subs/tr.vtt", ext: "vtt", lang: "tr", label: "Turkish" }],
+  }, from);
+  const lk = natives(calls).find((x) => x.videoLookup);
+  assert.equal(lk.subs.length, 2, "merges DOM <track> and network subtitles");
+  assert.deepEqual(lk.subs.map((s) => s.url), ["https://cdn.example/subs/tr.vtt", "https://cdn.example/subs/en.srt"]);
+  assert.equal("subs" in lk.videoLookup, false, "subs stays top-level, not inside videoLookup");
+
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true }, from);
+  const pk = natives(calls).find((x) => x.videoPick);
+  assert.deepEqual(pk.videoPick, { token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true });
+  // #2731: the menu's Subtitles only goes to the host as asked; nothing else turns it on.
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 1048576, subsOnly: true }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 1048576, subsOnly: true });
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
+}
+// #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
+// repository and user folders.
+{
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "mdm-e2e-guard-test-"));
+  try {
+    const fakeRepo = path.join(sandbox, "repo");
+    const fakeTemp = path.join(sandbox, "temp");
+    const fakeHome = path.join(sandbox, "home");
+    const fakeCargoTarget = path.join(sandbox, "cargo-target");
+    const fakeOutside = path.join(sandbox, "outside");
+    for (const d of [fakeRepo, fakeTemp, fakeHome, path.join(fakeHome, "Documents"), fakeCargoTarget, fakeOutside]) {
+      fs.mkdirSync(d, { recursive: true });
+    }
+    const opts = { repoRoot: fakeRepo, tempDirs: [fakeTemp], homeDirs: [fakeHome], cargoTargetDir: fakeCargoTarget };
+
+    // 1. Creates missing work folder and writes the marker file.
+    const fresh = path.join(fakeTemp, "fresh-run");
+    prepareWorkDir(fresh, opts);
+    assert.ok(fs.lstatSync(path.join(fresh, WORK_MARKER)).isFile(), "marker file created for new work folder");
+
+    // 2. Replaces a previously marked folder (even when it holds run files).
+    fs.mkdirSync(path.join(fresh, "data"), { recursive: true });
+    fs.writeFileSync(path.join(fresh, "data", "downloads.json"), "{}");
+    fs.writeFileSync(path.join(fresh, "stale.txt"), "old");
+    prepareWorkDir(fresh, opts);
+    assert.deepEqual(fs.readdirSync(fresh), [WORK_MARKER], "marked folder is reset with fresh marker only");
+
+    // 3. Replaces an empty existing folder and writes the marker file.
+    const empty = path.join(fakeTemp, "empty-run");
+    fs.mkdirSync(empty, { recursive: true });
+    prepareWorkDir(empty, opts);
+    assert.deepEqual(fs.readdirSync(empty), [WORK_MARKER], "empty folder gets marker file");
+
+    // 4. Refuses a non-empty folder without the marker file and preserves its files.
+    const unmarked = path.join(fakeTemp, "unmarked-run");
+    fs.mkdirSync(unmarked, { recursive: true });
+    const keepFile = path.join(unmarked, "other-run.txt");
+    fs.writeFileSync(keepFile, "keep me");
+    assert.throws(() => validateWorkDir(unmarked, opts), /not empty.*marker/i);
+    assert.throws(() => prepareWorkDir(unmarked, opts), /not empty.*marker/i);
+    assert.equal(fs.readFileSync(keepFile, "utf8"), "keep me", "unmarked folder contents untouched");
+
+    // 5. Refuses fake markers (a directory or wrong contents) without deleting contents.
+    const badMarkerDir = path.join(fakeTemp, "bad-marker-dir");
+    fs.mkdirSync(path.join(badMarkerDir, WORK_MARKER), { recursive: true });
+    fs.writeFileSync(path.join(badMarkerDir, "keep.txt"), "safe");
+    assert.throws(() => prepareWorkDir(badMarkerDir, opts), /marker/i);
+    assert.equal(fs.readFileSync(path.join(badMarkerDir, "keep.txt"), "utf8"), "safe");
+
+    const badMarkerContent = path.join(fakeTemp, "bad-marker-content");
+    fs.mkdirSync(badMarkerContent, { recursive: true });
+    fs.writeFileSync(path.join(badMarkerContent, WORK_MARKER), "not-ours");
+    fs.writeFileSync(path.join(badMarkerContent, "keep.txt"), "safe");
+    assert.throws(() => prepareWorkDir(badMarkerContent, opts), /marker/i);
+    assert.equal(fs.readFileSync(path.join(badMarkerContent, "keep.txt"), "utf8"), "safe");
+
+    // 6. Refuses a regular file at E2E_WORK.
+    const filePath = path.join(fakeTemp, "a-file");
+    fs.writeFileSync(filePath, "hello");
+    assert.throws(() => prepareWorkDir(filePath, opts), /not a folder/i);
+
+    // 7. Refuses direct symlinks and intermediate symlinks escaping temp/run folders.
+    const linkType = process.platform === "win32" ? "junction" : "dir";
+    const directLink = path.join(fakeTemp, "link-work");
+    fs.symlinkSync(fresh, directLink, linkType);
+    assert.throws(() => validateWorkDir(directLink, opts), /symbolic link/i);
+    const escapeParent = path.join(fakeTemp, "escape-home");
+    fs.symlinkSync(fakeHome, escapeParent, linkType);
+    assert.equal(validateWorkDir(path.join(escapeParent, "sub"), opts), path.join(escapeParent, "sub"), "a missing folder under a link to a plain folder is fine");
+
+    // 8. Allows subfolders under repo target/ and CARGO_TARGET_DIR, refuses roots and user/outside paths.
+    const repoRun = path.join(fakeRepo, "target", "e2e-2");
+    prepareWorkDir(repoRun, opts);
+    assert.ok(fs.lstatSync(path.join(repoRun, WORK_MARKER)).isFile(), "repo target subfolder allowed");
+    const cargoRun = path.join(fakeCargoTarget, "e2e-cargo");
+    prepareWorkDir(cargoRun, opts);
+    assert.ok(fs.lstatSync(path.join(cargoRun, WORK_MARKER)).isFile(), "CARGO_TARGET_DIR subfolder allowed");
+
+    const forbidden = [
+      [path.parse(sandbox).root, /drive or filesystem root/i],
+      [fakeRepo, /repository root/i],
+      [sandbox, /repository root|parent/i],
+      [path.join(fakeRepo, "target"), /not the folder itself/i],
+      [fakeTemp, /not the folder itself/i],
+      [fakeCargoTarget, /not the folder itself/i],
+      [fakeHome, /user folder/i],
+      [path.join(fakeHome, "Documents"), /user folder/i],
+    ];
+    // A run folder anywhere else (beside the worktree) is fine while it's missing or empty; a
+    // full one without the marker is refused (case 4).
+    const outsideRun = path.join(fakeOutside, "e2e");
+    prepareWorkDir(outsideRun, opts);
+    assert.ok(fs.lstatSync(path.join(outsideRun, WORK_MARKER)).isFile(), "a run folder outside temp and target is allowed");
+    for (const [badPath, pattern] of forbidden) {
+      assert.throws(() => validateWorkDir(badPath, opts), pattern, `refuses ${badPath}`);
+    }
+
+    // 9. Real CLI invocation refuses unsafe/unmarked E2E_WORK before doing anything else.
+    const e2eScript = fileURLToPath(new URL("./e2e.mjs", import.meta.url));
+    const repoActualRoot = path.resolve(path.dirname(e2eScript), "..", "..");
+    const realUnmarked = fs.mkdtempSync(path.join(os.tmpdir(), "mdm-e2e-cli-"));
+    try {
+      const cliKeep = path.join(realUnmarked, "important.txt");
+      fs.writeFileSync(cliKeep, "do not wipe");
+      for (const [envWork, pattern] of [
+        [realUnmarked, /not empty.*marker/i],
+        [repoActualRoot, /repository root/i],
+        [path.parse(repoActualRoot).root, /drive or filesystem root/i],
+      ]) {
+        const r = spawnSync(process.execPath, [e2eScript], {
+          env: { ...process.env, E2E_WORK: envWork },
+          encoding: "utf8",
+        });
+        assert.notEqual(r.status, 0, `e2e.mjs exits non-zero for ${envWork}`);
+        assert.match(r.stderr, pattern, `e2e.mjs explains refusal for ${envWork}`);
+      }
+      assert.equal(fs.readFileSync(cliKeep, "utf8"), "do not wipe", "CLI refusal leaves unmarked folder intact");
+    } finally {
+      fs.rmSync(realUnmarked, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+  ok("#2639: e2e refuses unsafe or unmarked E2E_WORK folders and writes its marker when creating work");
+}
+
+// Windows 7's last browsers (Chrome and Edge 109, Firefox ESR 115) and the forks on them: the
+// manifests take them, and nothing in extension/ uses a feature newer than them without its own
+// fallback (tools/extension/compat.mjs lists each one and the fallback it needs).
+{
+  const chromeManifest = JSON.parse(readText("../../extension/manifest.json"));
+  const firefoxManifest = JSON.parse(readText("../../extension/manifest.firefox.json"));
+  assert.equal(chromeManifest.minimum_chrome_version, String(COMPAT_MIN.chrome), "Chrome and Edge 109 (Windows 7's last) take it");
+  const gecko = firefoxManifest.browser_specific_settings.gecko;
+  assert.equal(gecko.strict_min_version, `${COMPAT_MIN.firefox}.0`, "Firefox ESR 115 (Windows 7's last) takes it");
+  // AMO wants the data-collection declaration on every new version; Firefox before 140 ignores
+  // the key (the linter only warns about it with a lower strict_min_version).
+  assert.deepEqual(gecko.data_collection_permissions, { required: ["none"] }, "AMO's data-collection declaration kept");
+  ok("the manifests take Chrome 109 and Firefox 115");
+
+  assert.deepEqual(checkCompat(), [], "every newer feature used falls back");
+  // The checker finds what it should: a use without its fallback, and passes the same with it.
+  const bad = (text, kind) => findUnguarded(text, kind, "x").length;
+  assert.equal(bad("const a = list.toSorted((x, y) => x - y);", "js"), 1, "toSorted (Chrome 110)");
+  assert.equal(bad("// list.toSorted() in a comment\nconst s = 'x';", "js"), 0, "a comment's words aren't code");
+  assert.equal(bad("const groups = Object.groupBy(list, f);", "js"), 1, "Object.groupBy");
+  assert.equal(bad("const { promise } = Promise.withResolvers();", "js"), 1, "Promise.withResolvers");
+  assert.equal(bad("const re = /[\\p{L}--\\p{Ll}]/v;", "js"), 1, "the RegExp v flag");
+  assert.equal(bad("const re = /[\\p{L}]/gu;", "js"), 0, "the u flag is old enough");
+  assert.equal(bad('if (el.matches(":popover-open")) el.hidePopover();', "js"), 2, "popover, no try, no test");
+  assert.equal(bad('function f(el) {\n  if (typeof el.hidePopover !== "function") return;\n  try {\n    if (el.matches(":popover-open")) el.hidePopover();\n  } catch {}\n}', "js"), 0, "popover with its test and try");
+  assert.equal(bad("action.setBadgeTextColor({ color: '#fff' });", "js"), 1, "setBadgeTextColor (Chrome 110)");
+  assert.equal(bad("if (action.setBadgeTextColor) action.setBadgeTextColor({ color: '#fff' });", "js"), 0, "setBadgeTextColor tested first");
+  assert.equal(bad('ext.scripting.executeScript({ target, world: "MAIN", func });', "js"), 1, "world MAIN (Firefox 128) outside try");
+  assert.equal(bad("chrome.sidePanel.open({ windowId });", "js"), 1, "sidePanel without a test");
+  assert.equal(bad(".a { color: color-mix(in srgb, red 50%, blue); }", "css"), 1, "color-mix (Chrome 111)");
+  assert.equal(bad("@supports (color: color-mix(in srgb, red, red)) { .a { color: color-mix(in srgb, red 50%, blue); } }", "css"), 0, "color-mix under @supports");
+  assert.equal(bad(".a:has(b) { outline: 0; }", "css"), 1, ":has() (Firefox 121) without a fallback");
+  assert.equal(bad(".a:has(b) { outline: 0; }\n@supports not selector(:has(a)) { .b { outline: 0; } }", "css"), 0, ":has() with its fallback");
+  assert.equal(bad(".a { color: red; & .b { color: blue; } }", "css"), 1, "nesting (Chrome 112, Firefox 117)");
+  assert.equal(bad(".a { color: light-dark(#000, #fff); }", "css"), 1, "light-dark()");
+  assert.equal(bad(".a { scrollbar-color: red transparent; }", "css"), 1, "scrollbar-color (Chrome 121) without its fallback");
+  assert.equal(bad(".a { text-wrap: balance; }", "css"), 0, "text-wrap is only an enhancement");
+  assert.equal(bad('<div id="menu" popover></div>', "html"), 1, "the popover attribute (Firefox 125)");
+  ok("no feature newer than Chrome 109 and Firefox 115 without its fallback");
+
+  // The popup's worked-out colours (Chrome 109 and 110 have no color-mix()) are still the mixes of
+  // its palette, in both schemes.
+  const css = readText("../../extension/popup.css");
+  const scheme = (block) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const light = scheme(css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {"))));
+  const darkAt = css.indexOf(":root {", css.indexOf("prefers-color-scheme: dark"));
+  const dark = { ...light, ...scheme(css.slice(darkAt, css.indexOf("}", darkAt))) };
+  const rgb = (c) => {
+    const hex = /^#([0-9a-f]{6})$/i.exec(c);
+    if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)).concat(1);
+    const f = /^rgba?\(([^)]+)\)$/.exec(c);
+    const v = f[1].split(",").map(Number);
+    return v.length === 3 ? [...v, 1] : v;
+  };
+  const mix = (a, p, b) => rgb(a).slice(0, 3).map((x, i) => Math.round(x * p + rgb(b)[i] * (1 - p)));
+  const fade = (a, p) => [...rgb(a).slice(0, 3), p];
+  for (const [name, v] of [["light", light], ["dark", dark]]) {
+    const want = {
+      "btn-under": mix(v.control, 0.7, v["control-under"]),
+      "btn-hover": mix(v.surface, 0.92, v.text),
+      "btn-press": mix(v.surface, 0.88, v.text),
+      "bad-hover": mix(v.bad, 0.88, "#000000"),
+      "bad-line": fade(v.bad, 0.3),
+      "thumb-rest": fade(v["text-2"], 0.55),
+      "thumb-hover": fade(v["text-2"], 0.85),
+      "name-line": fade(v.text, 0.4),
+    };
+    for (const [token, color] of Object.entries(want)) {
+      const got = rgb(v[token]);
+      assert.deepEqual(color.length === 3 ? got.slice(0, 3) : got, color, `${name}: --${token} is its mix`);
+    }
+  }
+  // The video button's thumb: its --tx2 at 55 % and 85 %, light and dark.
+  const sheet = readText("../../extension/video.js");
+  for (const [tx2, rest, hover] of [...sheet.matchAll(/--tx2: (#[0-9a-f]{6});[\s\S]*?--thumb-rest: (rgba\([^)]+\)); --thumb-hover: (rgba\([^)]+\));/gi)].map((m) => m.slice(1))) {
+    assert.deepEqual(rgb(rest), fade(tx2, 0.55), `video button: --thumb-rest follows --tx2 ${tx2}`);
+    assert.deepEqual(rgb(hover), fade(tx2, 0.85), `video button: --thumb-hover follows --tx2 ${tx2}`);
+  }
+  assert.equal([...sheet.matchAll(/--thumb-rest:/g)].length, 2, "the video button's thumb, light and dark");
+  ok("the colours worked out for browsers without color-mix()");
+}
+
+// Chrome 109 (Windows 7's last) stops the service worker 30 seconds after it started, whatever it
+// does, unless a native messaging port is open: a download handed over then holds a port to the
+// host (one it never writes to) while the app is asked, from the moment the worker is 15 seconds
+// old, and lets it go 3 seconds after the last job ended. A young worker's quick job, a background
+// page (Firefox) and a browser without the host need none.
+{
+  const realNow = Date.now;
+  let offset = 0;
+  class Clock extends Date {
+    static now() {
+      return realNow() + offset;
+    }
+  }
+  const sw = { version: "0.2.5", background: { service_worker: "background.js" } };
+  // The ports opened, each with what was written to it and whether it was closed.
+  const watch = (api, { fail = false } = {}) => {
+    const ports = [];
+    api.runtime.connectNative = (name) => {
+      const port = { name, posted: 0, closed: false, gone: [], heard: [] };
+      ports.push(port);
+      // `fail`: the first port (the job's, opened as the download comes) goes at once.
+      if (fail && ports.length === 1) setTimeout(() => port.gone.forEach((f) => f()), 1);
+      return {
+        onMessage: { addListener: (f) => port.heard.push(f) },
+        onDisconnect: { addListener: (f) => port.gone.push(f) },
+        // Answered as sendNativeMessage answers (the popup's list, the toolbar button's count).
+        postMessage: (m) => {
+          port.posted++;
+          api.runtime.sendNativeMessage(name, m).then((r) => setTimeout(() => port.heard.forEach((f) => f(JSON.parse(JSON.stringify(r)))), 1));
+        },
+        disconnect: () => (port.closed = true),
+      };
+    };
+    return () => ports.filter((p) => p.posted === 0);
+  };
+  const slow = () => new Promise((r) => setTimeout(() => r({ ok: true }), 150));
+  const hand = (listeners, id) => listeners.determining({ id, url: `https://x/${id}.zip`, filename: `${id}.zip` }, () => {});
+
+  // An old worker: the port at once, kept while the app answers, let go after it.
+  {
+    offset = 0;
+    const { api, calls, listeners } = fakeApi({ firefox: false, manifest: sw, reply: slow });
+    const silent = watch(api);
+    load(api, false, { Date: Clock });
+    offset = 20000;
+    hand(listeners, 801);
+    // Opened as the job starts, before the app (answering in 150 ms) was asked.
+    assert.equal(silent().length, 1, "an old worker holds a port while the app is asked");
+    assert.equal(silent()[0].name, "com.misterdownloadmanager.host", "to the host");
+    assert.equal(natives(calls).length, 0, "before the app answered");
+    await until("the download handed over", 10000, () => natives(calls).length === 1);
+    const answered = Date.now();
+    assert.equal(silent()[0].closed, false, "open while the job ran");
+    // Let go AWAKE_GRACE (3 s) after the last job, not before (the popup's list asks every second).
+    await until("the port let go", 15000, () => silent()[0].closed);
+    assert.ok(Date.now() - answered >= 2500, `kept a moment after the job (${Date.now() - answered} ms)`);
+    assert.equal(silent().length, 1, "one port for the job");
+  }
+  // A young worker's quick job: no port.
+  {
+    offset = 0;
+    const { api, calls, listeners } = fakeApi({ firefox: false, manifest: sw });
+    const silent = watch(api);
+    load(api, false, { Date: Clock });
+    hand(listeners, 802);
+    await until("handed over", 10000, () => natives(calls).length === 1);
+    await settle();
+    assert.equal(silent().length, 0, "a young worker's quick job needs no port");
+  }
+  // Firefox's background page (no service worker): never stopped like that, no port.
+  {
+    offset = 0;
+    const { api, calls, listeners } = fakeApi({ firefox: true, reply: slow });
+    const silent = watch(api);
+    load(api, true, { Date: Clock });
+    offset = 60000;
+    listeners.created({ id: 803, url: "https://x/803.zip", filename: "C:\\dl\\803.zip", mime: "application/zip", fileSize: 1000, totalBytes: 1000, state: "in_progress" });
+    await until("handed over", 10000, () => natives(calls).length === 1);
+    assert.equal(silent().length, 0, "a background page holds no port");
+  }
+  // No host to hold (the port goes at once): the job goes on as before, nothing said of it.
+  {
+    offset = 0;
+    const { api, calls, listeners } = fakeApi({ firefox: false, manifest: sw, reply: slow });
+    const silent = watch(api, { fail: true });
+    load(api, false, { Date: Clock });
+    offset = 20000;
+    hand(listeners, 804);
+    await until("handed over without the port", 10000, () => natives(calls).length === 1);
+    assert.ok(silent().length >= 1 && silent()[0].gone.length > 0, "tried");
+    assert.ok(!calls.some((c) => c[0] === "badge" && c[1] === "!"), "no problem said for it");
+  }
+  offset = 0;
+  ok("Chrome 109: a native port keeps the worker up while a download is handed over, and only then");
 }
 assert.deepEqual(complaints, [], "nothing written to the console as an error or warning");
 

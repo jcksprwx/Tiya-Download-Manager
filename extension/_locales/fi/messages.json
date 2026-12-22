@@ -408,6 +408,9 @@
   "video_part": {
     "message": "Lataa osa tästä..."
   },
+  "video_subs_only": {
+    "message": "Vain tekstitykset"
+  },
   "video_failed": {
     "message": "Tiya Download Manager ei ole asennettu tai sitä ei käynnistetty"
   },

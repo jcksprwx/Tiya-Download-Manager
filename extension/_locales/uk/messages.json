@@ -408,6 +408,9 @@
   "video_part": {
     "message": "Завантажити частину звідси..."
   },
+  "video_subs_only": {
+    "message": "Лише субтитри"
+  },
   "video_failed": {
     "message": "Tiya Download Manager не встановлено або не запущено"
   },

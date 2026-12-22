@@ -74,6 +74,7 @@
     video_download_best: "Download best",
     video_all_qualities: "All qualities and subtitles...",
     video_part: "Download a part from here...",
+    video_subs_only: "Subtitles only",
     video_looking: "Looking up the qualities…",
     video_no_choices: "No video to download here",
     video_playlist: "A list of videos: choose them in Tiya Download Manager",
@@ -1524,6 +1525,8 @@ button:focus-visible { outline: none; }
 .filters[hidden] { display: none; }
 .fg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fg .fl { font: 600 10.5px/1 var(--font); color: var(--tx2); margin-inline-end: 2px; min-width: 0; }
+/* The video's subtitles: up to 32 chips; three lines at most, the rest scrolled, so the qualities keep their room. */
+.fg.subs { max-height: 80px; overflow-y: auto; overscroll-behavior: contain; }
 .menu .fc { width: auto; height: 22px; padding-inline: 8px; gap: 4px; border: 1px solid var(--bd); border-radius: 11px;
   font: 600 11px/1 var(--font); color: var(--tx2); background: var(--bg); cursor: pointer; }
 .menu .fc:hover { background: var(--hov); color: var(--tx); }
@@ -1588,6 +1591,7 @@ button:focus-visible { outline: none; }
   <div class="hr"></div>
   <button role="menuitem" data-act="window"><span class="mi"><svg viewBox="0 0 16 16" ${ICON} stroke-width="1.4"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg></span><span></span></button>
   <button role="menuitem" data-act="part"><span class="mi"><svg viewBox="0 0 16 16" ${ICON} stroke-width="1.4"><path d="M3.5 2.5v11M12.5 2.5v11M3.5 8h9M6 6l-2.5 2L6 10M10 6l2.5 2L10 10"/></svg></span><span></span></button>
+  <button role="menuitem" data-act="subs" hidden><span class="mi"><svg viewBox="0 0 16 16" ${ICON} stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M4.5 8h3M9 8h2.5M4.5 10.5h7"/></svg></span><span></span></button>
   <div class="hr"></div>
   <button role="menuitem" data-act="home" hidden><span class="mi"><svg viewBox="0 0 16 16" ${ICON} stroke-width="1.4"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M9 5.5h1.5v1.5"/></svg></span><span></span></button>
   <button role="menuitem" data-act="hide"><span class="mi"><svg viewBox="0 0 16 16" ${ICON} stroke-width="1.4"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></svg></span><span></span><span class="k">Esc</span></button>
@@ -1626,6 +1630,7 @@ button:focus-visible { outline: none; }
   menu.setAttribute("aria-label", idleLabel);
   item("window").lastElementChild.textContent = t("video_all_qualities");
   item("part").lastElementChild.textContent = t("video_part");
+  item("subs").lastElementChild.textContent = t("video_subs_only");
   item("home").lastElementChild.textContent = t("video_home");
   item("hide").children[1].textContent = t("video_hide_here");
   item("fullscreen").children[1].textContent = t("popup_video_hide_fullscreen");
@@ -2814,6 +2819,12 @@ button:focus-visible { outline: none; }
       // the post is the user's step ("Open post"; the menu's "All qualities…" still has the window).
       if (a.act !== "offer" && l.post && l.state === "failed") return showFlash({ kind: "warn", text: t("video_open_post") }, l);
       if (a.act !== "offer") return await useWindow(playedJob(j, l));
+      // Subtitles only (#2731): the video's subtitles alone, as the window's choice saves them;
+      // only from a look-up whose app said it can (an older MDM's never does).
+      if (row && row.subsOnly) {
+        if (!subsOnlyOffered(l)) return setStatus({ state: "warn", text: t("video_choice_expired") }, 9000);
+        return await pick(j, l, SUBS_ONLY_CHOICE, true);
+      }
       const choices = l.choices;
       const i = row && Number.isInteger(row.choice) ? row.choice : choices.indexOf(bestOf(l));
       return await pick(j, l, Math.max(0, i));
@@ -2829,18 +2840,52 @@ button:focus-visible { outline: none; }
     return { ...j, asked: { ...j.asked, ...(l.file ? { src: l.played } : {}), played: l.played } };
   }
 
-  // A quality the look-up offered: MDM downloads it (its own choice of it, with what it looked the
-  // video up with) without its window. Only the token and the quality's number go.
-  async function pick(j, l, i) {
-    if (!l.token || l.picked || !(i >= 0 && i < Math.min(l.choices.length, 100))) return useWindow(playedJob(j, l));
+  // The place a Subtitles only pick names (#2731, tdm_ipc::SUBS_ONLY_CHOICE): beyond every menu's
+  // list, so an MDM that doesn't know `subsOnly` refuses it rather than download a quality.
+  const SUBS_ONLY_CHOICE = 1048576;
+
+  // The menu's "Subtitles only" (#2731): once the look-up found subtitles to save alone, as the
+  // app says (`subs_only`; an older app never says so, and before the look-up ends it isn't
+  // known), never for a plain file the tab played.
+  function subsOnlyOffered(look) {
+    return Boolean(look && look.state === "ready" && look.subs_only === true && look.token && !look.file);
+  }
+
+  // A quality the look-up offered: MDM downloads it without opening the browser's window.
+  // `subsOnly` (#2731): the video's subtitles alone instead, in the language picked among the
+  // menu's subtitles, else the one MDM picks (the interface's, the video's own, the first).
+  async function pick(j, l, i, subsOnly = false) {
+    if (subsOnly ? !subsOnlyOffered(l) : !l.token || l.picked || !(i >= 0 && i < Math.min(l.choices.length, 100))) return;
+    if (l.picked) return;
     l.picked = true;
-    const s = replyState(await send({ type: "video-pick", token: l.token, choice: i }));
-    if (!s) return endStatus(true);
-    // Downloading, queued, or handed to the app ("sent"): green, with "Show". Anything else (the
-    // look-up forgotten, another window's, an older app): the window.
+    // A chip's choice only to an app that showed them (`subs_only`, fillFilters).
+    const subs = l.subs_only === true && Array.isArray(l.subtitles) && l.subtitles.length;
+    const subMsg = subsOnly
+      ? { type: "video-pick", token: l.token, choice: i, subsOnly: true, ...(subs && subPick ? { subLang: subPick, ...(subPickAuto ? { subAuto: true } : {}) } : {}) }
+      : subs && subPick !== undefined
+        ? { type: "video-pick", token: l.token, choice: i, subLang: subPick, ...(subPick && subPickAuto ? { subAuto: true } : {}) }
+        : { type: "video-pick", token: l.token, choice: i };
+    const reply = await within(send(subMsg), LOOKUP_MS);
+    if (!reply || reply.late || (reply.ok === false && !reply.lookup && !reply.gone)) {
+      l.picked = false;
+      return setStatus({ state: "err", text: t("video_no_answer") });
+    }
+    if (reply.fallback) {
+      l.picked = false;
+      return await useWindow(playedJob(j, l));
+    }
+    const s = replyState(reply);
+    if (!s) { l.picked = false; return endStatus(true); }
     const a = lookupAction(s, t, true);
-    if (a.act === "flash") return showFlash(a, l, qualityName(l.choices[i], t));
-    return useWindow(playedJob(j, l));
+    if (a.act === "flash") {
+      if (s.state === "busy") l.picked = false;
+      return showFlash(a, l, subsOnly ? t("video_subs_only") : qualityName(l.choices[i], t));
+    }
+    if (s.state === "busy") {
+      l.picked = false;
+      return setStatus({ state: "warn", text: t("video_busy") }, 9000);
+    }
+    return await useWindow(playedJob(j, l));
   }
 
   // What a look-up or a choice came to, on the button: green with "Show", grey "off" with "Turn
@@ -2919,6 +2964,7 @@ button:focus-visible { outline: none; }
   function fillMenu() {
     const c = video ? describeNow(video) : null;
     const look = lookOf(c);
+    item("subs").hidden = !subsOnlyOffered(look);
     const site = host.replace(/^www\./, "");
     $(".mh .t").textContent = String((look && look.title) || document.title || "").slice(0, 200);
     $(".mh .s").textContent = headerLine("", video && video.duration, site);
@@ -2944,7 +2990,7 @@ button:focus-visible { outline: none; }
     } else if (look && look.state === "ready" && Array.isArray(look.choices) && look.choices.length) {
       // The site's filter (#1735): its chips, and only the qualities it keeps.
       const m = menuLines(look);
-      fillFilters(m.kept);
+      fillFilters(m.kept, look);
       rows.append(topRow(m.top, { choice: m.choice }));
       let n = 0;
       for (const { kind, words, shown } of m.sections) {
@@ -3000,8 +3046,10 @@ button:focus-visible { outline: none; }
     ].filter(Boolean);
   }
 
-  // The menu's chips (filterGroups), as buttons; then the video's subtitles, as they were.
-  function fillFilters(f) {
+  // The menu's chips (filterGroups), as buttons; then the video's subtitles (`look`, the video's
+  // look-up: its `subtitles` and the app's `default_sub`), as they were. `look` is passed in:
+  // the page's own `look()` (the pointer's scan) is another thing, and has no subtitles.
+  function fillFilters(f, look) {
     const made = filterGroups(f).map(({ dim, label, named, chips }) => {
       const g = document.createElement("div");
       g.className = "fg";
@@ -3021,6 +3069,38 @@ button:focus-visible { outline: none; }
       }
       return g;
     });
+    // The video's subtitles: one chip each, and "None"; the pick goes with the quality chosen.
+    // Only from an app that says `subs_only` (0.6.1 on, #2731): an older one's host turns
+    // "None" into Options' subtitles, so with it the menu stays as it was, without chips.
+    const subs = look && look.subs_only === true && Array.isArray(look.subtitles) ? look.subtitles : [];
+    if (subs.length) {
+      const g = document.createElement("div");
+      g.className = "fg";
+      g.setAttribute("role", "group");
+      g.className = "fg subs";
+      g.setAttribute("aria-label", t("video_subs"));
+      g.append(span("fl", t("video_subs")));
+      // The app's preselection (snake_case, as it sends every field): what it saves when no chip
+      // is clicked, so the chip shown checked is what a quality's click takes.
+      const active = subPick !== undefined ? subPick : typeof look.default_sub === "string" ? look.default_sub : "";
+      const addSub = (code, label, automatic = false) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "fc";
+        b.setAttribute("role", "menuitemradio");
+        b.setAttribute("aria-checked", String(active === code));
+        b.dataset.sub = code;
+        if (automatic) b.dataset.auto = "1";
+        b.textContent = label;
+        g.append(b);
+      };
+      addSub("", t("video_sub_none"));
+      for (const s of subs) {
+        if (!s || typeof s.code !== "string" || !s.code) continue;
+        addSub(s.code, String(s.label || s.code), Boolean(s.automatic));
+      }
+      made.push(g);
+    }
     filters.replaceChildren(...made);
     filters.hidden = !made.length;
   }
@@ -3182,7 +3262,8 @@ button:focus-visible { outline: none; }
   async function run(act) {
     if (act === "window") return download(null, true);
     // #1662: the app's window with Part ticked, From where the video is now.
-    if (act === "part") return download(null, true, partFrom(video));
+    if (act === "part") return download(null, true, partFrom(mediaOf(video)));
+    if (act === "subs") return download({ subsOnly: true, token: (lookOf(video ? describeNow(video) : null) || {}).token || "" });
     if (act === "fullscreen") {
       hideFullscreen = !hideFullscreen;
       syncFullscreenItem();

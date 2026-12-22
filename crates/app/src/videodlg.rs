@@ -146,6 +146,12 @@ pub struct VideoDialog {
     /// (0: none, then "All the uploader's" when offered, then `subs` in order).
     subs: Vec<SubChoice>,
     sub_pick: usize,
+    /// Subtitles only (#2731) was chosen when the choice was last followed
+    /// ([`Self::follow_subtitles_only`]), and the Subtitles list's choice from before it picked
+    /// a language by itself, with the one it picked: restored when a video is chosen again, if
+    /// the list still holds what MDM picked (a language changed by hand stays).
+    subs_only_was: bool,
+    subs_before_only: Option<(usize, usize)>,
     /// Put the subtitles into the video rather than beside it.
     embed: bool,
     /// Embed chapters (#827; settings.video_chapters).
@@ -334,6 +340,8 @@ impl VideoDialog {
             helpers: None,
             subs: Vec::new(),
             sub_pick: 0,
+            subs_only_was: false,
+            subs_before_only: None,
             embed: false,
             chapters: true,
             split_chapters: false,
@@ -450,7 +458,100 @@ impl VideoDialog {
     }
 
     /// The choices for a looked-up video: merged qualities when ffmpeg is there.
-    fn set_video(&mut self, mut v: Video) {
+    fn set_video(&mut self, v: Video) {
+        // While the helpers are still being looked for: none merged yet, the choices made again
+        // when they come (`follow_tools`).
+        let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
+        self.set_video_with_merge(v, merge);
+    }
+
+    /// Refresh an existing lookup after helper state changes, retaining the user's choice and
+    /// edits. A choice which disappeared is left unselected and cannot be added.
+    fn refresh_video(&mut self) {
+        let Some((v, old_choices)) = self.video.take() else {
+            return;
+        };
+        let selected = self
+            .quality_explicit
+            .then(|| old_choices.get(self.chosen).cloned())
+            .flatten();
+        let name = self.name.clone();
+        let auto_name = self.auto_name.clone();
+        let name_is_auto = !auto_name.is_empty() && name == auto_name;
+        let folder = self.folder.clone();
+        let sound = self.sound;
+        let part_on = self.part_on;
+        let part_from = self.part_from.clone();
+        let part_to = self.part_to.clone();
+        let part_exact = self.part_exact;
+        let selected_subs = self.chosen_subs();
+        let subs_only = (self.subs_only_was, self.subs_before_only);
+        self.set_video(v);
+        if !name_is_auto {
+            self.name = name;
+            self.auto_name = auto_name;
+        }
+        self.folder = folder;
+        self.sound = sound;
+        self.part_on = part_on;
+        self.part_from = part_from;
+        self.part_to = part_to;
+        self.part_exact = part_exact;
+        self.sub_pick = pick_for(&self.subs, &selected_subs);
+        self.embed = selected_subs.embed;
+        (self.subs_only_was, self.subs_before_only) = subs_only;
+
+        let offered = selected.as_ref().and_then(|selected| {
+            self.video
+                .as_ref()
+                .and_then(|(_, choices)| refreshed_choice_index(selected, choices))
+        });
+        let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
+        if let Some(index) = offered {
+            self.chosen = index;
+            self.rows.selected = Some(index);
+            self.rows.show_row(index, 8);
+            // The cache is valid only for the same page and exact selector. A helper refresh
+            // may change the available qualities, but cannot make a different cached stream safe.
+            let selected_selector = self
+                .video
+                .as_ref()
+                .and_then(|(_, choices)| choices.get(index))
+                .map(|choice| choice.selector.as_str());
+            if self
+                .preloaded
+                .as_ref()
+                .is_some_and(|p| Some(p.selector.as_str()) != selected_selector || p.merge != merge)
+            {
+                self.preloaded = None;
+            }
+        } else if self.quality_explicit {
+            self.chosen = self.video.as_ref().map_or(0, |(_, choices)| choices.len());
+            self.rows.selected = None;
+            self.preloaded = None;
+            self.error = Some(
+                crate::i18n::t(
+                    "The selected quality is no longer available. Choose another quality.",
+                )
+                .into(),
+            );
+        } else {
+            self.rows.selected = Some(self.chosen);
+            self.preloaded = None;
+        }
+        if name_is_auto
+            && self
+                .video
+                .as_ref()
+                .is_some_and(|(_, choices)| choices.get(self.chosen).is_some())
+        {
+            self.name_from_choice();
+        }
+    }
+
+    fn set_video_with_merge(&mut self, mut v: Video, merge: bool) {
+        crate::videolookup::merge_external_subs(&mut v, &self.context.external_subs);
+>>>>>>> 98875f4b
         // No page reader for this site: the page's own title rather than a hash (#345).
         if self.page.trim() == self.from_browser
             && let Some(title) = page_title(&self.context, &v, &self.page)
@@ -484,6 +585,8 @@ impl VideoDialog {
             .then(|| crate::i18n::t("No video this can download on that page").into());
         self.subs = tdm_tools::resolve::sub_choices(&v, crate::i18n::code());
         self.sub_pick = pick_for(&self.subs, &self.pref);
+        self.subs_only_was = false;
+        self.subs_before_only = None;
         // Part's times (#1662): the whole video, From where the browser's player was when asked.
         let length = tdm_tools::part::length(v.duration);
         let hours = length.is_some_and(|l| l >= 3600);
@@ -496,6 +599,36 @@ impl VideoDialog {
         }
         self.video = Some((v, choices));
         self.name_from_choice();
+    }
+
+    /// Seed the configured dialog with a browser choice already resolved by its lookup.
+    /// The cached lookup remains attached only while its original page and selector are chosen.
+    pub fn with_lookup(mut self, add: VideoAdd, video: Video) -> Option<Self> {
+        let preloaded = add.preloaded?;
+        if add.selector != preloaded.selector {
+            return None;
+        }
+        self.page = add.page.to_string();
+        self.looked_up = self.page.clone();
+        self.from_browser = self.page.clone();
+        self.context = add.context;
+        self.auto_look = false;
+        self.quality_explicit = true;
+        self.set_video_with_merge(video, preloaded.merge);
+        let (_, choices) = self.video.as_ref()?;
+        self.chosen = choices
+            .iter()
+            .position(|choice| choice.selector == add.selector)?;
+        // Subtitles only from the browser's video button (#2731): the language it asked for.
+        if tdm_tools::resolve::subtitles_only(&add.selector) && !add.subs.langs.is_empty() {
+            self.sub_pick = pick_for(&self.subs, &add.subs);
+        }
+        self.rows.selected = Some(self.chosen);
+        self.rows.show_row(self.chosen, 8);
+        self.name_from_choice();
+        self.folder = add.dest.parent()?.display().to_string();
+        self.preloaded = Some(preloaded);
+        Some(self)
     }
 
     /// The sound language chosen (#1961), when the video has several.
@@ -1025,6 +1158,48 @@ impl VideoDialog {
             self.name_for_part();
         }
         self.follow_sound();
+        self.follow_subtitles_only();
+    }
+
+    /// Subtitles only just chosen (#2731) with no subtitles chosen: a language at once
+    /// ([`tdm_tools::resolve::subs_only_pick`]: the interface's, else the video's own, else the
+    /// first), so Download Now takes it in one click; still changeable. A video chosen again
+    /// after that: the Subtitles list back to what it was, unless the language MDM picked was
+    /// changed by hand (that choice stays). Only on the change of choice, so
+    /// None picked by hand while Subtitles only is chosen stays (Download Now then says why
+    /// it is greyed, as for a video that has none to pick).
+    fn follow_subtitles_only(&mut self) {
+        let alone = self.subtitles_only();
+        if alone == self.subs_only_was {
+            return;
+        }
+        self.subs_only_was = alone;
+        if !alone {
+            if let Some((before, picked)) = self.subs_before_only.take()
+                && self.sub_pick == picked
+            {
+                self.sub_pick = before;
+            }
+            return;
+        }
+        if self.sub_pick != 0 {
+            return;
+        }
+        let spoken = self.video.as_ref().and_then(|(v, _)| v.language.as_deref());
+        let Some(s) = tdm_tools::resolve::subs_only_pick(&self.subs, crate::i18n::code(), spoken)
+        else {
+            return;
+        };
+        let Some(at) = self
+            .subs
+            .iter()
+            .position(|o| o.code == s.code && o.automatic == s.automatic)
+        else {
+            return;
+        };
+        let picked = at + 1 + usize::from(self.offers_all());
+        self.subs_before_only = Some((self.sub_pick, picked));
+        self.sub_pick = picked;
     }
 
     /// File name says the part (`Talk (1m30s-4m10s).mp4`, #1662) while it holds the name MDM
@@ -2514,6 +2689,27 @@ pub(crate) fn default_subs(v: &Video, c: &Choice, pref: &Subs) -> Subs {
         c,
         &subs_at(&subs, pick_in(&subs, pref, all), pref.embed, all),
     )
+}
+
+/// What "Subtitles only" saves when the browser's video button asked for it with no language
+/// picked there (#2731), as the Download video window would pick: the language of the last
+/// video's choice (Options') when this video has it, else
+/// [`tdm_tools::resolve::subs_only_pick`]'s (the interface's, the video's own, the first); none
+/// when the video has none to offer.
+pub(crate) fn subs_only_default(v: &Video, pref: &Subs) -> Subs {
+    let subs = tdm_tools::resolve::sub_choices(v, crate::i18n::code());
+    let all = all_offered(&subs);
+    let kept = subs_at(&subs, pick_in(&subs, pref, all), false, all);
+    if !kept.langs.is_empty() {
+        return kept;
+    }
+    tdm_tools::resolve::subs_only_pick(&subs, crate::i18n::code(), v.language.as_deref())
+        .map(|s| Subs {
+            langs: vec![s.code.clone()],
+            automatic: s.automatic,
+            embed: false,
+        })
+        .unwrap_or_default()
 }
 
 /// #852: the help page's section on installing a JavaScript runtime for yt-dlp.
@@ -4164,6 +4360,60 @@ mod tests {
             add.dest.file_name().unwrap().to_string_lossy(),
             "A conference talk about download managers, recorded in Lisbon.srt"
         );
+    }
+
+    /// #2731: choosing Subtitles only with Subtitles on None picks a language at once (the
+    /// interface's, English here: the site's automatic English, as the uploader gave none), so
+    /// Download Now works in one click; a video chosen again puts None back, unless the picked
+    /// language was changed by hand. A language picked before is kept both ways, and None
+    /// picked by hand on Subtitles only stays.
+    #[test]
+    fn subtitles_only_picks_a_language_at_once() {
+        let mut d = looked_up(false);
+        d.show_sample();
+        let best = d.chosen;
+        assert_eq!(d.sub_pick, 0, "None, as Options have it");
+        d.pick("subtitles only");
+        assert!(d.subtitles_only());
+        assert_eq!(
+            d.chosen_subs(),
+            Subs {
+                langs: vec!["en".into()],
+                automatic: true,
+                embed: false,
+            },
+            "the interface's language, picked at once"
+        );
+        assert!(d.ready(), "Download Now takes it");
+        assert_eq!(d.subtitles_problem(), None);
+        choose(&mut d, best);
+        assert_eq!(d.sub_pick, 0, "a video again: None, as before");
+        // MDM's pick changed by hand on Subtitles only: the hand's choice stays going back.
+        d.pick("subtitles only");
+        let portuguese = 2 + d.subs.iter().position(|s| s.code == "pt-PT").unwrap();
+        assert_ne!(d.sub_pick, portuguese);
+        d.sub_pick = portuguese;
+        choose(&mut d, best);
+        assert_eq!(
+            d.sub_pick, portuguese,
+            "a language changed by hand isn't undone"
+        );
+        // A language picked before: kept, and kept going back.
+        d.sub_pick = 2 + d.subs.iter().position(|s| s.code == "de").unwrap();
+        let german = d.chosen_subs();
+        assert_eq!(german.langs, ["de"]);
+        d.pick("subtitles only");
+        assert_eq!(d.chosen_subs(), german);
+        choose(&mut d, best);
+        assert_eq!(d.chosen_subs(), german);
+        // None picked by hand on Subtitles only: it stays, and Download Now says why.
+        d.sub_pick = 0;
+        d.pick("subtitles only");
+        assert_ne!(d.sub_pick, 0);
+        d.sub_pick = 0;
+        d.name_from_choice();
+        assert_eq!(d.sub_pick, 0);
+        assert_eq!(d.subtitles_problem(), Some("Choose the subtitles to save"));
     }
 
     /// #2667: MKV chosen, a video's File name ends in `.mkv` and it is added as one, its

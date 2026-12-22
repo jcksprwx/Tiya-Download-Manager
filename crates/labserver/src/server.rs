@@ -464,6 +464,7 @@ impl LabServer {
             .route("/dl/{tok}", get(one_time_dl))
             .route("/assets/{file}", get(pages::asset))
             .route("/hls/master.m3u8", get(streams::hls_master))
+            .route("/hls/subs.m3u8", get(streams::hls_subs_master))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
             .route("/hls/{track}/{file}", get(streams::hls_file))
             .route("/hlsg/{site}/master.m3u8", get(streams::hlsg_master))
@@ -840,6 +841,9 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
                    (text/html), a JSON error (application/json) or a line of text (text/plain)
                    instead of the waiting page: a one-time link asked a second time (#1460)
     html_chunked=1 with html=1 or html_after=N: the page chunked, without a Content-Length
+    picture=1      a 1x1 PNG (200, image/png) instead of the file, every time (#3146)
+    picture_first=1  the first request for this path and query gets that picture, every
+                   later one the file (#3146)
     node=N        another server's copy of the same file: its own ETag and date
     nodes=N        a CDN in front of N copies (as node=): request n gets copy (n-1) mod N
     node_bytes=1   with node= or nodes=: each copy but the first has bytes of its own (another
@@ -969,6 +973,7 @@ GET /page?<any of>
                    #player3), which fetches /hls/master.m3u8, /dash/manifest.mpd or
                    /dash/protected.mpd, the first variant's and the audio's playlists and every
                    segment, then sets <body data-stream=done> once all are (or error)
+    hlssubs=1      a player for /hls/subs.m3u8, the HLS stream with German subtitles (#2731)
     hlsg=SITE      a player for http://SITE/hlsg/<this page's host>/master.m3u8 (another site's
                    address for this page's stream: localhost:PORT for a page on 127.0.0.1, and
                    back), which serves it only to this page's Origin and Referer (#900)
@@ -1004,8 +1009,18 @@ STREAMS  3 segments of 4 s per track. HLS: real MPEG-TS, a grey H.264 picture (2
 GET /hls/master.m3u8   two variants (720p: 1280x720, 1280000 b/s; 360p: 640x360, 640000 b/s)
     and an audio rendition (GROUP-ID="aud"): /hls/{720p,360p,audio}/index.m3u8 -> seg0..2.ts
     of 48128, 24064, 6016 bytes (application/vnd.apple.mpegurl, video/mp2t)
+GET /hls/subs.m3u8     the same with German subtitles, a WebVTT rendition (GROUP-ID="subs"):
+    /hls/subs/de.m3u8 -> de.vtt (text/vtt, two cues), as a video site lists its subtitles (#2731)
 GET /hls/{720p,360p,audio}/long.m3u8  one track five minutes long (seg0..74.ts), to watch with
     Preview while it downloads under a rate limit (#2541); longenc.m3u8 the same, AES-128
+    (enc.m3u8: the three pieces so, with key.bin). Any of these files with coding=gzip|deflate
+    comes compressed so, with Content-Encoding (#3430); enc.m3u8 and longenc.m3u8 hand
+    key_coding=C to their key's address and seg_coding=C to their pieces' (?coding=C).
+    refuse_programs=STATUS: STATUS (empty, no cf-mitigated) unless the request carries a
+    browser's Sec-Fetch-Mode (a bot check that lets the browser-like connection through, #3370);
+    refuse=STATUS: STATUS to every request (only that file: its pieces' addresses don't carry it);
+    refuse_from=ADDRESS: either one only to a client at that address (the Linux test machine's
+    yt-dlp, sent from 127.0.0.2 with --source-address, let through where MDM isn't)
 GET /hls/broken-audio.m3u8  the same, its sound /hls/audio/broken.m3u8 -> broken0..2.ts: seeded
     bytes, no MPEG-TS, so ffmpeg can't join it with a picture (a video's failed merge)
 GET /dash/manifest.mpd  (application/dash+xml) the same tracks as Representations with a
@@ -2027,6 +2042,22 @@ pub(crate) async fn serve(
         shared.record(entry, 200, "fault:html");
         return web_page(&f, name, size);
     }
+    let picture_now = f.picture_first == Some(true) && {
+        let key = format!("picture_first:{}?{query}", entry.path);
+        let mut served = shared.link_uses.lock().unwrap();
+        let n = served.entry(key).or_insert(0);
+        *n += 1;
+        *n == 1
+    };
+    if f.picture == Some(true) || picture_now {
+        let outcome = if f.picture == Some(true) {
+            "fault:picture"
+        } else {
+            "fault:picture_first"
+        };
+        shared.record(entry, 200, outcome);
+        return picture();
+    }
     let slot = {
         let mut active = shared.active.lock().unwrap();
         let slots = active.entry(entry.peer.ip()).or_default();
@@ -2220,6 +2251,65 @@ pub(crate) async fn serve(
     builder
         .body(Body::from_stream(transfer.into_stream()))
         .unwrap()
+}
+
+/// `bytes=A-B` asking for at most `most` bytes (`pieces_only`).
+fn bounded_within(range: &str, most: u64) -> bool {
+    let Some((a, b)) = range
+        .trim()
+        .strip_prefix("bytes=")
+        .and_then(|r| r.split_once('-'))
+    else {
+        return false;
+    };
+    match (a.trim().parse::<u64>(), b.trim().parse::<u64>()) {
+        (Ok(a), Ok(b)) => b >= a && b - a < most,
+        _ => false,
+    }
+}
+
+/// A CDN edge's own 403 page (Akamai's "Access Denied", `pieces_only`).
+fn edge_refusal() -> Response {
+    let mut r = (
+        StatusCode::FORBIDDEN,
+        "<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY>Access Denied</BODY></HTML>\n",
+    )
+        .into_response();
+    let h = r.headers_mut();
+    h.insert(header::SERVER, HeaderValue::from_static("AkamaiGHost"));
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html"));
+    r
+}
+
+/// A busy server's 503, with `retry_after`'s `Retry-After` when it is set (#2730).
+fn busy(f: &Faults) -> Response {
+    let mut r = StatusCode::SERVICE_UNAVAILABLE.into_response();
+    if let Some(v) = f.retry_after.as_deref().and_then(retry_after_value) {
+        r.headers_mut().insert(header::RETRY_AFTER, v);
+    }
+    r
+}
+
+/// `retry_after=N` (seconds) or `retry_after=date:N` (an HTTP date N seconds ahead) as a
+/// `Retry-After` value.
+fn retry_after_value(v: &str) -> Option<HeaderValue> {
+    let text = match v.strip_prefix("date:") {
+        Some(n) => httpdate::fmt_http_date(
+            std::time::SystemTime::now() + Duration::from_secs(n.trim().parse().ok()?),
+        ),
+        None => v.trim().parse::<u64>().ok()?.to_string(),
+    };
+    HeaderValue::from_str(&text).ok()
+}
+
+/// A 1x1 PNG (#3146): the picture a server answered a stream piece with, on its own.
+fn picture() -> Response {
+    const PNG: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 96, 96, 96, 0, 0, 0,
+        4, 0, 1, 246, 23, 56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+    ([(header::CONTENT_TYPE, "image/png")], PNG).into_response()
 }
 
 /// `html=1`'s page: a sign-in wall, or (with `html_type` or `html_cd`) a file host's waiting page

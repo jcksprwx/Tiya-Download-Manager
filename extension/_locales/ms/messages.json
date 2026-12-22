@@ -408,6 +408,9 @@
   "video_part": {
     "message": "Muat turun sebahagian dari sini..."
   },
+  "video_subs_only": {
+    "message": "Sari kata sahaja"
+  },
   "video_failed": {
     "message": "Tiya Download Manager tidak dipasang atau tidak bermula"
   },

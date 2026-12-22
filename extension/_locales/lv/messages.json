@@ -408,6 +408,9 @@
   "video_part": {
     "message": "Lejupielādēt daļu, sākot no šejienes..."
   },
+  "video_subs_only": {
+    "message": "Tikai subtitri"
+  },
   "video_failed": {
     "message": "Tiya Download Manager nav instalēts vai nav palaists"
   },

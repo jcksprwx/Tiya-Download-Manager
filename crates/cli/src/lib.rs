@@ -1559,7 +1559,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     let capped = if p.capped { " (the most kept)" } else { "" };
                     if json {
                         emit(
-                            json!({ "title": p.title, "listed": p.listed, "total": p.total, "capped": p.capped }),
+                            json!({ "title": p.title, "listed": p.listed, "total": p.total, "capped": p.capped, "warning": p.warning }),
                         );
                     } else {
                         eprintln!(
@@ -1567,6 +1567,10 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                             p.title.as_deref().unwrap_or("the list"),
                             p.listed
                         );
+                        // #2731: why a list came short, when yt-dlp only warned.
+                        if let Some(w) = &p.warning {
+                            eprintln!("yt-dlp warned: {w}");
+                        }
                     }
                     return Ok(());
                 }
@@ -1655,14 +1659,15 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     None,
                     container,
                 )?;
-                let state = loop {
+                let p = loop {
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                    let s = job.progress().state;
-                    if s != tdm_tools::video::State::Running {
-                        break s;
+                    let p = job.progress();
+                    if p.state != tdm_tools::video::State::Running {
+                        break p;
                     }
                 };
-                match state {
+                let failure = p.failure();
+                match p.state {
                     tdm_tools::video::State::Done(f) => {
                         if json {
                             emit(json!({ "event": "done", "index": e.index, "path": f }));
@@ -1672,12 +1677,11 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     }
                     other => {
                         failed += 1;
+                        let why = failure.unwrap_or_else(|| format!("{other:?}"));
                         if json {
-                            emit(
-                                json!({ "event": "failed", "index": e.index, "error": format!("{other:?}") }),
-                            );
+                            emit(json!({ "event": "failed", "index": e.index, "error": why }));
                         } else {
-                            println!("[{}/{n}] failed: {} ({other:?})", i + 1, e.title);
+                            println!("[{}/{n}] failed: {} ({why})", i + 1, e.title);
                         }
                     }
                 }
@@ -1932,6 +1936,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 {
                     eprintln!();
                 }
+                let failure = p.failure();
                 match p.state {
                     tdm_tools::video::State::Running => {}
                     tdm_tools::video::State::Done(f) => {
@@ -1994,8 +1999,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     {
                         anyhow::bail!(NoFormat::new(without_list_advice(&e), &v, &choices))
                     }
-                    // yt-dlp's words, not `Failed("…")`.
-                    tdm_tools::video::State::Failed(e) => anyhow::bail!(e),
+                    // yt-dlp's words, not `Failed("…")`, and what is wrong with MDM's own ffmpeg
+                    // when that is why (#3540).
+                    tdm_tools::video::State::Failed(e) => anyhow::bail!(failure.unwrap_or(e)),
                     other => anyhow::bail!("{other:?}"),
                 }
             }

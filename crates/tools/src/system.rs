@@ -112,6 +112,42 @@ pub(crate) fn extra_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// pip's user folders on macOS, `<home>/Library/Python/<version>/bin` (#2735), the newest
+/// Python's first: each Python version keeps its own, and the newest is the one most likely to be
+/// kept up to date.
+#[cfg(any(target_os = "macos", test))]
+fn pip_user_bins(home: &Path) -> Vec<PathBuf> {
+    let version = |name: &str| -> Option<(u32, u32)> {
+        let (major, minor) = name.split_once('.')?;
+        Some((major.parse().ok()?, minor.parse().ok()?))
+    };
+    let mut found: Vec<((u32, u32), PathBuf)> = std::fs::read_dir(home.join("Library/Python"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let v = version(entry.file_name().to_str()?)?;
+            let bin = entry.path().join("bin");
+            bin.is_dir().then_some((v, bin))
+        })
+        .collect();
+    found.sort_by_key(|(v, _)| std::cmp::Reverse(*v));
+    found.into_iter().map(|(_, bin)| bin).collect()
+}
+
+/// The system's `name`, only where MDM has no copy of its own of it for this system and processor
+/// (`has_own`: none to download here, a Flatpak's ffmpeg). Where it has, a copy found on the
+/// system is never used on its own (#2731): an ancient yt-dlp of a Python 2.7 install refused the
+/// options every look-up passes, and MDM, finding it, never fetched its own. MDM's own is then
+/// offered and kept up to date as on a computer with none; a program the person picks in Helpers
+/// (`chosen`) still comes first.
+pub(crate) fn without_own(name: &str, has_own: bool) -> Option<Installed> {
+    if has_own {
+        return None;
+    }
+    installed(name)
+}
+
 /// PATH first, then [`extra_dirs`]. Discovery only reads metadata, never starts a helper on
 /// the UI thread.
 pub(crate) fn installed(name: &str) -> Option<Installed> {

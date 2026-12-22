@@ -539,11 +539,16 @@ impl Lookups {
         if s.context.private != private || s.store_id != store(&pick.store_id) {
             return None;
         }
-        if pick.choice >= CHOICES {
+        // Subtitles only (#2731) names no place in the list (`SUBS_ONLY_CHOICE`, beyond it).
+        if !pick.subs_only && pick.choice >= CHOICES {
             return None;
         }
         let merge = s.merge.get().copied().unwrap_or(false);
         let (video, choice) = match &*lock(&s.found) {
+            // The menu's Subtitles only (#2731): the window's choice, whatever `choice` says.
+            Found::Video(v, choices) if pick.subs_only => {
+                (v.clone(), subs_only_choice(v, choices)?)
+            }
             Found::Video(v, choices) => (
                 v.clone(),
                 offered(v, choices, merge, s.silent)
@@ -703,6 +708,91 @@ pub fn context_of(ask: &tdm_ipc::VideoLookup, cmd: &tdm_ipc::Command) -> tdm_ipc
     }
 }
 
+/// Append browser-discovered external subtitles (`ext:0`, `ext:1`, ...) into `v.subtitles`.
+pub(crate) fn merge_external_subs(v: &mut Video, subs: &[tdm_ipc::ExternalSub]) {
+    for (i, sub) in subs.iter().enumerate() {
+        let code = format!("ext:{i}");
+        if v.subtitles.iter().any(|t| t.code == code) {
+            continue;
+        }
+        let lang = sub.lang.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let name_field = sub.name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let ext = sub
+            .ext
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("vtt")
+            .to_ascii_uppercase();
+        let label = match (name_field, lang) {
+            (Some(n), Some(l)) if !n.to_ascii_lowercase().contains(&l.to_ascii_lowercase()) => {
+                format!("{n} ({l}, {ext})")
+            }
+            (Some(n), _) => format!("{n} ({ext})"),
+            (None, Some(l)) => format!("{} ({ext})", l.to_ascii_uppercase()),
+            (None, None) => crate::i18n::fmt(
+                // i18n: fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
+                crate::i18n::t("Subtitle {n} ({ext})"),
+                &[("n", &(i + 1).to_string()), ("ext", &ext)],
+            ),
+        };
+        v.subtitles
+            .push(tdm_tools::resolve::Track { code, name: label });
+    }
+}
+
+/// The Download video window's "Subtitles only" choice for video `v` (#2731,
+/// [`tdm_tools::resolve::with_subtitles_only`]), which the menu offers apart from `choices`
+/// when the video has subtitles it lists ([`menu_subtitles`]); None for one without.
+fn subs_only_choice(v: &Video, choices: &[Choice]) -> Option<Choice> {
+    if tdm_tools::resolve::sub_choices(v, crate::i18n::code()).is_empty() {
+        return None;
+    }
+    tdm_tools::resolve::with_subtitles_only(choices.to_vec(), v)
+        .pop()
+        .filter(|c| tdm_tools::resolve::subtitles_only(&c.selector))
+}
+
+/// Map `v`'s manual + automatic subtitle tracks (plus any default selection) for the overlay menu.
+fn menu_subtitles(
+    v: &Video,
+    choices: &[Choice],
+    pref: &Subs,
+) -> (Vec<VideoSubtitle>, Option<String>) {
+    let all_tracks = tdm_tools::resolve::sub_choices(v, crate::i18n::code());
+    if all_tracks.is_empty() {
+        return (Vec::new(), None);
+    }
+    let preselected = choices.first().and_then(|c| {
+        let s = crate::videodlg::default_subs(v, c, pref);
+        s.langs
+            .first()
+            .filter(|l| l.as_str() != tdm_tools::video::ALL_UPLOADERS)
+            .cloned()
+    });
+    let mut out: Vec<VideoSubtitle> = Vec::new();
+    let mut auto_count = 0usize;
+    for t in &all_tracks {
+        if t.automatic {
+            if auto_count >= 12 {
+                continue;
+            }
+            auto_count += 1;
+        }
+        out.push(VideoSubtitle {
+            code: t.code.clone(),
+            label: t.name.clone(),
+            automatic: t.automatic,
+        });
+        if out.len() >= 32 {
+            break;
+        }
+    }
+    let default_sub = preselected.filter(|code| out.iter().any(|s| s.code == *code));
+    (out, default_sub)
+}
+
+>>>>>>> 98875f4b
 /// The title video `v`, looked up at `address` with the browser's `context`, is offered and
 /// saved under, as the Download video window names it: the page's when yt-dlp knows it only by
 /// that address (#345), else yt-dlp's.
@@ -801,21 +891,27 @@ fn answer(token: &str, s: &Search) -> VideoLookupAnswer {
             notice: notice(v),
             ..VideoLookupAnswer::failed(lookup::NO_CHOICES, None)
         },
-        Found::Video(v, choices) => VideoLookupAnswer {
-            token: Some(token.to_owned()),
-            title: Some(cut(title_of(v, &s.address, &s.context), TITLE_MAX)),
-            choices: offered(
-                v,
-                choices,
-                s.merge.get().copied().unwrap_or(false),
-                s.silent,
-            )
-            .iter()
-            .map(|(c, silent)| menu_choice(v, c, *silent))
-            .collect(),
-            notice: notice(v),
-            ..VideoLookupAnswer::of(lookup::READY)
-        },
+        Found::Video(v, choices) => {
+            let (subtitles, default_sub) = menu_subtitles(v, choices, sub_pref);
+            VideoLookupAnswer {
+                token: Some(token.to_owned()),
+                title: Some(cut(title_of(v, &s.address, &s.context), TITLE_MAX)),
+                choices: offered(
+                    v,
+                    choices,
+                    s.merge.get().copied().unwrap_or(false),
+                    s.silent,
+                )
+                .iter()
+                .map(|(c, silent)| menu_choice(v, c, *silent))
+                .collect(),
+                subtitles,
+                default_sub,
+                subs_only: subs_only_choice(v, choices).is_some(),
+                notice: notice(v),
+                ..VideoLookupAnswer::of(lookup::READY)
+            }
+        }
         Found::List => VideoLookupAnswer::of(lookup::LIST),
         Found::NotLooked(missing) => missing.answer(),
         Found::Failed(e) => {
@@ -867,6 +963,40 @@ pub fn video_add(
     let (category, folder) = match music {
         Some(m) if tdm_tools::resolve::is_audio(&p.choice) => (crate::model::Category::Music, m),
         _ => (crate::model::Category::Video, folder),
+    };
+    let offered = menu_subtitles(&p.video, std::slice::from_ref(&p.choice), pref).0;
+    // Subtitles only (#2731) with no language picked in the menu: the one the window would pick.
+    let subs_only = tdm_tools::resolve::subtitles_only(&p.choice.selector);
+    let subs = match p.sub_lang.as_deref() {
+        Some("") | None if subs_only => crate::videodlg::subs_only_default(&p.video, pref),
+        Some("") => Subs {
+            embed: pref.embed,
+            ..Default::default()
+        },
+        Some(code) => offered
+            .iter()
+            .find(|s| s.code == code && p.sub_auto.is_none_or(|a| s.automatic == a))
+            .or_else(|| offered.iter().find(|s| s.code == code))
+            .map(|s| {
+                crate::videodlg::subs_for_choice(
+                    &p.choice,
+                    &Subs {
+                        langs: vec![s.code.clone()],
+                        automatic: s.automatic,
+                        embed: pref.embed,
+                    },
+                )
+            })
+            // A language the video doesn't list: Subtitles only still saves one (the window's
+            // rule), never a job with none.
+            .unwrap_or_else(|| {
+                if subs_only {
+                    crate::videodlg::subs_only_default(&p.video, pref)
+                } else {
+                    crate::videodlg::default_subs(&p.video, &p.choice, pref)
+                }
+            }),
+        None => crate::videodlg::default_subs(&p.video, &p.choice, pref),
     };
     Some(VideoAdd {
         page,
@@ -1514,6 +1644,7 @@ mod tests {
                 Some(tdm_tools::proc::LookedUp {
                     json: STREAM.as_bytes().to_vec(),
                     without_cookies: false,
+                    impersonated: false,
                     warnings: Vec::new(),
                 }),
             )
@@ -2208,9 +2339,64 @@ mod tests {
         assert_eq!(answer_here_with(&menu, &other, rt.handle(), known), None);
     }
 
-    /// #2973, #2731: a look-up that fails with words meaning yt-dlp is out of date while TDM
-    /// ran the system's copy tells the browser's video menu so, with its help link; TDM's own
-    /// copy, a missing runtime (which keeps its own note) or a private video doesn't.
+    /// The menu's subtitle chips with a quality: the chip shown checked (the answer's
+    /// `default_sub`, Options' language) is what a pick without a chip saves, as an add-on that
+    /// never showed the chips (0.6.0's) sends it; "None" clicked sends an empty `sub_lang` and
+    /// saves none; a chip clicked saves its language even when Options have none. 0.6.0's
+    /// `video_add` reads `sub_lang` the same way, so a newer add-on's chip means the same there.
+    #[test]
+    fn the_menus_subtitle_chips_go_with_a_quality() {
+        let mut l = Lookups::default();
+        let now = Instant::now();
+        let pref_de = Subs {
+            langs: vec!["de".into()],
+            ..Default::default()
+        };
+        let mut ask = |idx: usize, pref: &Subs, pick: serde_json::Value| {
+            l.set_sub_pref(pref);
+            let job = l
+                .begin(
+                    &look(SRC, None, None),
+                    &sent(false, &format!("a={idx}")),
+                    false,
+                    now,
+                )
+                .unwrap();
+            let v = tdm_tools::resolve::parse(STREAM.as_bytes()).unwrap();
+            *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
+            let polled = serde_json::to_value(l.poll(&job.token, now)).unwrap();
+            let mut pick = pick;
+            pick["token"] = job.token.into();
+            let pick: VideoPick = serde_json::from_value(pick).unwrap();
+            let p = l.pick(&pick, false, now).expect("picked");
+            let folder = PathBuf::from("Downloads");
+            let add = video_add(p, &folder, None, true, pref, Default::default()).unwrap();
+            (polled, add)
+        };
+        // No chip clicked, or an add-on without them: Options' subtitles, the chip shown checked.
+        let (polled, add) = ask(1, &pref_de, serde_json::json!({ "choice": 0 }));
+        assert_eq!(polled["subtitles"][0]["code"], "de", "{polled}");
+        assert_eq!(polled["default_sub"], "de", "the field the add-on reads");
+        assert_eq!(add.subs.langs, ["de"]);
+        // "None" clicked: none, whatever Options say.
+        let (_, add) = ask(
+            2,
+            &pref_de,
+            serde_json::json!({ "choice": 0, "sub_lang": "" }),
+        );
+        assert!(add.subs.langs.is_empty());
+        // A chip clicked: its language, Options having none (nothing checked but "None").
+        let (polled, add) = ask(
+            3,
+            &Subs::default(),
+            serde_json::json!({ "choice": 0, "sub_lang": "de", "sub_auto": false }),
+        );
+        assert!(polled.get("default_sub").is_none(), "{polled}");
+        assert_eq!(add.subs.langs, ["de"]);
+        assert!(!add.subs.automatic);
+    }
+
+>>>>>>> 8548a5bf
     #[test]
     fn a_failed_look_up_on_an_outdated_system_ytdlp_says_so_in_the_menu() {
         let now = Instant::now();
@@ -2256,5 +2442,160 @@ mod tests {
         *lock(&b.found) =
             Found::Failed("yt-dlp failed: [youtube] x: The page needs to be reloaded.".into());
         assert!(own.poll(&b.token, now).notice.is_none());
+    }
+
+    #[test]
+    fn external_subs_from_the_browser_can_be_picked() {
+        let mut l = Lookups::default();
+        let now = Instant::now();
+        let mut cmd = sent(false, "a=1");
+        cmd.external_subs = vec![tdm_ipc::ExternalSub {
+            url: "https://cdn.test/subs/tr.vtt".into(),
+            lang: Some("tr".into()),
+            name: Some("Türkçe".into()),
+            ext: Some("vtt".into()),
+            ..Default::default()
+        }];
+        let mut pick_sub =
+            |sub_lang: Option<&str>, sub_auto: Option<bool>, pref: &Subs, idx: usize| {
+                let mut c = cmd.clone();
+                c.cookies = Some(format!("a={idx}"));
+                let job = l.begin(&look(SRC, None, None), &c, false, now).unwrap();
+                let mut v = tdm_tools::resolve::parse(STREAM.as_bytes()).unwrap();
+                merge_external_subs(&mut v, &job.external_subs);
+                *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
+
+                let polled = l.poll(&job.token, now);
+                assert_eq!(polled.state, lookup::READY);
+                assert!(
+                    polled.subtitles.iter().any(|s| s.code == "ext:0"),
+                    "external sub exposed in answer: {:?}",
+                    polled.subtitles
+                );
+
+                let picked = l
+                    .pick(
+                        &VideoPick {
+                            token: job.token,
+                            choice: 0,
+                            store_id: None,
+                            sub_lang: sub_lang.map(str::to_owned),
+                            sub_auto,
+                            subs_only: false,
+                        },
+                        false,
+                        now,
+                    )
+                    .unwrap();
+                video_add(
+                    picked,
+                    &PathBuf::from("Downloads"),
+                    None,
+                    true,
+                    pref,
+                    Default::default(),
+                )
+                .unwrap()
+            };
+
+        let add = pick_sub(Some("ext:0"), Some(false), &Subs::default(), 1);
+        assert_eq!(add.subs.langs, ["ext:0"]);
+        assert_eq!(add.context.external_subs.len(), 1);
+
+        // An unoffered subtitle code is ignored and falls back to the default preference.
+        let pref_de = Subs {
+            langs: vec!["de".into()],
+            embed: true,
+            ..Default::default()
+        };
+        let bad_add = pick_sub(Some("not-offered"), Some(false), &pref_de, 2);
+        assert_eq!(bad_add.subs.langs, ["de"]);
+
+        // Explicit empty sub_lang chooses no subtitles even with a default preference.
+        let none_add = pick_sub(Some(""), None, &pref_de, 3);
+        assert!(none_add.subs.langs.is_empty());
+    }
+
+    /// #2731: the menu's Subtitles only. Offered for a video with subtitles, never for one
+    /// without; picked whatever `choice` says, it adds the window's Subtitles only download
+    /// (its selector, no video), named as the video would be, with the language picked in the
+    /// menu, else (none, or one the video doesn't list) the one the window picks (here the only
+    /// one, German).
+    #[test]
+    fn subtitles_only_from_the_menu() {
+        let mut l = Lookups::default();
+        let now = Instant::now();
+        let without = STREAM.replace(r#""subtitles": {"de": [{"name": "German"}]}"#, r#""x": 0"#);
+        let mut ask = |json: &str, idx: usize, pick: serde_json::Value| {
+            let job = l
+                .begin(
+                    &look(SRC, None, None),
+                    &sent(false, &format!("a={idx}")),
+                    false,
+                    now,
+                )
+                .unwrap();
+            let v = tdm_tools::resolve::parse(json.as_bytes()).unwrap();
+            *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
+            let polled = serde_json::to_value(l.poll(&job.token, now)).unwrap();
+            let mut pick = pick;
+            pick["token"] = job.token.into();
+            let pick: VideoPick = serde_json::from_value(pick).unwrap();
+            let add = l.pick(&pick, false, now).map(|p| {
+                let folder = PathBuf::from("Downloads");
+                video_add(p, &folder, None, true, &Subs::default(), Default::default()).unwrap()
+            });
+            (polled, add)
+        };
+        let subs_only = |sub_lang: Option<&str>| {
+            serde_json::json!({
+                "choice": tdm_ipc::SUBS_ONLY_CHOICE, "subs_only": true, "sub_lang": sub_lang,
+            })
+        };
+        // A language the video doesn't list (only another client could send one): still the
+        // window's pick, never a Subtitles only job without a language.
+        for (idx, sub_lang) in [(1, None), (2, Some("")), (3, Some("de")), (7, Some("xx"))] {
+            let (polled, add) = ask(STREAM, idx, subs_only(sub_lang));
+            let offered = polled["subs_only"] == true;
+            assert!(offered, "offered: the video has subtitles");
+            let add = add.expect("picked");
+            assert_eq!(add.selector, tdm_tools::resolve::SUBS_ONLY, "{sub_lang:?}");
+            assert_eq!(add.subs.langs, ["de"], "{sub_lang:?}");
+            assert!(!add.subs.embed);
+            assert_eq!(add.category, crate::model::Category::Video);
+            assert_eq!(add.dest, PathBuf::from("Downloads").join("master.srt"));
+        }
+        let (polled, add) = ask(&without, 4, subs_only(None));
+        assert!(
+            polled.get("subs_only").is_none(),
+            "no subtitles: not offered"
+        );
+        assert!(add.is_none(), "nor taken");
+        // An app that doesn't know `subs_only` (0.6.0): the place the pick names is past its
+        // list, so it refuses it (`use-window`) and never downloads a quality instead.
+        let (_, add) = ask(
+            STREAM,
+            5,
+            serde_json::json!({ "choice": tdm_ipc::SUBS_ONLY_CHOICE }),
+        );
+        assert!(add.is_none(), "refused, not a video");
+        // An add-on that doesn't know it (0.6.0) with this app: the same qualities in the same
+        // places, Subtitles only not among them, and a quality picked as before.
+        let (polled, add) = ask(STREAM, 6, serde_json::json!({ "choice": 0 }));
+        let labels: Vec<&str> = polled["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(labels.len(), 2, "{labels:?}");
+        assert!(
+            !labels.iter().any(|l| l.contains("Subtitles")),
+            "{labels:?}"
+        );
+        let add = add.expect("a quality picked");
+        assert_ne!(add.selector, tdm_tools::resolve::SUBS_ONLY);
+        assert!(add.subs.langs.is_empty(), "Options' subtitles: none");
+        assert_eq!(add.dest.extension().unwrap(), "mp4");
     }
 }

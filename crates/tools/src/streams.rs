@@ -11,7 +11,8 @@
 //! that file as yt-dlp's own downloaders join it ([`crate::pieces`]).
 //!
 //! What the engine can't download stays yt-dlp's to download ([`Helper`]): a live stream still
-//! being recorded, a protocol other than HTTP (RTMP, RTSP, MMS, FTP…), protected streams.
+//! being recorded, a protocol other than HTTP (RTMP, RTSP, MMS, FTP…), protected streams, and a
+//! stream whose site refuses MDM's own connection and the browser-like one too (#3370).
 //!
 //! A stream's address is signed and expires (YouTube's after six hours). The engine asks for
 //! today's one when it dies, or when a download continues after a restart, through
@@ -24,11 +25,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures::future::BoxFuture;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use serde_json::Value;
 use tdm_engine::browserlike::{self, Connection};
 use tdm_engine::download::{ConnView, SegmentView, State as DlState};
 use tdm_engine::{Destination, Download, Request, ServiceFault, Unlocked, Unlocker};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
@@ -46,6 +47,10 @@ pub enum Helper {
     Protected,
     /// yt-dlp gave no address (or no file name) to download it from.
     NoAddress,
+    /// The site refused the stream's playlist or its first pieces to MDM's own connection and to
+    /// the browser-like one (#3370: a bot check that tells programs by their connection, which
+    /// yt-dlp's own fetch got past before 0.6.0): what was refused, in English.
+    Refused(String),
 }
 
 impl Helper {
@@ -57,6 +62,7 @@ impl Helper {
             Helper::Protocol(p) => format!("its protocol ({p})"),
             Helper::Protected => "a protected stream".into(),
             Helper::NoAddress => "yt-dlp gave no address for it".into(),
+            Helper::Refused(what) => format!("the site refused MDM's connection ({what})"),
         }
     }
 }
@@ -228,7 +234,11 @@ pub fn stream_path(output: &Path, merged: &str, id: &str, ext: &str) -> PathBuf 
 }
 
 /// The `Cookie` header of yt-dlp's `cookies` for a format (`a=1; Domain=.x.com; Path=/; b=2;
-/// Secure`): the pairs, without their attributes.
+/// Secure`): the pairs, without their attributes, each value as the site set it. yt-dlp writes
+/// that string with Python's `http.cookies`, which puts a value with characters such as `/`,
+/// `+` or `=` in double quotes (and escapes some inside them); its own requests send the value
+/// itself, and so must MDM's: TikTok's video servers refuse `tt_chain_token="…"` with 403
+/// (#2204).
 pub fn cookie_header(cookies: &str) -> Option<String> {
     const ATTRIBUTES: [&str; 9] = [
         "domain", "path", "expires", "max-age", "secure", "httponly", "version", "samesite",
@@ -243,7 +253,48 @@ pub fn cookie_header(cookies: &str) -> Option<String> {
             p.contains('=') && !ATTRIBUTES.contains(&name.to_ascii_lowercase().as_str())
         })
         .collect();
+    let pairs: Vec<String> = pairs
+        .into_iter()
+        .map(|p| match p.split_once('=') {
+            Some((name, value)) => format!("{}={}", name.trim(), python_unquoted(value.trim())),
+            None => p.to_owned(),
+        })
+        .collect();
     (!pairs.is_empty()).then(|| pairs.join("; "))
+}
+
+/// A cookie value as Python's `http.cookies` quoted it (`"a/b\054c"`), back to the value itself
+/// (`a/b,c`), as its `_unquote` does: the quotes gone, `\` and three octal digits the byte they
+/// name, `\` and another character that character. A value not in quotes is left as it is.
+fn python_unquoted(value: &str) -> String {
+    let Some(inner) = value
+        .strip_prefix('"')
+        .and_then(|v| v.strip_suffix('"'))
+        .filter(|_| value.len() >= 2)
+    else {
+        return value.to_owned();
+    };
+    let bytes = inner.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && i + 1 < bytes.len() {
+            let octal = bytes
+                .get(i + 1..i + 4)
+                .filter(|d| d.iter().all(|c| (b'0'..=b'7').contains(c)));
+            if let Some(d) = octal {
+                out.push((d[0] - b'0') * 64 + (d[1] - b'0') * 8 + (d[2] - b'0'));
+                i += 4;
+            } else {
+                out.push(bytes[i + 1]);
+                i += 2;
+            }
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// yt-dlp's headers for format `f` (`http_headers`), with its cookies as a `Cookie` header.
@@ -658,6 +709,19 @@ fn segments(sizes: &[Option<u64>], at: usize, now: &[SegmentView]) -> Vec<Segmen
     out
 }
 
+/// The sizes of the streams before stream `i` (unknown ones as 0) and of them all (none while
+/// one is unknown), saturating like `Plan::total`: an estimate from an absurd length or a
+/// site's absurd size can't overflow the progress.
+fn sums(sizes: &[Option<u64>], i: usize) -> (u64, Option<u64>) {
+    let before = sizes[..i]
+        .iter()
+        .fold(0u64, |sum, s| sum.saturating_add(s.unwrap_or(0)));
+    let total = sizes
+        .iter()
+        .try_fold(0u64, |sum, s| s.map(|n| sum.saturating_add(n)));
+    (before, total)
+}
+
 /// Download `plan`'s streams with the engine, one after another, each over every connection it
 /// may open, into the files yt-dlp looks for. A stream already whole is kept; one with a resume
 /// state continues (its address asked for again through `relink`). `page` stands for every
@@ -777,6 +841,10 @@ enum Unlisted {
     Failed(String),
 }
 
+/// The most a playlist sent compressed may uncompress to: hours of pieces' addresses are a few
+/// megabytes.
+const PLAYLIST_MOST: usize = 64 << 20;
+
 /// The pieces of stream `s` (an HLS playlist fetched and read, DASH's as yt-dlp listed them),
 /// and the browser-like connection when the playlist only came on it (#1289: its site's bot
 /// check refused MDM's own connection; its pieces then start on it).
@@ -799,36 +867,33 @@ async fn list_pieces(
         .send()
         .await
         .map_err(|e| failed(e.to_string()))?;
-    let refused = !resp.status().is_success();
-    let (base, text, browser) = if refused
-        && browserlike::AVAILABLE
-        && browserlike::refuses_programs(resp.status(), resp.headers())
-    {
-        // Asked once more the way a browser connects, as a download's file is (#668).
-        let status = resp.status();
-        let refusal = || failed(format!("the server answered {status}"));
-        let b = Connection::new(opts, &s.url, &headers).map_err(|_| refusal())?;
-        let cancel = CancellationToken::new();
-        let mut answer = b
-            .get(s.url.clone(), headers, &cancel)
-            .await
-            .map_err(|_| refusal())?;
-        if !answer.status.is_success() {
-            return Err(refusal());
-        }
-        let mut body = Vec::new();
-        while let Some(chunk) = answer.chunk().await.map_err(|e| failed(e.to_string()))? {
-            body.extend_from_slice(&chunk);
-        }
-        let text = String::from_utf8_lossy(&body).into_owned();
-        (answer.url.clone(), text, Some(b))
-    } else if refused {
-        return Err(failed(format!("the server answered {}", resp.status())));
-    } else {
+    let status = resp.status();
+    // Ok: the playlist; Err: refused the way a site's bot check refuses a program's connection.
+    let own = if status.is_success() {
         // Its pieces' addresses are taken from where it ended up, as hlsnative takes them.
         let base = resp.url().clone();
-        let text = resp.text().await.map_err(|e| failed(e.to_string()))?;
-        (base, text, None)
+        let page = web_page(resp.headers());
+        // Sent compressed though MDM's connection asks for no coding (#3430): uncompressed.
+        let codings = tdm_engine::coding::codings(resp.headers()).unwrap_or_default();
+        let body = resp.bytes().await.map_err(|e| failed(e.to_string()))?;
+        let body = crate::pieces::uncoded(body.to_vec(), &codings, PLAYLIST_MOST)
+            .map_err(|e| failed(format!("it {e}")))?;
+        let text = String::from_utf8_lossy(&body).into_owned();
+        match page && !is_playlist(&text) {
+            true => Err(format!("the server answered {status} with a web page")),
+            false => Ok((base, text)),
+        }
+    } else if refused_as_program(status, resp.headers()) {
+        Err(format!("the server answered {status}"))
+    } else {
+        return Err(failed(format!("the server answered {status}")));
+    };
+    let (base, text, browser) = match own {
+        Ok((base, text)) => (base, text, None),
+        Err(why) => {
+            let (base, text, b) = browser_playlist(s, opts, headers, &why).await?;
+            (base, text, Some(b))
+        }
     };
     let pieces = crate::pieces::hls(&text, &base, extra, extra_key).map_err(|e| match e {
         U::Live => Unlisted::Helper(Helper::Live),
@@ -837,6 +902,76 @@ async fn list_pieces(
         U::BadIv => Unlisted::Failed("the playlist gives a key a malformed IV".into()),
     })?;
     Ok((pieces, browser))
+}
+
+/// Whether `status` is how a site's bot check may refuse a program's connection to a stream
+/// (#3370): Cloudflare's challenge, Akamai's page, a 412 (`refuses_programs`), or a plain 403
+/// that says nothing of itself. Anything else (404, 500) is no bot check.
+fn refused_as_program(status: reqwest::StatusCode, headers: &HeaderMap) -> bool {
+    status == reqwest::StatusCode::FORBIDDEN || browserlike::refuses_programs(status, headers)
+}
+
+/// An answer that is a web page (a bot check's challenge served as 200), by its type.
+fn web_page(headers: &HeaderMap) -> bool {
+    headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|t| t.trim_start().to_ascii_lowercase().starts_with("text/html"))
+}
+
+/// Whether `text` is an HLS playlist (its first line `#EXTM3U`, as hlsnative checks it).
+fn is_playlist(text: &str) -> bool {
+    text.trim_start_matches('\u{feff}')
+        .trim_start()
+        .starts_with("#EXTM3U")
+}
+
+/// The playlist MDM's own connection was refused (`why`), asked once more the way a browser
+/// connects, as a download's file is (#668, #3370): where it ended up, its text, and that
+/// connection, which its pieces then go on. Refused that way too, or no such connection in this
+/// build (Windows 7's): the stream is yt-dlp's to download, as every stream was before MDM's
+/// engine took them ([`Helper::Refused`]).
+async fn browser_playlist(
+    s: &Stream,
+    opts: &tdm_engine::Options,
+    headers: HeaderMap,
+    why: &str,
+) -> Result<(Url, String, Connection), Unlisted> {
+    let refused =
+        |more: &str| Unlisted::Helper(Helper::Refused(format!("the playlist: {why}{more}")));
+    if !browserlike::AVAILABLE {
+        return Err(refused(""));
+    }
+    let as_browser = |e: tdm_engine::Error| refused(&format!("; the way a browser connects: {e}"));
+    let b = Connection::new(opts, &s.url, &headers).map_err(as_browser)?;
+    let cancel = CancellationToken::new();
+    let mut answer = b
+        .get(s.url.clone(), headers, &cancel)
+        .await
+        .map_err(as_browser)?;
+    if !answer.status.is_success() {
+        return Err(refused(&format!(
+            "; the way a browser connects too ({})",
+            answer.status
+        )));
+    }
+    let page = web_page(&answer.headers);
+    let mut body = Vec::new();
+    while let Some(chunk) = answer
+        .chunk()
+        .await
+        .map_err(|e| Unlisted::Failed(format!("the playlist: {e}")))?
+    {
+        body.extend_from_slice(&chunk);
+        if body.len() > PLAYLIST_MOST {
+            return Err(Unlisted::Failed("the playlist is too large".into()));
+        }
+    }
+    let text = String::from_utf8_lossy(&body).into_owned();
+    if page && !is_playlist(&text) {
+        return Err(refused("; a web page the way a browser connects too"));
+    }
+    Ok((answer.url.clone(), text, b))
 }
 
 /// Stream `i` of `plan`, in pieces: listed, downloaded several at once into its pieces' folder
@@ -900,13 +1035,12 @@ fn fetch_pieces(
         }
         known[i] = shared.total(n, s.size);
         let sizes = sizes(plan, known);
-        let before: u64 = sizes[..i].iter().map(|s| s.unwrap_or(0)).sum();
-        let total = sizes.iter().copied().sum::<Option<u64>>();
+        let (before, total) = sums(&sizes, i);
         let connections = shared.connections();
         let speed: u64 = connections.iter().map(|c| c.speed).sum();
         let here = shared.segments(known[i].unwrap_or(0));
         report.progress(
-            before + shared.downloaded(),
+            before.saturating_add(shared.downloaded()),
             total,
             speed as f64,
             View {
@@ -933,8 +1067,7 @@ fn fetch_pieces(
     // The stream's pieces no longer grow (joined, stopped or failed): nothing to Preview of it.
     {
         let sizes = sizes(plan, known);
-        let before: u64 = sizes[..i].iter().map(|s| s.unwrap_or(0)).sum();
-        let total = sizes.iter().copied().sum::<Option<u64>>();
+        let (before, total) = sums(&sizes, i);
         report.progress(
             before.saturating_add(shared.downloaded()),
             total,
@@ -953,8 +1086,14 @@ fn fetch_pieces(
     match ended {
         Ok(crate::pieces::Ended::Done(size)) => {
             known[i] = Some(size);
+            // Pieces gone for good were skipped, as yt-dlp skips them (#3285): never silently.
+            let missing = shared.missing().len();
+            let joined = match missing {
+                0 => format!("{n} pieces"),
+                m => format!("{} of {n} pieces ({m} gone for good, skipped)", n - m),
+            };
             report.note(format!(
-                "Format {}: {n} pieces joined into {}",
+                "Format {}: {joined} joined into {}",
                 s.format_id,
                 s.path.display()
             ));
@@ -962,6 +1101,8 @@ fn fetch_pieces(
         }
         Ok(crate::pieces::Ended::Stopped) => Fetched::Stopped,
         Ok(crate::pieces::Ended::Failed(e)) => Fetched::Failed(e),
+        // Its first pieces refused both ways (#3370): yt-dlp's, as before 0.6.0.
+        Ok(crate::pieces::Ended::Refused(e)) => Fetched::Helper(Helper::Refused(e)),
         Err(_) => Fetched::Failed("the pieces stopped on an internal error".into()),
     }
 }
@@ -1001,11 +1142,10 @@ fn follow(
             known[i] = s.size;
         }
         let sizes = sizes(plan, known);
-        let before: u64 = sizes[..i].iter().map(|s| s.unwrap_or(0)).sum();
-        let total = sizes.iter().copied().sum::<Option<u64>>();
+        let (before, total) = sums(&sizes, i);
         let speed: u64 = s.connections.iter().map(|c| c.speed).sum();
         report.progress(
-            before + s.downloaded,
+            before.saturating_add(s.downloaded),
             total,
             speed as f64,
             View {
@@ -1064,6 +1204,24 @@ mod tests {
         assert_eq!(cookie_header(""), None);
     }
 
+    /// #2204: the values Python's `http.cookies` quoted (TikTok's `tt_chain_token`) go as the
+    /// site set them; its server answered the quoted one 403.
+    #[test]
+    fn cookies_quoted_by_python_go_as_they_were_set() {
+        assert_eq!(
+            cookie_header(
+                r#"ttwid=1%7Cabc; Domain=.tiktok.com; Path=/; Secure; tt_chain_token="tUg/x+y=="; Domain=.tiktok.com; Path=/"#
+            )
+            .as_deref(),
+            Some("ttwid=1%7Cabc; tt_chain_token=tUg/x+y==")
+        );
+        // Python's escapes inside the quotes: `\054` a comma, `\"` a quote.
+        assert_eq!(python_unquoted(r#""a\054b\"c""#), r#"a,b"c"#);
+        assert_eq!(python_unquoted(r#""""#), "");
+        assert_eq!(python_unquoted("plain"), "plain");
+        assert_eq!(python_unquoted("\""), "\"");
+    }
+
     fn youtube() -> Value {
         json!({
             "id": "aqz-KE-bpKQ", "ext": "mp4", "format_id": "399+258",
@@ -1095,6 +1253,109 @@ mod tests {
         });
         let p = plan(&v).unwrap();
         assert_eq!(p.total(), Some(u64::MAX));
+    }
+
+    /// #2980: streams whose site says no size, only a bitrate, have one from the start (the
+    /// bitrate times the page's length, as the Download video window shows it), so the progress
+    /// has a total before the second stream begins; without a bitrate or a length, none.
+    #[test]
+    fn a_stream_known_by_its_bitrate_has_a_size_from_the_start() {
+        let v = json!({
+            "id": "x", "ext": "mp4", "format_id": "1+2", "filename": "/v/x.mp4",
+            "duration": 100.0,
+            "requested_formats": [
+                {"format_id": "1", "ext": "mp4", "protocol": "https", "tbr": 800.0,
+                 "url": "https://x.test/1"},
+                {"format_id": "2", "ext": "m4a", "protocol": "https", "abr": 128.0,
+                 "vcodec": "none", "url": "https://x.test/2"}
+            ]
+        });
+        let p = plan(&v).unwrap();
+        assert_eq!(p.streams[0].size, Some(10_000_000));
+        assert_eq!(p.streams[1].size, Some(1_600_000));
+        assert!(!p.streams[0].exact);
+        assert_eq!(p.total(), Some(11_600_000));
+        // A stream with a picture that says only its sound's rate: no size from that.
+        let mut muxed = v.clone();
+        muxed["requested_formats"][1]["vcodec"] = json!("avc1");
+        assert_eq!(
+            plan(&muxed).unwrap().streams[1].size,
+            None,
+            "abr of a picture's stream"
+        );
+        let mut none = v.clone();
+        none["duration"] = Value::Null;
+        assert_eq!(plan(&none).unwrap().total(), None, "no length");
+        let mut said = v;
+        said["requested_formats"][0]["filesize"] = json!(123);
+        assert_eq!(
+            plan(&said).unwrap().streams[0].size,
+            Some(123),
+            "the site's size first"
+        );
+    }
+
+    /// #2992 review: `abr` is the sound's rate alone, so only a format that is sound alone
+    /// (`vcodec` "none") takes its size from it; one with picture and only `abr` gets none (it
+    /// would be about a tenth of the real size), and `tbr` still counts for any format.
+    #[test]
+    fn only_sound_alone_takes_its_size_from_abr() {
+        let one = |f: Value| {
+            let mut v = json!({
+                "id": "x", "ext": "mp4", "format_id": "1", "filename": "/v/x.mp4",
+                "duration": 100.0, "protocol": "https", "url": "https://x.test/1"
+            });
+            v.as_object_mut()
+                .unwrap()
+                .extend(f.as_object().unwrap().clone());
+            plan(&v).unwrap().streams[0].size
+        };
+        assert_eq!(
+            one(json!({"abr": 128.0, "vcodec": "none"})),
+            Some(1_600_000),
+            "sound alone"
+        );
+        assert_eq!(
+            one(json!({"abr": 128.0, "vcodec": "avc1.4d401f"})),
+            None,
+            "picture and sound, only abr"
+        );
+        assert_eq!(one(json!({"abr": 128.0})), None, "no vcodec, only abr");
+        assert_eq!(
+            one(json!({"tbr": 800.0, "abr": 128.0, "vcodec": "avc1.4d401f"})),
+            Some(10_000_000),
+            "tbr for a muxed format"
+        );
+    }
+
+    /// #2992 review: a format taken again by its id (`stream_of`, the part server's way) gets no
+    /// estimate, so its read-ahead hint rests only on a size the site gave.
+    #[test]
+    fn a_format_taken_again_has_no_estimate() {
+        let v = json!({
+            "id": "x", "ext": "mp4", "format_id": "1", "filename": "/v/x.mp4",
+            "duration": 100.0, "protocol": "https", "tbr": 800.0, "url": "https://x.test/1"
+        });
+        assert_eq!(plan(&v).unwrap().streams[0].size, Some(10_000_000));
+        let f = format_of(&v, "1").unwrap();
+        assert_eq!(stream_of(f).unwrap().size, None);
+    }
+
+    /// #2992 review: the progress's sums saturate like `Plan::total` (an absurd length or size
+    /// can't overflow them), and the segments' offsets with them.
+    #[test]
+    fn the_progress_sums_saturate() {
+        let sizes = [Some(u64::MAX - 1), Some(5), None];
+        assert_eq!(sums(&sizes, 2), (u64::MAX, None));
+        assert_eq!(sums(&sizes[..2], 1), (u64::MAX - 1, Some(u64::MAX)));
+        let now = [SegmentView {
+            start: 0,
+            cursor: 3,
+            end: 10,
+        }];
+        let seg = segments(&[Some(u64::MAX - 1), Some(20)], 1, &now);
+        assert_eq!(seg[1].start, u64::MAX - 1);
+        assert_eq!(seg[1].end, u64::MAX);
     }
 
     #[test]
@@ -1193,6 +1454,69 @@ mod tests {
         );
         assert!(!wait_until(None, &|n| said.borrow_mut().push(n), &|| false));
         assert_eq!(said.borrow().len(), 1);
+    }
+
+    /// #3370: a playlist refused to MDM's own connection with a plain 403 (no Cloudflare header
+    /// to tell a bot check by) is asked the way a browser connects, and its pieces go on that
+    /// connection; refused that way too, the stream is yt-dlp's. A playlist that isn't there
+    /// (404) is no bot check: it fails as before.
+    #[test]
+    fn a_playlist_a_bot_check_refuses_is_asked_as_a_browser_then_left_to_yt_dlp() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let opts = tdm_engine::Options::default();
+        let list = |path: &str| {
+            let s = Stream {
+                format_id: "hls-720p".into(),
+                path: PathBuf::from("v.mp4"),
+                size: None,
+                exact: false,
+                url: Url::parse(&lab.url(path)).unwrap(),
+                headers: Vec::new(),
+                kind: Kind::Hls {
+                    extra: None,
+                    extra_key: None,
+                },
+                available_at: None,
+            };
+            match rt.block_on(list_pieces(&s, &opts)) {
+                Ok((pieces, browser)) => {
+                    format!(
+                        "{} pieces, browser-like {}",
+                        pieces.len(),
+                        browser.is_some()
+                    )
+                }
+                Err(Unlisted::Helper(h)) => format!("yt-dlp's: {h:?}"),
+                Err(Unlisted::Failed(e)) => format!("failed: {e}"),
+            }
+        };
+        let got = list("/hls/720p/index.m3u8?refuse_programs=403");
+        if browserlike::AVAILABLE {
+            assert_eq!(got, "3 pieces, browser-like true");
+        } else {
+            assert!(got.starts_with("yt-dlp's: Refused("), "{got}");
+        }
+        let got = list("/hls/720p/index.m3u8?refuse=403");
+        assert!(
+            got.starts_with("yt-dlp's: Refused(\"the playlist: the server answered 403 Forbidden"),
+            "{got}"
+        );
+        // The lab's refusal kept to one client's address (the Linux test machine's yt-dlp is let
+        // through): MDM's, here 127.0.0.1, is refused only when it is that address.
+        let got = list("/hls/720p/index.m3u8?refuse=403&refuse_from=127.0.0.1");
+        assert!(got.starts_with("yt-dlp's: Refused("), "{got}");
+        assert_eq!(
+            list("/hls/720p/index.m3u8?refuse=403&refuse_from=127.0.0.2"),
+            "3 pieces, browser-like false"
+        );
+        assert_eq!(
+            list("/hls/720p/gone.m3u8"),
+            "failed: the playlist: the server answered 404 Not Found"
+        );
+        assert_eq!(list("/hls/720p/index.m3u8"), "3 pieces, browser-like false");
     }
 
     #[test]

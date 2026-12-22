@@ -4306,7 +4306,15 @@ async function videoPick(m, sender) {
   // The token and the row's number from the page, nothing else: private or not and the
   // container are the tab's, as the browser says; the app checks them against the lookup's.
   const reply = await native({
-    videoPick: { token: m.token, choice: m.choice, ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}) },
+    videoPick: {
+      token: m.token,
+      choice: m.choice,
+      ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}),
+      ...(typeof m.subLang === "string" ? { subLang: m.subLang } : {}),
+      ...(typeof m.subAuto === "boolean" ? { subAuto: m.subAuto } : {}),
+      // The menu's Subtitles only (#2731).
+      ...(m.subsOnly === true ? { subsOnly: true } : {}),
+    },
     private: Boolean(tab.incognito),
   });
   return reply.lookup && typeof reply.lookup === "object" ? { lookup: reply.lookup } : { fallback: true };
