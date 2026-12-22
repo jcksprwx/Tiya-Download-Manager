@@ -22,6 +22,7 @@ pub mod pac;
 pub mod planner;
 pub mod remotezip;
 pub mod repair;
+pub mod ruleheaders;
 pub mod server;
 pub mod sites;
 #[doc(hidden)]

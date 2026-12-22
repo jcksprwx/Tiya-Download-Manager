@@ -550,6 +550,15 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
+    /// The same dialog's "Stack download windows in a corner of the screen" (#3020): progress
+    /// and Download complete windows open in a stack in the bottom corner of the main window's
+    /// screen. Off, they open over the main window as before. On.
+    pub stack_download_windows: bool,
+    /// Where the user last moved each kind of download window (#2728: "progress", "complete",
+    /// "group-done"): its top left corner in screen pixels. The next window of that kind opens
+    /// there (inside the screen), stacked or not, after a restart too. A kind not listed opens in
+    /// the stack (or over the main window, the stack turned off).
+    pub download_window_places: Vec<(String, [i32; 2])>,
     /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
     /// details last left them (#2759): the next window opens so, after a restart too. Shown.
     pub progress_details: bool,
@@ -1031,6 +1040,8 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
+            stack_download_windows: true,
+            download_window_places: Vec::new(),
             progress_details: true,
             only_add_to_queue: false,
             start_immediately: true,

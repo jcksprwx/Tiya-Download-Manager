@@ -823,7 +823,6 @@ fn put_in_place(new: &Path, exe: &Path) -> Result<(), Error> {
 /// `root/<version>/`, the folder a build is unpacked into, made; a version that isn't a plain
 /// folder name is refused.
 fn version_folder(root: &Path, version: &str) -> Result<PathBuf, Error> {
->>>>>>> 6c3a6bc2
     if version.is_empty() || version.contains(['/', '\\', ':']) || version.starts_with('.') {
         return Err(Error::BadRelease(format!("version {version:?}")));
     }

@@ -644,7 +644,7 @@ const SCRIPT_LANGS: &[(&str, &str)] = &[
     ("si", "si"),
 ];
 
-/// Marks that neither the interface font nor the script fonts have (✔ ✖ ↩ ⇧ ⌘ ⌥ ⌦, and → on
+/// Marks that neither the interface font nor the script fonts have (✔ ✖ ↩ ⇧ ⌘ ⌥ ⌫, and → on
 /// Linux: #185): the system's symbol fonts, last in every family's chain, in every language,
 /// each one that is there. macOS keeps ✔ and ✖ in Zapf Dingbats, not in Apple Symbols.
 #[cfg(windows)]
@@ -653,8 +653,11 @@ const SYMBOL_FONTS: &[&str] = &["seguisym.ttf"];
 const SYMBOL_FONTS: &[&str] = &["Apple Symbols.ttf", "ZapfDingbats.ttf"];
 /// Linux: the font fontconfig picks for those marks (glyph_tests lists every one the windows
 /// draw; a new one goes here too).
-#[cfg(not(any(windows, target_os = "macos")))]
-const SYMBOL_PATTERN: &str = ":charset=2024 2192 21a9 21e7 2318 2325 2326 2714 2716";
+#[cfg(any(
+    not(any(windows, target_os = "macos")),
+    all(test, feature = "android-core")
+))]
+const SYMBOL_PATTERN: &str = ":charset=2024 2192 21a9 21e7 2318 2325 232b 2714 2716";
 
 /// The symbol fonts' bytes, in fallback order ([`SYMBOL_FONTS`], [`SYMBOL_PATTERN`]).
 fn symbol_fonts() -> Vec<Vec<u8>> {
@@ -3158,6 +3161,21 @@ mod font_file_tests {
 /// "✔ Connected" in the browser offer window; "→" on Linux).
 #[cfg(test)]
 mod glyph_tests {
+
+    /// The signs of a Mac's keys (`chrome::mac_keys`) are in its symbol fonts.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_macs_key_symbols_have_a_font() {
+        let fonts = super::symbol_fonts();
+        for c in "⌘⇧⌥⌃⌫↩⎋⇥↑↓←→⇞⇟↖↘".chars() {
+            let c = c.to_string();
+            assert!(
+                fonts.iter().any(|f| super::covers(f.bytes(), f.index, &c)),
+                "{c} is in none of {:?}",
+                super::SYMBOL_FONTS
+            );
+        }
+    }
 
     /// A fonts folder holding only these files of Windows' own (copied from C:\Windows\Fonts),
     /// or None where one of them isn't installed.

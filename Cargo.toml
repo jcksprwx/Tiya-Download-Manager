@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # The fuzz targets are a workspace of their own (nightly, libFuzzer): see fuzz/Cargo.toml.
-exclude = ["fuzz"]
+exclude = ["fuzz", "third_party"]
 
 [workspace.package]
 version = "1.2.0"
@@ -261,6 +261,10 @@ overflow-checks = false
 # after the frame's last paint, not at a dialog's paint inside it (#1639).
 # craft-libs can take the same commits to share one egui again.
 [patch.crates-io]
+# minidumper 0.11.0 (the crash monitor's server) as published, with one change (third_party/
+# minidumper, its Cargo.toml says which): it waits for the app's messages instead of waking every
+# 10 ms to look, about a hundred times a second for as long as MDM runs (#3542).
+minidumper = { path = "third_party/minidumper" }
 # librqbit 9.1.0 with per-torrent rate limits that change while a torrent runs (#39), and a
 # magnet lookup's progress counted (#92), and every socket bound to one address (`bind_ip`,
 # #143), and every HTTP client of a session built through MDM's TLS setup (`configure_http_client`:

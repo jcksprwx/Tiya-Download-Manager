@@ -1569,6 +1569,20 @@ fn next_trim(done: u32) -> Duration {
     }
 }
 
+/// The hidden clock's wait while nothing goes on (#3538, `App::hidden_tick`): one look every
+/// 10 s, where it was two a second. A queue's start time cuts it short.
+const HIDDEN_IDLE_TICK: Duration = Duration::from_secs(10);
+
+/// The hidden clock's wait: a second while something goes on (`busy`), else until the next
+/// queue's start (`next_start`, at least a second away) or [`HIDDEN_IDLE_TICK`].
+fn hidden_tick(busy: bool, next_start: Option<Duration>) -> Duration {
+    const BUSY: Duration = Duration::from_secs(1);
+    if busy {
+        return BUSY;
+    }
+    next_start.map_or(HIDDEN_IDLE_TICK, |left| left.clamp(BUSY, HIDDEN_IDLE_TICK))
+}
+
 /// Started with the session (#226), the window waits hidden until the notification area is
 /// known: MDM's own tray icon created and a tray there to show it. A desktop's tray can come
 /// after MDM (GNOME's AppIndicator extension at sign-in answered 11.5 s after MDM's icon, on
@@ -1889,6 +1903,10 @@ pub struct App {
     /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
     /// Add URL gave.
     page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
+    /// The sign-in typed in Add URL for a web page whose files went to Link grabber, by the
+    /// address of each file on the page's own site (`crate::pagefiles::same_site`): their
+    /// look-ups and downloads go with it. Only while MDM runs, never written to the disk.
+    grab_logins: std::collections::HashMap<String, (String, String)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
     /// When `follow_assistive_technology` last asked (#131).
@@ -2262,6 +2280,20 @@ pub struct RequestParts {
     pub opts: Options,
 }
 
+impl RequestParts {
+    /// The options for what a helper finds behind `url` (a page's streams or pictures, a
+    /// service's files), which come with headers of their own: the User-Agent `url` is asked
+    /// with, and no site rule's headers.
+    fn for_helper(self, url: &url::Url) -> Options {
+        let mut opts = self.opts;
+        let agent = opts.rule_headers.take().and_then(|r| r.agent_at(url));
+        if let Some(agent) = agent.as_ref().and_then(|a| a.to_str().ok()) {
+            crate::requestedit::choose_agent(&mut opts, agent.to_owned());
+        }
+        opts
+    }
+}
+
 /// A torrent's event log line once the public tracker list (#1776) was added to it: how many of
 /// its trackers were new (none: no line); None, a private torrent, which never gets them. The
 /// same for a torrent being added and one already in the list.
@@ -2622,21 +2654,20 @@ fn add_checksum(
     }
 }
 
-/// What the browser's quality menu leaves to the Download video window (the button's click, as
-/// before it): everything in a run without a window, a Google Drive file's player (#34: the
-/// file itself, as uploaded, which the click's command downloads), and an address not on the
-/// web (the browser's host sends none).
-pub(crate) fn menu_needs_window(cmd: &ipc::Command, headless: bool) -> bool {
-    headless
-        || cmd.video_lookup.as_ref().is_some_and(|ask| {
-            !(ask.address.starts_with("http://") || ask.address.starts_with("https://"))
-                || drive_file_behind_player(&ipc::Command {
-                    video_page: Some(ask.address.clone()),
-                    referer: cmd.referer.clone(),
-                    ..Default::default()
-                })
-                .is_some()
-        })
+/// What the browser's quality menu leaves to the button's click, as before it: a Google Drive
+/// file's player (#34: the file itself, as uploaded, which the click's command downloads), and an
+/// address not on the web (the browser's host sends none). A run without a window answers the
+/// menu as any other: the quality is chosen in the browser.
+pub(crate) fn menu_needs_window(cmd: &ipc::Command) -> bool {
+    cmd.video_lookup.as_ref().is_some_and(|ask| {
+        !(ask.address.starts_with("http://") || ask.address.starts_with("https://"))
+            || drive_file_behind_player(&ipc::Command {
+                video_page: Some(ask.address.clone()),
+                referer: cmd.referer.clone(),
+                ..Default::default()
+            })
+            .is_some()
+    })
 }
 
 /// Where a video just added goes ([`video_goes`]).
@@ -3236,6 +3267,7 @@ impl App {
             category_for_file_info: None,
             grabber: None,
             page_files: Vec::new(),
+            grab_logins: Default::default(),
             link_parts: Default::default(),
             assistive_checked: None,
             extracts: Default::default(),
@@ -4564,6 +4596,28 @@ impl App {
                 self.metered_gate.forget(&spec.hash);
                 changed = true;
             }
+            // A finished torrent fetching pieces with no Start of the person's (its files changed
+            // under it while it was shared): out of sight, under a row that says Complete, which
+            // Stop found not running (#3308). It is held paused and stopped instead, as after a
+            // Recheck that finds pieces missing (below); Resume fetches them, seen. An action on
+            // it, or a Recheck's or a change of files' outcome still to read, settles it there.
+            let fetching_unseen = i.status == Status::Complete
+                && i.live.is_none()
+                && st.phase == tdm_torrent::Phase::Downloading
+                && !self.torrent_host.busy(&spec.hash)
+                && !self.torrent_resync.contains_key(&spec.hash);
+            if fetching_unseen {
+                i.status = Status::Stopped;
+                i.downloaded = st.done;
+                i.size = Some(st.total);
+                let (t2, hash) = (t.clone(), spec.hash.clone());
+                self.rt.spawn(async move {
+                    let _ = t2.pause(&hash).await;
+                });
+                self.metered_gate.forget(&spec.hash);
+                changed = true;
+                self.dirty = true;
+            }
             // Its row says whether it shares now, and why not when it waits (#2577).
             use crate::torrents::ShareNow;
             let asking = self
@@ -4594,6 +4648,15 @@ impl App {
             if let Some(why) = stopped {
                 tracing::info!("torrents: a seeding limit stopped a torrent's sharing: {why:?}");
                 i.note(sharing_stopped_note(why));
+            }
+            if fetching_unseen {
+                tracing::info!(
+                    "torrents: {hash}, finished, was fetching pieces it no longer had: stopped"
+                );
+                i.note(crate::i18n::t(
+                    // i18n: event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+                    "Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.",
+                ));
             }
             // After a Recheck or a change of files (`torrent_outcomes`), once the session has
             // checked it: the list's numbers are the session's. One not running in the list
@@ -5224,6 +5287,12 @@ impl App {
             // starts again (renderer.rs).
             #[cfg(gpu)]
             "renderer-lost" if crate::offscreen() => crate::renderer::test_device_lost(),
+            // `gpu-busy:<ms>`: that much work queued on the graphics card, as a card held up by
+            // its driver does (#3345's checks: a new window doesn't wait for it).
+            #[cfg(gpu)]
+            "gpu-busy" if crate::offscreen() => {
+                crate::renderer::test_gpu_busy(tab.parse().unwrap_or(5000));
+            }
             // The first start's setup, at its first step or at the one named (setup:helpers);
             // `helpers` is its helpers' step (the window that offered them before #1839).
             "setup" | "helpers" => {
@@ -5291,16 +5360,17 @@ impl App {
             }
             "torrent-settings" => {
                 self.run(Cmd::TorrentSettings, None, ctx);
-                if tab == "trackers"
-                    && let Some(t) = &mut self.torrent_settings
-                {
-                    t.open_own_trackers();
-                }
-                // torrent-settings:banned: its Banned peers window (#2738, the docs' screenshots).
-                if tab == "banned"
-                    && let Some(t) = &mut self.torrent_settings
-                {
-                    t.open_banned();
+                // torrent-settings:<tab> (general, sharing, connection, peers, trackers): that
+                // tab; :own-trackers and :banned: its Own trackers or Banned peers window over
+                // the tab with its button (#2738, the docs' screenshots).
+                if let Some(t) = &mut self.torrent_settings {
+                    match tab {
+                        "own-trackers" => t.open_own_trackers(),
+                        "banned" => t.open_banned(),
+                        _ => {
+                            t.open_tab(tab);
+                        }
+                    }
                 }
             }
             // The first download's Peers tab → Add peers... (a torrent, #2738); `add-peers:<a>,<b>`
@@ -5851,28 +5921,6 @@ impl App {
             crate::dialogs::tell("Tiya Download Manager", why);
             return;
         }
-        // Without a window (#157): an address, magnet or .torrent is added as a paired device's
-        // is (no Download File Info, no Add torrent); nothing else opens anything.
-        if self.headless {
-            if cmd.start_queue {
-                self.start_queue(0);
-            }
-            if cmd.url.is_some() {
-                let answer = self.remote_add(cmd);
-                tracing::info!("headless: added: {answer}");
-            }
-            return;
-        }
-        // The startup entry's (#226) or browser host's (#1333): this start began in the tray
-        // (lib.rs), or MDM already ran; either way the window stays where it is.
-        if cmd.startup || cmd.hidden {
-            return;
-        }
-        if let Some(name) = cmd.show.as_deref() {
-            self.show_window(ctx);
-            self.show_named(name, ctx);
-            return;
-        }
         // The download button over a Google Drive file's player: the file itself, as it was
         // uploaded (segmented and resumable), not the player's re-encoded streams (#34).
         let mut cmd = cmd;
@@ -5889,6 +5937,31 @@ impl App {
         {
             cmd.url = Some(file);
             cmd.silent = true;
+        }
+        // Without a window (#157): an address, magnet or .torrent is added as a paired device's
+        // is (no Download File Info, no Add torrent), a video's page as a video at its best
+        // quality (no Download video window); nothing else opens anything.
+        if self.headless {
+            if cmd.start_queue {
+                self.start_queue(0);
+            }
+            if let Some(page) = cmd.video_page.clone() {
+                self.add_video_page(&page, cmd);
+            } else if cmd.url.is_some() {
+                let answer = self.remote_add(cmd);
+                tracing::info!("headless: added: {answer}");
+            }
+            return;
+        }
+        // The startup entry's (#226) or browser host's (#1333): this start began in the tray
+        // (lib.rs), or MDM already ran; either way the window stays where it is.
+        if cmd.startup || cmd.hidden {
+            return;
+        }
+        if let Some(name) = cmd.show.as_deref() {
+            self.show_window(ctx);
+            self.show_named(name, ctx);
+            return;
         }
         // The browser's download button over a video: the Download video window, looking the
         // page up at once. The main window stays where it is (hidden, minimized): only the
@@ -6152,12 +6225,7 @@ impl App {
                 headers.insert(name, v);
             }
         }
-        // A site rule's headers (#1778): each replaces the browser's of its name. A User-Agent
-        // among them, or the rule's own, is the download's.
         let site = self.settings.site_settings(url);
-        let mut chosen = None;
-        crate::requestedit::add_headers(&mut headers, &mut chosen, &site.headers);
-        let chosen = site.user_agent.clone().or(chosen);
         // The browser's own User-Agent when it handed the download over, else the one set in
         // Options, else the automatic one (the default browser's, #668).
         let own = self.settings.own_user_agent();
@@ -6221,6 +6289,9 @@ impl App {
                 .and_then(|p| url::Url::parse(p).ok()),
             // A site rule: the way a browser connects from the first request (#1778).
             browser_first: site.browser_like,
+            // The site rules' headers and User-Agent (#1778), each for the addresses its rule
+            // names: they replace the browser's of their names there.
+            rule_headers: tdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -6229,8 +6300,13 @@ impl App {
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
         // Options': no other is tried in its place.
-        if let Some(agent) = chosen {
-            crate::requestedit::choose_agent(&mut opts, agent);
+        if opts
+            .rule_headers
+            .as_ref()
+            .is_some_and(|r| r.agent_at(url).is_some())
+        {
+            opts.agent_fallback = None;
+            opts.own_agent = None;
         }
         RequestParts { headers, opts }
     }
@@ -6437,7 +6513,8 @@ impl App {
     /// A download that starts opens its progress window, as Options → Downloads → Customize
     /// "Download progress" dialog says (#1041), minimized when it says so (#1966).
     fn progress_window(&mut self, id: u64) {
-        if self.progress.iter().any(|p| p.id == id) {
+        // No windows in a headless run: nothing would ever show it, or close it.
+        if self.headless || self.progress.iter().any(|p| p.id == id) {
             return;
         }
         let mut p = Progress::new(id, self.settings.show_complete)
@@ -7583,6 +7660,16 @@ impl App {
         crate::unix::withdraw_main_window();
         self.hidden = true;
         self.start_trimming();
+        tracing::info!("hidden in the notification area");
+        #[cfg(target_os = "macos")]
+        if self.settings.hide_dock_on_close
+            && self
+                .tray
+                .as_ref()
+                .is_some_and(|t| t.icon_now() == crate::tray::Icon::There)
+        {
+            crate::unix::macos_show_in_dock(false);
+        }
     }
 
     /// Hidden, the window's memory sits unused until it shows again: give it back to the system
@@ -8024,13 +8111,57 @@ impl App {
         // Hidden, the window gets no paint messages: keep the clock (queues, scheduler,
         // download limits) running.
         if self.hidden {
-            ctx.request_repaint_after(Duration::from_secs(1));
             if self.trim_when_hidden.is_some_and(|t| Instant::now() >= t) {
                 trim_memory();
                 self.trims_since_hidden += 1;
                 self.trim_when_hidden = Some(Instant::now() + next_trim(self.trims_since_hidden));
             }
+            // macOS, hidden: the Dock icon shows (#1125) unless the user asked to hide it and the
+            // menu bar shows MDM's icon, the way back. A start at login begins without it (no
+            // Dock tile bouncing as the session opens) and gets it here once the menu bar answered.
+            #[cfg(target_os = "macos")]
+            if self.tray_wait.is_none() {
+                let icon_there = self
+                    .tray
+                    .as_ref()
+                    .is_some_and(|t| t.icon() == crate::tray::Icon::There);
+                crate::unix::macos_show_in_dock(!(self.settings.hide_dock_on_close && icon_there));
+            }
+            ctx.request_repaint_after(self.hidden_tick());
         }
+    }
+
+    /// How often the clock runs while the window is hidden ([`HIDDEN_TICK`]): once a second
+    /// while anything goes on, else seldom (#3538: an idle MDM in the notification area ran its
+    /// clock twice a second, and never let the computer rest). Nothing in it is late for that:
+    /// what arrives (a browser's download, a copied link, the icon's menu) wakes the window, and
+    /// a queue's start time cuts the wait short. The end of each tick asks no sooner.
+    fn hidden_tick(&self) -> Duration {
+        let now = crate::clock::now().naive_local();
+        let next_start = self
+            .queues
+            .iter()
+            .filter(|q| !q.running)
+            .filter_map(|q| crate::wake::next_start(&q.schedule, now))
+            .min()
+            .and_then(|at| (at - now).to_std().ok());
+        hidden_tick(self.hidden_busy(), next_start)
+    }
+
+    /// Something goes on that the hidden clock follows each second: a download running or
+    /// finishing, a queue running, a torrent sharing with peers, a window (a progress window, a
+    /// notice) or one waiting to show.
+    fn hidden_busy(&self) -> bool {
+        self.busy_downloads() > 0
+            || self.queues.iter().any(|q| q.running)
+            || !self.progress.is_empty()
+            || self.notice.is_some()
+            || self.hold.next_pass(Instant::now()).is_some()
+            || self.items.iter().any(|i| {
+                i.torrent
+                    .as_ref()
+                    .is_some_and(|t| t.peers > 0 || t.up_speed > 0.0)
+            })
     }
 
     /// While an assistive technology is listening (a screen reader running, #131), every window
@@ -9244,8 +9375,11 @@ impl App {
         // while it is first read: a browser's look-up is then not shared, the window looks up).
         let merge = crate::helperstatus::latest().is_some_and(|s| s.found.ffmpeg.is_some());
         let (dialog, shared) = match page {
+            // The folder and file name an automation request gave (#3163); the browser's
+            // button gives neither.
             Some((page, cmd)) => (
-                crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone()),
+                crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone())
+                    .with_given(cmd.dir.as_deref(), cmd.name.as_deref()),
                 self.lookups
                     .lock()
                     .for_dialog(page, &cmd, merge, std::time::Instant::now()),
@@ -9261,6 +9395,64 @@ impl App {
             .with_music_folder(music)
             .with_shared_lookup(shared)
             .with_size(self.settings.video_size)
+    }
+
+    /// A video's page in a run without a window (`--headless`), where the Download video window
+    /// would ask for the quality: the best one, as that window and the browser's button start on,
+    /// in Options' language, container, subtitles and folder, named after its page. yt-dlp reads
+    /// the page as the download starts, so what goes wrong (no yt-dlp, a page without a video)
+    /// is said by the download itself, in the list.
+    fn add_video_page(&mut self, page: &str, cmd: ipc::Command) {
+        use tdm_tools::video::{Container, Subs};
+        let (address, context) = crate::videodlg::page_context(page, cmd);
+        let Some(url) = url::Url::parse(address.trim())
+            .ok()
+            .filter(|u| matches!(u.scheme(), "http" | "https"))
+        else {
+            tracing::warn!("headless: a video's page not on the web, not added");
+            return;
+        };
+        if context.video_part_from.is_some() {
+            // Its end is chosen in the window only.
+            tracing::info!("headless: a part of a video was asked for: the whole video is added");
+        }
+        let ffmpeg = crate::helperstatus::latest().is_some_and(|s| s.found.ffmpeg.is_some());
+        let (selector, ext) = crate::playlistdlg::best(ffmpeg);
+        let (container, ext) = match self.settings.video_container {
+            Container::Mkv if ffmpeg => (Container::Mkv, "mkv"),
+            _ => (Container::Mp4, ext),
+        };
+        let stem = crate::videodlg::title_given(&context).map_or_else(
+            || {
+                let name = tdm_engine::naming::file_name(None, &url);
+                crate::videodlg::without_media_extension(&name).to_owned()
+            },
+            str::to_owned,
+        );
+        let name = format!("{}.{ext}", tdm_engine::naming::sanitize(&stem));
+        let folder = self.settings.save_dir(Category::Video, &self.downloads);
+        let pref = &self.settings.video_subs;
+        let add = crate::videodlg::VideoAdd {
+            page: url,
+            selector,
+            dest: folder.join(name),
+            category: Category::Video,
+            size: None,
+            start_now: !self.settings.only_add_to_queue,
+            context,
+            subs: Subs {
+                embed: pref.embed && ffmpeg,
+                ..pref.clone()
+            },
+            remember: None,
+            preloaded: None,
+            named: false,
+            duration: None,
+            part: None,
+            container,
+        };
+        self.add_video_checked(add, true);
+        tracing::info!("headless: a video's page added");
     }
 
     /// Download video from a page → Download Now / Later; or the browser's quality menu's
@@ -9357,7 +9549,7 @@ impl App {
     /// into the main queue instead, with no queue panel either).
     fn quality_menu(&mut self, cmd: &ipc::Command) -> ipc::api::VideoLookupAnswer {
         use ipc::api::{VideoLookupAnswer, lookup};
-        if menu_needs_window(cmd, self.headless) {
+        if menu_needs_window(cmd) {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         }
         self.lookups.lock().set_sub_pref(&self.settings.video_subs);
@@ -9375,12 +9567,20 @@ impl App {
                 crate::videolookup::HELPERS_WAIT,
             )
         };
-        if let Some(answer) = self.lookups.answer(cmd, &self.rt, self.headless, helpers) {
+        if let Some(answer) = self.lookups.answer(cmd, &self.rt, helpers) {
             return answer;
         }
         let Some(pick) = &cmd.video_pick else {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         };
+        // Leave an already-open dialog (and any edits in it) alone. Do this before taking the
+        // browser's one-use lookup so it can retry once the dialog is closed.
+        // A silent hand-over (`/n`, as every other command takes it) never waits for the window.
+        // Nor does a run without one.
+        let confirm = self.settings.show_start_dialog && !cmd.silent && !self.headless;
+        if confirm && self.video_dlg.is_some() {
+            return VideoLookupAnswer::of(lookup::BUSY);
+        }
         let folder = self.settings.save_dir(Category::Video, &self.downloads);
         // A sound-only choice saves in Music, as in the Download video window (#611).
         let music = (!Category::Music.deleted())
@@ -9533,7 +9733,9 @@ impl App {
         // downloads the video itself.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             tdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -9706,7 +9908,9 @@ impl App {
         // under the gallery's own limit, else the Speed Limiter's for one file.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             tdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -10023,7 +10227,7 @@ impl App {
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
             .request_parts(&url, None, &Default::default(), true)
-            .opts;
+            .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
         let _guard = rt.enter();
@@ -11226,6 +11430,11 @@ impl App {
             self.dirty = true;
             return line(&ApiAnswer { api: on });
         }
+        // A video's page from the MCP server's add_download (#3163), asking whether Download
+        // video opened: whatever the automation API's switch, as an add.
+        if !cmd.remote && cmd.video_page.is_some() && cmd.video_page_answer {
+            return self.answer_video_page(cmd, ctx);
+        }
         // An add carrying the checksum its finished file must have (the command line's
         // `--checksum`): read before the automation API's switch, as an add itself is — the
         // command line's `/d` adds with the switch off. One that can't be read is answered
@@ -11407,9 +11616,15 @@ impl App {
         match a.act.as_str() {
             "open" | "copy-file" | "share" if !complete => Answer::not(why::CANT),
             "share" if !crate::fileclip::CAN_SHARE => Answer::not(why::UNSUPPORTED),
-            "open" | "copy-file" | "share" if missing() => Answer::not(why::MISSING),
-            // An off-screen run (the tests) opens nothing on the person's screen: it logs.
-            "open" | "folder" if crate::offscreen() => {
+            // An archive MDM extracted and then removed (#3391): Open opens the folder its files
+            // went to (`dialogs::open_download_in_front`), as Open in the list does.
+            "open" if missing() && crate::extractq::extracted_to(&dest).is_none() => {
+                Answer::not(why::MISSING)
+            }
+            "copy-file" | "share" if missing() => Answer::not(why::MISSING),
+            // An off-screen run, and this crate's tests, open nothing on the person's screen: it
+            // logs.
+            "open" | "folder" if crate::hands_off() => {
                 tracing::info!("{} (off-screen, not opened): {}", a.act, dest.display());
                 Answer::done()
             }
@@ -11516,6 +11731,37 @@ impl App {
             });
         }
         self.handle_command(cmd.clone(), ctx);
+        line(&AddAnswer::default())
+    }
+
+    /// A video's page sent with `video_page_answer` (the MCP server's add_download, #3163): the
+    /// Download video window opens for it as for the browser's button, and the answer says it
+    /// did. Without a window (`--headless`), or in an edition that doesn't download from the
+    /// site, nothing opens and the answer says why.
+    fn answer_video_page(&mut self, cmd: &ipc::Command, ctx: &egui::Context) -> String {
+        use ipc::api::{AddAnswer, ErrorAnswer, line};
+        let page = cmd.video_page.as_deref().unwrap_or_default();
+        if let Some(why) = crate::edition::refused(page) {
+            return line(&ErrorAnswer {
+                error: why,
+                code: None,
+            });
+        }
+        if self.headless {
+            return line(&ErrorAnswer {
+                error: "MDM runs without a window (headless), so the Download video window can't \
+                        open"
+                    .into(),
+                code: Some(ipc::api::NO_WINDOW.into()),
+            });
+        }
+        self.handle_command(cmd.clone(), ctx);
+        // An answered command skips the frame's unhide for commands that open a window (macOS:
+        // a hidden app draws none), as the quality menu's choice does.
+        #[cfg(all(target_os = "macos", not(test)))]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
         line(&AddAnswer::default())
     }
 
@@ -14507,6 +14753,10 @@ impl App {
                         Why::FrozeInDriver => {
                             off("The window froze inside the graphics driver with it")
                         }
+                        // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed inside the graphics card's driver while it drew with that graphics system ("it": Direct3D), so MDM draws with OpenGL now
+                        Why::CrashedInDriver => {
+                            off("MDM crashed inside the graphics driver with it")
+                        }
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
                         Why::EndedEarly => off("Its last start ended before its first frame"),
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
@@ -16368,29 +16618,10 @@ impl App {
                 chosen = Some((Cmd::BatchClipboard, None));
             }
         }
-        // Delete removes the selected downloads, Shift+Delete with their files (both ask first);
-        // not while a text box (Find, a filter) has the keys.
-        if chosen.is_none()
-            && self.popup.is_none()
-            && self.open_menu.is_none()
-            && ctx.memory(|m| m.focused().is_none())
-        {
-            // On Windows egui reports Shift+Delete as Cut (Ctrl+X is Cut too, without Shift).
-            let (del, shift_del) = ctx.input(|i| {
-                (
-                    i.key_pressed(egui::Key::Delete) && !i.modifiers.shift,
-                    // Windows reports it as Cut; macOS and Linux as the key.
-                    i.modifiers.shift
-                        && !i.modifiers.command
-                        && (i.events.iter().any(|e| matches!(e, egui::Event::Cut))
-                            || i.key_pressed(egui::Key::Delete)),
-                )
-            });
-            if shift_del {
-                chosen = Some((Cmd::RemoveWithFiles, None));
-            } else if del {
-                chosen = Some((Cmd::Remove, None));
-            }
+        // Delete removes the selected downloads, Shift+Delete with their files (both ask first).
+        if chosen.is_none() {
+            let menu = self.popup.is_some() || self.open_menu.is_some();
+            chosen = delete_asked(&ctx, menu, cfg!(target_os = "macos")).map(|c| (c, None));
         }
         if let Some((c, target)) = chosen {
             self.run(c, target, &ctx);
@@ -16511,6 +16742,12 @@ impl App {
             likely_step(found)
         } else {
             duplicate_step(self.settings.duplicate_action, found)
+        };
+        // No one to ask in a run without a window: added again, under a numbered name, as a
+        // paired device's download is (`remote_add`).
+        let step = match step {
+            DupStep::Ask(_) if self.headless => DupStep::Add,
+            step => step,
         };
         match step {
             // #342: a finished file moved or deleted leaves nothing to duplicate: the old row
@@ -18176,11 +18413,16 @@ impl App {
         self.page_files.push((new, slot));
     }
 
-    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
-    /// to pick from before any becomes a download. A page without files, or an address that
-    /// isn't a page, says so and is added as any address is.
+    /// The web page Add URL gave, once read: its files in Link grabber's list, ticked, to pick
+    /// from before any becomes a download, and Add URL closed. A page without files, or an
+    /// address that isn't a page, says so in Add URL, which stays open: nothing is added. Add
+    /// URL closed meanwhile (Cancel): the answer is dropped.
     fn poll_page_files(&mut self, ctx: &egui::Context) {
         if self.page_files.is_empty() {
+            return;
+        }
+        if !self.add_url.as_ref().is_some_and(|d| d.reading) {
+            self.page_files.clear();
             return;
         }
         for (new, slot) in std::mem::take(&mut self.page_files) {
@@ -18197,16 +18439,17 @@ impl App {
                 files.len()
             );
             if files.is_empty() {
-                self.notice = Some((
-                    crate::pagefiles::TICK_LABEL,
-                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
-                    crate::i18n::t(
-                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
-                    )
-                    .to_owned(),
-                ));
-                self.open_added_url(new, ctx);
+                if let Some(d) = &mut self.add_url {
+                    // i18n: Add URL window, in red: "Add the page's files instead of the page" was ticked and the address had no files to list (or wasn't a web page); untick the box to download the address itself
+                    d.not_read(crate::i18n::t("No files found at this address").to_owned());
+                }
                 continue;
+            }
+            self.add_url = None;
+            if let Some(login) = &new.login {
+                for address in crate::pagefiles::same_site(&files, &new.url) {
+                    self.grab_logins.insert(address.to_owned(), login.clone());
+                }
             }
             self.grab_typed(files, ctx);
         }
@@ -18289,13 +18532,16 @@ impl App {
                     private: d.private,
                     ..Default::default()
                 };
+                // A file on the site of the web page Add URL gave keeps the sign-in typed there
+                // (pagefiles.rs).
+                let login = self.grab_logins.remove(url.as_str());
                 let id = self.push_item(
                     url,
                     dest,
                     category,
                     String::new(),
                     size,
-                    d.login.as_ref().map(crate::transfer::Login::pair),
+                    d.login.as_ref().map(crate::transfer::Login::pair).or(login),
                     context,
                     crate::i18n::mark("by Link grabber"),
                 );
@@ -18390,8 +18636,13 @@ impl App {
                 user_agent: d.user_agent.clone(),
                 ..Default::default()
             };
-            // Batch download's login (#2676), for its addresses listed here.
-            let login = d.login.as_ref().map(crate::transfer::Login::pair);
+            // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
+            // files (pagefiles.rs).
+            let login = d
+                .login
+                .as_ref()
+                .map(crate::transfer::Login::pair)
+                .or_else(|| self.grab_logins.get(url.as_str()).cloned());
             let parts = self.request_parts(&url, login.as_ref(), &context, false);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
@@ -19299,7 +19550,9 @@ impl App {
                 // A web page's files to pick from, instead of the page (`crate::pagefiles`):
                 // the page is read first, beside the window.
                 Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
-                    self.add_url = None;
+                    if let Some(d) = &mut self.add_url {
+                        d.reading = true;
+                    }
                     self.read_page_files(new, ctx);
                 }
                 Outcome::Done(new) => {
@@ -20849,7 +21102,10 @@ impl App {
                 ctx.request_repaint_after(after);
             }
         }
-        ctx.request_repaint_after(Duration::from_secs(2));
+        // Hidden and idle, the hidden clock's wait (`hidden_tick`, #3538) is the only one.
+        if !(self.hidden && !self.headless) {
+            ctx.request_repaint_after(Duration::from_secs(2));
+        }
         crate::crash::logic_end();
     }
 
@@ -20874,6 +21130,13 @@ impl App {
         // old one then.
         if self.follow_zoom(&ctx) {
             dialogs::publish_main_rect(&ctx);
+        }
+        dialogs::publish_stacking(&ctx, self.settings.stack_download_windows);
+        // Where the user last moved each kind of download window (#2728), kept for the next start.
+        dialogs::seed_download_places(&ctx, &self.settings.download_window_places);
+        if let Some(places) = dialogs::moved_download_places(&ctx) {
+            self.settings.download_window_places = places;
+            self.dirty = true;
         }
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
@@ -21989,6 +22252,26 @@ mod at_login_tests {
 }
 
 #[cfg(test)]
+mod hidden_tick_tests {
+    use super::{HIDDEN_IDLE_TICK, hidden_tick};
+    use std::time::Duration;
+
+    /// #3538: hidden and idle, the clock looks seldom; anything going on, each second; a queue's
+    /// start cuts the wait short, never under a second.
+    #[test]
+    fn an_idle_hidden_clock_waits() {
+        let s = Duration::from_secs;
+        assert_eq!(hidden_tick(false, None), HIDDEN_IDLE_TICK);
+        assert!(HIDDEN_IDLE_TICK >= s(10));
+        assert_eq!(hidden_tick(true, None), s(1));
+        assert_eq!(hidden_tick(true, Some(s(3600))), s(1));
+        assert_eq!(hidden_tick(false, Some(s(4))), s(4));
+        assert_eq!(hidden_tick(false, Some(Duration::from_millis(200))), s(1));
+        assert_eq!(hidden_tick(false, Some(s(3600))), HIDDEN_IDLE_TICK);
+    }
+}
+
+#[cfg(test)]
 mod tray_toggle_tests {
     use super::{TRAY_TOGGLE_GRACE, tray_toggle_hide};
     use std::time::Duration;
@@ -22149,10 +22432,9 @@ mod referrer_tests {
         );
     }
 
-    /// The quality menu leaves a Drive file's player to the window's click (the file itself),
-    /// and everything to it in a run without a window.
+    /// The quality menu leaves a Drive file's player to the button's click (the file itself).
     #[test]
-    fn the_quality_menu_leaves_drive_and_headless_to_the_window() {
+    fn the_quality_menu_leaves_drive_to_the_click() {
         use super::{ipc, menu_needs_window};
         let page = "https://drive.google.com/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view";
         let look = |address: &str, referer: Option<&str>| ipc::Command {
@@ -22164,20 +22446,18 @@ mod referrer_tests {
             startup: true,
             ..Default::default()
         };
-        assert!(menu_needs_window(&look(page, None), false));
+        assert!(menu_needs_window(&look(page, None)));
         let stream = "https://abc.c.drive.google.com/videoplayback?id=1";
-        assert!(menu_needs_window(&look(stream, Some(page)), false));
+        assert!(menu_needs_window(&look(stream, Some(page))));
         let video = look("https://www.youtube.com/watch?v=x", Some(page));
-        assert!(!menu_needs_window(&video, false));
-        assert!(menu_needs_window(&video, true), "no window to show it");
-        assert!(menu_needs_window(&look("file:///C:/v.mp4", None), false));
-        assert!(menu_needs_window(&look("", None), false));
+        assert!(!menu_needs_window(&video));
+        assert!(menu_needs_window(&look("file:///C:/v.mp4", None)));
+        assert!(menu_needs_window(&look("", None)));
         let poll = ipc::Command {
             video_poll: Some("abc".into()),
             ..Default::default()
         };
-        assert!(!menu_needs_window(&poll, false));
-        assert!(menu_needs_window(&poll, true));
+        assert!(!menu_needs_window(&poll));
     }
 }
 
@@ -23073,6 +23353,116 @@ mod add_batch_tests {
         );
     }
 
+    /// A run without a window (`--headless`), its videos in a folder of the test's own; a choice
+    /// waits in the main queue (nothing starts, no yt-dlp runs).
+    fn headless_app(root: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+        let mut app = app();
+        app.headless = true;
+        app.downloads = root.to_path_buf();
+        app.settings.category_dirs = vec![(
+            Category::Video.key().into_owned(),
+            root.join("video").display().to_string(),
+        )];
+        app.settings.only_add_to_queue = true;
+        app.queues = vec![Queue::new("Main download queue", false)];
+        app
+    }
+
+    /// Discussion 3513: in a headless run the browser's quality menu works as it does beside a
+    /// window: a look-up is answered with its qualities, never `use-window` (the click that follows
+    /// found no window either, and nothing downloaded), and the quality picked is added. Nothing
+    /// is asked, whatever Options say: not "Show start download dialog", nor the duplicate
+    /// question (added again, as a paired device's download is).
+    #[test]
+    fn a_headless_run_takes_the_quality_picked_in_the_browser() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = headless_app(root.path());
+        app.settings.show_start_dialog = true;
+        app.settings.duplicate_action = 0;
+        let ctx = egui::Context::default();
+        for n in 1..=2 {
+            let (token, choice, selector) = seed_video_lookup(&mut app);
+            let poll = ipc::Command {
+                video_poll: Some(token.clone()),
+                ..Default::default()
+            };
+            assert_eq!(
+                app.quality_menu(&poll, &ctx).state,
+                ipc::api::lookup::READY,
+                "the browser gets the qualities"
+            );
+            let pick = ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                    subs_only: false,
+                }),
+                ..Default::default()
+            };
+            app.quality_menu(&pick, &ctx);
+            assert_eq!(app.items.len(), n, "added, nothing asked");
+            assert!(app.video_dlg.is_none());
+            assert_eq!(
+                app.items[n - 1].video.as_ref().map(|v| v.selector.as_str()),
+                Some(selector.as_str())
+            );
+        }
+    }
+
+    /// Discussion 3513: the video button's click itself (`video_page`) in a headless run, where
+    /// the Download video window can't open: the video is in the list at its best quality, in the
+    /// Video folder, named after its page, with the browser's request; it was dropped without a
+    /// word. A plain file the button sits on, and a Google Drive player's, are downloaded as files.
+    #[test]
+    fn a_headless_run_downloads_the_video_the_button_sends() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = headless_app(root.path());
+        let ctx = egui::Context::default();
+        app.handle_command(
+            ipc::Command {
+                video_page: Some("http://127.0.0.1:9/watch/1".into()),
+                video_title: Some("A test film".into()),
+                referer: Some("http://127.0.0.1:9/".into()),
+                cookies: Some("a=1".into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(app.items.len(), 1, "the video is in the list");
+        let item = &app.items[0];
+        assert_eq!(item.url.as_str(), "http://127.0.0.1:9/watch/1");
+        assert!(item.video.is_some(), "a video, for yt-dlp: not the page");
+        assert_eq!(item.category, Category::Video);
+        assert_eq!(item.dest, root.path().join("video").join("A test film.mp4"));
+        assert_eq!(item.context.cookies.as_deref(), Some("a=1"));
+        assert_eq!(app.queues[0].items, [item.id]);
+        assert!(app.video_dlg.is_none());
+
+        for (page, direct) in [
+            ("http://127.0.0.1:9/clip.mp4", true),
+            (
+                "https://drive.google.com/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view",
+                false,
+            ),
+        ] {
+            let before = app.items.len();
+            app.handle_command(
+                ipc::Command {
+                    video_page: Some(page.into()),
+                    video_direct: direct,
+                    later: true,
+                    ..Default::default()
+                },
+                &ctx,
+            );
+            assert_eq!(app.items.len(), before + 1, "{page}");
+            assert!(app.items[before].video.is_none(), "{page}: a file");
+        }
+    }
+
     fn added(folder: Option<&std::path::Path>) -> crate::batch::Added {
         crate::batch::Added {
             urls: [
@@ -23235,6 +23625,42 @@ mod add_checksum_tests {
         let error: ipc::api::ErrorAnswer = serde_json::from_str(&answer).unwrap();
         assert_eq!(error.code.as_deref(), Some("bad-request"));
         assert!(again.items.is_empty());
+    }
+
+    /// A video's page from the MCP server's add_download (#3163): Download video opens for it,
+    /// with the folder and file name given, the API's switch off all the same, and nothing is
+    /// added before the user picks a quality. Without a window, nothing opens and the answer
+    /// says `no-window`.
+    #[test]
+    fn a_video_page_that_asks_opens_download_video_or_says_why_not() {
+        let page = "https://www.youtube.com/watch?v=Tg6byXUo8RU";
+        let folder = std::env::temp_dir().join("mdm-3163").join("Clips");
+        let cmd = ipc::Command {
+            video_page: Some(page.into()),
+            video_page_answer: true,
+            dir: Some(folder.display().to_string()),
+            name: Some("Talk.mp4".into()),
+            ..Default::default()
+        };
+        assert!(cmd.wants_reply());
+        let mut shown = app();
+        assert!(!shown.settings.automation_api);
+        let answer = shown.answer(&cmd, &egui::Context::default());
+        let _: ipc::api::AddAnswer = serde_json::from_str(&answer).unwrap();
+        let dialog = shown.video_dlg.as_ref().expect("Download video opened");
+        assert_eq!(dialog.test_page(), page);
+        assert_eq!(dialog.save_folder(), folder);
+        assert!(
+            shown.items.is_empty(),
+            "nothing added before a quality is picked"
+        );
+
+        let mut headless = app();
+        headless.headless = true;
+        let answer = headless.answer(&cmd, &egui::Context::default());
+        let error: ipc::api::ErrorAnswer = serde_json::from_str(&answer).unwrap();
+        assert_eq!(error.code.as_deref(), Some(ipc::api::NO_WINDOW));
+        assert!(headless.video_dlg.is_none() && headless.items.is_empty());
     }
 
     /// Unreadable, the add fails in the API's error shape (`bad-request`) and nothing is listed.
@@ -24523,6 +24949,284 @@ mod alt_key_tests {
             &mut alone
         ));
         assert!(!alt_alone_released(&[alt(false)], &mut down, &mut alone));
+// Alt+Tab away in one pass, as Windows and winit give it: Alt down, its release as the
+        // window loses the focus, then the focus loss; the Tab never reaches the window (#2658).
+        let tab_away = [
+            alt(true),
+            key(Key::AltLeft, true),
+            alt(false),
+            Event::WindowFocused(false),
+        ];
+        assert!(!alt_alone_released(&tab_away, &mut down, &mut alone));
+        // In two passes the focus count makes the release stale ([`App::frame`]'s epoch).
+        assert!(!alt_alone_released(&[alt(true)], &mut down, &mut alone));
+        assert!(!alt_alone_released(
+            &[alt(false), Event::WindowFocused(false)],
+            &mut down,
+            &mut alone
+        ));
+    }
+}
+
+/// What the Delete key asks of the list now: [`Cmd::Remove`], or with Shift
+/// [`Cmd::RemoveWithFiles`]. Nothing while a menu is open (`menu`) or a text box (Find, a filter)
+/// has the keys. `mac`: this system's Delete key is a Mac's.
+fn delete_asked(ctx: &egui::Context, menu: bool, mac: bool) -> Option<Cmd> {
+    if menu || ctx.memory(|m| m.focused().is_some()) {
+        return None;
+    }
+    ctx.input(|i| {
+        let key = winui::delete_pressed(i, mac);
+        if !i.modifiers.shift {
+            return key.then_some(Cmd::Remove);
+        }
+        // On Windows egui reports Shift+Delete as Cut (Ctrl+X is Cut too, without Shift);
+        // macOS and Linux as the key.
+        let cut = i.events.iter().any(|e| matches!(e, egui::Event::Cut));
+        (!i.modifiers.command && (cut || key)).then_some(Cmd::RemoveWithFiles)
+    })
+}
+
+#[cfg(test)]
+mod delete_key_tests {
+    use super::{Cmd, delete_asked};
+    use egui::{Event, Key, Modifiers, RawInput};
+
+    fn input(key: Key, modifiers: Modifiers) -> RawInput {
+        RawInput {
+            events: vec![
+                Event::ModifiersChanged(modifiers),
+                Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                },
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn pressed(key: Key, modifiers: Modifiers, menu: bool, mac: bool) -> Option<Cmd> {
+        let mut asked = None;
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(input(key, modifiers), |ui| {
+            asked = delete_asked(ui.ctx(), menu, mac);
+        });
+        out.textures_delta.clear();
+        asked
+    }
+
+    /// #3562: the key labelled Delete on a Mac arrives as Backspace; Fn+Delete as Delete.
+    #[test]
+    fn a_macs_delete_key_removes_and_with_shift_the_files_too() {
+        for key in [Key::Backspace, Key::Delete] {
+            assert_eq!(
+                pressed(key, Modifiers::NONE, false, true),
+                Some(Cmd::Remove),
+                "{key:?}"
+            );
+            assert_eq!(
+                pressed(key, Modifiers::SHIFT, false, true),
+                Some(Cmd::RemoveWithFiles),
+                "Shift+{key:?}"
+            );
+        }
+    }
+
+    /// Backspace is a key of its own elsewhere, and with another modifier on a Mac.
+    #[test]
+    fn backspace_deletes_nothing_on_other_systems_or_with_other_modifiers() {
+        for m in [Modifiers::NONE, Modifiers::SHIFT] {
+            assert_eq!(pressed(Key::Backspace, m, false, false), None, "{m:?}");
+        }
+        assert_eq!(
+            pressed(Key::Delete, Modifiers::NONE, false, false),
+            Some(Cmd::Remove)
+        );
+        let cmd = Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        for m in [cmd, Modifiers::ALT, Modifiers::CTRL] {
+            for m in [m, m | Modifiers::SHIFT] {
+                assert_eq!(pressed(Key::Backspace, m, false, true), None, "{m:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn delete_does_nothing_while_a_menu_is_open_or_a_text_box_has_the_keys() {
+        for key in [Key::Backspace, Key::Delete] {
+            for m in [Modifiers::NONE, Modifiers::SHIFT] {
+                assert_eq!(pressed(key, m, true, true), None, "a menu: {m:?} {key:?}");
+                let ctx = egui::Context::default();
+                let mut text = String::from("ab");
+                let mut asked = None;
+                // The box takes the keys in the first pass, and has them in the second.
+                for raw in [RawInput::default(), input(key, m)] {
+                    let mut out = ctx.run_ui(raw, |ui| {
+                        ui.text_edit_singleline(&mut text).request_focus();
+                        asked = delete_asked(ui.ctx(), false, true);
+                    });
+                    out.textures_delta.clear();
+                }
+                assert_eq!(asked, None, "a text box: {m:?} {key:?}");
+            }
+        }
+    }
+}
+
+/// Consumes `key` pressed with [`egui::Modifiers::COMMAND`] alone, leaving macOS `Ctrl+Cmd+<key>`
+/// (such as `Ctrl+Cmd+F` full screen) and `Cmd+Shift` / `Cmd+Alt` unconsumed (#2735).
+pub(crate) fn consume_command_key(i: &mut egui::InputState, key: egui::Key) -> bool {
+    let mut consumed = false;
+    i.events.retain(|ev| {
+        let hit = matches!(
+            ev,
+            egui::Event::Key {
+                key: ev_key,
+                pressed: true,
+                modifiers,
+                ..
+            } if *ev_key == key
+                && modifiers.matches_exact(egui::Modifiers::COMMAND)
+                && !(modifiers.mac_cmd && modifiers.ctrl)
+        );
+        consumed |= hit;
+        !hit
+    });
+    consumed
+}
+
+#[cfg(test)]
+mod command_shortcut_tests {
+    use super::consume_command_key;
+    use egui::{Event, Key, Modifiers, RawInput};
+
+    fn press(modifiers: Modifiers) -> (bool, usize) {
+        let ctx = egui::Context::default();
+        let raw = RawInput {
+            events: vec![
+                Event::ModifiersChanged(modifiers),
+                Event::Key {
+                    key: Key::F,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                },
+            ],
+            ..Default::default()
+        };
+        let mut fired = false;
+        let mut left = 0;
+        let mut out = ctx.run_ui(raw, |ui| {
+            ui.ctx().input_mut(|i| {
+                fired = consume_command_key(i, Key::F);
+                left = i
+                    .events
+                    .iter()
+                    .filter(|ev| matches!(ev, Event::Key { .. }))
+                    .count();
+            });
+        });
+        out.textures_delta.clear();
+        (fired, left)
+    }
+
+    #[test]
+    fn ctrl_cmd_f_leaves_find_unconsumed_while_cmd_f_and_ctrl_f_match() {
+        let cmd_only = Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        assert_eq!(press(cmd_only), (true, 0), "Cmd+F on macOS triggers Find");
+
+        let ctrl_only = Modifiers {
+            ctrl: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        assert_eq!(
+            press(ctrl_only),
+            (true, 0),
+            "Ctrl+F on Windows/Linux triggers Find"
+        );
+
+        let ctrl_cmd = Modifiers {
+            ctrl: true,
+            mac_cmd: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        assert_eq!(
+            press(ctrl_cmd),
+            (false, 1),
+            "Ctrl+Cmd+F (macOS full screen) must not trigger or consume Find"
+        );
+
+        let cmd_shift = Modifiers {
+            shift: true,
+            ..cmd_only
+        };
+        assert_eq!(
+            press(cmd_shift),
+            (false, 1),
+            "Cmd+Shift+F must not match Cmd+F"
+        );
+
+        let cmd_alt = Modifiers {
+            alt: true,
+            ..cmd_only
+        };
+        assert_eq!(
+            press(cmd_alt),
+            (false, 1),
+            "Cmd+Option+F must not match Cmd+F"
+        );
+    }
+
+    #[test]
+    fn cmd_w_matches_exact_command_modifier_only() {
+        let press_w = |modifiers: Modifiers| {
+            let ctx = egui::Context::default();
+            let raw = RawInput {
+                events: vec![Event::Key {
+                    key: Key::W,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                }],
+                ..Default::default()
+            };
+            let mut fired = false;
+            let mut out = ctx.run_ui(raw, |ui| {
+                ui.ctx().input_mut(|i| {
+                    fired = consume_command_key(i, Key::W);
+                });
+            });
+            out.textures_delta.clear();
+            fired
+        };
+        let cmd_only = Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        assert!(press_w(cmd_only));
+        assert!(!press_w(Modifiers {
+            shift: true,
+            ..cmd_only
+        }));
+        assert!(!press_w(Modifiers {
+            ctrl: true,
+            ..cmd_only
+        }));
     }
 }
 
@@ -28813,6 +29517,39 @@ mod finished_torrent_files_tests {
         ));
         app.downloads = downloads;
         app
+    }
+
+    /// #3391: the browser popup's Open on an archive MDM extracted and then removed opens the
+    /// folder its files went to, as Open in the list and in Download complete do, where it used
+    /// to answer that the file is missing. Off the disk with nothing extracted, it still is.
+    #[test]
+    fn the_popups_open_on_an_extracted_and_removed_archive_opens_its_folder() {
+        use ipc::api::{RecentActAnswer, recent_why};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(runtime(), Settings::default(), &dir);
+        // Never on the disk: as after its extraction removed it.
+        let archive = dir.path().join("popup-3391.zip");
+        let mut item = Item::new(
+            7,
+            "http://127.0.0.1:9/popup-3391.zip".parse().unwrap(),
+            archive.clone(),
+            Category::Compressed,
+        );
+        item.status = Status::Complete;
+        app.items.push(item);
+        let open = ipc::RecentAct {
+            act: "open".into(),
+            id: 7,
+        };
+        assert_eq!(
+            app.recent_act(&open),
+            RecentActAnswer::not(recent_why::MISSING)
+        );
+        crate::extractq::remember_gone(
+            std::slice::from_ref(&archive),
+            &dir.path().join("popup-3391"),
+        );
+        assert_eq!(app.recent_act(&open), RecentActAnswer::done());
     }
 
     fn torrent_cmd(url: &str, later: bool) -> ipc::Command {

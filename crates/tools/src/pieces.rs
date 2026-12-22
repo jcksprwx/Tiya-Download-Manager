@@ -644,8 +644,8 @@ impl Joiner {
                     break;
                 }
                 // Gone for good: no bytes, its line says so.
-                let written =
-                    writeln!(journal, "{start}{MISSING}").and_then(|()| journal.sync_data());
+                let written = writeln!(journal, "{start}{MISSING}")
+                    .and_then(|()| tdm_engine::disk::flush_data(journal));
                 if let Err(e) = written {
                     match write_journal(&self.dir, &self.ends, &gone) {
                         Ok(j) => *journal = j,
@@ -664,11 +664,11 @@ impl Joiner {
             let fail = false;
             let written = out
                 .write_all(&data)
-                .and_then(|()| out.sync_data())
+                .and_then(|()| tdm_engine::disk::flush_data(out))
                 .and_then(|()| writeln!(journal, "{end}"))
                 .and_then(|()| match fail {
                     true => Err(std::io::Error::other("the journal can't be written")),
-                    false => journal.sync_data(),
+                    false => tdm_engine::disk::flush_data(journal),
                 });
             if let Err(e) = written {
                 // Back to before this piece, the part and the journal both: the journal never
@@ -710,7 +710,7 @@ impl Joiner {
         }
         // Closed before it is renamed (Windows renames no file open without sharing that).
         if let Some((out, _)) = self.out.take() {
-            out.sync_all()?;
+            tdm_engine::disk::flush(&out)?;
         }
         let size = self.bytes();
         let renamed = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
@@ -1628,6 +1628,82 @@ impl Run {
                 None
             }
         }
+    }
+}
+
+/// The site rules' headers for a request to `url` (#3285), to go on top of the stream's own: a
+/// stream's pieces often sit on another host than its page, and what yt-dlp gave the stream (the
+/// add-on's page as its Referer) can be what that host refuses. As for a file's download
+/// (#1778), a rule's header replaces the one of its name, a rule's User-Agent is the request's,
+/// and the headers MDM sets itself (a Range) are never a rule's. Asked for each address a
+/// request goes to, its redirects' too: a rule's headers are for the sites it names.
+pub(crate) fn site_headers(url: &Url) -> HeaderMap {
+    crate::ruleheaders::headers_of(&crate::proc::site_settings(url))
+}
+
+/// Most redirects a request follows, as the engine's do.
+const REDIRECTS: usize = 20;
+
+/// MDM's own connection for a stream's playlist, its pieces and its keys (#3285): each redirect
+/// is followed here, so that every address gets the site rules' headers for it and no other's.
+/// One client for each server, kept: its connections serve the pieces after.
+pub(crate) struct Direct {
+    opts: tdm_engine::Options,
+    clients: Mutex<HashMap<url::Origin, reqwest::Client>>,
+}
+
+impl Direct {
+    pub(crate) fn new(opts: &tdm_engine::Options) -> Direct {
+        Direct {
+            opts: opts.clone(),
+            clients: Default::default(),
+        }
+    }
+
+    /// The client for `url`'s server (its proxy and network adapter are that server's).
+    fn client(&self, url: &Url) -> Result<reqwest::Client, String> {
+        let mut clients = self.clients.lock().unwrap();
+        if let Some(c) = clients.get(&url.origin()) {
+            return Ok(c.clone());
+        }
+        let c = tdm_engine::hop_client(&self.opts, url).map_err(|e| e.to_string())?;
+        clients.insert(url.origin(), c.clone());
+        Ok(c)
+    }
+
+    /// `GET url` with `headers` (the stream's own; its credentials stay on their site), and at
+    /// each address the site rules' for it in place of those of their names.
+    pub(crate) async fn get(
+        &self,
+        url: &Url,
+        headers: &HeaderMap,
+    ) -> Result<reqwest::Response, String> {
+        let (mut url, mut headers) = (url.clone(), headers.clone());
+        for _ in 0..=REDIRECTS {
+            let mut sent = headers.clone();
+            // Each replaces the one of its name.
+            sent.extend(site_headers(&url));
+            let resp = self
+                .client(&url)?
+                .get(url.clone())
+                .headers(sent)
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+            let next = matches!(resp.status().as_u16(), 301 | 302 | 303 | 307 | 308)
+                .then(|| resp.headers().get(reqwest::header::LOCATION))
+                .flatten()
+                .and_then(|to| std::str::from_utf8(to.as_bytes()).ok())
+                .and_then(|to| url.join(to).ok())
+                .filter(|to| matches!(to.scheme(), "http" | "https"));
+            // An answer that leads nowhere is the answer.
+            let Some(next) = next else {
+                return Ok(resp);
+            };
+            headers = tdm_engine::scoped_headers(&headers, &url, &next);
+            url = next;
+        }
+        Err("too many redirects".into())
     }
 }
 

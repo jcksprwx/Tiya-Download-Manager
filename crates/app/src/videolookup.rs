@@ -614,13 +614,12 @@ impl Menu {
         &self,
         cmd: &tdm_ipc::Command,
         rt: &tokio::runtime::Handle,
-        headless: bool,
         helpers: impl FnOnce() -> Result<Helpers, Missing>,
     ) -> Option<VideoLookupAnswer> {
         if cmd.video_lookup.is_none() && cmd.video_poll.is_none() {
             return None;
         }
-        if crate::app::menu_needs_window(cmd, headless) {
+        if crate::app::menu_needs_window(cmd) {
             return Some(VideoLookupAnswer::of(lookup::USE_WINDOW));
         }
         let now = Instant::now();
@@ -665,7 +664,7 @@ fn answer_here_with(
     if cmd.remote {
         return None;
     }
-    menu.answer(cmd, rt, false, helpers)
+    menu.answer(cmd, rt, helpers)
         .map(|a| tdm_ipc::api::line(&a))
 }
 
@@ -792,7 +791,6 @@ fn menu_subtitles(
     (out, default_sub)
 }
 
->>>>>>> 98875f4b
 /// The title video `v`, looked up at `address` with the browser's `context`, is offered and
 /// saved under, as the Download video window names it: the page's when yt-dlp knows it only by
 /// that address (#345), else yt-dlp's.
@@ -2396,7 +2394,6 @@ mod tests {
         assert!(!add.subs.automatic);
     }
 
->>>>>>> 8548a5bf
     #[test]
     fn a_failed_look_up_on_an_outdated_system_ytdlp_says_so_in_the_menu() {
         let now = Instant::now();

@@ -835,7 +835,7 @@ fn replace(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
             f.write_all(bytes)?;
             // The mode asked for, whatever the umask took away.
             f.set_permissions(std::fs::Permissions::from_mode(mode))?;
-            f.sync_all()
+            tdm_engine::disk::flush(&f)
         })
         .and_then(|()| std::fs::rename(&tmp, path));
     if written.is_err() {
@@ -7636,6 +7636,323 @@ mod processor_tests {
         assert_eq!(proc_stat_times("cpu 1 2 x 4"), None);
         assert_eq!(proc_stat_times("cpu 1 2"), None);
         assert_eq!(proc_stat_times(""), None);
+    }
+}
+
+// ---- The window's frame on Linux (theme API step 8 builds it here) -----------------------------
+
+/// What a Linux window's session can do with a drawn look's frame (`crate::chromeapply`):
+/// client-side decorations, probed from the session ([`csd::capabilities`]).
+#[cfg(target_os = "linux")]
+pub fn frame_capabilities(window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    csd::capabilities(window.handle)
+}
+
+/// Give a Linux window the frame MDM asks for: the window manager's decorations off or on, the
+/// painted shadow's margin out of its input ([`csd::apply`]).
+#[cfg(target_os = "linux")]
+pub fn frame_apply(window: crate::chromeapply::Window, f: &crate::chromeapply::FrameApply) {
+    csd::apply(window, f);
+}
+
+// ---- The window's frame on macOS (theme API step 9 builds it here) -----------------------------
+
+/// What a macOS window can do with a drawn look's frame (`crate::chromeapply`, theme API step 9):
+/// MDM draws the title bar (AppKit's is hidden: no frame of
+/// its own to draw), AppKit keeps the window titled, so it still resizes it from its edges, rounds
+/// and shadows it ([`frame_apply`]); the window isn't opaque, so the painter leaves its corners'
+/// outside transparent, and AppKit's shadow follows the window's alpha. A double-click on the bar
+/// does what the user set for title bars ([`macos_title_double_click`]).
+#[cfg(target_os = "macos")]
+pub fn frame_capabilities(_window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    use crate::chromeapply::{Capabilities, Shadow, Shape};
+    Capabilities {
+        csd: true,
+        draws_frame: false,
+        border_over_client: [false; 4],
+        shape: Shape::Alpha,
+        shadow: Shadow::System,
+        system_resizes: true,
+        double_click: macos_title_double_click(),
+    }
+}
+
+/// macOS: the main window isn't opaque now (a drawn look's title bar, [`frame_apply`]).
+#[cfg(target_os = "macos")]
+static MAIN_TRANSPARENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// macOS: whether the main window is cleared to nothing before MDM paints it (lib.rs
+/// `clear_color`): while a theme draws its title bar, so the outside of the corners MDM cuts
+/// (`caption::frame_clip`) shows what is under the window.
+#[cfg(target_os = "macos")]
+pub fn macos_main_transparent() -> bool {
+    MAIN_TRANSPARENT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Give a macOS window the frame MDM asks for: a drawn look's chrome on it, or AppKit's own back
+/// ([`macos_drawn_chrome`]), once each time `f.drawn` changes for that window. `window.handle`
+/// is its NSWindow, or 0 for the main window (found by its title: the app hands the main window
+/// over without a handle). Nothing while the window isn't there yet (the first frames): asked
+/// again at the next.
+#[cfg(target_os = "macos")]
+pub fn frame_apply(window: crate::chromeapply::Window, f: &crate::chromeapply::FrameApply) {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    /// What each window was last given (by its NSWindow): drawn or not.
+    static APPLIED: Mutex<Option<HashMap<isize, bool>>> = Mutex::new(None);
+    let main = window.handle == 0;
+    let id = match window.handle {
+        0 => match macos_titled_window(crate::MAIN_TITLE) {
+            Some(w) => w as isize,
+            None => return,
+        },
+        h => h,
+    };
+    let mut applied = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
+    let applied = applied.get_or_insert_with(HashMap::new);
+    if applied.get(&id) == Some(&f.drawn) {
+        return;
+    }
+    if macos_drawn_chrome(id, f.drawn) {
+        applied.insert(id, f.drawn);
+        if main {
+            MAIN_TRANSPARENT.store(f.drawn, std::sync::atomic::Ordering::Relaxed);
+        }
+        // The content view now starts at the window's top (or below AppKit's bar again): a
+        // frame at the new size.
+        window.ctx.request_repaint();
+    }
+}
+
+/// macOS: the NSWindow `id` if it is still one of MDM's windows (a window
+/// closed since is never touched), else None.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_window_by_id(id: isize) -> Option<*mut objc2::runtime::AnyObject> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    // SAFETY: on the main thread (`ns_app`); compares `[NSApp windows]`' pointers with `id`,
+    // never using `id` itself unless it is one of them.
+    unsafe {
+        let app = ns_app()?;
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return None;
+        }
+        let count: usize = msg_send![windows, count];
+        (0..count).find_map(|i| {
+            let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            (!w.is_null() && w as isize == id).then_some(w)
+        })
+    }
+}
+
+/// macOS: a drawn look's chrome on MDM's window `id` (its NSWindow), or AppKit's own back
+/// (`drawn` false: the System look). Drawn, the window stays titled, so AppKit still resizes it
+/// from its edges (winit can't start a resize on macOS: its `drag_resize_window` is unsupported
+/// there), zooms it, rounds and shadows it. Its content view takes the whole window (a full-size
+/// content view), the title bar is transparent with its title and its three buttons (close,
+/// minimize, zoom) hidden, so MDM's bar is the only one seen; and the window isn't opaque, so
+/// what MDM leaves unpainted (the outside of rounded corners: shape Alpha) shows what is behind
+/// it. The shadow is AppKit's, made again from the window's alpha. False when there is no such
+/// window (gone, or off the main thread).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2_foundation::{NSPoint, NSRect};
+    /// NSWindowStyleMaskFullSizeContentView.
+    const FULL_SIZE_CONTENT_VIEW: usize = 1 << 15;
+    let Some(win) = macos_window_by_id(id) else {
+        return false;
+    };
+    // SAFETY: on the main thread (`macos_window_by_id` gives a window only there), one of NSApp's
+    // windows; NSWindow's documented setters with their own types (the style mask an
+    // NSUInteger, the title's visibility an NSInteger, a standard button's kind an NSUInteger,
+    // BOOLs, the frame an NSRect, its corner an NSPoint, the content view an NSView the window
+    // keeps), and NSColor's class colours.
+    unsafe {
+        let style: usize = msg_send![win, styleMask];
+        let want = if drawn {
+            style | FULL_SIZE_CONTENT_VIEW
+        } else {
+            style & !FULL_SIZE_CONTENT_VIEW
+        };
+        if want != style {
+            // AppKit keeps the content's rect, so the frame's top moves by the title bar's
+            // height: the window's top-left corner is put back where it was. Else a start in a
+            // drawn look (made with AppKit's bar, then switched) saved its place that much lower,
+            // and the window crept down the screen at every start.
+            let before: NSRect = msg_send![win, frame];
+            let _: () = msg_send![win, setStyleMask: want];
+            let top_left = NSPoint::new(before.origin.x, before.origin.y + before.size.height);
+            let _: () = msg_send![win, setFrameTopLeftPoint: top_left];
+            // A new style mask can leave the window without a first responder, and the keys
+            // then go nowhere until a click (winit's own setter does the same, for that reason).
+            // The content view is the one egui draws in and takes the keys.
+            let view: *mut AnyObject = msg_send![win, contentView];
+            if !view.is_null() {
+                let _: Bool = msg_send![win, makeFirstResponder: view];
+            }
+        }
+        let _: () = msg_send![win, setTitlebarAppearsTransparent: Bool::new(drawn)];
+        // NSWindowTitleHidden = 1, NSWindowTitleVisible = 0.
+        let _: () = msg_send![win, setTitleVisibility: isize::from(drawn)];
+        // NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton: the traffic lights.
+        for kind in 0usize..3 {
+            let button: *mut AnyObject = msg_send![win, standardWindowButton: kind];
+            if !button.is_null() {
+                let _: () = msg_send![button, setHidden: Bool::new(drawn)];
+            }
+        }
+        let _: () = msg_send![win, setOpaque: Bool::new(!drawn)];
+        if let Some(cls) = AnyClass::get(c"NSColor") {
+            let colour: *mut AnyObject = if drawn {
+                msg_send![cls, clearColor]
+            } else {
+                msg_send![cls, windowBackgroundColor]
+            };
+            if !colour.is_null() {
+                let _: () = msg_send![win, setBackgroundColor: colour];
+            }
+        }
+        let _: () = msg_send![win, invalidateShadow];
+    }
+    tracing::info!(
+        "macOS: the title bar is {}",
+        if drawn { "MDM's" } else { "AppKit's" }
+    );
+    true
+}
+
+/// macOS: each visible window's AppKit state, logged when it first shows and again whenever it
+/// changes: whether it has a title bar (titled), is opaque, its background colour's alpha, and
+/// whether its title bar is transparent (a theme's drawn one, [`macos_drawn_chrome`]). A titled
+/// window that isn't opaque, with AppKit's own bar, lets what is behind show through that bar
+/// on macOS 26 and later, which draw it from the window's background, and clicks there fall
+/// through (#3390). Each frame (lib.rs); tools/lab/macos/verify.sh reads it.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_log_windows() {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2_foundation::NSString;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    /// NSWindowStyleMaskTitled.
+    const TITLED: usize = 1;
+    /// What was last logged for each window (by its NSWindow).
+    static LOGGED: Mutex<Option<HashMap<isize, String>>> = Mutex::new(None);
+    let Some(app) = ns_app() else {
+        return;
+    };
+    let mut seen = Vec::new();
+    // SAFETY: on the main thread (`ns_app`); NSApp's window list and NSWindow's documented
+    // getters with their own types (the style mask an NSUInteger, BOOLs, the background an
+    // NSColor or nil whose alpha is a CGFloat, any colour space, the title an NSString).
+    unsafe {
+        let windows: *mut AnyObject = msg_send![app, windows];
+        if windows.is_null() {
+            return;
+        }
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            if w.is_null() {
+                continue;
+            }
+            let visible: Bool = msg_send![w, isVisible];
+            if !visible.as_bool() {
+                continue;
+            }
+            let style: usize = msg_send![w, styleMask];
+            let opaque: Bool = msg_send![w, isOpaque];
+            let bar_clear: Bool = msg_send![w, titlebarAppearsTransparent];
+            let colour: *mut AnyObject = msg_send![w, backgroundColor];
+            let alpha: f64 = if colour.is_null() {
+                0.0
+            } else {
+                msg_send![colour, alphaComponent]
+            };
+            let title: *const NSString = msg_send![w, title];
+            let title = title.as_ref().map(|t| t.to_string()).unwrap_or_default();
+            let yes = |b: bool| if b { "yes" } else { "no" };
+            seen.push((
+                w as isize,
+                format!(
+                    "macOS window {title:?}: titled {}, opaque {}, background alpha {alpha:.2}, \
+                     title bar transparent {}",
+                    yes(style & TITLED != 0),
+                    yes(opaque.as_bool()),
+                    yes(bar_clear.as_bool()),
+                ),
+            ));
+        }
+    }
+    let mut logged = LOGGED.lock().unwrap_or_else(|e| e.into_inner());
+    let logged = logged.get_or_insert_with(HashMap::new);
+    for (id, state) in seen {
+        if logged.get(&id) != Some(&state) {
+            tracing::info!("{state}");
+            logged.insert(id, state);
+        }
+    }
+}
+
+/// What a double-click on a title bar does, as the user set it on macOS (System Settings →
+/// Desktop & Dock → "Double-click a window's title bar to"): the global default
+/// `AppleActionOnDoubleClick`, read each time (it can change while MDM runs; NSUserDefaults
+/// keeps it in memory).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_title_double_click() -> crate::chromeapply::DoubleClick {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2_foundation::NSString;
+    let key = NSString::from_str("AppleActionOnDoubleClick");
+    // SAFETY: NSUserDefaults' class method and `stringForKey:`, which gives an NSString or nil
+    // (NSUserDefaults is safe to read from any thread).
+    let action = unsafe {
+        AnyClass::get(c"NSUserDefaults").and_then(|cls| {
+            let defaults: *mut AnyObject = msg_send![cls, standardUserDefaults];
+            if defaults.is_null() {
+                return None;
+            }
+            let value: *const NSString = msg_send![defaults, stringForKey: &*key];
+            value.as_ref().map(|s| s.to_string())
+        })
+    };
+    mac_double_click(action.as_deref())
+}
+
+/// `AppleActionOnDoubleClick`'s value read: "Minimize" minimizes, "None" does nothing, and
+/// "Maximize" (shown as Zoom), "Fill" (macOS 15) or no setting zoom (egui's Maximized: AppKit's
+/// zoom).
+#[cfg(any(target_os = "macos", test))]
+fn mac_double_click(value: Option<&str>) -> crate::chromeapply::DoubleClick {
+    use crate::chromeapply::DoubleClick;
+    match value {
+        Some("Minimize") => DoubleClick::Minimize,
+        Some("None") => DoubleClick::Nothing,
+        _ => DoubleClick::Maximize,
+    }
+}
+
+#[cfg(test)]
+mod mac_chrome_tests {
+    use super::*;
+
+    /// macOS's title-bar double-click setting, read as its System Settings choices: Zoom (and
+    /// Fill, and nothing set) maximize, Minimize minimizes, Do Nothing does nothing.
+    #[test]
+    fn a_title_bar_double_click_follows_the_macos_setting() {
+        use crate::chromeapply::DoubleClick;
+        assert_eq!(mac_double_click(Some("Minimize")), DoubleClick::Minimize);
+        assert_eq!(mac_double_click(Some("None")), DoubleClick::Nothing);
+        assert_eq!(mac_double_click(Some("Maximize")), DoubleClick::Maximize);
+        assert_eq!(mac_double_click(Some("Fill")), DoubleClick::Maximize);
+        assert_eq!(mac_double_click(None), DoubleClick::Maximize);
     }
 }
 

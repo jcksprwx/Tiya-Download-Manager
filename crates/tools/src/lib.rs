@@ -30,7 +30,8 @@ pub mod mesa;
 // Node.js, the JavaScript runtime MDM installs when the computer has none (#1570).
 pub mod node;
 mod openpgp;
-pub mod pages;
+// Moved to mdm-ipc for the MCP server (#3163); `tdm_tools::pages` as before.
+pub use tdm_ipc::pages;
 pub mod part;
 pub mod partserve;
 pub mod pieces;
@@ -38,6 +39,8 @@ pub mod playlist;
 pub mod proc;
 pub mod relay;
 pub mod resolve;
+// The site rules' headers as the engine asks for them (#1778).
+pub mod ruleheaders;
 pub mod servers;
 pub mod streams;
 // System helper discovery, on every system (#452): a copy found on the PATH (a package manager's,

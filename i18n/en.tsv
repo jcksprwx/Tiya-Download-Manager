@@ -1070,8 +1070,11 @@
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Connecting...
-#. text in the Options window
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
 #. tab title: connection settings
+#. the phone's Home page: the network the phone is on
+#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 	Connection	Connection
 #. text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
@@ -1921,10 +1924,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Gambia	Gambia
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
+#. Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
 	General	General
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2999,9 +3003,15 @@
 #. text in rssdlg.rs
 #. RSS feeds window: the title in the empty list of feeds
 	No feeds yet	No feeds yet
+#. message or event log entry in the main window
+#. Add URL window, in red: "Add the page's files instead of the page" was ticked and the address had no files to list (or wasn't a web page); untick the box to download the address itself
+	No files found at this address	No files found at this address
 #. text in the Scheduler window
 #. Scheduler → Files in the queue: the title in the empty list
 	No files in this queue	No files in this queue
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+	No files match	No files match
 #. text in a dialog box
 	No folders yet	No folders yet
 #. text in a dialog box
@@ -3414,8 +3424,18 @@
 #. text in a download's progress window
 #. a download's status (state it is in, not a command): stopped for now
 	Paused	Paused
-#. text in a download's progress window
+#. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
+	Paused (metered)	Paused (metered)
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
+	Paused while the connection is metered	Paused while the connection is metered
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+	Paused, waiting and failed downloads show here.	Paused, waiting and failed downloads show here.
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the other computers sharing the torrent
+#. Torrent settings: tab title: finding peers, encryption, blocked and banned peers
 	Peers	Peers
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
@@ -3557,7 +3577,15 @@
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Reading the file list...	Reading the file list...
-#. text in the Add torrent window
+#. text in a dialog box
+#. Add URL window: shown while the web page at the address is read for its files ("Add the page's files instead of the page" ticked)
+#. the trailing ... means it is still going on: keep it
+	Reading the page...	Reading the page...
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+	Reading the statistics...	Reading the statistics...
+#. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 	Reading the torrent...	Reading the torrent...
 #. text in zippreview.rs
@@ -4081,6 +4109,9 @@
 #. text in a download's progress window
 #. legend: pieces partly downloaded
 	Some	Some
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+	Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.	Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": some of its files are still downloading or waiting in the list
 	some of its volumes are still downloading	some of its volumes are still downloading
@@ -5072,8 +5103,17 @@
 #. text in a download's progress window
 #. column title: a server that lists the peers
 	Tracker	Tracker
-#. text in a download's progress window
+#. text in the Add torrent window
+	Tracker address	Tracker address
+#. message or event log entry in the main window
+#. event log entry: Edit tracker; {from} the tracker's address before, {to} after
+	Tracker {from} changed to {to}	Tracker {from} changed to {to}
+#. message or event log entry in the main window
+#. event log entry: Remove tracker; {tracker} is its address
+	Tracker {tracker} removed	Tracker {tracker} removed
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the servers that list the peers
+#. Torrent settings: tab title: the public tracker list and the user's own trackers
 	Trackers	Trackers
 #. text in the Add torrent window
 #. Add trackers: above the box; {name} is the torrent's name
@@ -7159,6 +7199,12 @@ menu	Its last start ended before its first frame	Its last start ended before its
 #. View → Theme: a style theme's name (Windows XP's look), a name: keep "Luna" as written
 menu	Luna	Luna
 #. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	Ma&ximize	Ma&ximize
+#. menu command in the main window
+menu	MDM crashed inside the graphics driver with it	MDM crashed inside the graphics driver with it
+#. menu command in the main window
 #. View → Draw with: a graphics system's name (Apple's), usually kept as is
 menu	Metal	Metal
 #. menu command in the main window
@@ -7375,6 +7421,12 @@ menubar	&View	&View
 #. text in preview.rs
 #. noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
 pane	Preview	Preview
+#. text in the Add torrent window
+#. Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+tab	Sharing	Sharing
+#. text in phonesel.rs
+#. the phone's text selection toolbar: take the selected text out to the clipboard
+text selection	Cut	Cut
 #. toolbar button in the main window
 toolbar	Add Torrent	Add Torrent
 #. toolbar button in the main window; toolbar button in phone.rs

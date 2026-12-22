@@ -40,6 +40,9 @@
 //! stack; the cards of #847 froze or crashed there while showing a frame, #1659's crashed).
 //! WARP draws right on those cards, but keeps the processor busier, so OpenGL comes
 //! first. WARP failing too is remembered apart (`direct3d-software-failed.txt`), and OpenGL draws.
+//! Direct3D 12 on a card is remembered the same way (`direct3d-failed.txt`) and OpenGL draws next:
+//! the window froze inside its driver ([`d3d_driver_frame`]), or MDM crashed inside the card
+//! maker's driver ([`d3d_crash_frame`]).
 //!
 //! Windows without a graphics card's driver (#476: Windows Server, a virtual machine, Remote
 //! Desktop): WARP draws, and costs many times the processor Mesa's software OpenGL (llvmpipe)
@@ -263,10 +266,13 @@ impl Known {
     /// driver update, isn't counted: that way is tried again ([`verdict`], #1205).
     pub fn read() -> Known {
         let llvmpipe = mesa_dll().is_some();
+        let card_failed = failed_before(Way::Card);
+        let gl_failed = failed_before(Way::OpenGl);
         Known {
-            card_failed: failed_before(Way::Card),
+            // Before the software renderer's failure is read: the menu says the card's first.
+            card_failed: card_failed && !(gl_failed && card_tried_early()),
             software_failed: failed_before(Way::Software),
-            gl_failed: failed_before(Way::OpenGl),
+            gl_failed,
             llvmpipe,
             llvmpipe_failed: llvmpipe && failed_before(Way::Llvmpipe),
         }
@@ -758,9 +764,9 @@ pub enum Why {
     LostTwice,
     /// OpenGL older than MDM can draw with ([`gl_unfit`], #835).
     TooOld,
-    /// The window froze inside OpenGL's driver ([`gl_driver_frame`], #847).
+    /// The window froze inside the driver ([`gl_driver_frame`], [`d3d_driver_frame`], #847).
     FrozeInDriver,
-    /// MDM crashed inside OpenGL's driver ([`gl_crash_frame`], #1659).
+    /// MDM crashed inside the driver ([`gl_crash_frame`], #1659; [`d3d_crash_frame`], #3292).
     CrashedInDriver,
     /// Anything else (the log has eframe's error).
     Other,
@@ -898,7 +904,15 @@ fn failed_before(way: Way) -> bool {
         return false;
     };
     let name = way.name();
-    if starting.exists() {
+    let left = starting.exists();
+    if left
+        && already_noted(
+            read_failure(way, &failed).as_ref(),
+            modified(&starting).unwrap_or_else(unix_now),
+        )
+    {
+        let _ = std::fs::remove_file(&starting);
+    } else if left {
         let why = format!("the last start with {name} ended before its first frame");
         tracing::warn!("{name}: {why}; passed over");
         // What the marker knew of that start: when, on which adapter and driver.
@@ -967,6 +981,15 @@ fn failed_before(way: Way) -> bool {
     }
 }
 
+/// Is the start whose marker (written at `started`) was left behind the one that failure `f` is
+/// from? A crash or a freeze inside the driver before the first frame leaves the marker, and the
+/// crash report's window remembers it too, with its reason: one failure, counted once.
+fn already_noted(f: Option<&Failure>, started: u64) -> bool {
+    f.is_some_and(|f| {
+        matches!(f.why, Why::CrashedInDriver | Why::FrozeInDriver) && f.when >= started
+    })
+}
+
 /// When a file was last written (seconds since 1970).
 fn modified(path: &std::path::Path) -> Option<u64> {
     let t = std::fs::metadata(path).ok()?.modified().ok()?;
@@ -1014,7 +1037,10 @@ fn remember(way: Way, mut f: Failure) {
     }
     f.tries = match &before {
         Some(b) if b.drivers.is_some() && f.drivers.is_some() && b.drivers != f.drivers => 1,
-        Some(b) => b.tries.saturating_add(1),
+        Some(b) => {
+            f.early = b.early;
+            b.tries.saturating_add(1)
+        }
         None => 1,
     };
     if let Some((_, file)) = way.files() {
@@ -1150,7 +1176,8 @@ const DAY: u64 = 86_400;
 const FINE_FOR: u64 = 30 * DAY;
 
 /// A way's failure, as its file remembers it: its reason's key, its details, then a field a
-/// line (`when=`, `tries=`, `login=1`, `adapter=`, `driver=`, `drivers=`, `drew=`). An older
+/// line (`when=`, `tries=`, `login=1`, `adapter=`, `driver=`, `drivers=`, `drew=`,
+/// `early=`). An older
 /// file has the first two only (or one line of details); its time is when it was written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
@@ -1176,6 +1203,9 @@ pub struct Failure {
     /// Tried again, it drew its first frame then (a failure that comes after it: see
     /// [`drew_again`]).
     pub drew: Option<u64>,
+    /// The card, passed over with OpenGL too, was tried early then ([`early_retry`]): once in a
+    /// row of failures.
+    pub early: Option<u64>,
 }
 
 impl Failure {
@@ -1197,6 +1227,7 @@ impl Failure {
             driver,
             drivers: None,
             drew: None,
+            early: None,
         }
     }
 
@@ -1215,6 +1246,7 @@ impl Failure {
             driver: None,
             drivers: None,
             drew: None,
+            early: None,
         };
         f.details = f.fields(rest).join(" ");
         f
@@ -1234,6 +1266,7 @@ impl Failure {
                 Some(("driver", v)) => self.driver = value(v),
                 Some(("drivers", v)) => self.drivers = value(v),
                 Some(("drew", v)) => self.drew = v.trim().parse().ok(),
+                Some(("early", v)) => self.early = v.trim().parse().ok(),
                 _ => rest.push(line),
             }
         }
@@ -1267,6 +1300,9 @@ impl Failure {
         }
         if let Some(d) = self.drew {
             s.push_str(&format!("\ndrew={d}"));
+        }
+        if let Some(e) = self.early {
+            s.push_str(&format!("\nearly={e}"));
         }
         s
     }
@@ -1322,6 +1358,63 @@ fn day(secs: u64) -> String {
         .map_or_else(|| secs.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
 
+/// How long after its last failure the card is tried early ([`early_retry`]): past the evening
+/// that broke it, by the next day's first start.
+const EARLY: u64 = 6 * 3_600;
+
+/// When the card, passed over for `card`, is tried early because OpenGL is passed over too, for
+/// `gl`: only software drawing is left then, which costs the processor on every frame (a user's
+/// game stuttered, #2729), while one display failure can make both fail on a good card. Once in a
+/// row of failures (`card.early`): a card that really fails costs one more failed start, then
+/// waits as [`wait`] says. A card that can't start at all isn't tried early.
+fn early_retry(card: &Failure, gl: &Failure) -> Option<u64> {
+    let passing = matches!(
+        card.why,
+        Why::NoFirstFrame
+            | Why::EndedEarly
+            | Why::LostTwice
+            | Why::FrozeInDriver
+            | Why::CrashedInDriver
+    );
+    (passing && card.early.is_none()).then(|| card.when.max(gl.when).saturating_add(EARLY))
+}
+
+/// The card and OpenGL are both passed over: is the card tried in this start all the same
+/// ([`early_retry`])? Noted in its failure's file, so it happens once.
+fn card_tried_early() -> bool {
+    let now = unix_now();
+    let record = |way: Way| way.record().lock().ok()?.clone();
+    let (Some(mut card), Some(gl)) = (record(Way::Card), record(Way::OpenGl)) else {
+        return false;
+    };
+    let Some((_, failed)) = Way::Card
+        .files()
+        .filter(|_| early_retry(&card, &gl).is_some_and(|at| now >= at))
+    else {
+        return false;
+    };
+    card.early = Some(now);
+    // Not noted, it would be tried at every start.
+    if let Err(e) = std::fs::write(&failed, card.text()) {
+        tracing::warn!("{} isn't tried early: {e}", Way::Card.name());
+        return false;
+    }
+    tracing::info!(
+        "{} tried again early, once: OpenGL failed here too, and only software drawing is left",
+        Way::Card.name()
+    );
+    if let Ok(mut f) = GPU_FAILED.lock() {
+        *f = None;
+    }
+    if let Ok(mut r) = Way::Card.record().lock() {
+        *r = None;
+    }
+    if let Ok(mut r) = RETRIED.lock() {
+        r[Way::Card.index()] = true;
+    }
+    true
+}
+
 /// How long a way that failed for this reason is passed over, at its `tries`th failure in a row:
 /// twice as long at each try again that fails, up to a limit. None: until a driver update (or
 /// another card), or until it is chosen again.
@@ -1330,7 +1423,7 @@ fn day(secs: u64) -> String {
 ///   three months. These can be passing (a busy computer, #1205; a shutdown or a kill while MDM
 ///   started; a driver reset), and a try again costs one slow or failed start: once a week at
 ///   most, then rarer.
-/// - Can't start (no adapter, another error) and a freeze or a crash inside OpenGL's driver: a
+/// - Can't start (no adapter, another error) and a freeze or a crash inside the driver: a
 ///   month, up to half a year. A start that can't start costs nothing (the next way starts at
 ///   once, in the same start), but its cause rarely goes without a driver change; a freeze or a
 ///   crash inside the driver (#847's cards, #1659's) costs a frozen or lost window and its report
@@ -1445,8 +1538,16 @@ pub fn gl_again() -> Option<Again> {
 #[cfg(gpu)]
 fn again(way: Way) -> Option<Again> {
     let f = way.record().lock().ok()?.clone()?;
+    // The card's early try, while OpenGL is passed over too.
+    let early = (way == Way::Card)
+        .then(|| Way::OpenGl.record().lock().ok()?.clone())
+        .flatten()
+        .and_then(|gl| early_retry(&f, &gl));
     Some(match verdict(&f, unix_now(), None) {
-        Verdict::Pass(a) => a,
+        Verdict::Pass(a) => Again {
+            at: a.at.map(|at| early.map_or(at, |e| at.min(e))),
+            ..a
+        },
         // Its time came while MDM runs.
         Verdict::Retry(_) => Again {
             since: f.when,
@@ -1672,12 +1773,7 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
 pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
     let driver = |m: &str| {
         let m = m.to_ascii_lowercase();
-        m == "d3d12.dll"
-            || m == "d3d12core.dll"
-            || m == "dxgi.dll"
-            || m.starts_with("nvwgf2um")
-            || m.starts_with("amdxc")
-            || m.starts_with("igd12um")
+        m == "d3d12.dll" || m == "d3d12core.dll" || m == "dxgi.dll" || d3d_maker_driver(&m)
     };
     for m in modules.into_iter().flatten() {
         if driver(m) {
@@ -1688,6 +1784,70 @@ pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) 
         }
     }
     None
+}
+
+/// Where a crashed thread's stack (its frames' modules, top first; None: a frame of no known
+/// module) shows MDM crashed inside a card maker's Direct3D 12 driver (#3292: `nvwgf2umx.dll`
+/// under `D3D12Core.dll` and `dxgi.dll`, as a frame was shown): NVIDIA's `nvwgf2um*.dll`, AMD's
+/// `amdxc*.dll` or Intel's `igd12um*.dll` above the program's own code, or on a thread of the
+/// driver's own. Its module's name, if so.
+///
+/// Stricter than a freeze's ([`d3d_driver_frame`]), as other programs' hooks crash there too:
+/// overlays and recorders put their code between MDM, Direct3D and the driver (#2926: Bandicam's
+/// `bdcam64.dll`). Everything above the program's code must be the driver's, Direct3D's or
+/// Windows' own; any other module makes the crash that module's, and so may a frame of no known
+/// module, unless the driver itself jumped there. Direct3D's code alone, without the driver,
+/// doesn't count.
+pub fn d3d_crash_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
+    let mut driver: Option<String> = None;
+    let mut unknown = false;
+    for m in modules {
+        let Some(m) = m else {
+            unknown = true;
+            continue;
+        };
+        let name = m.to_ascii_lowercase();
+        if d3d_maker_driver(&name) {
+            driver.get_or_insert_with(|| m.to_owned());
+        } else if name.ends_with(".exe") {
+            break;
+        } else if (unknown && driver.is_none()) || !beside_d3d_driver(&name) {
+            return None;
+        }
+    }
+    driver
+}
+
+/// Is `module` (lower case) a card maker's Direct3D 12 driver?
+fn d3d_maker_driver(module: &str) -> bool {
+    ["nvwgf2um", "amdxc", "igd12um"]
+        .iter()
+        .any(|d| module.starts_with(d))
+}
+
+/// Modules (lower case) that stand on a Direct3D 12 driver's stack without being another
+/// program's: Direct3D itself, Windows' runtime, and the makers' shader compilers and memory
+/// managers.
+fn beside_d3d_driver(module: &str) -> bool {
+    matches!(
+        module,
+        "d3d12.dll"
+            | "d3d12core.dll"
+            | "dxgi.dll"
+            | "ntdll.dll"
+            | "kernelbase.dll"
+            | "kernel32.dll"
+            | "ucrtbase.dll"
+            | "msvcrt.dll"
+            | "msvcp_win.dll"
+            | "win32u.dll"
+            | "gdi32.dll"
+            | "gdi32full.dll"
+            | "user32.dll"
+            | "nvgpucomp64.dll"
+            | "igc64.dll"
+            | "igdgmm64.dll"
+    )
 }
 
 /// The window froze inside Direct3D 12's driver on a graphics card (the crash report's window
@@ -1702,6 +1862,19 @@ pub fn remember_d3d_froze(module: &str, seconds: u64) {
     let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
     tracing::warn!("{name} can't draw TDM here: {details}; passed over from the next start");
     remember_failure(Way::Card, Why::FrozeInDriver, &details);
+}
+
+/// MDM crashed inside the card maker's Direct3D 12 driver (the crash report's window read it from
+/// the crash's stack, [`d3d_crash_frame`]): remembered as a freeze there ([`remember_d3d_froze`]),
+/// so the next starts draw with OpenGL (#3292). Windows only.
+pub fn remember_d3d_crashed(module: &str) {
+    if !cfg!(windows) {
+        return;
+    }
+    let name = Way::Card.name();
+    let details = format!("MDM crashed inside {module} as {name} drew");
+    tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
+    remember_failure(Way::Card, Why::CrashedInDriver, &details);
 }
 
 /// The way an OpenGL session's failure is remembered for, and its name.
@@ -1841,6 +2014,71 @@ pub fn frame_begin(ctx: &egui::Context) {
     gpu::poll();
     stall_test();
     crash_test();
+}
+
+/// The longest a new window waits for the graphics card to finish MDM's earlier work, from the
+/// first pass it waited in: a card that stays busy longer (one whose work never seems to end,
+/// a frame always in flight) gets the window all the same, as before #3345.
+const NEW_WINDOW_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Since when a new window has been waiting for the graphics card ([`window_may_open`]).
+static NEW_WINDOW_SINCE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+/// Whether window `vid` may be shown in this pass (#3345). A window that is open already always
+/// may. A new one is made inside the pass that first shows it, and wgpu makes its surface only
+/// once the graphics card has finished all of MDM's work sent to it, waiting without a time
+/// limit: a card held up by its driver or by another program (#3345: 8 s and more on a GTX 1650)
+/// froze the window thread meanwhile. So a new window waits, pass after pass, until the card has
+/// finished the work sent to it before (asked without waiting, `gpu::earlier_work_busy`), and
+/// opens then; the passes meanwhile stay short. At most [`NEW_WINDOW_WAIT`] from the first pass
+/// it waited in.
+pub fn window_may_open(ctx: &egui::Context, vid: egui::ViewportId) -> bool {
+    let open = ctx.input_for(egui::ViewportId::ROOT, |i| {
+        i.raw.viewports.contains_key(&vid)
+    });
+    #[cfg(gpu)]
+    let busy = !open && !ctx.embed_viewports() && gpu::earlier_work_busy();
+    #[cfg(not(gpu))]
+    let busy = false;
+    let mut since = NEW_WINDOW_SINCE.lock().unwrap_or_else(|e| e.into_inner());
+    let waited = since.map(|s| s.elapsed());
+    let may = may_open(busy, waited);
+    match (may, waited) {
+        (false, None) => {
+            tracing::info!("a new window waits for the graphics card to finish MDM's work");
+            *since = Some(std::time::Instant::now());
+        }
+        (true, Some(w)) if !open => {
+            if busy {
+                tracing::warn!(
+                    "a new window opens though the graphics card is still busy after {} ms",
+                    w.as_millis()
+                );
+            } else {
+                tracing::info!(
+                    "a new window opens: the graphics card finished after {} ms",
+                    w.as_millis()
+                );
+            }
+            *since = None;
+        }
+        _ => {}
+    }
+    #[cfg(gpu)]
+    if may && !open {
+        gpu::end_wait();
+    }
+    if !may {
+        // Looked at again soon; each pass meanwhile is short.
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    may
+}
+
+/// [`window_may_open`]'s rule: a new window opens unless the card is `busy` and it hasn't
+/// `waited` [`NEW_WINDOW_WAIT`] yet.
+fn may_open(busy: bool, waited: Option<std::time::Duration>) -> bool {
+    !busy || waited.is_some_and(|w| w >= NEW_WINDOW_WAIT)
 }
 
 /// wgpu presents without waiting for the refresh, and MDM paces its frames (see [`Swaps`]).
@@ -2690,6 +2928,7 @@ fn started(cc: &eframe::CreationContext<'_>, attempt: Attempt, why: String, gl_c
     #[cfg(gpu)]
     if let Some(rs) = &cc.wgpu_render_state {
         gpu::watch_device(&rs.device);
+        gpu::keep_queue(&rs.queue);
     }
     let _ = ACTIVE.set(attempt.api());
 }
@@ -2699,6 +2938,15 @@ fn started(cc: &eframe::CreationContext<'_>, attempt: Attempt, why: String, gl_c
 #[cfg(gpu)]
 pub fn test_device_lost() {
     gpu::lose_device();
+}
+
+/// `/show gpu-busy:<ms>` (off-screen test copies): about `ms` of work queued on the graphics
+/// card (or its software renderer, `MDM_RENDERER=warp`), as a card held up by its driver or by
+/// another program keeps MDM's work waiting (#3345). On a thread of its own; it logs `gpu busy:`
+/// once the work is queued.
+#[cfg(gpu)]
+pub fn test_gpu_busy(ms: u64) {
+    gpu::busy_for_test(ms);
 }
 
 /// Is a panic (`message` at `location`) wgpu's own on a lost device? wgpu-core unwraps some of
@@ -2749,7 +2997,7 @@ mod gpu {
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
     use eframe::wgpu;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
     use std::time::{Duration, SystemTime};
 
     /// The API's name in the log and the crash reports.
@@ -2874,6 +3122,172 @@ mod gpu {
             let _ = d.poll(wgpu::PollType::Poll);
         }
     }
+    static QUEUE: std::sync::OnceLock<wgpu::Queue> = std::sync::OnceLock::new();
+
+    /// The queue MDM draws with, for [`busy_for_test`].
+    pub fn keep_queue(queue: &wgpu::Queue) {
+        let _ = QUEUE.set(queue.clone());
+    }
+
+    /// `/show gpu-busy:<ms>` ([`super::test_gpu_busy`]): about `ms` of a compute shader's work
+    /// queued, in batches of about 100 ms each (a card's driver resets one that runs for
+    /// seconds). The batch is timed first, then the rest is queued without waiting.
+    pub fn busy_for_test(ms: u64) {
+        let (Some(device), Some(queue)) = (DEVICE.get().cloned(), QUEUE.get().cloned()) else {
+            tracing::warn!("gpu busy: no graphics device (OpenGL or none draws)");
+            return;
+        };
+        let _ = std::thread::Builder::new()
+            .name("gpu busy (test)".into())
+            .spawn(move || {
+                const SHADER: &str = "
+                    struct Params { iters: u32 }
+                    @group(0) @binding(0) var<storage, read_write> out: array<u32>;
+                    @group(0) @binding(1) var<uniform> params: Params;
+                    @compute @workgroup_size(64)
+                    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+                        var x: u32 = id.x;
+                        for (var i: u32 = 0u; i < params.iters; i = i + 1u) {
+                            // A read that depends on the last: no compiler shortens the loop.
+                            x = x * 1664525u + 1013904223u + out[(x ^ i) & 4095u];
+                        }
+                        out[id.x] = x;
+                    }";
+                const GROUPS: u32 = 64;
+                let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("gpu busy (test)"),
+                    source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+                });
+                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("gpu busy (test)"),
+                    layout: None,
+                    module: &module,
+                    entry_point: Some("main"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                });
+                let out = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("gpu busy (test) out"),
+                    size: u64::from(GROUPS * 64 * 4),
+                    usage: wgpu::BufferUsages::STORAGE,
+                    mapped_at_creation: false,
+                });
+                let params = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("gpu busy (test) params"),
+                    size: 16,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("gpu busy (test)"),
+                    layout: &pipeline.get_bind_group_layout(0),
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: out.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: params.as_entire_binding(),
+                        },
+                    ],
+                });
+                let batch = |iters: u32| {
+                    let mut p = [0u8; 16];
+                    p[..4].copy_from_slice(&iters.to_le_bytes());
+                    queue.write_buffer(&params, 0, &p);
+                    let mut enc = device.create_command_encoder(&Default::default());
+                    {
+                        let mut pass = enc.begin_compute_pass(&Default::default());
+                        pass.set_pipeline(&pipeline);
+                        pass.set_bind_group(0, &group, &[]);
+                        pass.dispatch_workgroups(GROUPS, 1, 1);
+                    }
+                    queue.submit([enc.finish()]);
+                };
+                let timed = |iters: u32| {
+                    let began = std::time::Instant::now();
+                    batch(iters);
+                    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+                    began.elapsed()
+                };
+                // One batch first, not counted: its first run includes making the pipeline.
+                timed(1);
+                // What a batch costs besides its loop (submitting it, waiting for it).
+                let base = timed(1);
+                // The loop made longer until it takes most of a batch's time.
+                let mut iters: u32 = 1 << 10;
+                let per = loop {
+                    let took = timed(iters);
+                    if (took >= base * 4 && took >= Duration::from_millis(30)) || iters >= 1 << 28 {
+                        break took;
+                    }
+                    iters = iters.saturating_mul(4);
+                };
+                // Batches of about 100 ms of the loop's work each, as many as `ms` takes.
+                let loop_s = (per.saturating_sub(base)).as_secs_f64().max(1e-6);
+                let scaled =
+                    (f64::from(iters) * 0.1 / loop_s).clamp(1.0, f64::from(u32::MAX)) as u32;
+                let n = ms.div_ceil(100).max(1);
+                let queued = std::time::Instant::now();
+                for _ in 0..n {
+                    batch(scaled);
+                }
+                tracing::info!(
+                    "gpu busy: {n} batches of about 100 ms queued ({} ms measured at {iters} \
+                     iterations, {} ms of it besides the loop; {scaled} iterations each)",
+                    per.as_millis(),
+                    base.as_millis()
+                );
+                let _ = device.poll(wgpu::PollType::wait_indefinitely());
+                tracing::info!(
+                    "gpu busy: the work was done {} ms after it was queued",
+                    queued.elapsed().as_millis()
+                );
+            });
+    }
+
+    /// A new window is waiting for the card ([`earlier_work_busy`]).
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    /// The wait under way's number, and the last one whose work the card finished.
+    static ASKED: AtomicU64 = AtomicU64::new(0);
+    static DONE: AtomicU64 = AtomicU64::new(0);
+
+    /// Whether the graphics card still has work of MDM's to finish that was sent to it before a
+    /// new window first waited (#3345: wgpu makes a new window's surface only once the card has
+    /// finished all of it, and waits for that without a limit). Asked without waiting: the
+    /// card's own word that the work is done comes through wgpu's poll. Only that earlier work
+    /// counts: the frames drawn while the window waits are a healthy card's few milliseconds,
+    /// and with them counted the queue is never found empty while windows are drawn.
+    pub fn earlier_work_busy() -> bool {
+        let (Some(device), Some(queue)) = (DEVICE.get(), QUEUE.get()) else {
+            return false;
+        };
+        // Nothing in flight at all (the usual case): no wait.
+        if device
+            .poll(wgpu::PollType::Poll)
+            .is_ok_and(|status| status.is_queue_empty())
+        {
+            WAITING.store(false, Ordering::Relaxed);
+            return false;
+        }
+        if !WAITING.swap(true, Ordering::Relaxed) {
+            let asked = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
+            queue.on_submitted_work_done(move || DONE.store(asked, Ordering::Relaxed));
+            return true;
+        }
+        let done = DONE.load(Ordering::Relaxed) >= ASKED.load(Ordering::Relaxed);
+        if done {
+            WAITING.store(false, Ordering::Relaxed);
+        }
+        !done
+    }
+
+    /// The new window opened (or stopped waiting): the next one waits for the work sent then.
+    pub fn end_wait() {
+        WAITING.store(false, Ordering::Relaxed);
+    }
+
     static TEST_LOSS: AtomicBool = AtomicBool::new(false);
 
     /// `/show renderer-lost` (off-screen test copies): lose the device on purpose.
@@ -3042,6 +3456,26 @@ fn choose(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    /// #3345: a new window waits while the graphics card is busy, at most `NEW_WINDOW_WAIT`
+    /// counted from the first pass it waited in; never while the card has nothing to do.
+    #[test]
+    fn a_new_window_waits_for_a_busy_card_for_a_while_only() {
+        assert!(may_open(false, None), "an idle card: at once");
+        assert!(
+            may_open(false, Some(Duration::from_secs(3))),
+            "the card done: at once"
+        );
+        assert!(!may_open(true, None), "a busy card: the window waits");
+        assert!(!may_open(
+            true,
+            Some(NEW_WINDOW_WAIT - Duration::from_millis(1))
+        ));
+        assert!(
+            may_open(true, Some(NEW_WINDOW_WAIT)),
+            "then it opens all the same"
+        );
+    }
 
     /// X11: only the main window waits for the refresh, and only while it's shown; XWayland:
     /// none (#347, #1025); elsewhere every window keeps what eframe gave it.
@@ -3463,6 +3897,156 @@ mod tests {
         assert!(!plan(Some(api), None, k(true, false, false)).watched());
     }
 
+    /// A freeze's window thread inside Direct3D 12's driver (#807's stack), and not in the
+    /// program's own code, WARP, or OpenGL's driver (#847).
+    #[test]
+    fn a_freeze_inside_a_direct3d_12_driver() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |m: &[&'static str]| m.iter().map(|m| Some(*m)).collect::<Vec<_>>();
+        let intel = at(&[
+            "ntdll.dll",
+            "D3D12Core.dll",
+            "igd12um64xel.dll",
+            "D3D12Core.dll",
+            "D3D12.dll",
+            mdm,
+        ]);
+        assert_eq!(d3d_driver_frame(intel).as_deref(), Some("D3D12Core.dll"));
+        let nvidia = at(&["ntdll.dll", "nvwgf2umx.dll", mdm]);
+        assert_eq!(d3d_driver_frame(nvidia).as_deref(), Some("nvwgf2umx.dll"));
+        let amd = vec![None, Some("amdxc64.dll"), Some("dxgi.dll"), Some(mdm)];
+        assert_eq!(d3d_driver_frame(amd).as_deref(), Some("amdxc64.dll"));
+        for stack in [
+            at(&["ntdll.dll", "user32.dll", mdm, "d3d12.dll"]),
+            at(&["ntdll.dll", "d3d10warp.dll", mdm]),
+            at(&["ntdll.dll", "ig9icd64.dll", "opengl32.dll", mdm]),
+            vec![None, None],
+        ] {
+            assert_eq!(d3d_driver_frame(stack), None);
+        }
+    }
+
+    /// A crashed thread inside a card maker's Direct3D 12 driver, as #3292's report has it, and
+    /// not under another program's hook (#2926), on WARP, or in MDM's own code.
+    #[test]
+    fn a_crash_inside_a_direct3d_12_driver() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |modules: &[&'static str]| {
+            modules
+                .iter()
+                .map(|m| (*m != "?").then_some(*m))
+                .collect::<Vec<_>>()
+        };
+        for (stack, driver) in [
+            // #3292: GeForce MX250, showing a frame.
+            (
+                at(&[
+                    "nvwgf2umx.dll",
+                    "nvwgf2umx.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "dxgi.dll",
+                    mdm,
+                    "user32.dll",
+                    "comctl32.dll",
+                    mdm,
+                ]),
+                "nvwgf2umx.dll",
+            ),
+            // Windows' heap or runtime called by the driver; Direct3D's called back by it.
+            (
+                at(&["ntdll.dll", "ucrtbase.dll", "amdxc64.dll", "D3D12.dll", mdm]),
+                "amdxc64.dll",
+            ),
+            (
+                at(&["D3D12Core.dll", "igd12um64xel.dll", "D3D12Core.dll", mdm]),
+                "igd12um64xel.dll",
+            ),
+            // The driver jumped to a bad address; a thread of the driver's own; its compiler.
+            (at(&["?", "nvwgf2umx.dll", mdm]), "nvwgf2umx.dll"),
+            (
+                at(&["NVWGF2UMX.DLL", "kernel32.dll", "ntdll.dll"]),
+                "NVWGF2UMX.DLL",
+            ),
+            (
+                at(&["igc64.dll", "igd12umd64.dll", "D3D12Core.dll", mdm]),
+                "igd12umd64.dll",
+            ),
+        ] {
+            assert_eq!(
+                d3d_crash_frame(stack.clone()).as_deref(),
+                Some(driver),
+                "{stack:?}"
+            );
+        }
+        for stack in [
+            // #2926: Bandicam's hook on the way to the frame's present jumped to 0x0.
+            at(&[
+                "?",
+                "bdcam64.dll",
+                "bdcam64.dll",
+                "dxgi.dll",
+                "D3D12Core.dll",
+                "bdcam64.dll",
+                mdm,
+            ]),
+            // A hook between MDM and the driver, or above it.
+            at(&[
+                "nvwgf2umx.dll",
+                "D3D12Core.dll",
+                "dxgi.dll",
+                "RTSSHooks64.dll",
+                mdm,
+            ]),
+            at(&["nvspcap64.dll", "nvwgf2umx.dll", "D3D12Core.dll", mdm]),
+            at(&["?", "dxgi.dll", "nvwgf2umx.dll", mdm]),
+            // Direct3D's own code with no driver above MDM's.
+            at(&["D3D12Core.dll", "dxgi.dll", mdm]),
+            // WARP, OpenGL's driver, MDM's own crash, nothing known.
+            at(&["d3d10warp.dll", "D3D12Core.dll", mdm]),
+            at(&["nvoglv64.dll", "opengl32.dll", mdm]),
+            at(&[mdm, "nvwgf2umx.dll"]),
+            at(&["ntdll.dll", mdm, "nvwgf2umx.dll", "D3D12Core.dll"]),
+            at(&["?", "?"]),
+        ] {
+            assert_eq!(d3d_crash_frame(stack.clone()), None, "{stack:?}");
+        }
+    }
+
+    /// A crash or a freeze inside a driver before the first frame is one failure: the crash
+    /// report's window remembered it, and the marker that start left behind doesn't count it
+    /// again. A later start's marker does count.
+    #[test]
+    fn a_start_already_remembered_is_not_counted_twice() {
+        let t0 = 1_763_000_000;
+        for why in [Why::CrashedInDriver, Why::FrozeInDriver] {
+            let f = failed(why, t0, 1);
+            assert!(already_noted(Some(&f), t0 - 5), "{why:?}");
+            assert!(!already_noted(Some(&f), t0 + 5), "{why:?}");
+        }
+        assert!(!already_noted(Some(&failed(Why::LostTwice, t0, 1)), t0 - 5));
+        assert!(!already_noted(None, t0));
+    }
+
+    /// The software OpenGLs are told by their renderer's name; a card's isn't one (#2637).
+    #[test]
+    fn software_opengls_are_told_by_name() {
+        for n in [
+            "llvmpipe (LLVM 23.1.6, 256 bits)",
+            "softpipe",
+            "GDI Generic",
+        ] {
+            assert!(software_gl(n), "{n}");
+        }
+        for n in [
+            "NVIDIA GeForce RTX 4060/PCIe/SSE2",
+            "Intel(R) HD Graphics 4000",
+            "AMD Radeon RX 6500 XT",
+        ] {
+            assert!(!software_gl(n), "{n}");
+        }
+    }
+
     /// A freeze's window thread inside OpenGL's driver, as #847's reports show it, and not
     /// anywhere else.
     #[test]
@@ -3811,6 +4395,7 @@ mod tests {
             driver: Some("32.0.15.6224".into()),
             drivers: Some("NVIDIA GeForce RTX 4060 Laptop GPU 32.0.15.6224".into()),
             drew: Some(1_763_000_100),
+            early: Some(1_763_000_050),
         };
         let text = f.text();
         // An older MDM reads its first two lines as before.
@@ -3845,6 +4430,7 @@ mod tests {
             driver: None,
             drivers: Some("Card 1.0".into()),
             drew: None,
+            early: None,
         }
     }
 
@@ -3939,6 +4525,42 @@ mod tests {
             verdict(&drew, t0 + DAY, None),
             Verdict::Retry(Retry::Drawing)
         );
+    }
+
+    /// One bad evening (#2729, a display failure: Direct3D 12 drew no first frame twice, then
+    /// OpenGL once) left a good card on software drawing for a week and more. With both hardware
+    /// ways passed over, the card is tried once more a few hours later, only once in a row.
+    #[test]
+    fn software_drawing_after_a_bad_evening_tries_the_card_early_once() {
+        let t0 = 1_763_000_000;
+        let gl = failed(Why::NoFirstFrame, t0 + 60, 1);
+        for (why, tries) in [
+            (Why::NoFirstFrame, 2),
+            (Why::EndedEarly, 1),
+            (Why::LostTwice, 1),
+            (Why::FrozeInDriver, 1),
+            (Why::CrashedInDriver, 1),
+        ] {
+            let card = failed(why, t0, tries);
+            // By itself it is still passed over, for days (a week, 14 days, 30 days).
+            assert!(
+                matches!(verdict(&card, t0 + 5 * DAY, None), Verdict::Pass(_)),
+                "{why:?}"
+            );
+            // Counted from the later of the two failures.
+            assert_eq!(early_retry(&card, &gl), Some(t0 + 60 + EARLY), "{why:?}");
+            let used = Failure {
+                early: Some(t0 + DAY),
+                ..card
+            };
+            assert_eq!(early_retry(&used, &gl), None, "{why:?}: once");
+        }
+        // The next morning is soon enough; the same evening's starts aren't.
+        assert!((3_600..12 * 3_600).contains(&EARLY), "{EARLY}");
+        // A card that can't start at all: nothing passing about it.
+        for why in [Why::NoAdapter, Why::Other, Why::TooOld] {
+            assert_eq!(early_retry(&failed(why, t0, 1), &gl), None, "{why:?}");
+        }
     }
 
     /// #1974: the graphics card lost (a driver reset), MDM started again at once, and Direct3D 12

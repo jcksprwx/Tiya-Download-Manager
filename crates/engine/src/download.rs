@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use reqwest::header::{self, HeaderMap, HeaderValue};
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use reqwest::{Response, StatusCode};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -30,6 +30,7 @@ use crate::limiter::Limiter;
 use crate::naming;
 use crate::net;
 use crate::planner::{Claim, Planner, WorkerId};
+use crate::ruleheaders::{RuleHeaders, dress};
 use crate::sites::{self, PageSays, Refusal};
 use crate::sparse;
 use crate::state::{ResumeState, Validators, state_path};
@@ -246,6 +247,10 @@ pub struct Options {
     /// When that fails (a build without it, a site that refuses it too), MDM's own connection is
     /// asked as usual. Never for a form's POST or through a service account.
     pub browser_first: bool,
+    /// The headers the site rules add (#1778, [`crate::ruleheaders`]): every request of the
+    /// download, a redirect's too, carries those for its own address. Not in the resume state
+    /// (like the headers): whoever resumes gives them again.
+    pub rule_headers: Option<RuleHeaders>,
     /// Certificates the user chose to trust for their `(host, port, sha256)` (#1964).
     pub allowed_certs: Vec<crate::tls::AllowedCert>,
     /// The download's cookies (#1540, `crate::cookies`): the browser's for each host it
@@ -345,6 +350,7 @@ impl Default for Options {
             slow_disk: None,
             keep_state: false,
             browser_first: false,
+            rule_headers: None,
             allowed_certs: Vec::new(),
             cookie_jar: None,
         }
@@ -386,6 +392,12 @@ impl Options {
             cookie_jar: None,
             ..self.clone()
         }
+    }
+
+    /// `own` headers as a request to `url` carries them, the site rules' for it among them: to
+    /// look at. The requests put them on themselves ([`Ask`]).
+    pub(crate) fn headers_at(&self, url: &Url, own: &HeaderMap) -> HeaderMap {
+        dress(self.rule_headers.as_ref(), url, own, None, false)
     }
 
     /// `request_cap`, when it applies: some bytes, without a form's POST.
@@ -841,7 +853,7 @@ impl AsGet {
     }
 
     /// Following up to `MAX_REDIRECTS`, noting the method each hop leaves with.
-    fn policy(&self) -> reqwest::redirect::Policy {
+    fn policy(&self, rules: Option<RuleHeaders>) -> reqwest::redirect::Policy {
         let seen = self.0.clone();
         reqwest::redirect::Policy::custom(move |attempt| {
             let mut seen = seen.lock().unwrap();
@@ -854,7 +866,7 @@ impl AsGet {
                 seen.remove(attempt.url());
             }
             drop(seen);
-            reqwest::redirect::Policy::limited(MAX_REDIRECTS).redirect(attempt)
+            go_on(rules.as_ref(), attempt)
         })
     }
 }
@@ -866,17 +878,183 @@ const MAX_REDIRECTS: usize = 20;
 /// A GET's redirects, followed up to `MAX_REDIRECTS`, except one between two of a site's own
 /// hosts (`sites::same_party`: Drive's `open?id=` to Docs): reqwest would drop the user's cookies
 /// there, so it is left to `get`, which follows it with them.
-fn get_policy() -> reqwest::redirect::Policy {
-    reqwest::redirect::Policy::custom(|attempt| {
+fn get_policy(rules: Option<RuleHeaders>) -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(move |attempt| {
         let party_hop = attempt.previous().last().is_some_and(|from| {
             from.host_str() != attempt.url().host_str() && sites::same_party(from, attempt.url())
         });
         if party_hop {
             attempt.stop()
         } else {
-            reqwest::redirect::Policy::limited(MAX_REDIRECTS).redirect(attempt)
+            go_on(rules.as_ref(), attempt)
         }
     })
+}
+
+tokio::task_local! {
+    /// The requests an [`Ask`] made before the one going on now: its redirects count together.
+    static ASKED: std::cell::Cell<usize>;
+}
+
+/// A redirect followed, up to `MAX_REDIRECTS` in all; one the site rules have a say in (they add
+/// a header at either end) is left to [`Ask::send`], which makes the next request with the
+/// headers of its own address.
+fn go_on(
+    rules: Option<&RuleHeaders>,
+    attempt: reqwest::redirect::Attempt<'_>,
+) -> reqwest::redirect::Action {
+    let made = attempt.previous().len();
+    let before = ASKED.try_with(std::cell::Cell::get).unwrap_or(0);
+    if before + made > MAX_REDIRECTS {
+        return attempt.error("too many redirects");
+    }
+    let by_hand = rules.is_some_and(|r| {
+        let from = attempt.previous().last();
+        from.is_some_and(|from| r.touch(from, attempt.url()))
+    });
+    if by_hand {
+        let _ = ASKED.try_with(|n| n.set(before + made));
+        attempt.stop()
+    } else {
+        attempt.follow()
+    }
+}
+
+/// A download's HTTP client, with what its requests carry for their addresses' sake: they are
+/// made with [`build`].
+#[derive(Clone)]
+pub(crate) struct Client {
+    http: reqwest::Client,
+    rules: Option<RuleHeaders>,
+    /// The client's own record of redirects to a GET, when it sends a form (`Options::post`).
+    as_get: Option<AsGet>,
+}
+
+impl Client {
+    /// Where `resp` redirects, when the client left that to [`Ask::send`] (`go_on`): not between
+    /// two of a site's own hosts, which `get` follows (`get_policy`).
+    fn left(&self, resp: &Response) -> Option<Url> {
+        let rules = self.rules.as_ref()?;
+        if !matches!(resp.status().as_u16(), 301..=303 | 307 | 308) {
+            return None;
+        }
+        let from = resp.url();
+        let to = resp.headers().get(header::LOCATION)?;
+        let to = from.join(std::str::from_utf8(to.as_bytes()).ok()?).ok()?;
+        let party_hop = self.as_get.is_none()
+            && from.host_str() != to.host_str()
+            && sites::same_party(from, &to);
+        (matches!(to.scheme(), "http" | "https") && !party_hop && rules.touch(from, &to))
+            .then_some(to)
+    }
+}
+
+/// A request about to be made ([`build`]).
+pub(crate) struct Ask<'a> {
+    client: &'a Client,
+    url: Url,
+    post: Option<Bytes>,
+    /// The download's own headers.
+    own: HeaderMap,
+    /// What this request is about (its range, its body's type), above every other header.
+    set: HeaderMap,
+    site_agent: bool,
+    jar: Option<&'a crate::cookies::CookieJar>,
+    timeout: Option<Duration>,
+}
+
+impl Ask<'_> {
+    /// This request's own header, whatever the download's or a site rule's says.
+    pub(crate) fn header<V>(mut self, name: header::HeaderName, value: V) -> Self
+    where
+        HeaderValue: TryFrom<V>,
+    {
+        if let Ok(value) = HeaderValue::try_from(value) {
+            self.set.insert(name, value);
+        }
+        self
+    }
+
+    fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    pub(crate) async fn send(self) -> Result<Response, reqwest::Error> {
+        ASKED.scope(Default::default(), self.follow()).await
+    }
+
+    /// Asks, and follows the redirects the client leaves (`Client::left`) as it follows the
+    /// others: credentials stay with their host (`scoped_headers`), a form becomes a GET where
+    /// browsers make it one.
+    async fn follow(mut self) -> Result<Response, reqwest::Error> {
+        let mut secure = false;
+        loop {
+            secure |= self.url.scheme() == "https";
+            let rules = self.client.rules.as_ref();
+            let mut headers = dress(rules, &self.url, &self.own, self.jar, secure);
+            if let Some(site) = request_agent(self.site_agent, &self.url)
+                && !headers.contains_key(header::USER_AGENT)
+            {
+                headers.insert(header::USER_AGENT, HeaderValue::from_static(site));
+            }
+            for (name, value) in &self.set {
+                headers.insert(name, value.clone());
+            }
+            let logged_in = headers.contains_key(header::AUTHORIZATION);
+            let http = &self.client.http;
+            let mut req = match &self.post {
+                Some(body) => http.post(self.url.clone()).body(body.clone()),
+                None => http.get(self.url.clone()),
+            }
+            .headers(headers);
+            if let Some(timeout) = self.timeout {
+                req = req.timeout(timeout);
+            }
+            let req = req.build()?;
+            // A login in the address itself, which its redirects keep on the same host.
+            if !logged_in && let Some(login) = req.headers().get(header::AUTHORIZATION) {
+                self.own.insert(header::AUTHORIZATION, login.clone());
+            }
+            let asked = req.url().clone();
+            let resp = http.execute(req).await?;
+            let Some(next) = self.client.left(&resp) else {
+                return Ok(resp);
+            };
+            let from = resp.url().clone();
+            // An address the client came through by itself counts too.
+            secure |= from.scheme() == "https";
+            let mut as_get = matches!(resp.status().as_u16(), 301..=303) || self.post.is_none();
+            if let Some(seen) = &self.client.as_get {
+                as_get |= from != asked && seen.contains(&from);
+                let mut seen = seen.0.lock().unwrap();
+                match as_get {
+                    true => seen.insert(next.clone()),
+                    false => seen.remove(&next),
+                };
+            }
+            if as_get && self.post.take().is_some() {
+                for headers in [&mut self.own, &mut self.set] {
+                    drop_body_headers(headers);
+                }
+            }
+            for headers in [&mut self.own, &mut self.set] {
+                *headers = scoped_headers(&scoped_headers(headers, &asked, &from), &from, &next);
+            }
+            self.url = next;
+        }
+    }
+}
+
+/// The headers that say what a request's body is: gone with it, as browsers drop them.
+fn drop_body_headers(headers: &mut HeaderMap) {
+    for name in [
+        header::CONTENT_TYPE,
+        header::CONTENT_LENGTH,
+        header::CONTENT_ENCODING,
+    ] {
+        headers.remove(name);
+    }
 }
 
 /// The body a POST download sends to an address reached with or without a redirect to a GET
@@ -886,44 +1064,36 @@ fn post_for(opts: &Options, as_get: bool, headers: &mut HeaderMap) -> Option<Byt
     if !as_get {
         return Some(body);
     }
-    for name in [
-        header::CONTENT_TYPE,
-        header::CONTENT_LENGTH,
-        header::CONTENT_ENCODING,
-    ] {
-        headers.remove(name);
-    }
+    drop_body_headers(headers);
     None
 }
 
 /// A request for `url` with `headers`: a POST with `post` as its body, else a GET. The client
 /// sends the download's User-Agent (`Options::user_agent`); a site that wants a browser's gets
-/// it instead when `site_agent` (`Options::site_agent`: the agent is MDM's automatic one).
-pub(crate) fn build(
-    client: &Client,
+/// it instead when `site_agent` (`Options::site_agent`: the agent is MDM's automatic one). The
+/// site rules' headers for each address it goes to are added as it goes ([`Ask::send`]).
+///
+/// With the download's cookie jar (#1540), the Cookie these headers carry for `url` is given to
+/// it, and the jar's go instead (`client_with`: the client asks it): a cookie a server set since,
+/// on this request's host or on its redirects', goes too.
+pub(crate) fn build<'a>(
+    client: &'a Client,
     url: Url,
     post: Option<&Bytes>,
     headers: &HeaderMap,
     site_agent: bool,
-    jar: Option<&crate::cookies::CookieJar>,
-) -> RequestBuilder {
-    let mut headers = headers.clone();
-    // With the download's cookie jar (#1540), the Cookie these headers carry for `url` is given
-    // to it, and the jar's go instead (`client_with`: the client asks it): a cookie a server set
-    // since, on this request's host or on its redirects', goes too.
-    if let Some(jar) = jar {
-        jar.ready(&url, &mut headers, false);
+    jar: Option<&'a crate::cookies::CookieJar>,
+) -> Ask<'a> {
+    Ask {
+        client,
+        url,
+        post: post.cloned(),
+        own: headers.clone(),
+        set: HeaderMap::new(),
+        site_agent,
+        jar,
+        timeout: None,
     }
-    if let Some(site) = request_agent(site_agent, &url)
-        && !headers.contains_key(header::USER_AGENT)
-    {
-        headers.insert(header::USER_AGENT, HeaderValue::from_static(site));
-    }
-    let req = match post {
-        Some(body) => client.post(url).body(body.clone()),
-        None => client.get(url),
-    };
-    req.headers(headers)
 }
 
 /// The User-Agent a request to `url` carries instead of the download's own: a site's browser
@@ -1602,7 +1772,17 @@ async fn probe_kept_with(
 
 /// A client for requests to `url`'s server that aren't downloads (a debrid service's API, #44):
 /// the same proxy, DNS and network adapter as `opts`' downloads.
-pub fn http_client(opts: &Options, url: &Url) -> Result<Client, Error> {
+/// Its callers give each request's headers themselves: no site rule's are added.
+pub fn http_client(opts: &Options, url: &Url) -> Result<reqwest::Client, Error> {
+    let opts = Options {
+        rule_headers: None,
+        ..opts.clone()
+    };
+    asking_client(&opts, url).map(|client| client.http)
+}
+
+/// [`http_client`] for requests made as a download's ([`build`]): with the site rules' headers.
+pub(crate) fn asking_client(opts: &Options, url: &Url) -> Result<Client, Error> {
     client(
         &opts.without_jar(),
         url,
@@ -1616,7 +1796,7 @@ pub fn http_client(opts: &Options, url: &Url) -> Result<Client, Error> {
 /// hop's server (its proxy and adapter checks are that server's), and decides which of its
 /// headers go there (the browser's quality menu reading a stream's manifest, tdm-tools'
 /// `manifest`: the browser's cookie never reaches another server).
-pub fn hop_client(opts: &Options, url: &Url) -> Result<Client, Error> {
+pub fn hop_client(opts: &Options, url: &Url) -> Result<reqwest::Client, Error> {
     client_with(
         &opts.without_jar(),
         url,
@@ -1624,6 +1804,7 @@ pub fn hop_client(opts: &Options, url: &Url) -> Result<Client, Error> {
         &Default::default(),
         false,
     )
+    .map(|client| client.http)
 }
 
 /// The file's name: the server's (Content-Disposition), else the service's (#44), else the
@@ -2593,7 +2774,7 @@ impl Ctx {
     async fn fresh_from_page(&self, old: &Url) -> Option<(Url, HeaderMap)> {
         let headers = self.target_headers();
         let jar = self.opts.cookie_jar.as_deref();
-        for page in pages_of(&self.opts, &headers) {
+        for page in pages_of(&self.opts, &self.opts.headers_at(old, &headers)) {
             // The original address's own page was asked already (origin).
             if page == *old
                 || !matches!(page.scheme(), "http" | "https")
@@ -2750,7 +2931,7 @@ fn client_with(
     // An IP address in the URL never reaches the resolver, which drops what the chosen adapter
     // can't reach (#35): check it here.
     net::check_url(route, url)?;
-    let builder = Client::builder();
+    let builder = reqwest::Client::builder();
     // With an adapter chosen, the system's proxy is looked up now, so that it can be checked
     // (and a proxy on this computer recognised) like the others.
     let system = match (&opts.proxy, route.is_any()) {
@@ -2866,8 +3047,8 @@ fn client_with(
     );
     let builder = net::bind_route(builder, route, to_this_computer)?;
     let inner = match opts.post {
-        Some(_) => as_get.policy(),
-        None => get_policy(),
+        Some(_) => as_get.policy(opts.rule_headers.clone()),
+        None => get_policy(opts.rule_headers.clone()),
     };
     // The download's cookie jar (#1540) answers every request that carries no Cookie of its
     // own (each one `build` makes, each redirect) and keeps what each answer sets; it hears of
@@ -2919,7 +3100,9 @@ fn client_with(
         }))
     };
     seen.set_proxied(proxied);
-    Ok(builder
+    let http = builder
+        // Keep any Referer the download carries instead of replacing it with the redirecting URL (#2110).
+        .referer(false)
         // Each connection's opening timed (#140): the download's own, no extra probe.
         .connector_layer(crate::server::Timed(seen.clone()))
         .dns_resolver(Arc::new(
@@ -2940,7 +3123,12 @@ fn client_with(
         .pool_max_idle_per_host(opts.connections() as usize)
         .pool_idle_timeout(POOL_IDLE)
         .tcp_nodelay(true)
-        .build()?)
+        .build()?;
+    Ok(Client {
+        http,
+        rules: opts.rule_headers.clone(),
+        as_get: opts.post.as_ref().map(|_| as_get.clone()),
+    })
 }
 
 /// Runs a download body and records its final state.
@@ -3192,10 +3380,16 @@ async fn run_fresh(
             if matches!(first, Err(Error::Status(StatusCode::FORBIDDEN)))
                 && unlocked.is_none()
                 && opts.post.is_none()
-                && !asked.contains_key("sec-fetch-dest")
-                && (asked.contains_key(header::REFERER) || opts.page.is_some())
+                && let carried = opts.headers_at(&target, &asked)
+                && !carried.contains_key("sec-fetch-dest")
+                && (carried.contains_key(header::REFERER) || opts.page.is_some())
             {
-                let with_fetch = with_media_sec_fetch(&asked, opts.page.as_ref(), &target);
+                let mut with_fetch = asked.clone();
+                for (name, value) in &with_media_sec_fetch(&carried, opts.page.as_ref(), &target) {
+                    if name.as_str().starts_with("sec-fetch-") {
+                        with_fetch.insert(name, value.clone());
+                    }
+                }
                 let mut again = as_given.clone();
                 match ask.at(&mut again, &target, &with_fetch).await {
                     Ok((client1, Ok(answer), as_mdm)) => {
@@ -3472,7 +3666,7 @@ async fn run_fresh(
                 &req.headers,
                 &final_url,
                 browser.is_some(),
-                &pages_of(&opts, &req.headers),
+                &pages_of(&opts, &opts.headers_at(&req.url, &req.headers)),
             ),
             refreshed: Default::default(),
             answered: Default::default(),
@@ -3836,6 +4030,10 @@ async fn run_resume(
             checksum_warning: None,
         });
     }
+    // The download began there: no credentials over plain HTTP if that was HTTPS.
+    if let Some(jar) = &opts.cookie_jar {
+        jar.note(&saved.url);
+    }
     // Signed links from a redirect expire: ask the original address again for today's target
     // (it must still be the same file), else keep the stored one.
     let as_get = AsGet::default();
@@ -3893,7 +4091,7 @@ async fn run_resume(
         &headers,
         &url,
         browser.is_some(),
-        &pages_of(&opts, &headers),
+        &pages_of(&opts, &opts.headers_at(&saved.url, &headers)),
     );
     // Credentials stay with the host they were given for (the refresh's own way there scoped
     // them as it went).
@@ -4221,7 +4419,7 @@ async fn decode_part(
     shared.set_state(State::Completing);
     let file = Arc::try_unwrap(file).map_err(|_| io::Error::other("part file still in use"))?;
     file.set_len(size)?;
-    file.sync_all()?;
+    crate::disk::flush(&file)?;
     drop(file);
     let part = naming::part_path(dest);
     let temp = {
@@ -4305,7 +4503,7 @@ fn finish(
     if size >= sparse::MIN_SIZE {
         sparse::set(&file, false);
     }
-    file.sync_all()?;
+    crate::disk::flush(&file)?;
     // The server's date (Options::server_time), set before the rename moves the file.
     if let Some(t) = stamp {
         let times = std::fs::FileTimes::new().set_modified(t).set_accessed(t);
@@ -4388,6 +4586,122 @@ fn finish(
         size,
         checksum_warning,
     })
+}
+
+/// Android's shared storage (#2638): each file in the Download folder belongs to the app that
+/// made it, and Android takes MDM's old files away from it when it is reinstalled (or the full
+/// and Play editions, one package name, are swapped). Such a file can still be read and written,
+/// but renaming it is refused with EPERM. Elsewhere a refused rename is the error it is.
+fn owner_refused(e: &io::Error) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        // EPERM (Linux's 1).
+        e.raw_os_error() == Some(1)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = e;
+        false
+    }
+}
+
+/// [`finish_part`] with its rename and what counts as the owner's refusal given (a test refuses
+/// it as Android does).
+fn finish_part_with(
+    part: &Path,
+    to: &Path,
+    refused: impl Fn(&io::Error) -> bool,
+    rename: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> io::Result<Finished> {
+    match rename(part, to) {
+        Ok(()) => Ok(Finished::Renamed),
+        Err(e) if refused(&e) => match copy_to_own(part, to) {
+            Ok(at) => {
+                let part_left = std::fs::remove_file(part).is_err();
+                Ok(Finished::Copied(at, part_left))
+            }
+            // The rename's refusal is what went wrong.
+            Err(_) => Err(e),
+        },
+        Err(e) => finish_held(part, to, e).map(|()| Finished::Renamed),
+    }
+}
+
+/// `part`'s bytes (and date) copied to a new file beside it that MDM makes, so owns: `to`, or
+/// the first free `name (n).ext` when `to` is taken, including by a file the system hides
+/// (another app's, Android) or won't let MDM make. Where it went; nothing is left of a copy that
+/// failed.
+fn copy_to_own(part: &Path, to: &Path) -> io::Result<PathBuf> {
+    let dir = to.parent().unwrap_or(Path::new("."));
+    let name = to
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("download");
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    // Another download's place (its part or resume state) is not free either.
+    let free = |p: &Path| !p.exists() && !naming::part_path(p).exists() && !state_path(p).exists();
+    let candidates = std::iter::once(to.to_owned()).chain(
+        (1u32..=999)
+            .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+            .filter(|p| free(p)),
+    );
+    let mut src = File::open(part)?;
+    let modified = src.metadata().and_then(|m| m.modified()).ok();
+    let mut last = None;
+    for at in candidates {
+        let mut out = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&at)
+        {
+            Ok(f) => f,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::AlreadyExists | io::ErrorKind::PermissionDenied
+                ) =>
+            {
+                last = Some(e);
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        let copied = io::copy(&mut src, &mut out).and_then(|_| {
+            if let Some(t) = modified {
+                let _ = out.set_times(std::fs::FileTimes::new().set_modified(t));
+            }
+            crate::disk::flush(&out)
+        });
+        return match copied {
+            Ok(()) => Ok(at),
+            Err(e) => {
+                drop(out);
+                let _ = std::fs::remove_file(&at);
+                Err(e)
+            }
+        };
+    }
+    Err(last.unwrap_or_else(|| io::Error::other("no free name to copy the finished file to")))
+}
+
+/// A rename that failed for `e`: on Windows, a part file a program holds open (#1682) finishes
+/// as a second name of its data, or a copy.
+fn finish_held(part: &Path, to: &Path, e: io::Error) -> io::Result<()> {
+    // ERROR_SHARING_VIOLATION
+    if !(cfg!(windows) && e.raw_os_error() == Some(32) && !to.exists()) {
+        return Err(e);
+    }
+    if std::fs::hard_link(part, to).is_err()
+        && let Err(c) = std::fs::copy(part, to)
+    {
+        let _ = std::fs::remove_file(to);
+        return Err(c);
+    }
+    let _ = std::fs::remove_file(part);
+    Ok(())
 }
 
 /// Whether a new download to `dest` may replace the file at its place
@@ -5318,7 +5632,8 @@ async fn get(
 ) -> Result<(Response, HeaderMap, Duration), Error> {
     let (mut url, mut headers) = (url, headers);
     // #2591: a 401 is a refusal the other IP family may not get only when no login was sent.
-    let with_login = headers.contains_key(header::AUTHORIZATION)
+    let with_login = dress(client.rules.as_ref(), &url, &headers, None, false)
+        .contains_key(header::AUTHORIZATION)
         || !url.username().is_empty()
         || url.password().is_some();
     // A site's link is asked at its file's address (a Drive link: Drive's file host), the same
@@ -5356,21 +5671,8 @@ async fn get(
     let mut posts = 0;
     loop {
         let req = match form.take() {
-            Some(body) => {
-                let mut with_type = headers.clone();
-                with_type.insert(
-                    header::CONTENT_TYPE,
-                    HeaderValue::from_static("application/x-www-form-urlencoded"),
-                );
-                build(
-                    client,
-                    url.clone(),
-                    Some(&body),
-                    &with_type,
-                    site_agent,
-                    jar,
-                )
-            }
+            Some(body) => build(client, url.clone(), Some(&body), &headers, site_agent, jar)
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded"),
             None => build(client, url.clone(), post, &headers, site_agent, jar),
         };
         let asked = std::time::Instant::now();
@@ -5608,18 +5910,14 @@ async fn wetransfer_post(
     for name in [header::RANGE, header::IF_RANGE, header::CONTENT_LENGTH] {
         with.remove(name);
     }
-    with.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    with.insert(header::ACCEPT, HeaderValue::from_static("application/json"));
-    for (name, value) in extra {
-        if let Ok(value) = HeaderValue::from_str(&value) {
-            with.insert(name, value);
-        }
-    }
     let body = Bytes::from(body);
-    let req = build(client, api, Some(&body), &with, site_agent, jar).timeout(WETRANSFER_API_WAIT);
+    let mut req = build(client, api, Some(&body), &with, site_agent, jar)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::ACCEPT, "application/json")
+        .timeout(WETRANSFER_API_WAIT);
+    for (name, value) in extra {
+        req = req.header(header::HeaderName::from_static(name), value);
+    }
     let resp = cancellable(cancel, async { Ok(req.send().await?) }).await?;
     let status = resp.status();
     let wait = retry_after(resp.headers());
@@ -5687,7 +5985,9 @@ pub(crate) async fn web_page(
     max: usize,
 ) -> Result<(Url, Option<String>), Error> {
     let cancel = CancellationToken::new();
-    let client = http_client(opts, &url)?;
+    let client = asking_client(opts, &url)?;
+    // A site rule's Cookie is its own address's: what the page's waiting pages set is kept apart.
+    let jar = opts.rule_headers.is_some().then(Default::default);
     let (resp, _, _) = get(
         &client,
         url,
@@ -5695,7 +5995,7 @@ pub(crate) async fn web_page(
         None,
         opts.site_agent(),
         false,
-        None,
+        jar.as_ref(),
         &cancel,
     )
     .await?;

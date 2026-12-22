@@ -358,7 +358,7 @@ fn copy_program(archive: &Path, inside: &str, build: &Build, part: &Path) -> Res
             return Err(missing());
         }
     }
-    out.sync_all()?;
+    tdm_engine::disk::flush(&out)?;
     Ok(())
 }
 

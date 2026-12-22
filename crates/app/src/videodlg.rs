@@ -186,6 +186,10 @@ pub struct VideoDialog {
     /// The file name MDM last gave (the choice's, with the part's words): File name follows the
     /// choice and the part while it still holds it.
     auto_name: String,
+    /// The file name an automation request gave, without its type (the MCP server's
+    /// add_download, #3163): File name is this instead of the video's title, and its type
+    /// follows the choice as the title's would.
+    given_stem: Option<String>,
     /// Drawn in a phone's layout (set each frame): the qualities are a sheet over the page.
     phone: bool,
     /// On a phone: the qualities' sheet is open ([`Self::quality_sheet`]), over the page's
@@ -358,6 +362,7 @@ impl VideoDialog {
             part_exact: false,
             part_at: None,
             auto_name: String::new(),
+            given_stem: None,
             phone: false,
             qualities: false,
             sheet_scrolled: false,
@@ -426,16 +431,28 @@ impl VideoDialog {
         self
     }
 
+    /// Save to and File name as an automation request gave them (the MCP server's add_download,
+    /// #3163). The folder replaces the Video category's in Save to, and stays there for a
+    /// sound-only choice, as a folder picked does. The name's stem names the file for whichever
+    /// quality is chosen; a video or sound type at its end gives way to the choice's.
+    pub fn with_given(mut self, folder: Option<&str>, name: Option<&str>) -> Self {
+        if let Some(folder) = folder.map(str::trim).filter(|f| !f.is_empty()) {
+            self.folder = folder.to_owned();
+        }
+        // A blank name is none: `sanitize` would make one up.
+        self.given_stem = name.filter(|n| !n.trim().is_empty()).map(given_stem);
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_page(&self) -> &str {
+        &self.page
+    }
+
     /// Opened for `page` (Add URL was given a video's page, or the browser's button was
     /// clicked with `context`): looks it up at once.
-    pub fn for_page(folder: PathBuf, page: &str, mut context: tdm_ipc::Command) -> Self {
-        let own = tdm_tools::pages::video_address(page);
-        // An embedded player taken to the video's own page (#359): the site that embedded it
-        // isn't that page's referer, and Dailymotion refuses its own page asked with one (403).
-        if own != page {
-            context.referer = None;
-        }
-        let page = own;
+    pub fn for_page(folder: PathBuf, page: &str, context: tdm_ipc::Command) -> Self {
+        let (page, context) = page_context(page, context);
         // The browser's "Download a part from here..." (#1662): Part ticked, From there.
         let part_at = context.video_part_from;
         VideoDialog {
@@ -551,7 +568,6 @@ impl VideoDialog {
 
     fn set_video_with_merge(&mut self, mut v: Video, merge: bool) {
         crate::videolookup::merge_external_subs(&mut v, &self.context.external_subs);
->>>>>>> 98875f4b
         // No page reader for this site: the page's own title rather than a hash (#345).
         if self.page.trim() == self.from_browser
             && let Some(title) = page_title(&self.context, &v, &self.page)
@@ -1153,7 +1169,15 @@ impl VideoDialog {
         if let Some((v, choices)) = &self.video
             && let Some(c) = choices.get(self.chosen)
         {
-            self.name = file_name_in(&v.title, c, self.container_of(c));
+            let stem = self.given_stem.as_deref().unwrap_or(&v.title);
+            self.name = file_name_in(stem, c, self.container_of(c));
+            if self.error.as_deref()
+                == Some(crate::i18n::t(
+                    "The selected quality is no longer available. Choose another quality.",
+                ))
+            {
+                self.error = None;
+            }
             self.auto_name.clear();
             self.name_for_part();
         }
@@ -2751,19 +2775,38 @@ pub(crate) fn page_title<'a>(
     v: &Video,
     page: &str,
 ) -> Option<&'a str> {
+    title_given(context)
+        .filter(|_| v.page_titled || tdm_tools::resolve::named_after_address(&v.title, page))
+}
+
+/// The title of the page a video was sent from by the browser, as its file is named after it
+/// ([`page_title`]); none when it sent none.
+pub(crate) fn title_given(context: &tdm_ipc::Command) -> Option<&str> {
     context
         .video_title
         .as_deref()
         .map(|t| without_media_extension(t.trim()))
-        .filter(|t| {
-            !t.is_empty()
-                && (v.page_titled || tdm_tools::resolve::named_after_address(&v.title, page))
-        })
+        .filter(|t| !t.is_empty())
+}
+
+/// The address yt-dlp reads for the video's `page` a browser sent, and the browser's request for
+/// it (`context`).
+pub(crate) fn page_context(
+    page: &str,
+    mut context: tdm_ipc::Command,
+) -> (String, tdm_ipc::Command) {
+    let own = tdm_tools::pages::video_address(page);
+    // An embedded player taken to the video's own page (#359): the site that embedded it
+    // isn't that page's referer, and Dailymotion refuses its own page asked with one (403).
+    if own != page {
+        context.referer = None;
+    }
+    (own, context)
 }
 
 /// `title` without a video or sound file's extension at its end (`Episode 31.mp4` → `Episode
 /// 31`); as it is otherwise, or when nothing would be left.
-fn without_media_extension(title: &str) -> &str {
+pub(crate) fn without_media_extension(title: &str) -> &str {
     let media = |ext: &str| {
         tdm_engine::naming::TYPES.iter().any(|(t, e)| {
             e.eq_ignore_ascii_case(ext)
@@ -2788,6 +2831,24 @@ pub(crate) fn file_name(title: &str, c: &Choice) -> String {
 pub(crate) fn file_name_in(title: &str, c: &Choice, container: Container) -> String {
     let stem = tdm_engine::naming::sanitize(title);
     format!("{stem}.{}", saved_ext(c, container))
+}
+
+/// A file name given for a video (#3163) without a video or sound type at its end, which the
+/// chosen quality's type replaces (`Talk.mp4` is `Talk`); any other ending is part of the name.
+fn given_stem(name: &str) -> String {
+    const TYPES: [&str; 16] = [
+        "mp4", "m4v", "webm", "mkv", "mov", "flv", "3gp", "avi", "m4a", "mp3", "opus", "ogg",
+        "oga", "aac", "wav", "flac",
+    ];
+    let name = tdm_engine::naming::sanitize(name.trim());
+    match name.rsplit_once('.') {
+        Some((stem, ext))
+            if !stem.is_empty() && TYPES.iter().any(|t| t.eq_ignore_ascii_case(ext)) =>
+        {
+            stem.to_owned()
+        }
+        _ => name,
+    }
 }
 
 /// The type of the file choice `c` is saved as in `container` (#2667): `mkv`, else its own.
@@ -3791,12 +3852,19 @@ mod tests {
     /// Download video as the app opens it (Save to: Video's folder, Music's offered), a video
     /// with a sound-only choice and video ones looked up, without yt-dlp or ffmpeg.
     fn looked_up(music: bool) -> VideoDialog {
+        looked_up_as(music, |d| d)
+    }
+
+    /// [`looked_up`], with `opened` applied as the window is opened (before the look-up).
+    fn looked_up_as(music: bool, opened: impl FnOnce(VideoDialog) -> VideoDialog) -> VideoDialog {
         const SAMPLE: &str = r#"{"title": "A talk", "duration": 60, "formats": [
             {"format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "filesize": 2900},
             {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a", "filesize": 6100}]}"#;
         let (video, music_dir) = dirs();
-        let mut d = VideoDialog::for_page(video, "https://video.example/talk", Default::default())
-            .with_music_folder(music.then_some(music_dir));
+        let mut d = opened(
+            VideoDialog::for_page(video, "https://video.example/talk", Default::default())
+                .with_music_folder(music.then_some(music_dir)),
+        );
         // No helpers looked for on this computer: no merged qualities.
         d.tools = Some((None, None, None));
         d.looked_up = d.page.clone();
@@ -4215,6 +4283,41 @@ mod tests {
         choose(&mut d, film);
         assert_eq!(d.save_folder(), own);
         assert_eq!(one(&d), (own, Category::Video));
+    }
+
+    /// #3163: the folder and file name the MCP server's add_download gave. Save to is that
+    /// folder whatever is chosen; File name is the name's stem with the choice's type, and it is
+    /// kept as given (not shortened as MDM's own name is).
+    #[test]
+    fn a_given_folder_and_name_are_kept() {
+        let own = std::env::temp_dir().join("mdm-3163").join("Clips");
+        let folder = own.display().to_string();
+        let mut d = looked_up_as(true, |d| d.with_given(Some(&folder), Some("My talk.MP4")));
+        let (sound, film) = rows(&d);
+        choose(&mut d, film);
+        assert_eq!(d.name, "My talk.mp4");
+        assert_eq!(one(&d), (own.clone(), Category::Video));
+        choose(&mut d, sound);
+        assert_eq!(d.name, "My talk.m4a", "the type follows the choice");
+        assert_eq!(
+            d.save_folder(),
+            own,
+            "Save to stays for a sound-only choice"
+        );
+        let Some(VideoOut::One(add)) = d.added() else {
+            panic!("a video is added")
+        };
+        assert!(add.named, "kept as given");
+        assert_eq!(add.dest.file_name().unwrap(), "My talk.m4a");
+        // Nothing given: the Video category's folder and the video's title, as before.
+        let (video, _) = dirs();
+        let mut d = looked_up_as(true, |d| d.with_given(None, Some("  ")));
+        choose(&mut d, film);
+        assert_eq!((d.save_folder(), d.name.as_str()), (video, "A talk.mp4"));
+        // Only a video or sound type gives way; any other ending is part of the name.
+        assert_eq!(given_stem("Episode 1.5"), "Episode 1.5");
+        assert_eq!(given_stem("clip.webm"), "clip");
+        assert_eq!(given_stem("a/b.mkv"), "a_b");
     }
 
     /// The Music category deleted (#93): sound-only goes where video does, as before.
