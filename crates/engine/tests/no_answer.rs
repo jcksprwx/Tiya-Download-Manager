@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tdm_engine::agent::{OWN_USER_AGENT, own_for};
 use tdm_engine::{Destination, Download, Error, Options, Request};
-use mdm_labserver::{Config, Faults, LabServer, LogEntry, content};
+use tdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 use reqwest::header::{HeaderMap, USER_AGENT};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

@@ -624,7 +624,7 @@ mod key_label_tests {
     fn a_macs_shortcuts_have_its_signs_in_every_language() {
         let mut wrong = Vec::new();
         for (lang, code, _) in crate::i18n::languages() {
-            let i = crate::i18n::i18n_with(lang);
+            let i = crate::i18n::i18n();
             for spec in specs() {
                 let shown = i.tc(lang, "key", spec);
                 let label = bare(&mac_label(
@@ -688,7 +688,7 @@ mod key_label_tests {
     fn a_macs_sentences_name_its_keys_in_every_language() {
         let mut wrong = Vec::new();
         for (lang, code, _) in crate::i18n::languages() {
-            let i = crate::i18n::i18n_with(lang);
+            let i = crate::i18n::i18n();
             for (text, keys) in [
                 (
                     "Paste links here (Ctrl+V), or send a page's links from the browser.",

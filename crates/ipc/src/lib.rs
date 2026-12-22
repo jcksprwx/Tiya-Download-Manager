@@ -1370,6 +1370,9 @@ mod tests {
                 token: "abc".into(),
                 choice: 2,
                 store_id: None,
+                sub_lang: None,
+                sub_auto: None,
+                subs_only: false,
             }),
             startup: true,
             ..Default::default()
@@ -1413,6 +1416,9 @@ mod tests {
                 token: "abc".into(),
                 choice: 3,
                 store_id: Some("firefox-private".into()),
+                sub_lang: None,
+                sub_auto: None,
+                subs_only: false,
             })
         );
         let raw: Command =

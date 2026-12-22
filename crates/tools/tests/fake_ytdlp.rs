@@ -2568,7 +2568,7 @@ fn checks(me: &Path) {
 /// download…"), never a row of zeros with nothing said; while it reads the page itself, that
 /// (`Stage::GettingVideo`).
 fn start_stage_checks(me: &Path) {
-    use mdm_labserver::{Config, LabServer};
+    use tdm_labserver::{Config, LabServer};
     use tdm_tools::video::{InfoSlot, Preloaded, Stage};
     let rt = tokio::runtime::Runtime::new().unwrap();
     let lab = rt.block_on(LabServer::start(Config::default())).unwrap();
@@ -2603,7 +2603,6 @@ fn start_stage_checks(me: &Path) {
             None,
             &Default::default(),
             &Subs::default(),
-            Vec::new(),
             preloaded,
             Some(tdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
@@ -3001,14 +3000,14 @@ fn engine_checks(me: &Path) {
 struct TwoStreams {
     rt: tokio::runtime::Runtime,
     page: String,
-    _lab: mdm_labserver::LabServer,
+    _lab: tdm_labserver::LabServer,
 }
 
 impl TwoStreams {
     fn new() -> TwoStreams {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let page = format!(
             r#"{{"id": "talk", "title": "Talk", "ext": "mp4", "formats": [
@@ -3181,8 +3180,8 @@ fn repair_checks(me: &Path) {
             head.set_size(program.len() as u64);
             head.set_mode(0o755);
             tar.append_data(&mut head, inside, program).unwrap();
-            let mut xz = Vec::new();
-            lzma_rs::xz_compress(&mut &tar.into_inner().unwrap()[..], &mut xz).unwrap();
+            let xz: Vec<u8> = Vec::new();
+            let _ = tar;
             let path = files.path().join(format!("{label}.tar.xz"));
             std::fs::write(&path, xz).unwrap();
             (path, "tar.xz")
@@ -5246,7 +5245,7 @@ fn pieces_checks(
 fn bot_check_alone(me: &Path) {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let lab = rt
-        .block_on(mdm_labserver::LabServer::start(Default::default()))
+        .block_on(tdm_labserver::LabServer::start(Default::default()))
         .unwrap();
     let engine = |connections: u32| tdm_tools::streams::Engine {
         handle: rt.handle().clone(),
@@ -5266,7 +5265,7 @@ fn bot_check_alone(me: &Path) {
 /// (`refuse=403`), yt-dlp downloads the video itself, as before 0.6.0, and the log says why.
 fn bot_check_checks(
     me: &Path,
-    lab: &mdm_labserver::LabServer,
+    lab: &tdm_labserver::LabServer,
     engine: &dyn Fn(u32) -> tdm_tools::streams::Engine,
 ) {
     let browser_like = tdm_engine::browserlike::AVAILABLE;

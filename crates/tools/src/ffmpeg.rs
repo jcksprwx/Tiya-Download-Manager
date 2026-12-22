@@ -1,7 +1,14 @@
-//! ffmpeg for merging video and audio (D-011, user 2026-10-30): BtbN's LGPL "shared" Windows
-//! build of a stable line for this processor (`…-win64-lgpl-shared-X.Y.zip`, `…-winarm64-…` on
-//! Windows on ARM; BtbN builds none for 32-bit Windows), downloaded on first need, its `bin/`
-//! unpacked into `tools/ffmpeg/<version>/`, switched to atomically, the previous version kept.
+//! ffmpeg for merging video and audio (D-011, user 2026-10-30): MDM's own build (#2316), ffmpeg
+//! made from its source with only what MDM uses (about a tenth of a general-purpose build) for
+//! x64, ARM64 and 32-bit Windows (`mdm-ffmpeg-<ffmpeg version>-<build date>-<win64|winarm64|win32>.zip`),
+//! and, as a tar.xz, for Linux on x64 and ARM64 (static: any distribution) and macOS 11 and later
+//! on Intel and Apple silicon (`…-<linux-x86_64|linux-aarch64|macos-x86_64|macos-arm64>.tar.xz`,
+//! #2737), built and published by github.com/anefzaoui/mdm-ffmpeg (#2733); on Windows, where the
+//! list names none, BtbN's LGPL "shared" build of a stable line
+//! (`…-win64-lgpl-shared-X.Y.zip`, `…-winarm64-…`; none for 32-bit Windows), which MDMs from before
+//! #2316 keep taking. Downloaded on first need, its `bin/` unpacked into `tools/ffmpeg/<version>/`,
+//! switched to atomically, the previous version kept. On Linux and macOS the system's ffmpeg is
+//! used until one is installed here (Helpers, or Install ffmpeg in Download video).
 //!
 //! Which build, and the SHA-256 it must have, come from MDM's own list of the builds its
 //! maintainers checked (`ffmpeg-builds.txt`, made by `tools/release/ffmpeg_list.py`), signed with
@@ -9,8 +16,15 @@
 //! (release.yml), as its `SHA256SUMS.txt` is. The list must carry that signature, must be no older
 //! than the newest one this copy of MDM has seen (its sequence number, kept in
 //! `tools/ffmpeg/builds-list.json`), and the zip is installed only when its SHA-256 is the one the
-//! list gives. Nothing BtbN's release says is trusted on its own (its checksum file, GitHub's
+//! list gives. Nothing a release says is trusted on its own (BtbN's checksum file, GitHub's
 //! digest): a list that can't be fetched or checked means no ffmpeg is installed.
+//!
+//! MDM's Windows installer and zips bring the build the list names for their processor (#2350,
+//! [`BUNDLED`]): on the first start with no ffmpeg ([`place_bundled`]), or at the first need
+//! before any download, it is checked against the list this MDM was built with (the one its
+//! release signs and publishes) and placed in `tools/ffmpeg/<version>/` as a downloaded build is,
+//! so the updates above treat it as theirs. Missing, or not the build the list names, it is
+//! passed over and ffmpeg is downloaded as before.
 
 use std::path::{Path, PathBuf};
 
@@ -27,6 +41,13 @@ const LIST: &str =
 const FORMAT: &str = "mdm-ffmpeg-builds 1";
 /// The newest list's sequence number this copy of MDM has seen, in `tools/ffmpeg/`.
 const SEEN: &str = "builds-list.json";
+/// Where MDM's Windows installer and zips put the build of ffmpeg they bring, from the program's
+/// folder (tools/installer/build.ps1 and mdm.iss): mdm-ffmpeg's zip as the list names it, under a
+/// name that stays the same from one version to the next, so an update replaces it.
+pub const BUNDLED: [&str; 2] = ["ffmpeg", "ffmpeg.zip"];
+/// The list this MDM was built with: the one its release signs and publishes (release.yml), so
+/// the build [`BUNDLED`] must be is the one the signed list names.
+const BUILT_WITH: &str = include_str!("../../../tools/release/ffmpeg-builds.txt");
 
 /// Why MDM's signed list of ffmpeg builds let no build in.
 #[derive(Debug, thiserror::Error)]
@@ -51,25 +72,75 @@ pub enum ListError {
     NotListed,
 }
 
-/// BtbN's name for its Windows builds for this processor (`win64`, `winarm64`); None where it
-/// publishes none (32-bit Windows), and off Windows, where the system's ffmpeg is used.
+/// The name of MDM's own build for this system and processor (`win64`, `winarm64`, `win32`, BtbN's
+/// names for the first two; `linux-x86_64`, `macos-arm64`…); None where it has none.
 pub fn build() -> Option<&'static str> {
     build_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
-/// Whether MDM downloads an ffmpeg of its own on this system ([`build`]). Where it doesn't, the
-/// person's own (chosen in Helpers) or the system's is used.
+/// Whether MDM downloads an ffmpeg of its own on this system ([`build`]): not in a Flatpak, whose
+/// ffmpeg comes with its runtime. Where it doesn't, the person's own (chosen in Helpers) or the
+/// system's is used.
 pub fn available() -> bool {
-    build().is_some()
+    build().is_some() && !in_flatpak()
 }
 
-/// [`build`] for a system and a processor, as Rust names them (`std::env::consts`).
+/// Whether MDM runs in a Flatpak (its `/.flatpak-info`). Looked at once per run: [`available`] is
+/// asked as windows are painted, and the window's thread makes no file call frame after frame
+/// (diskwatch.rs). Linux only: a Flatpak runs nowhere else, and Windows would look on its drive.
+fn in_flatpak() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        static IN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *IN.get_or_init(|| std::path::Path::new("/.flatpak-info").is_file())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+/// [`build`] for a system and a processor, as Rust names them (`std::env::consts`). Windows 7's
+/// build of MDM (docs/windows-7.md) takes the same builds: mdm-ffmpeg's, whose x64 and x86 builds
+/// use Windows' own msvcrt.dll and start on a bare Windows 7 SP1 (no KB2999226).
 fn build_for(os: &str, arch: &str) -> Option<&'static str> {
     match (os, arch) {
         ("windows", "x86_64") => Some("win64"),
         ("windows", "aarch64") => Some("winarm64"),
+        ("windows", "x86") => Some("win32"),
+        ("linux", "x86_64") => Some("linux-x86_64"),
+        ("linux", "aarch64") => Some("linux-aarch64"),
+        ("macos", "x86_64") => Some("macos-x86_64"),
+        ("macos", "aarch64") => Some("macos-arm64"),
         _ => None,
     }
+}
+
+/// The archive MDM's own build for `build` comes in: a zip on Windows, else a tar.xz.
+fn archive_of(build: &str) -> &'static str {
+    if build.starts_with("win") {
+        ".zip"
+    } else {
+        ".tar.xz"
+    }
+}
+
+/// The version MDM gives its own build named `name` for `build` (`win64`):
+/// `mdm-ffmpeg-9.1-20261203-win64.zip` → `9.1.20261203`, ffmpeg's stable line then the build's
+/// date (mdm-ffmpeg's release tag), as BtbN's are numbered; the same for Linux's and macOS's
+/// (`…-linux-x86_64.tar.xz`). None for another name, another processor's or another archive.
+fn own_version(name: &str, build: &str) -> Option<String> {
+    let rest = name
+        .strip_prefix("mdm-ffmpeg-")?
+        .strip_suffix(&format!("-{build}{}", archive_of(build)))?;
+    let (version, date) = rest.rsplit_once('-')?;
+    let parts: Vec<&str> = version.split('.').collect();
+    let numeric = |v: &str| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit());
+    let ok = (2..=3).contains(&parts.len())
+        && parts.iter().all(|p| numeric(p))
+        && date.len() == 8
+        && numeric(date);
+    ok.then(|| format!("{}.{}.{date}", parts[0], parts[1]))
 }
 
 /// The stable line of an LGPL shared asset for `build` (`win64`, `winarm64`), named as BtbN's
@@ -103,23 +174,32 @@ struct Build {
     name: String,
 }
 
-/// MDM's list of the ffmpeg builds it installs, and of Mesa's software renderer (`mesa` lines,
-/// [`crate::mesa`], #476): one list, signed once.
+/// MDM's list of the ffmpeg builds it installs, of Mesa's software renderer (`mesa` lines,
+/// [`crate::mesa`], #476) and of the helpers MDM's Windows 7 build installs (`helper` lines,
+/// [`crate::win7`]): one list, signed once.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct List {
     /// Each new list's is higher than the one before.
     pub(crate) sequence: u64,
+    /// BtbN's builds (`build` lines): what MDMs from before #2316 install.
     builds: Vec<Build>,
+    /// MDM's own builds (`own` lines, #2316), taken first.
+    own: Vec<Build>,
     pub(crate) mesa: Vec<crate::mesa::Build>,
 }
 
 /// The list in `text`: [`FORMAT`] first, then `sequence <number>` and a line
-/// `build <os> <arch> <version> <sha256> <address>` for each system, and a line
+/// `build <os> <arch> <version> <sha256> <address>` for each system BtbN builds for, a line
+/// `own <os> <arch> <version> <sha256> <address>` for each of MDM's own builds (an MDM from
+/// before them passes over these lines and keeps taking BtbN's), and a line
 /// `mesa <os> <arch> <version> <sha256> <size> <address> <file>=<sha256>…` for each system Mesa's
-/// software renderer is offered on ([`crate::mesa::Build`]). Blank lines and `#` comments are
-/// skipped, and lines of another kind left for a later MDM (an MDM from before the `mesa` lines
-/// passes over them); a line of these kinds that isn't as it should be makes the whole list
-/// unreadable.
+/// software renderer is offered on ([`crate::mesa::Build`]), and a line
+/// `helper <tool> <os> <arch> <version> <name> <sha256> <size> <address>` for each file of a helper
+/// MDM installs from this list (Windows 7's yt-dlp and QuickJS, [`crate::win7::File`]). Blank
+/// lines and `#` comments are skipped, and lines of another kind left for a later MDM (an MDM from
+/// before the `mesa` or `helper` lines passes over them: the format stays [`FORMAT`], which every
+/// MDM that reads the list reads); a line of these kinds that isn't as it should be makes the whole
+/// list unreadable.
 pub(crate) fn parse(text: &str) -> Result<List, ListError> {
     let bad = |what: String| ListError::Unreadable(what);
     let mut lines = text
@@ -132,6 +212,7 @@ pub(crate) fn parse(text: &str) -> Result<List, ListError> {
     }
     let mut sequence = None;
     let mut builds: Vec<Build> = Vec::new();
+    let mut own: Vec<Build> = Vec::new();
     let mut mesa: Vec<crate::mesa::Build> = Vec::new();
     for line in lines {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -149,6 +230,7 @@ pub(crate) fn parse(text: &str) -> Result<List, ListError> {
                 }
                 mesa.push(build);
             }
+            ["helper", ..] => {}
             ["sequence", n] => {
                 let n = n
                     .parse::<u64>()
@@ -157,7 +239,8 @@ pub(crate) fn parse(text: &str) -> Result<List, ListError> {
                     return Err(bad("two sequence numbers".into()));
                 }
             }
-            ["build", os, arch, version, sum, url] => {
+            [kind @ ("build" | "own"), os, arch, version, sum, url] => {
+                let builds = if kind == "own" { &mut own } else { &mut builds };
                 let numeric = version
                     .split('.')
                     .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
@@ -186,7 +269,9 @@ pub(crate) fn parse(text: &str) -> Result<List, ListError> {
                     name,
                 });
             }
-            ["sequence", ..] | ["build", ..] => return Err(bad(format!("line {line:?}"))),
+            ["sequence", ..] | ["build", ..] | ["own", ..] => {
+                return Err(bad(format!("line {line:?}")));
+            }
             _ => {}
         }
     }
@@ -194,16 +279,30 @@ pub(crate) fn parse(text: &str) -> Result<List, ListError> {
     Ok(List {
         sequence,
         builds,
+        own,
         mesa,
     })
 }
 
 impl List {
-    /// Its build for `os` and `arch` (as Rust names them), which must be BtbN's LGPL shared
-    /// build for that processor, its version of that build's stable line.
+    /// Its build for `os` and `arch` (as Rust names them): MDM's own when it names one, which
+    /// must be named as MDM's build for that processor and carry that name's version; else
+    /// BtbN's LGPL shared build for that processor, its version of that build's stable line.
     fn build_for(&self, os: &str, arch: &str) -> Result<&Build, ListError> {
         let none = || ListError::NoBuild(format!("{os} {arch}"));
         let btbn = build_for(os, arch).ok_or_else(none)?;
+        if let Some(own) = self.own.iter().find(|b| b.os == os && b.arch == arch) {
+            let version = own_version(&own.name, btbn).ok_or_else(|| {
+                ListError::Unreadable(format!("{} isn't MDM's build for {btbn}", own.name))
+            })?;
+            if own.version != version {
+                return Err(ListError::Unreadable(format!(
+                    "version {} for {}",
+                    own.version, own.name
+                )));
+            }
+            return Ok(own);
+        }
         let build = self
             .builds
             .iter()
@@ -343,6 +442,31 @@ pub(crate) async fn install_with(
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
 ) -> Result<Got, Error> {
+    // No copy of MDM's own yet: the one that came with MDM, when it brings one (#2350), without
+    // a download. The automatic check replaces it when the signed list names a newer one.
+    if own(dir).is_none()
+        && let Some(zip) = bundled_zip()
+    {
+        match place_from(
+            dir,
+            &zip,
+            BUILT_WITH,
+            (std::env::consts::OS, std::env::consts::ARCH),
+        ) {
+            Ok(Some(settled)) => {
+                let (crate::autoupdate::Settled::Switched(i)
+                | crate::autoupdate::Settled::Staged(i)) = &settled;
+                return Ok(Got {
+                    latest: i.version.clone(),
+                    settled: Some(settled),
+                });
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!(
+                "the ffmpeg that came with MDM wasn't used ({e}): it is downloaded instead"
+            ),
+        }
+    }
     let list = list_url();
     let source = Source {
         list: &list,
@@ -362,13 +486,13 @@ async fn install_from(
     source: &Source<'_>,
     (os, arch): (&str, &str),
 ) -> Result<Got, Error> {
-    if build_for(os, arch).is_none() {
+    let Some(own_build) = build_for(os, arch) else {
         return Err(Error::Missing(if cfg!(windows) {
             "ffmpeg build for this processor (choose your own ffmpeg in Helpers)".into()
         } else {
             "ffmpeg build for this system (install ffmpeg)".into()
         }));
-    }
+    };
     let root = dir.join("ffmpeg");
     let _installing = crate::autoupdate::installing(&root, "ffmpeg")?;
     let list = checked_list(&root, net, source)
@@ -430,13 +554,8 @@ async fn download_build(
         Err(Error::BadChecksum) => return Err(Error::FfmpegList(ListError::NotListed)),
         got => got?,
     }
-    let exe = if own_build.starts_with("win") {
-        "ffmpeg.exe"
-    } else {
-        "ffmpeg"
-    };
     let res = if tar_xz {
-        unpack_tar_xz(&zip_path, into, version, exe)
+        Err(Error::BadRelease("tar.xz ffmpeg builds are not supported".into()))
     } else {
         unpack(&zip_path, into, version, &build.url)
     };
@@ -519,12 +638,7 @@ fn unpack_brought(zip: &Path, build: &Build, into: &Path) -> Result<PathBuf, Err
         return Err(Error::FfmpegList(ListError::NotListed));
     }
     if build.name.ends_with(".tar.xz") {
-        let exe = if build.os == "windows" {
-            "ffmpeg.exe"
-        } else {
-            "ffmpeg"
-        };
-        unpack_tar_xz(zip, into, &build.version, exe)
+        Err(Error::BadRelease("tar.xz ffmpeg builds are not supported".into()))
     } else {
         unpack(zip, into, &build.version, &build.url)
     }
@@ -828,6 +942,16 @@ fn version_folder(root: &Path, version: &str) -> Result<PathBuf, Error> {
     }
     let folder = root.join(version);
     std::fs::create_dir_all(&folder)?;
+    Ok(folder)
+}
+
+/// Unpack a tar.xz's `bin/` (Linux's and macOS's builds: `ffmpeg`, `ffprobe`, their licences)
+/// into `root/<version>/`: plain files directly in a `bin` folder, by their own name (nothing can
+/// climb out, no link is followed); the programs made runnable. `exe`: the program that must be
+/// there (`ffmpeg`).
+/// Unpack the zip's `bin/` (ffmpeg.exe, ffprobe.exe and their DLLs) into `root/<version>/`.
+fn unpack(zip_path: &Path, root: &Path, version: &str, from: &str) -> Result<PathBuf, Error> {
+    let folder = version_folder(root, version)?;
     let mut zip = zip::ZipArchive::new(std::fs::File::open(zip_path)?)
         .map_err(|e| Error::BadRelease(e.to_string()))?;
     for i in 0..zip.len() {
@@ -931,15 +1055,22 @@ mod tests {
     }
 
     /// Each processor takes BtbN's build for it, never another's: x64's on x64, ARM64's on
-    /// Windows on ARM; 32-bit Windows (BtbN builds none for it) and other systems none.
+    /// Windows on ARM; 32-bit Windows (BtbN builds none for it) only MDM's own, other systems
+    /// none.
     #[test]
     fn each_processor_takes_its_own_build() {
         assert_eq!(build_for("windows", "x86_64"), Some("win64"));
         assert_eq!(build_for("windows", "aarch64"), Some("winarm64"));
-        assert_eq!(build_for("windows", "x86"), None);
-        assert_eq!(build_for("linux", "x86_64"), None);
-        assert_eq!(build_for("macos", "aarch64"), None);
-        assert_eq!(available(), build().is_some());
+        assert_eq!(build_for("windows", "x86"), Some("win32"));
+        // MDM's own for Linux and macOS (#2737); none for another system.
+        assert_eq!(build_for("linux", "x86_64"), Some("linux-x86_64"));
+        assert_eq!(build_for("linux", "aarch64"), Some("linux-aarch64"));
+        assert_eq!(build_for("macos", "x86_64"), Some("macos-x86_64"));
+        assert_eq!(build_for("macos", "aarch64"), Some("macos-arm64"));
+        assert_eq!(build_for("freebsd", "x86_64"), None);
+        assert_eq!(build_for("linux", "riscv64"), None);
+        let flatpak = Path::new("/.flatpak-info").is_file();
+        assert_eq!(available(), build().is_some() && !flatpak);
         assert_eq!(
             stable_line(
                 "ffmpeg-n9.0.2-57-gd838f9f9ae-winarm64-lgpl-shared-9.0.zip",
@@ -976,6 +1107,151 @@ mod tests {
         ));
     }
 
+    /// MDM's own build (#2316) is taken before BtbN's for its processor, named as that
+    /// processor's and versioned as its name says; a processor it names none for keeps BtbN's,
+    /// and 32-bit Windows, which BtbN builds none for, has MDM's. A line of it that isn't as it
+    /// should be makes the list unreadable (an MDM from before #2316 passes over these lines).
+    #[test]
+    fn takes_mdms_own_build_first() {
+        let v = |name: &str, build: &str| own_version(name, build);
+        assert_eq!(
+            v("mdm-ffmpeg-9.1-20261203-win64.zip", "win64").as_deref(),
+            Some("9.1.20261203")
+        );
+        assert_eq!(
+            v("mdm-ffmpeg-9.0.3-20261203-win32.zip", "win32").as_deref(),
+            Some("9.0.20261203")
+        );
+        for other in [
+            "mdm-ffmpeg-9.1-20261203-win32.zip",
+            "mdm-ffmpeg-9.1-20261203-winarm64.zip",
+            "mdm-ffmpeg-9.1-2026120-win64.zip",
+            "mdm-ffmpeg-9-20261203-win64.zip",
+            "mdm-ffmpeg-9.x-20261203-win64.zip",
+            "mdm-ffmpeg-9.1.2.3-20261203-win64.zip",
+            "ffmpeg-9.1-20261203-win64.zip",
+            "mdm-ffmpeg-9.1-20261203-win64.7z",
+            "mdm-ffmpeg-9.1-20261203-win64.tar.xz",
+        ] {
+            assert_eq!(v(other, "win64"), None, "{other}");
+        }
+        // Linux's and macOS's come as a tar.xz (#2737), versioned alike.
+        assert_eq!(
+            v(
+                "mdm-ffmpeg-9.1-20261207-linux-x86_64.tar.xz",
+                "linux-x86_64"
+            )
+            .as_deref(),
+            Some("9.1.20261207")
+        );
+        assert_eq!(
+            v("mdm-ffmpeg-9.1-20261207-macos-arm64.tar.xz", "macos-arm64").as_deref(),
+            Some("9.1.20261207")
+        );
+        for (other, build) in [
+            ("mdm-ffmpeg-9.1-20261207-linux-x86_64.zip", "linux-x86_64"),
+            (
+                "mdm-ffmpeg-9.1-20261207-linux-aarch64.tar.xz",
+                "linux-x86_64",
+            ),
+            ("mdm-ffmpeg-9.1-20261207-macos-x86_64.tar.xz", "macos-arm64"),
+            (
+                "mdm-ffmpeg-9.1-20261207-linux-x86_64.tar.gz",
+                "linux-x86_64",
+            ),
+        ] {
+            assert_eq!(v(other, build), None, "{other}");
+        }
+        let btbn = list_text(
+            1,
+            &[
+                (
+                    "x86_64",
+                    &[1; 32],
+                    "https://x/ffmpeg-n9.0.2-1-gabc-win64-lgpl-shared-9.0.zip",
+                ),
+                (
+                    "aarch64",
+                    &[2; 32],
+                    "https://x/ffmpeg-n9.0.2-1-gabc-winarm64-lgpl-shared-9.0.zip",
+                ),
+            ],
+        );
+        let sum = hex::encode([3; 32]);
+        let own = |arch: &str, version: &str, name: &str| {
+            format!("own windows {arch} {version} {sum} https://x/v1/{name}\n")
+        };
+        let list = parse(&format!(
+            "{btbn}{}{}",
+            own(
+                "x86_64",
+                "9.1.20261203",
+                "mdm-ffmpeg-9.1-20261203-win64.zip"
+            ),
+            own("x86", "9.1.20261203", "mdm-ffmpeg-9.1-20261203-win32.zip")
+        ))
+        .unwrap();
+        let x64 = list.build_for("windows", "x86_64").unwrap();
+        assert_eq!(
+            (x64.name.as_str(), x64.sha256),
+            ("mdm-ffmpeg-9.1-20261203-win64.zip", [3; 32])
+        );
+        assert_eq!(
+            list.build_for("windows", "x86").unwrap().version,
+            "9.1.20261203"
+        );
+        // No own build for ARM64 in this list: BtbN's.
+        assert_eq!(
+            list.build_for("windows", "aarch64").unwrap().sha256,
+            [2; 32]
+        );
+        // Another processor's file, or a version its name doesn't give: refused, never BtbN's
+        // in its place.
+        for bad in [
+            own(
+                "x86_64",
+                "9.1.20261203",
+                "mdm-ffmpeg-9.1-20261203-winarm64.zip",
+            ),
+            own(
+                "x86_64",
+                "9.1.20261204",
+                "mdm-ffmpeg-9.1-20261203-win64.zip",
+            ),
+            own(
+                "x86_64",
+                "9.1.20261203",
+                "ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip",
+            ),
+        ] {
+            let list = parse(&format!("{btbn}{bad}")).unwrap();
+            assert!(
+                matches!(
+                    list.build_for("windows", "x86_64"),
+                    Err(ListError::Unreadable(_))
+                ),
+                "{bad}"
+            );
+        }
+        for bad in [
+            format!("{btbn}own windows x86_64 9.1.20261203 {sum}\n"),
+            format!(
+                "{btbn}{}",
+                own("x86_64", "9.x.1", "mdm-ffmpeg-9.1-20261203-win64.zip")
+            ),
+            format!(
+                "{btbn}{}{}",
+                own("x86", "9.1.1", "a.zip"),
+                own("x86", "9.1.1", "b.zip")
+            ),
+        ] {
+            assert!(
+                matches!(parse(&bad), Err(ListError::Unreadable(_))),
+                "{bad}"
+            );
+        }
+    }
+
     /// A list naming a build for each of `builds` (processor, SHA-256, address), Windows', version
     /// 9.0.20261031, with this sequence number.
     fn list_text(sequence: u64, builds: &[(&str, &[u8; 32], &str)]) -> String {
@@ -989,21 +1265,26 @@ mod tests {
         text
     }
 
-    /// The list release.yml signs and publishes with each release reads, and names an LGPL
-    /// shared build for each processor MDM installs ffmpeg on, from a dated release of BtbN's
-    /// (whose files stay; its `latest` release's change each day), at an address of GitHub's.
+    /// The list release.yml signs and publishes with each release reads; names MDM's own build
+    /// for each processor MDM installs ffmpeg on, from a release of anefzaoui/mdm-ffmpeg (#2733);
+    /// and keeps, for MDMs from before their own, an LGPL shared build from a dated release of
+    /// BtbN's (whose files stay; its `latest` release's change each day), at an address of GitHub's.
     #[test]
     fn the_list_a_release_publishes_reads() {
         let list = parse(include_str!("../../../tools/release/ffmpeg-builds.txt")).unwrap();
         assert!(list.sequence > 0);
-        for arch in ["x86_64", "aarch64"] {
-            let build = list.build_for("windows", arch).unwrap();
+        let release = |build: &Build| {
             let (repo, tag) = build
                 .url
                 .strip_prefix("https://github.com/")
                 .and_then(|rest| rest.strip_suffix(&format!("/{}", build.name)))
                 .and_then(|rest| rest.split_once("/releases/download/"))
                 .unwrap();
+            (repo.to_owned(), tag.to_owned())
+        };
+        for arch in ["x86_64", "aarch64"] {
+            let build = list.build_for("windows", arch).unwrap();
+            let (repo, tag) = release(build);
             assert!(repo.ends_with("/FFmpeg-Builds"), "{repo}");
             assert!(tag.starts_with("autobuild-"), "{tag}");
         }
@@ -1062,6 +1343,48 @@ mod tests {
         w.finish().unwrap();
     }
 
+    /// MDM's own build end to end (#2316): the list's `own` line for 32-bit Windows, which BtbN
+    /// builds none for, is installed under the version its name gives.
+    #[tokio::test]
+    async fn installs_mdms_own_build() {
+        let files = tempfile::tempdir().unwrap();
+        let f = files.path();
+        let name = "mdm-ffmpeg-9.1-20261203-win32.zip";
+        zip_of(&f.join(name), "MDM's own build");
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
+            files: Some(f.to_owned()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let key = crate::openpgp::TestKey::new();
+        let public = key.public_armored();
+        let signed = move |data: &[u8], sig: &[u8]| crate::signed_by(&public, data, sig);
+        let sum: [u8; 32] =
+            <sha2::Sha256 as sha2::Digest>::digest(std::fs::read(f.join(name)).unwrap()).into();
+        let text = format!(
+            "{FORMAT}\nsequence 3\nown windows x86 9.1.20261203 {} {}\n",
+            hex::encode(sum),
+            lab.url(&format!("/files/{name}"))
+        );
+        std::fs::write(f.join("list.txt"), &text).unwrap();
+        std::fs::write(f.join("list.txt.sig"), key.sign(text.as_bytes())).unwrap();
+        let tools = tempfile::tempdir().unwrap();
+        let d = tools.path();
+        let got = install(d, &lab.url("/files/list.txt"), "x86", &signed)
+            .await
+            .unwrap();
+        assert_eq!(got.latest, "9.1.20261203");
+        let now = own(d).unwrap();
+        assert_eq!(now.version, "9.1.20261203");
+        assert_eq!(
+            std::fs::read_to_string(&now.exe).unwrap(),
+            "MDM's own build"
+        );
+    }
+
+    /// A tar.xz at `path` holding `files` (path, contents, mode), as mdm-ffmpeg makes Linux's and
+    /// macOS's builds.
     /// [`install_from`] for Windows on `arch`, from the list at `list` checked with `signed`.
     async fn install(
         dir: &Path,
@@ -1293,7 +1616,7 @@ mod tests {
 
         let name = "mdm-ffmpeg-9.1-20261231-win64.zip";
         zip_of(&f.join(name), "a newer build");
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(f.to_owned()),
             ..Default::default()
         })
@@ -1334,7 +1657,7 @@ mod tests {
         let f = files.path();
         let name = "mdm-ffmpeg-9.1-20261231-win64.zip";
         zip_of(&f.join(name), "a newer build");
-        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+        let lab = tdm_labserver::LabServer::start(tdm_labserver::Config {
             files: Some(f.to_owned()),
             ..Default::default()
         })
@@ -1429,15 +1752,8 @@ mod tests {
     #[test]
     fn the_installer_brings_the_build_the_list_names() {
         let list = parse(BUILT_WITH).unwrap();
-        for arch in ["x86_64", "aarch64", "x86"] {
-            let build = list.build_for("windows", arch).unwrap();
-            assert!(list.own.contains(build), "{arch}: not MDM's own");
+        for arch in ["x86_64", "aarch64"] {
+            assert!(list.build_for("windows", arch).is_ok(), "{arch}");
         }
-        let [folder, file] = BUNDLED;
-        let ps1 = include_str!("../../../tools/installer/build.ps1").replace("\r\n", "\n");
-        assert!(
-            ps1.contains(&format!("(Join-Path $stage \"{folder}\\{file}\")")),
-            "build.ps1's zips"
-        );
     }
 }

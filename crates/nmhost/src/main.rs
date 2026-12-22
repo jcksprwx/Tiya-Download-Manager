@@ -2578,63 +2578,6 @@ mod tests {
             })
         );
         assert!(cmd.private && cmd.startup && cmd.wants_reply());
-        // Subtitles on video, videoLookup and subLang/subAuto on videoPick.
-        let with_subs: Message = serde_json::from_str(
-            r#"{
-                "video": true,
-                "url": "https://videos.test/watch",
-                "src": "https://cdn.test/master.m3u8",
-                "subs": [
-                    {"url": "https://cdn.test/tr.vtt", "lang": "tr", "name": "Türkçe", "ext": "VTT", "referer": "https://videos.test/"},
-                    {"url": "javascript:alert(1)", "lang": "en"},
-                    {"url": "https://cdn.test/bad url.srt", "lang": "de"},
-                    {"url": "http://127.0.0.1:8080/secret.vtt", "lang": "en"},
-                    {"url": "http://localhost/local.vtt", "lang": "en"},
-                    {"url": "http://192.168.1.2/lan.vtt", "lang": "en"},
-                    {"url": "http://[::1]/loop.vtt", "lang": "en"},
-                    {"url": "http://169.254.169.254/latest.vtt", "lang": "en"},
-                    {"url": "http://0.0.0.0/any.vtt", "lang": "en"}
-                ]
-            }"#,
-        )
-        .unwrap();
-        let sub_cmd = video_command(&with_subs, &rules, browser(&with_subs)).unwrap();
-        assert_eq!(sub_cmd.external_subs.len(), 1);
-        assert_eq!(sub_cmd.external_subs[0].url, "https://cdn.test/tr.vtt");
-        assert_eq!(sub_cmd.external_subs[0].lang.as_deref(), Some("tr"));
-        assert_eq!(sub_cmd.external_subs[0].ext.as_deref(), Some("vtt"));
-        // A local page may capture local subtitles (e.g. the lab server).
-        let local_subs: Message = serde_json::from_str(
-            r#"{
-                "video": true,
-                "url": "http://127.0.0.1:8765/watch",
-                "subs": [{"url": "http://127.0.0.1:8765/tr.vtt", "lang": "tr"}]
-            }"#,
-        )
-        .unwrap();
-        let local_cmd = video_command(&local_subs, &rules, browser(&local_subs)).unwrap();
-        assert_eq!(local_cmd.external_subs.len(), 1);
-        assert_eq!(
-            local_cmd.external_subs[0].url,
-            "http://127.0.0.1:8765/tr.vtt"
-        );
-        let mut many_subs = Vec::new();
-        for i in 0..40 {
-            many_subs.push(SubIn {
-                url: format!("https://cdn.test/{i}.vtt"),
-                ..Default::default()
-            });
-        }
-        let capped = Message {
-            video_lookup: Some(LookupAsk {
-                page: "https://videos.test/w".into(),
-                ..Default::default()
-            }),
-            subs: many_subs,
-            ..Default::default()
-        };
-        let cap_cmd = menu_command(MenuAsk::Lookup, &capped, &rules, "").unwrap();
-        assert_eq!(cap_cmd.external_subs.len(), 32);
         let pick_sub: Message = serde_json::from_str(
             r#"{"videoPick":{"token":"abc","choice":0,"subLang":"ext:0","subAuto":false}}"#,
         )

@@ -1376,22 +1376,9 @@ pub struct TorrentSettings {
     own_trackers: Option<TrackerBox>,
     /// Banned peers… (#2738): the addresses torrents never connect to, one a line.
     banned_box: Option<TrackerBox>,
-    /// A phone's page (phone.rs): the dialog or form over it, and the settings it changed
-    /// (applied at once).
-    phone_dialog: Option<(PhoneEdit, crate::phonekit::Dialog)>,
-    phone_form: Option<(Option<usize>, crate::phonekit::Form)>,
     applied: Option<TorrentChoice>,
     /// The desktop's tab shown ([`TABS`]).
     tab: usize,
-}
-
-/// What a phone's Torrent settings page edits in a dialog.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PhoneEdit {
-    Blocklist,
-    PublicList,
-    /// The watched folder for .torrent files (#2738).
-    WatchDir,
 }
 
 /// Torrent settings' guard rails for sharing (#2577) as OK gives them
@@ -1673,8 +1660,6 @@ impl TorrentSettings {
             },
             own_trackers: None,
             banned_box: None,
-            phone_dialog: None,
-            phone_form: None,
             applied: None,
             tab: TAB_GENERAL,
             net,
@@ -1766,7 +1751,6 @@ impl TorrentSettings {
         TorrentChoice {
             share: self.share,
             assoc: self.assoc,
-            save_torrent_file: self.save_torrent_file,
             no_magnets: self.no_magnets,
             net,
             upload: (self.upload_on, self.upload_kb.parse().unwrap_or(0).max(1)),
@@ -1817,11 +1801,6 @@ impl TorrentSettings {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<TorrentChoice> {
-        // A phone: a page of rows, each change applied at once (phone.rs). Sharing, the
-        // connection and the speed are Settings → Torrents' own rows; this page has the rest.
-        if crate::app::phone::active(ctx) {
-            return self.phone_show(ctx);
-        }
         let mut ask = PageAsk::default();
         let modal = self.own_trackers.is_some() || self.banned_box.is_some();
         // #1663: Windows Firewall read once the window opens (off this thread).
@@ -2002,20 +1981,6 @@ impl TorrentSettings {
             o.x + PAGE_RIGHT,
             ("torrent-settings", 2),
         );
-        // #1958: no line under it; what it leaves alone is on hover.
-        winui::checkbox_until(
-            ui,
-            pos2(o.x + 14.0, o.y + 58.0),
-            &mut self.save_torrent_file,
-            // i18n: Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
-            "Save .torrent links as a normal download",
-            true,
-            until,
-        )
-        .on_hover_text(crate::i18n::t(
-            // i18n: Torrent settings: the hover text of "Save .torrent links as a normal download"
-            "Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.",
-        ));
         // #2669: magnet links stay with another torrent program (the browser's and the
         // system's); .torrent files as the switch above says.
         winui::checkbox_until(
@@ -2517,322 +2482,6 @@ impl TorrentSettings {
 struct PageAsk {
     own_trackers: bool,
     banned: bool,
-}
-
-impl TorrentSettings {
-    /// The phone's Torrent settings, under Settings → Torrents (which has sharing, the
-    /// connection and the speed as rows of its own), in sections named as the desktop's tabs:
-    /// General (the watched folder), Peers (the block list's address, Banned peers) and Trackers
-    /// (the public tracker list, a switch and its address, and the user's own trackers, a row
-    /// each with Add). Each change applies at once; Back closes it. Windows' file associations aren't a phone's
-    /// (Android opens .torrent files and magnets with MDM itself).
-    fn phone_show(&mut self, ctx: &egui::Context) -> Outcome<TorrentChoice> {
-        use crate::app::phone::Ico;
-        use crate::phonekit::{
-            self as kit, Dialog, DialogOut, Form, FormField, FormOut, Keyboard, Row, Trailing,
-            no_colon,
-        };
-        crate::crash::window("torrent-settings");
-        let rid = |s: String| egui::Id::unique(("phone-torrent-settings", s));
-        let floating =
-            self.phone_dialog.is_some() || self.phone_form.is_some() || self.banned_box.is_some();
-        enum Tap {
-            None,
-            Edit(PhoneEdit),
-            Public,
-            Tracker(Option<usize>),
-            WatchQuiet,
-            Banned,
-        }
-        let (tap, back) = kit::page_plain(
-            ctx,
-            egui::Id::unique("phone-torrent-settings-page"),
-            crate::i18n::t("Torrent settings"),
-            floating,
-            |ui| {
-                let mut tap = Tap::None;
-                let n = &self.net;
-                // #2738: grouped as the desktop's tabs are, under their titles (a phone's
-                // sections); Sharing and Connection are Settings → Torrents' own rows.
-                kit::section_header(ui, crate::i18n::t(TABS[TAB_GENERAL].1));
-                let watched = if n.watch_dir.trim().is_empty() {
-                    crate::i18n::t("None").to_owned()
-                } else {
-                    crate::i18n::ltr(n.watch_dir.trim())
-                };
-                let r = Row::new(no_colon(crate::i18n::t(
-                    "Add the .torrent files saved in this folder:",
-                )))
-                .summary(&watched)
-                .icon(Ico::Folder);
-                if kit::row(ui, rid("watch-dir".into()), &r).clicked() {
-                    tap = Tap::Edit(PhoneEdit::WatchDir);
-                }
-                let r = Row::new(crate::i18n::t(
-                    "Add them without asking (every file, to the Torrents folder)",
-                ))
-                .trailing(Trailing::Switch(n.watch_quiet))
-                .enabled(!n.watch_dir.trim().is_empty());
-                if kit::row(ui, rid("watch-quiet".into()), &r).clicked() {
-                    tap = Tap::WatchQuiet;
-                }
-                kit::section_header(ui, crate::i18n::t(TABS[TAB_PEERS].1));
-                let note = crate::i18n::t(
-                    "Fetched again every 7 days. Changes apply when no torrent is running.",
-                );
-                let list = if n.blocklist.trim().is_empty() {
-                    // i18n: Torrent settings on a phone: no block list's address given
-                    crate::i18n::t("None").to_owned()
-                } else {
-                    crate::i18n::ltr(n.blocklist.trim())
-                };
-                let summary = format!("{list}\n{note}");
-                let r = Row::new(no_colon(crate::i18n::t(
-                    "Block the addresses in this list (P2P or eMule format):",
-                )))
-                .summary(&summary)
-                .icon(Ico::Shield);
-                if kit::row(ui, rid("blocklist".into()), &r).clicked() {
-                    tap = Tap::Edit(PhoneEdit::Blocklist);
-                }
-                let banned = if n.banned.is_empty() {
-                    crate::i18n::t("None").to_owned()
-                } else {
-                    n.banned
-                        .iter()
-                        .map(|a| crate::i18n::ltr(a))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                };
-                let r = Row::new(crate::i18n::t("Banned peers...").trim_end_matches(['.', '…']))
-                    .summary(&banned)
-                    .icon(Ico::Shield)
-                    .trailing(Trailing::Chevron);
-                if kit::row(ui, rid("banned".into()), &r).clicked() {
-                    tap = Tap::Banned;
-                }
-                kit::section_header(ui, crate::i18n::t(TABS[TAB_TRACKERS].1));
-                let r = Row::new(no_colon(crate::i18n::t(
-                    "Add the trackers of this public list to public torrents:",
-                )))
-                .summary(crate::i18n::t(
-                    "Turned off, the trackers already added stay.",
-                ))
-                .trailing(Trailing::Switch(n.public_trackers));
-                if kit::row(ui, rid("public".into()), &r).clicked() {
-                    tap = Tap::Public;
-                }
-                let address = format!(
-                    "{}\n{}",
-                    crate::i18n::ltr(n.public_list.trim()),
-                    crate::i18n::t("Fetched once a day. Never added to private torrents.")
-                );
-                // i18n: Torrent settings on a phone: the row of the public tracker list's address
-                let r = Row::new(crate::i18n::t("Public tracker list"))
-                    .summary(&address)
-                    .icon(Ico::Link)
-                    .enabled(n.public_trackers);
-                if kit::row(ui, rid("public-list".into()), &r).clicked() {
-                    tap = Tap::Edit(PhoneEdit::PublicList);
-                }
-                kit::info_row(
-                    ui,
-                    crate::i18n::t("Own trackers"),
-                    crate::i18n::t(
-                        "Never added to private torrents. Existing torrents stay as they are.",
-                    ),
-                    None,
-                );
-                for (k, t) in n.extra_trackers.iter().enumerate() {
-                    let shown = crate::i18n::ltr(t);
-                    let r = Row::new(&shown).icon(Ico::Link).trailing(Trailing::Chevron);
-                    if kit::row(ui, rid(format!("tracker-{k}")), &r).clicked() {
-                        tap = Tap::Tracker(Some(k));
-                    }
-                }
-                let add = crate::i18n::t("Add trackers...")
-                    .trim_end_matches(['.', '…'])
-                    .to_owned();
-                let r = Row::new(&add).icon(Ico::Plus);
-                if kit::row(ui, rid("tracker-add".into()), &r).clicked() {
-                    tap = Tap::Tracker(None);
-                }
-                tap
-            },
-        );
-        match tap {
-            Tap::None => {}
-            Tap::Edit(e) => {
-                let (title, text) = match e {
-                    PhoneEdit::Blocklist => (
-                        no_colon(crate::i18n::t(
-                            "Block the addresses in this list (P2P or eMule format):",
-                        )),
-                        self.net.blocklist.clone(),
-                    ),
-                    PhoneEdit::PublicList => (
-                        crate::i18n::t("Public tracker list"),
-                        self.net.public_list.clone(),
-                    ),
-                    PhoneEdit::WatchDir => (
-                        no_colon(crate::i18n::t(
-                            "Add the .torrent files saved in this folder:",
-                        )),
-                        self.net.watch_dir.clone(),
-                    ),
-                };
-                self.phone_dialog = Some((e, Dialog::text(title, title, &text, false, None)));
-            }
-            Tap::WatchQuiet => {
-                kit::haptic();
-                self.net.watch_quiet = !self.net.watch_quiet;
-                self.applied = Some(self.choice());
-            }
-            Tap::Banned => self.open_banned(),
-            Tap::Public => {
-                kit::haptic();
-                self.net.public_trackers = !self.net.public_trackers;
-                self.applied = Some(self.choice());
-            }
-            Tap::Tracker(at) => {
-                let text = at
-                    .and_then(|k| self.net.extra_trackers.get(k).cloned())
-                    .unwrap_or_default();
-                let mut f = Form::new(
-                    crate::i18n::t("Own trackers"),
-                    // i18n: a tracker's address, in its form on a phone (Torrent settings → Own trackers)
-                    vec![
-                        FormField::new(crate::i18n::t("Tracker address"), &text, Keyboard::Url)
-                            .hint("udp://"),
-                    ],
-                    crate::i18n::t("Save"),
-                );
-                if at.is_some() {
-                    f = f.deletable();
-                }
-                self.phone_form = Some((at, f));
-            }
-        }
-        if let Some((e, d)) = &mut self.phone_dialog {
-            let e = *e;
-            let mut out = kit::dialog(
-                ctx,
-                kit::on_top(ctx, egui::Id::unique("phone-torrent-settings-dialog")),
-                d,
-            );
-            if out == DialogOut::Open && kit::back_pressed(ctx) {
-                out = DialogOut::Cancelled;
-            }
-            match out {
-                DialogOut::Text(s) => {
-                    match e {
-                        PhoneEdit::Blocklist => self.net.blocklist = s.trim().to_owned(),
-                        PhoneEdit::PublicList => self.net.public_list = s.trim().to_owned(),
-                        PhoneEdit::WatchDir => self.net.watch_dir = s.trim().to_owned(),
-                    }
-                    self.phone_dialog = None;
-                    self.applied = Some(self.choice());
-                }
-                DialogOut::Cancelled => self.phone_dialog = None,
-                _ => {}
-            }
-        }
-        if let Some((at, f)) = &mut self.phone_form {
-            let at = *at;
-            match kit::form_sheet(
-                ctx,
-                kit::on_top(ctx, egui::Id::unique("phone-torrent-settings-form")),
-                f,
-            ) {
-                FormOut::Open => {}
-                FormOut::Cancelled => self.phone_form = None,
-                FormOut::Delete => {
-                    if let Some(k) = at.filter(|k| *k < self.net.extra_trackers.len()) {
-                        self.net.extra_trackers.remove(k);
-                    }
-                    self.phone_form = None;
-                    self.applied = Some(self.choice());
-                }
-                FormOut::Done(v) => {
-                    let typed = v.first().cloned().unwrap_or_default();
-                    match parse_tracker_lines(&typed) {
-                        Ok(list) if !list.is_empty() => {
-                            let mut trackers = self.net.extra_trackers.clone();
-                            match at {
-                                Some(k) if k < trackers.len() => {
-                                    trackers.splice(k..=k, list);
-                                }
-                                _ => trackers.extend(list),
-                            }
-                            let mut seen = HashSet::new();
-                            trackers.retain(|t| seen.insert(t.clone()));
-                            self.net.extra_trackers = trackers;
-                            self.phone_form = None;
-                            self.applied = Some(self.choice());
-                        }
-                        Ok(_) => f.set_error(
-                            0,
-                            crate::i18n::t("Enter a tracker's address, one a line").to_owned(),
-                        ),
-                        Err(why) => f.set_error(0, why),
-                    }
-                }
-            }
-        }
-        if self.banned_window(ctx) {
-            self.applied = Some(self.choice());
-        }
-        if back { Outcome::Closed } else { Outcome::Open }
-    }
-}
-
-impl AddTrackers {
-    /// The phone's Add trackers: a form with the tracker's address and Add; Back closes it.
-    fn phone_show(&mut self, ctx: &egui::Context) -> Outcome<Vec<String>> {
-        use crate::phonekit::{self as kit, Form, FormField, FormOut, Keyboard};
-        crate::crash::window(&format!("add-trackers-{}", self.id));
-        let id = egui::Id::unique(("phone-add-trackers", self.id));
-        let key = id.with("form");
-        let mut form = ctx
-            .data_mut(|d| d.get_temp::<Form>(key))
-            .unwrap_or_else(|| {
-                Form::new(
-                    kit::no_colon(&crate::i18n::fmt(
-                        crate::i18n::t("Trackers to add to {name}, one address a line:"),
-                        &[("name", &crate::i18n::isolate(&self.name))],
-                    )),
-                    vec![
-                        FormField::new(crate::i18n::t("Tracker address"), "", Keyboard::Url)
-                            .hint("udp://"),
-                    ],
-                    crate::i18n::t("Add trackers...").trim_end_matches(['.', '…']),
-                )
-            });
-        let out = match kit::form_sheet(ctx, id, &mut form) {
-            FormOut::Open | FormOut::Delete => Outcome::Open,
-            FormOut::Cancelled => Outcome::Closed,
-            FormOut::Done(v) => match parse_tracker_lines(&v.concat()) {
-                Ok(list) if !list.is_empty() => Outcome::Done(list),
-                Ok(_) => {
-                    form.set_error(
-                        0,
-                        crate::i18n::t("Enter a tracker's address, one a line").to_owned(),
-                    );
-                    Outcome::Open
-                }
-                Err(why) => {
-                    form.set_error(0, why);
-                    Outcome::Open
-                }
-            },
-        };
-        if matches!(out, Outcome::Open) {
-            ctx.data_mut(|d| d.insert_temp(key, form));
-        } else {
-            ctx.data_mut(|d| d.remove::<Form>(key));
-        }
-        out
-    }
 }
 
 /// Tracker addresses typed one a line (`http`, `https` or `udp`), deduplicated, checked with
@@ -3853,7 +3502,6 @@ mod tests {
         let TorrentChoice {
             share: _,
             assoc: _,
-            save_torrent_file: _,
             no_magnets: _,
             net:
                 Net {
@@ -3897,12 +3545,6 @@ mod tests {
                 "assoc",
                 CheckBox,
                 "Open magnet links and .torrent files with Mister Download Manager",
-                TAB_GENERAL,
-            ),
-            (
-                "save_torrent_file",
-                CheckBox,
-                "Save .torrent links as a normal download",
                 TAB_GENERAL,
             ),
             (

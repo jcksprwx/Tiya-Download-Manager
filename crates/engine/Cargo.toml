@@ -69,6 +69,7 @@ tokio-rustls.workspace = true
 [target.'cfg(windows)'.dependencies]
 # Sparse part files (src/sparse.rs, D-008 amendment) and the free-space probe (src/disk.rs).
 windows-sys.workspace = true
+windows-registry = "0.6.1"
 
 # 32-bit Windows: QuickJS's bindings don't come with it for that system, so they are made from
 # its C headers as it builds (libclang, as BoringSSL's are).

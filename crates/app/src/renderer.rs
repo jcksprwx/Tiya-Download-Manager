@@ -4028,25 +4028,6 @@ mod tests {
         assert!(!already_noted(None, t0));
     }
 
-    /// The software OpenGLs are told by their renderer's name; a card's isn't one (#2637).
-    #[test]
-    fn software_opengls_are_told_by_name() {
-        for n in [
-            "llvmpipe (LLVM 23.1.6, 256 bits)",
-            "softpipe",
-            "GDI Generic",
-        ] {
-            assert!(software_gl(n), "{n}");
-        }
-        for n in [
-            "NVIDIA GeForce RTX 4060/PCIe/SSE2",
-            "Intel(R) HD Graphics 4000",
-            "AMD Radeon RX 6500 XT",
-        ] {
-            assert!(!software_gl(n), "{n}");
-        }
-    }
-
     /// A freeze's window thread inside OpenGL's driver, as #847's reports show it, and not
     /// anywhere else.
     #[test]

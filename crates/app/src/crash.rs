@@ -158,14 +158,6 @@ pub fn start(data: &Path, session: Session, at_login: bool) {
     {
         let _ = WATCHDOG.set(thread.thread().clone());
     }
-    // The computer's sleep, as it announces it (Windows): its clocks show it only after the wake.
-    #[cfg(windows)]
-    let told = crate::win32::watch_power(power);
-    #[cfg(unix)]
-    let told = crate::unix::watch_power(power);
-    if told {
-        tracing::info!("the system tells TDM when the computer sleeps and wakes");
-    }
     tracing::info!("crash reports on, connecting to the monitor");
 }
 
@@ -592,7 +584,11 @@ fn unparked(
     computers: Option<Computers>,
 ) -> Option<Computers> {
     if asleep_while_parked(parked, now) > 3_000 {
-        Some(with(computers, Computers::wake(now.0)))
+        let w = Computers::wake(now.0);
+        Some(match computers {
+            Some(c) if c.from + c.grace >= w.from + w.grace => c,
+            _ => w,
+        })
     } else {
         computers
     }

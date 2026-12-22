@@ -311,6 +311,69 @@ pub fn onto_screens(r: Rect, home: Option<Rect>, screens: &[Screen]) -> Option<P
     Some(keep_inside(s.work.center() - r.size() / 2.0, r.size(), s.work).round())
 }
 
+pub fn apart(r: Rect, taken: &[Rect], gap: f32) -> bool {
+    taken.iter().all(|t| {
+        let i = r.expand(gap - 0.5).intersect(*t);
+        i.width() <= 0.0 || i.height() <= 0.0
+    })
+}
+
+pub fn stacked(area: Rect, size: Vec2, taken: &[Rect], gap: f32, step: f32, rtl: bool) -> Pos2 {
+    let column = taken.iter().fold(size.x, |w, t| w.max(t.width()));
+    let columns = (((area.width() - gap) / (column + gap)).floor() as usize).max(1);
+    let left_of = |c: usize| {
+        let from_edge = gap + c as f32 * (column + gap);
+        if rtl {
+            area.min.x + from_edge
+        } else {
+            area.max.x - from_edge - size.x
+        }
+    };
+    for c in 0..columns {
+        let x = left_of(c);
+        let mut bottoms: Vec<f32> = std::iter::once(area.max.y - gap)
+            .chain(
+                taken
+                    .iter()
+                    .filter(|t| t.max.x > x && t.min.x < x + size.x)
+                    .map(|t| t.min.y - gap),
+            )
+            .collect();
+        bottoms.sort_by(|a, b| b.total_cmp(a));
+        for bottom in bottoms {
+            let r = Rect::from_min_size(pos2(x, bottom - size.y), size);
+            if r.min.y < area.min.y + gap - 0.5 {
+                break;
+            }
+            if apart(r, taken, gap) {
+                return r.min.round();
+            }
+        }
+    }
+    let first = pos2(left_of(0), area.max.y - gap - size.y);
+    let inwards = if rtl { step } else { -step };
+    let over = (1..=64)
+        .map(|k| keep_inside(first + vec2(inwards, -step) * k as f32, size, area).round())
+        .find(|p| taken.iter().all(|t| (t.min - *p).length() >= 1.0));
+    keep_inside(over.unwrap_or(first), size, area).round()
+}
+
+pub fn in_place_of(r: Rect, size: Vec2, rtl: bool) -> Option<Pos2> {
+    if size.x > r.width() + 0.5 || size.y > r.height() + 0.5 {
+        return None;
+    }
+    let x = if rtl { r.min.x } else { r.max.x - size.x };
+    Some(pos2(x, r.max.y - size.y).round())
+}
+
+pub fn cascaded(first: Pos2, taken: &[Rect], step: f32, rtl: bool) -> Pos2 {
+    let along = if rtl { -step } else { step };
+    (0..=64)
+        .map(|k| first + vec2(along, step) * k as f32)
+        .find(|p| taken.iter().all(|t| (t.min - *p).length() >= 1.0))
+        .unwrap_or(first)
+}
+
 /// A window's frame in points (`outer` = client + this), for [`keep_inside`].
 pub fn frame(ctx: &egui::Context) -> Vec2 {
     FRAME / ctx.zoom_factor()

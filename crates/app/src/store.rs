@@ -246,18 +246,6 @@ fn load_from_noted(p: &Path, mut empty: Loaded) -> (Loaded, Option<Trouble>) {
     let mut trouble = None;
     // A list that is there, readable or not, or a generation of one: an earlier start's. Even
     // when none of them reads, this isn't a first start (category folders, `Settings`).
-    let there = |q: &Path| {
-        !matches!(std::fs::symlink_metadata(q),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound)
-    };
-    empty.settings.category_folders_initialized |= there(&p)
-        || [
-            backup_path(&p),
-            generation_path(&p, 1),
-            generation_path(&p, 2),
-        ]
-        .iter()
-        .any(|g| there(g));
     // Only a list read from its own file is remembered; one from a generation is not.
     forget(&p);
     let parsed = match std::fs::read(&p) {
@@ -849,7 +837,7 @@ fn write(p: &Path, json: &[u8]) -> std::io::Result<()> {
     tdm_ipc::private_write(p, json)?;
     remember(p, json);
     // On the disk now: keychain entries it no longer names can go.
-    crate::secrets::vault().after_write();
+    crate::secrets::vault().after_write_of(p);
     Ok(())
 }
 

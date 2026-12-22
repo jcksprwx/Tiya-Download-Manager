@@ -1029,7 +1029,7 @@ async fn a_stall_holds_a_byte_back_until_lifted() {
 /// carried the next request there unseen (and to the wrong server).
 #[tokio::test]
 async fn the_http_proxy_records_every_plain_request() {
-    use mdm_labserver::httpproxy::{HttpProxy, HttpProxyConfig};
+    use tdm_labserver::httpproxy::{HttpProxy, HttpProxyConfig};
     let s = server("").await;
     let port = s.addr().port();
     let proxy = HttpProxy::start(

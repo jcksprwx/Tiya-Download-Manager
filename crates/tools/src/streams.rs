@@ -946,7 +946,7 @@ async fn browser_playlist(
     let b = Connection::new(opts, &s.url, &headers).map_err(as_browser)?;
     let cancel = CancellationToken::new();
     let mut answer = b
-        .get(s.url.clone(), headers, &cancel)
+        .get(s.url.clone(), headers, crate::pieces::site_headers, &cancel)
         .await
         .map_err(as_browser)?;
     if !answer.status.is_success() {
@@ -1464,7 +1464,7 @@ mod tests {
     fn a_playlist_a_bot_check_refuses_is_asked_as_a_browser_then_left_to_yt_dlp() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let opts = tdm_engine::Options::default();
         let list = |path: &str| {

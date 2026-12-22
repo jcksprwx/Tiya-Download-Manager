@@ -22,7 +22,7 @@ const NAME: &str = "Demo Pack";
 /// against a build from before a fix, to see it fail there).
 fn app_exe() -> String {
     std::env::var("MDM_TEST_APP")
-        .unwrap_or_else(|_| env!("CARGO_BIN_EXE_misterdownloadmanager").to_owned())
+        .unwrap_or_else(|_| env!("CARGO_BIN_EXE_TiyaDownloadManager").to_owned())
 }
 
 fn log(data: &Path) -> String {

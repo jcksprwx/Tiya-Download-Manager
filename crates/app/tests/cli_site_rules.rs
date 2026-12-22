@@ -5,9 +5,9 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-use mdm_labserver::{Config, LabServer, LogEntry};
+use tdm_labserver::{Config, LabServer, LogEntry};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 async fn lab() -> LabServer {
     LabServer::start(Config::default()).await.unwrap()

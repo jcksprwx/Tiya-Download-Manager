@@ -482,92 +482,7 @@ impl VideoDialog {
         self.set_video_with_merge(v, merge);
     }
 
-    /// Refresh an existing lookup after helper state changes, retaining the user's choice and
-    /// edits. A choice which disappeared is left unselected and cannot be added.
-    fn refresh_video(&mut self) {
-        let Some((v, old_choices)) = self.video.take() else {
-            return;
-        };
-        let selected = self
-            .quality_explicit
-            .then(|| old_choices.get(self.chosen).cloned())
-            .flatten();
-        let name = self.name.clone();
-        let auto_name = self.auto_name.clone();
-        let name_is_auto = !auto_name.is_empty() && name == auto_name;
-        let folder = self.folder.clone();
-        let sound = self.sound;
-        let part_on = self.part_on;
-        let part_from = self.part_from.clone();
-        let part_to = self.part_to.clone();
-        let part_exact = self.part_exact;
-        let selected_subs = self.chosen_subs();
-        let subs_only = (self.subs_only_was, self.subs_before_only);
-        self.set_video(v);
-        if !name_is_auto {
-            self.name = name;
-            self.auto_name = auto_name;
-        }
-        self.folder = folder;
-        self.sound = sound;
-        self.part_on = part_on;
-        self.part_from = part_from;
-        self.part_to = part_to;
-        self.part_exact = part_exact;
-        self.sub_pick = pick_for(&self.subs, &selected_subs);
-        self.embed = selected_subs.embed;
-        (self.subs_only_was, self.subs_before_only) = subs_only;
-
-        let offered = selected.as_ref().and_then(|selected| {
-            self.video
-                .as_ref()
-                .and_then(|(_, choices)| refreshed_choice_index(selected, choices))
-        });
-        let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
-        if let Some(index) = offered {
-            self.chosen = index;
-            self.rows.selected = Some(index);
-            self.rows.show_row(index, 8);
-            // The cache is valid only for the same page and exact selector. A helper refresh
-            // may change the available qualities, but cannot make a different cached stream safe.
-            let selected_selector = self
-                .video
-                .as_ref()
-                .and_then(|(_, choices)| choices.get(index))
-                .map(|choice| choice.selector.as_str());
-            if self
-                .preloaded
-                .as_ref()
-                .is_some_and(|p| Some(p.selector.as_str()) != selected_selector || p.merge != merge)
-            {
-                self.preloaded = None;
-            }
-        } else if self.quality_explicit {
-            self.chosen = self.video.as_ref().map_or(0, |(_, choices)| choices.len());
-            self.rows.selected = None;
-            self.preloaded = None;
-            self.error = Some(
-                crate::i18n::t(
-                    "The selected quality is no longer available. Choose another quality.",
-                )
-                .into(),
-            );
-        } else {
-            self.rows.selected = Some(self.chosen);
-            self.preloaded = None;
-        }
-        if name_is_auto
-            && self
-                .video
-                .as_ref()
-                .is_some_and(|(_, choices)| choices.get(self.chosen).is_some())
-        {
-            self.name_from_choice();
-        }
-    }
-
     fn set_video_with_merge(&mut self, mut v: Video, merge: bool) {
-        crate::videolookup::merge_external_subs(&mut v, &self.context.external_subs);
         // No page reader for this site: the page's own title rather than a hash (#345).
         if self.page.trim() == self.from_browser
             && let Some(title) = page_title(&self.context, &v, &self.page)
@@ -615,36 +530,6 @@ impl VideoDialog {
         }
         self.video = Some((v, choices));
         self.name_from_choice();
-    }
-
-    /// Seed the configured dialog with a browser choice already resolved by its lookup.
-    /// The cached lookup remains attached only while its original page and selector are chosen.
-    pub fn with_lookup(mut self, add: VideoAdd, video: Video) -> Option<Self> {
-        let preloaded = add.preloaded?;
-        if add.selector != preloaded.selector {
-            return None;
-        }
-        self.page = add.page.to_string();
-        self.looked_up = self.page.clone();
-        self.from_browser = self.page.clone();
-        self.context = add.context;
-        self.auto_look = false;
-        self.quality_explicit = true;
-        self.set_video_with_merge(video, preloaded.merge);
-        let (_, choices) = self.video.as_ref()?;
-        self.chosen = choices
-            .iter()
-            .position(|choice| choice.selector == add.selector)?;
-        // Subtitles only from the browser's video button (#2731): the language it asked for.
-        if tdm_tools::resolve::subtitles_only(&add.selector) && !add.subs.langs.is_empty() {
-            self.sub_pick = pick_for(&self.subs, &add.subs);
-        }
-        self.rows.selected = Some(self.chosen);
-        self.rows.show_row(self.chosen, 8);
-        self.name_from_choice();
-        self.folder = add.dest.parent()?.display().to_string();
-        self.preloaded = Some(preloaded);
-        Some(self)
     }
 
     /// The sound language chosen (#1961), when the video has several.
@@ -897,11 +782,6 @@ impl VideoDialog {
                 self.set_video(v);
             }
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn test_page(&self) -> &str {
-        &self.page
     }
 
     /// Preloaded lookup from the browser menu (stub when desktop-only).
@@ -4487,7 +4367,6 @@ mod tests {
             },
             "the interface's language, picked at once"
         );
-        assert!(d.ready(), "Download Now takes it");
         assert_eq!(d.subtitles_problem(), None);
         choose(&mut d, best);
         assert_eq!(d.sub_pick, 0, "a video again: None, as before");

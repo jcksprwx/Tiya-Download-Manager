@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-use tdm_ipc::api::{VideoChoice, VideoLookupAnswer, VideoNotice, lookup};
+use tdm_ipc::api::{VideoChoice, VideoLookupAnswer, VideoNotice, VideoSubtitle, lookup};
 use tdm_tools::resolve::{Choice, Looked, Video};
 use tdm_tools::video::{InfoSlot, LOOKUP_WAIT, Preloaded, Subs};
 
@@ -266,6 +266,8 @@ pub struct Picked {
     /// yt-dlp's look-up, for the download (its `Debug` shows nothing of it).
     pub info: InfoSlot,
     pub merge: bool,
+    pub sub_lang: Option<String>,
+    pub sub_auto: Option<bool>,
 }
 
 /// The look-ups the browser's quality menu asked for (`App::lookups`, shared: [`Menu`]).
@@ -517,7 +519,7 @@ impl Lookups {
     pub fn poll(&mut self, token: &str, now: Instant) -> VideoLookupAnswer {
         self.prune(now);
         match (self.searches.get(token), &self.sub_pref) {
-            (Some(s), Some(_pref)) => answer(token, s),
+            (Some(s), Some(pref)) => answer(token, s, pref),
             // MDM is starting: until Options are read (their subtitles and the interface's
             // language, which the answer is in), it is `pending`; the browser asks again.
             (Some(_), None) => VideoLookupAnswer::pending(token),
@@ -568,6 +570,8 @@ impl Lookups {
             info: s.info,
             // Known: its thread wrote it before the video was found.
             merge,
+            sub_lang: pick.sub_lang.clone(),
+            sub_auto: pick.sub_auto,
         })
     }
 
@@ -704,39 +708,6 @@ pub fn context_of(ask: &tdm_ipc::VideoLookup, cmd: &tdm_ipc::Command) -> tdm_ipc
         user_agent: cmd.user_agent.clone(),
         private: cmd.private,
         ..Default::default()
-    }
-}
-
-/// Append browser-discovered external subtitles (`ext:0`, `ext:1`, ...) into `v.subtitles`.
-pub(crate) fn merge_external_subs(v: &mut Video, subs: &[tdm_ipc::ExternalSub]) {
-    for (i, sub) in subs.iter().enumerate() {
-        let code = format!("ext:{i}");
-        if v.subtitles.iter().any(|t| t.code == code) {
-            continue;
-        }
-        let lang = sub.lang.as_deref().map(str::trim).filter(|s| !s.is_empty());
-        let name_field = sub.name.as_deref().map(str::trim).filter(|s| !s.is_empty());
-        let ext = sub
-            .ext
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("vtt")
-            .to_ascii_uppercase();
-        let label = match (name_field, lang) {
-            (Some(n), Some(l)) if !n.to_ascii_lowercase().contains(&l.to_ascii_lowercase()) => {
-                format!("{n} ({l}, {ext})")
-            }
-            (Some(n), _) => format!("{n} ({ext})"),
-            (None, Some(l)) => format!("{} ({ext})", l.to_ascii_uppercase()),
-            (None, None) => crate::i18n::fmt(
-                // i18n: fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
-                crate::i18n::t("Subtitle {n} ({ext})"),
-                &[("n", &(i + 1).to_string()), ("ext", &ext)],
-            ),
-        };
-        v.subtitles
-            .push(tdm_tools::resolve::Track { code, name: label });
     }
 }
 
@@ -882,7 +853,7 @@ fn outdated_system_ytdlp_notice() -> VideoNotice {
 
 /// The answer for look-up `token` as it stands: the choices labelled in MDM's language, an
 /// error in its words (as the Download video window says them).
-fn answer(token: &str, s: &Search) -> VideoLookupAnswer {
+fn answer(token: &str, s: &Search, sub_pref: &Subs) -> VideoLookupAnswer {
     match &*lock(&s.found) {
         Found::Looking => VideoLookupAnswer::pending(token),
         Found::Video(v, choices) if choices.is_empty() => VideoLookupAnswer {
@@ -1003,7 +974,7 @@ pub fn video_add(
         category,
         size: p.choice.size,
         start_now,
-        subs: crate::videodlg::default_subs(&p.video, &p.choice, pref),
+        subs,
         context: p.context,
         remember: None,
         preloaded: Some(Preloaded {
@@ -1205,6 +1176,9 @@ mod tests {
             token: token.into(),
             choice,
             store_id: store.map(str::to_owned),
+            sub_lang: None,
+            sub_auto: None,
+            subs_only: false,
         }
     }
 
@@ -2439,78 +2413,6 @@ mod tests {
         *lock(&b.found) =
             Found::Failed("yt-dlp failed: [youtube] x: The page needs to be reloaded.".into());
         assert!(own.poll(&b.token, now).notice.is_none());
-    }
-
-    #[test]
-    fn external_subs_from_the_browser_can_be_picked() {
-        let mut l = Lookups::default();
-        let now = Instant::now();
-        let mut cmd = sent(false, "a=1");
-        cmd.external_subs = vec![tdm_ipc::ExternalSub {
-            url: "https://cdn.test/subs/tr.vtt".into(),
-            lang: Some("tr".into()),
-            name: Some("Türkçe".into()),
-            ext: Some("vtt".into()),
-            ..Default::default()
-        }];
-        let mut pick_sub =
-            |sub_lang: Option<&str>, sub_auto: Option<bool>, pref: &Subs, idx: usize| {
-                let mut c = cmd.clone();
-                c.cookies = Some(format!("a={idx}"));
-                let job = l.begin(&look(SRC, None, None), &c, false, now).unwrap();
-                let mut v = tdm_tools::resolve::parse(STREAM.as_bytes()).unwrap();
-                merge_external_subs(&mut v, &job.external_subs);
-                *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
-
-                let polled = l.poll(&job.token, now);
-                assert_eq!(polled.state, lookup::READY);
-                assert!(
-                    polled.subtitles.iter().any(|s| s.code == "ext:0"),
-                    "external sub exposed in answer: {:?}",
-                    polled.subtitles
-                );
-
-                let picked = l
-                    .pick(
-                        &VideoPick {
-                            token: job.token,
-                            choice: 0,
-                            store_id: None,
-                            sub_lang: sub_lang.map(str::to_owned),
-                            sub_auto,
-                            subs_only: false,
-                        },
-                        false,
-                        now,
-                    )
-                    .unwrap();
-                video_add(
-                    picked,
-                    &PathBuf::from("Downloads"),
-                    None,
-                    true,
-                    pref,
-                    Default::default(),
-                )
-                .unwrap()
-            };
-
-        let add = pick_sub(Some("ext:0"), Some(false), &Subs::default(), 1);
-        assert_eq!(add.subs.langs, ["ext:0"]);
-        assert_eq!(add.context.external_subs.len(), 1);
-
-        // An unoffered subtitle code is ignored and falls back to the default preference.
-        let pref_de = Subs {
-            langs: vec!["de".into()],
-            embed: true,
-            ..Default::default()
-        };
-        let bad_add = pick_sub(Some("not-offered"), Some(false), &pref_de, 2);
-        assert_eq!(bad_add.subs.langs, ["de"]);
-
-        // Explicit empty sub_lang chooses no subtitles even with a default preference.
-        let none_add = pick_sub(Some(""), None, &pref_de, 3);
-        assert!(none_add.subs.langs.is_empty());
     }
 
     /// #2731: the menu's Subtitles only. Offered for a video with subtitles, never for one

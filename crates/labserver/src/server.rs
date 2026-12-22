@@ -471,7 +471,6 @@ impl LabServer {
             .route("/dl/{tok}", get(one_time_dl))
             .route("/assets/{file}", get(pages::asset))
             .route("/hls/master.m3u8", get(streams::hls_master))
-            .route("/hls/subs.m3u8", get(streams::hls_subs_master))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
             .route("/hls/{track}/{file}", get(streams::hls_file))
             .route("/hlsg/{site}/master.m3u8", get(streams::hlsg_master))
@@ -2165,9 +2164,7 @@ pub(crate) async fn serve(
     // an internet radio's server sends it.
     let mut builder = builder;
     if !q.endless {
-        if no_length.is_none() {
-            builder = builder.header(header::CONTENT_LENGTH, end - start);
-        }
+        builder = builder.header(header::CONTENT_LENGTH, end - start);
         if dated {
             builder = builder.header(header::LAST_MODIFIED, &last_modified);
         }
@@ -2287,27 +2284,6 @@ fn edge_refusal() -> Response {
     h.insert(header::SERVER, HeaderValue::from_static("AkamaiGHost"));
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html"));
     r
-}
-
-/// A busy server's 503, with `retry_after`'s `Retry-After` when it is set (#2730).
-fn busy(f: &Faults) -> Response {
-    let mut r = StatusCode::SERVICE_UNAVAILABLE.into_response();
-    if let Some(v) = f.retry_after.as_deref().and_then(retry_after_value) {
-        r.headers_mut().insert(header::RETRY_AFTER, v);
-    }
-    r
-}
-
-/// `retry_after=N` (seconds) or `retry_after=date:N` (an HTTP date N seconds ahead) as a
-/// `Retry-After` value.
-fn retry_after_value(v: &str) -> Option<HeaderValue> {
-    let text = match v.strip_prefix("date:") {
-        Some(n) => httpdate::fmt_http_date(
-            std::time::SystemTime::now() + Duration::from_secs(n.trim().parse().ok()?),
-        ),
-        None => v.trim().parse::<u64>().ok()?.to_string(),
-    };
-    HeaderValue::from_str(&text).ok()
 }
 
 /// A 1x1 PNG (#3146): the picture a server answered a stream piece with, on its own.

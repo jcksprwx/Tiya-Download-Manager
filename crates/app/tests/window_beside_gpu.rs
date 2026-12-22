@@ -17,7 +17,7 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
+const APP: &str = env!("CARGO_BIN_EXE_TiyaDownloadManager");
 
 /// How long the renderer is kept busy: past a freeze's first sign (the slow frame the log names
 /// at 500 ms) many times over, short of the freeze report (8 s), so the test ends in time.

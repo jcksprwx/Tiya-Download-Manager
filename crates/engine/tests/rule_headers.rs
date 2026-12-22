@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tdm_engine::ruleheaders::RuleHeaders;
 use tdm_engine::{Destination, Download, Options, Request};
-use mdm_labserver::{Config, LabServer, LogEntry};
+use tdm_labserver::{Config, LabServer, LogEntry};
 use reqwest::header::{HeaderMap, HeaderValue};
 
 async fn lab() -> LabServer {

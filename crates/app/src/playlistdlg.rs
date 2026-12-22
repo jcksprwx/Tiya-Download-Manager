@@ -833,7 +833,8 @@ mod tests {
                     index: i,
                     url: format!("https://video.example/v{i}"),
                     title: format!("Video {i}"),
-                    ..Default::default()
+                    duration: None,
+                    unavailable: false,
                 })
                 .collect()
         };
@@ -843,7 +844,9 @@ mod tests {
             ..Default::default()
         };
         let list = |n: u64, total: Option<u64>| {
-            let mut v = PlaylistView::sample("").with_entries(videos(n));
+            let mut v = PlaylistView::sample("");
+            v.entries = videos(n);
+            v.checked = vec![true; n as usize];
             (v.total, v.paged, v.taken) = (total, total.is_none(), n as usize);
             v
         };

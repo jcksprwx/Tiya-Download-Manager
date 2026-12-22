@@ -282,8 +282,8 @@ async fn get_with_systems_proxy(url: String, data: &Path, proxy: String) -> Outp
 }
 
 /// The test HTTP proxy that stands for the system's (#2730): it records every request.
-async fn systems_proxy() -> mdm_labserver::httpproxy::HttpProxy {
-    mdm_labserver::httpproxy::HttpProxy::start("127.0.0.1:0".parse().unwrap(), Default::default())
+async fn systems_proxy() -> tdm_labserver::httpproxy::HttpProxy {
+    tdm_labserver::httpproxy::HttpProxy::start("127.0.0.1:0".parse().unwrap(), Default::default())
         .await
         .unwrap()
 }

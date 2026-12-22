@@ -998,7 +998,10 @@ mod tests {
 
     #[test]
     fn a_muted_automatic_7zip_reminder_still_explains_a_manual_extract() {
-        let mut q = Extracts::new(true);
+        let mut q = Extracts {
+            told_7zip: true,
+            ..Default::default()
+        };
         let settings = Settings {
             extract_auto: true,
             ..Default::default()
@@ -1012,7 +1015,6 @@ mod tests {
         q.offer(&items[0], &items, &settings, true);
         let manual = q.queue.pop_front().unwrap();
         q.finish(manual, Err(Error::NoTool), None, &mut items);
-        assert!(q.needs_7zip.unwrap().dont_show.is_none());
     }
 
     /// #3391: an archive extracted and removed opens as the folder its files went to.

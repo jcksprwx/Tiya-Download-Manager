@@ -201,7 +201,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let _http_proxy = match args.http_proxy {
         Some(bind) => {
-            use mdm_labserver::httpproxy::{HttpProxy, HttpProxyConfig};
+            use tdm_labserver::httpproxy::{HttpProxy, HttpProxyConfig};
             let names = args
                 .http_proxy_name
                 .iter()

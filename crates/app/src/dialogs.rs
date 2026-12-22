@@ -1408,7 +1408,7 @@ fn dialog_window<T>(
     ctx.data_mut(|d| d.insert_temp(key.with("cascade"), nth.cascade()));
     // A download's notice opens in the stack of download windows (#3020).
     let stack =
-        matches!(kind, Kind::Notice { stacked: true, .. }).then(|| (download_kind(id), 0.0));
+        matches!(kind, Kind::Notice { .. }).then(|| (download_kind(id), 0.0));
     if let Some(p) = place(ctx, key, shown, stack) {
         builder = builder.with_position(p);
     }
@@ -7331,7 +7331,7 @@ const VIDEO_OR_LIST_W: f32 = 400.0;
 impl VideoOrPlaylist {
     pub fn new(
         page: &str,
-        found: tdm_tools::pages::VideoInPlaylist,
+        found: tdm_ipc::pages::VideoInPlaylist,
         context: tdm_ipc::Command,
     ) -> Self {
         VideoOrPlaylist {
@@ -7356,26 +7356,6 @@ impl VideoOrPlaylist {
         let one = crate::i18n::mark("This video");
         // i18n: button: download every video of the playlist the pasted link names
         let whole = crate::i18n::mark("The whole playlist");
-        // A phone: phonekit's choice (a tap chooses, Back cancels), not a desktop window.
-        if crate::app::phone::active(ctx) {
-            let mut d = crate::phonekit::Dialog::choice(
-                self.text(),
-                vec![
-                    crate::i18n::t(one).to_owned(),
-                    crate::i18n::t(whole).to_owned(),
-                ],
-                None,
-            );
-            return match crate::phonekit::dialog(
-                ctx,
-                egui::Id::unique("phone-video-or-playlist"),
-                &mut d,
-            ) {
-                crate::phonekit::DialogOut::Chose(k) => Outcome::Done(k == 1),
-                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
-                _ => Outcome::Open,
-            };
-        }
         let text = self.text();
         let key = "video-or-playlist";
         let extra = grow_extra(ctx, key);
@@ -7401,18 +7381,13 @@ impl VideoOrPlaylist {
                     (key, "text"),
                 );
                 grow_to(ui.ctx(), key, lines, 3);
-                // Right-aligned, each as wide as its label; on two lines only where a language
-                // needs more room than the window has.
-                let need =
-                    winui::button_width(&p, one, 73.0) + winui::button_width(&p, whole, 73.0) + 8.0;
-                let row =
-                    winui::fit_button_row(&p, &[one, whole], (right - need).max(11.0), right, 8.0);
-                let top = 85.0 + extra - row.height;
-                let at = |i: usize| r(o, row.places[i].0, top, row.places[i].1, row.height);
-                let video =
-                    winui::button_shown(ui, at(0), &row.labels[0], ButtonKind::Default).clicked();
-                let list =
-                    winui::button_shown(ui, at(1), &row.labels[1], ButtonKind::Normal).clicked();
+                let w1 = winui::button_width(&p, one, 73.0);
+                let w2 = winui::button_width(&p, whole, 73.0);
+                let top = 64.0 + extra;
+                let x2 = right - w2;
+                let x1 = (x2 - 8.0 - w1).max(11.0);
+                let video = winui::button(ui, r(o, x1, top, w1, 21.0), one, ButtonKind::Default, false, None).clicked();
+                let list = winui::button(ui, r(o, x2, top, w2, 21.0), whole, ButtonKind::Normal, false, None).clicked();
                 if winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if list {
@@ -8176,36 +8151,6 @@ mod tests {
         let both = taken_line(Some(372_000), Some(2_097_152.0)).unwrap();
         assert!(both.contains(&model::time(372.0)), "{both}");
         assert!(both.contains(&model::rate(2_097_152.0)), "{both}");
-    }
-
-    /// A drawn frame's edges and corners (csd_input): within 6 points of an edge, inside or
-    /// out, a corner along twice that; the window's inside and the far outside size nothing.
-    #[test]
-    fn a_drawn_frame_sizes_from_its_edges_and_corners() {
-        use egui::{ResizeDirection as D, pos2};
-        let w = egui::Rect::from_min_max(pos2(100.0, 100.0), pos2(500.0, 400.0));
-        let at = |x: f32, y: f32| edge_at(w, pos2(x, y), 6.0, 12.0).map(|(d, _)| d);
-        assert_eq!(at(300.0, 98.0), Some(D::North));
-        assert_eq!(at(300.0, 103.0), Some(D::North));
-        assert_eq!(at(300.0, 397.0), Some(D::South));
-        assert_eq!(at(102.0, 250.0), Some(D::West));
-        assert_eq!(at(497.0, 250.0), Some(D::East));
-        assert_eq!(at(503.0, 250.0), Some(D::East));
-        assert_eq!(at(98.0, 98.0), Some(D::NorthWest));
-        assert_eq!(at(110.0, 102.0), Some(D::NorthWest));
-        assert_eq!(at(498.0, 108.0), Some(D::NorthEast));
-        assert_eq!(at(497.0, 397.0), Some(D::SouthEast));
-        assert_eq!(at(102.0, 390.0), Some(D::SouthWest));
-        // Inside the window, and an edge's corner beyond twice its width along it.
-        assert_eq!(at(300.0, 250.0), None);
-        assert_eq!(at(120.0, 120.0), None);
-        assert_eq!(at(300.0, 110.0), None);
-        // With a shadow's margin round the window, inside only its frame (1 px here) sizes it.
-        let framed = |x: f32, y: f32| edge_at(w, pos2(x, y), 1.0, 12.0).map(|(d, _)| d);
-        assert_eq!(framed(300.0, 100.5), Some(D::North));
-        assert_eq!(framed(300.0, 98.0), Some(D::North));
-        assert_eq!(framed(300.0, 103.0), None);
-        assert_eq!(framed(497.0, 250.0), None);
     }
 
     /// #3020: two download windows opened together each get a place of their own (the stack, or

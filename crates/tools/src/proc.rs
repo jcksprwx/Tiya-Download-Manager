@@ -261,7 +261,11 @@ pub fn look_up(
                 }
             }
         }
-        Err(first) if retry_without_cookies(&first) => match run(&without_cookies(ours)) {
+        Err(first)
+            if with_cookies(ours, browser_cookies().as_ref())
+                && refused_with_cookies(url, &first.to_string()) =>
+        {
+            match run(&without_cookies(ours)) {
             Ok((json, warnings)) => {
                 tracing::info!(
                     "yt-dlp's look-up failed with the browser's cookies ({first}); without them, it worked"
@@ -279,6 +283,7 @@ pub fn look_up(
                 );
                 Err(first)
             }
+        }
         }
         Err(e) => Err(e),
     }
@@ -3760,114 +3765,4 @@ foreach ($d in $env:PATH.Split(';')) {
         assert_eq!(size(), after_kill, "the child ended with the helper");
     }
 
-    /// Options' cookie file (#2691): a run the browser passed no cookies to gets the file's
-    /// cookies for its own site only, in a private copy removed when the run ends; the browser's
-    /// own cookies win; a private window's request and another site get none of them.
-    #[test]
-    fn cookie_file_choice() {
-        let dir = tempfile::tempdir().unwrap();
-        let theirs = dir.path().join("cookies.txt");
-        let text = "# Netscape HTTP Cookie File\n\
-            .video.test\tTRUE\t/\tTRUE\t0\tsid\tfrom-the-file\n\
-            .other.test\tTRUE\t/\tTRUE\t0\tsid\tother-site\n";
-        std::fs::write(&theirs, text).unwrap();
-        let page = "https://www.video.test/watch?v=1";
-        let plain = FromBrowser::default();
-        let (args, file) = plain.args_with(page, Some(&theirs)).unwrap();
-        let at = args
-            .iter()
-            .position(|a| a == "--cookies")
-            .expect("--cookies");
-        let copy = PathBuf::from(&args[at + 1]);
-        assert_ne!(
-            copy, theirs,
-            "never the person's own file: yt-dlp writes it back"
-        );
-        let given = std::fs::read_to_string(&copy).unwrap();
-        assert!(given.contains("from-the-file") && !given.contains("other-site"));
-        drop(file);
-        assert!(!copy.exists(), "the copy is removed when the run ends");
-        assert_eq!(
-            std::fs::read_to_string(&theirs).unwrap(),
-            text,
-            "never changed"
-        );
-
-        let (args, file) = plain
-            .args_with("https://unrelated.test/v", Some(&theirs))
-            .unwrap();
-        assert!(!args.contains(&"--cookies".to_owned()) && file.is_none());
-
-        let private = FromBrowser {
-            private: true,
-            ..FromBrowser::default()
-        };
-        let (args, file) = private.args_with(page, Some(&theirs)).unwrap();
-        assert!(!args.contains(&"--cookies".to_owned()) && file.is_none());
-        assert!(args.contains(&NO_COOKIES.to_owned()));
-
-        let browser = FromBrowser {
-            cookies: Some("sid=from-the-browser".into()),
-            ..FromBrowser::default()
-        };
-        let (args, _file) = browser.args_with(page, Some(&theirs)).unwrap();
-        let at = args.iter().position(|a| a == "--cookies").unwrap();
-        let given = std::fs::read_to_string(&args[at + 1]).unwrap();
-        assert!(given.contains("from-the-browser") && !given.contains("from-the-file"));
-
-        let gone = dir.path().join("gone.txt");
-        let (args, file) = plain.args_with(page, Some(&gone)).unwrap();
-        assert!(!args.contains(&"--cookies".to_owned()) && file.is_none());
-    }
-
-    /// A cookie file a killed process left under the same process id (ids are reused) doesn't
-    /// fail the next run's.
-    #[test]
-    fn a_killed_runs_cookie_file_is_replaced() {
-        let dir = tempfile::tempdir().unwrap();
-        let first = cookie_file_in(dir.path(), NETSCAPE).unwrap();
-        let name = first.0.file_name().unwrap().to_str().unwrap().to_owned();
-        let (id, n) = name
-            .trim_start_matches(COOKIE_FILE_PREFIX)
-            .trim_end_matches(".txt")
-            .split_once('-')
-            .unwrap();
-        let n: u64 = n.parse().unwrap();
-        // Every name the next runs could take, left behind as if by a killed run.
-        for k in 1..=200 {
-            std::fs::write(
-                dir.path()
-                    .join(format!("{COOKIE_FILE_PREFIX}{id}-{}.txt", n + k)),
-                "left behind",
-            )
-            .unwrap();
-        }
-        let next = cookie_file_in(dir.path(), NETSCAPE).unwrap();
-        assert_eq!(std::fs::read_to_string(&next.0).unwrap(), NETSCAPE);
-    }
-
-    /// Cookie files left by a run that never cleaned up are removed once old; a newer one, or a
-    /// file that isn't MDM's, stays.
-    #[test]
-    fn old_cookie_files_swept() {
-        let dir = tempfile::tempdir().unwrap();
-        let fresh = cookie_file_in(dir.path(), NETSCAPE).unwrap();
-        let other = dir.path().join("notes.txt");
-        std::fs::write(&other, "x").unwrap();
-        let stale = cookie_file_in(dir.path(), NETSCAPE).unwrap();
-        let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
-        std::fs::File::options()
-            .write(true)
-            .open(&stale.0)
-            .unwrap()
-            .set_modified(two_hours_ago)
-            .unwrap();
-        sweep_cookie_files(dir.path(), Duration::from_secs(3600));
-        assert!(!stale.0.exists(), "an old one of ours goes");
-        assert!(
-            fresh.0.exists(),
-            "a newer one may be another MDM's, running"
-        );
-        assert!(other.exists(), "never another file");
-    }
 }

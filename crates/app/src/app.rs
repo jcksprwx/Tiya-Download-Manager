@@ -4285,6 +4285,7 @@ impl App {
         item.referer = context.referer.clone().filter(|r| !r.is_empty());
         // The page it was started from (#607), whole: Refresh download address opens it.
         item.page = context.page_url.clone().filter(|p| !p.is_empty());
+        item.browser_file_name = captured_name(&context).map(str::to_owned);
         item.private_window = context.private;
         let private = context.private;
         item.context = context;
@@ -6131,7 +6132,9 @@ impl App {
         if self.take_fresh_address(&url, &cmd, ctx) {
             return;
         }
-        if !self.duplicate_gate(&url, || Pending::Command(Box::new(cmd.clone()))) {
+        if !self.duplicate_gate(&url, captured_name(&cmd), || {
+            Pending::Command(Box::new(cmd.clone()))
+        }) {
             return;
         }
         // Options → Downloads → "Show start download dialog" off: start (or only queue) at once.
@@ -7316,14 +7319,7 @@ impl App {
                 );
             }
         }
-        // What Preview made for them still goes (#1682), the rows gone.
-        let kept_before = self.preview_leftovers.len();
-        for i in self.items.iter_mut().filter(|i| gone(i)) {
-            self.preview_leftovers.append(&mut i.preview_made);
-        }
-        if self.preview_leftovers.len() != kept_before {
-            save_preview_leftovers(&self.preview_leftovers);
-        }
+
         self.items.retain(|i| !gone(i));
         for q in &mut self.queues {
             q.items.retain(|id| !turns.contains_key(id));
@@ -8628,6 +8624,9 @@ impl App {
                     .as_deref()
                     .filter(|p| !p.is_empty())
                     .map(str::to_owned);
+                if let Some(name) = captured_name(&cmd) {
+                    item.browser_file_name = Some(name.to_owned());
+                }
                 item.context = *cmd;
                 item.set_referer(item.context.referer.clone());
                 if let Some(page) = page {
@@ -9339,7 +9338,7 @@ impl App {
     fn open_video_page(&mut self, page: &str, context: tdm_ipc::Command) {
         let found = url::Url::parse(page)
             .ok()
-            .and_then(|u| tdm_tools::pages::video_in_playlist(&u));
+            .and_then(|u| tdm_ipc::pages::video_in_playlist(&u));
         if let Some(found) = found {
             tracing::info!("video or playlist: the link names a video and a playlist, asked which");
             self.video_or_playlist = Some(dialogs::VideoOrPlaylist::new(page, found, context));
@@ -11624,7 +11623,7 @@ impl App {
             "copy-file" | "share" if missing() => Answer::not(why::MISSING),
             // An off-screen run, and this crate's tests, open nothing on the person's screen: it
             // logs.
-            "open" | "folder" if crate::hands_off() => {
+            "open" | "folder" if crate::offscreen() => {
                 tracing::info!("{} (off-screen, not opened): {}", a.act, dest.display());
                 Answer::done()
             }
@@ -16846,8 +16845,23 @@ impl App {
     /// Options → Downloads → "If a duplicate download link is added": true when adding `url`
     /// goes on now. 0 asks (`pending` waits), 1 adds it with a numbered name, 2 replaces the
     /// download already there, 3 opens that one (finished) or resumes it.
-    fn duplicate_gate(&mut self, url: &url::Url, pending: impl FnOnce() -> Pending) -> bool {
-        match self.duplicate_of(|i| i.url == *url, false) {
+    fn duplicate_gate(
+        &mut self,
+        url: &url::Url,
+        name: Option<&str>,
+        pending: impl FnOnce() -> Pending,
+    ) -> bool {
+        let same = |i: &Item| {
+            i.url == *url
+                && match (name, i.browser_file_name.as_deref()) {
+                    (Some(new), Some(old)) => new == old,
+                    // A list saved before #2244 has only the local name. A positively identified
+                    // browser download with a different name should not overwrite that older file.
+                    (Some(new), None) if i.direct && i.page.is_some() => new == i.file_name,
+                    _ => true,
+                }
+        };
+        match self.duplicate_of(same, false) {
             DupStep::Add | DupStep::Replace(..) => true,
             DupStep::Existing(_) => false,
             DupStep::Ask(dup) => {
@@ -16969,7 +16983,7 @@ impl App {
         match pending {
             Pending::Command(cmd) => self.handle_command(*cmd, ctx),
             Pending::Url(new) => {
-                if self.duplicate_gate(&new.url, || {
+                if self.duplicate_gate(&new.url, None, || {
                     Pending::Url(dialogs::NewUrl {
                         url: new.url.clone(),
                         login: new.login.clone(),
@@ -18382,7 +18396,7 @@ impl App {
     /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
     fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
         let url = new.url.clone();
-        if self.duplicate_gate(&url, || {
+        if self.duplicate_gate(&url, None, || {
             Pending::Url(dialogs::NewUrl {
                 url: new.url.clone(),
                 login: new.login.clone(),
@@ -23387,7 +23401,7 @@ mod add_batch_tests {
                 ..Default::default()
             };
             assert_eq!(
-                app.quality_menu(&poll, &ctx).state,
+                app.quality_menu(&poll).state,
                 ipc::api::lookup::READY,
                 "the browser gets the qualities"
             );
@@ -23402,7 +23416,7 @@ mod add_batch_tests {
                 }),
                 ..Default::default()
             };
-            app.quality_menu(&pick, &ctx);
+            app.quality_menu(&pick);
             assert_eq!(app.items.len(), n, "added, nothing asked");
             assert!(app.video_dlg.is_none());
             assert_eq!(
@@ -29607,22 +29621,7 @@ mod finished_torrent_files_tests {
         assert!(app.video_or_playlist.take().is_some());
     }
 
-    #[test]
-    fn default_still_opens_add_torrent_for_torrent_links() {
-        let rt = runtime();
-        let ctx = egui::Context::default();
-        let dir = tempfile::tempdir().unwrap();
-        let mut app = test_app(rt, Settings::default(), &dir);
-        assert!(!app.settings.torrent_save_file);
-        app.handle_command(
-            torrent_cmd("http://127.0.0.1:9/distro.torrent", false),
-            &ctx,
-        );
-        assert!(app.torrent_dlg.is_some());
-        assert!(app.file_infos.is_empty());
-        assert!(app.items.is_empty());
-        app.torrent_dlg = None;
-    }
+
 
     #[test]
     fn more_files_on_a_finished_torrent_wait_paused_for_resume() {

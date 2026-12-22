@@ -1741,7 +1741,7 @@ async fn ask(
             }
         }
     };
-    let answer = match browser.get(url.clone(), headers, &run.cancel).await {
+    let answer = match browser.get(url.clone(), headers, site_headers, &run.cancel).await {
         Ok(a) => a,
         Err(tdm_engine::Error::Cancelled) => return Err(PieceError::Stopped),
         Err(e) => return Err(PieceError::Again(format!("{what}: {e}"))),
@@ -2190,7 +2190,7 @@ mod tests {
     fn a_busy_server_gets_fewer_connections() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let dir = tempfile::tempdir().unwrap();
         let n = 6u64;
@@ -2228,7 +2228,7 @@ mod tests {
         assert!(matches!(ended, Ended::Done(_)), "{ended:?}");
         for (i, p) in paths.iter().enumerate() {
             let mut want = vec![0; 128 * 1024];
-            mdm_labserver::content::fill(40 + i as u64, 0, &mut want);
+            tdm_labserver::content::fill(40 + i as u64, 0, &mut want);
             assert!(std::fs::read(p).unwrap() == want, "file {i}");
         }
         let notes = shared.take_notes();
@@ -2240,7 +2240,7 @@ mod tests {
 
     /// An HLS playlist's pieces from the lab server, each 96 KiB with the seed 100 + its index
     /// and `faults` of its own, and what they join into.
-    fn lab_playlist(lab: &mdm_labserver::LabServer, n: u64, faults: &str) -> (Vec<Piece>, Vec<u8>) {
+    fn lab_playlist(lab: &tdm_labserver::LabServer, n: u64, faults: &str) -> (Vec<Piece>, Vec<u8>) {
         let mut text = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n".to_owned();
         let mut whole = Vec::new();
         for i in 0..n {
@@ -2249,7 +2249,7 @@ mod tests {
                 100 + i
             ));
             let mut piece = vec![0; 96 * 1024];
-            mdm_labserver::content::fill(100 + i, 0, &mut piece);
+            tdm_labserver::content::fill(100 + i, 0, &mut piece);
             whole.extend_from_slice(&piece);
         }
         text.push_str("#EXT-X-ENDLIST\n");
@@ -2309,7 +2309,7 @@ mod tests {
         }
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 8, "browser_only=1&rate=1M");
         let dir = tempfile::tempdir().unwrap();
@@ -2358,11 +2358,11 @@ mod tests {
     fn byte_ranges_a_server_ignores_are_cut_from_the_whole_file() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let len = 300 * 1024u64;
         let mut whole = vec![0; len as usize];
-        mdm_labserver::content::fill(7, 0, &mut whole);
+        tdm_labserver::content::fill(7, 0, &mut whole);
         let mut text = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n".to_owned();
         for (at, n) in [
             (0, 100 * 1024),
@@ -2458,7 +2458,7 @@ mod tests {
     fn pieces_on_disk_are_kept_only_for_the_same_list() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let list = |name: &str, seed: u64, faults: &[&str]| -> (Vec<Piece>, Vec<u8>) {
             let mut text = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n".to_owned();
@@ -2469,7 +2469,7 @@ mod tests {
                     seed + i as u64
                 ));
                 let mut piece = vec![0; 96 * 1024];
-                mdm_labserver::content::fill(seed + i as u64, 0, &mut piece);
+                tdm_labserver::content::fill(seed + i as u64, 0, &mut piece);
                 whole.extend_from_slice(&piece);
             }
             text.push_str("#EXT-X-ENDLIST\n");
@@ -2701,7 +2701,7 @@ mod tests {
     fn pieces_an_earlier_version_left_are_joined_as_they_are() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 4, "rate=4M");
         let tmp = tempfile::tempdir().unwrap();
@@ -2821,7 +2821,7 @@ mod tests {
     fn a_stream_grows_from_its_start_while_it_downloads() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 12, "rate=1M");
         let tmp = tempfile::tempdir().unwrap();
@@ -2891,7 +2891,7 @@ mod tests {
     fn an_expired_piece_is_listed_again() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (expired, _) = lab_playlist(&lab, 4, "refuse=403");
         let (fresh, whole) = lab_playlist(&lab, 4, "rate=4M");
@@ -2912,7 +2912,7 @@ mod tests {
     fn first_pieces_refused_come_the_way_a_browser_connects_or_go_to_yt_dlp() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         // Handed to yt-dlp, nothing of the stream is left in the folder: no empty part file, no
         // pieces' folder.
@@ -2967,7 +2967,7 @@ mod tests {
     }
 
     /// `list`'s piece `i` (of [`lab_playlist`]) gone for good: the lab answers it with `status`.
-    fn gone(lab: &mdm_labserver::LabServer, list: &mut [Piece], i: usize, status: u16) {
+    fn gone(lab: &tdm_labserver::LabServer, list: &mut [Piece], i: usize, status: u16) {
         list[i].url = Url::parse(&lab.url(&format!(
             "/gen/96K/s{i}.ts?seed={}&refuse={status}",
             100 + i
@@ -2994,7 +2994,7 @@ mod tests {
     fn a_piece_gone_for_good_is_skipped_as_yt_dlp_skips_it() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (mut list, whole) = lab_playlist(&lab, 8, "rate=4M");
         gone(&lab, &mut list, 3, 404);
@@ -3023,7 +3023,7 @@ mod tests {
     fn a_piece_still_gone_in_a_new_list_is_skipped() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (mut list, whole) = lab_playlist(&lab, 6, "rate=4M");
         gone(&lab, &mut list, 2, 410);
@@ -3040,7 +3040,7 @@ mod tests {
     fn the_first_piece_gone_fails_the_stream() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (mut list, _) = lab_playlist(&lab, 4, "rate=4M");
         gone(&lab, &mut list, 0, 404);
@@ -3060,7 +3060,7 @@ mod tests {
     fn pieces_gone_in_a_row_fail_the_stream() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (mut list, _) = lab_playlist(&lab, 10, "rate=4M");
         for i in 4..10 {
@@ -3081,7 +3081,7 @@ mod tests {
     fn an_expired_piece_without_a_new_list_still_fails() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (mut list, _) = lab_playlist(&lab, 6, "rate=4M");
         gone(&lab, &mut list, 3, 403);
