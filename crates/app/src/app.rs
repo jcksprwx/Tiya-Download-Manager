@@ -7657,15 +7657,6 @@ impl App {
         self.hidden = true;
         self.start_trimming();
         tracing::info!("hidden in the notification area");
-        #[cfg(target_os = "macos")]
-        if self.settings.hide_dock_on_close
-            && self
-                .tray
-                .as_ref()
-                .is_some_and(|t| t.icon_now() == crate::tray::Icon::There)
-        {
-            crate::unix::macos_show_in_dock(false);
-        }
     }
 
     /// Hidden, the window's memory sits unused until it shows again: give it back to the system
@@ -8111,17 +8102,6 @@ impl App {
                 trim_memory();
                 self.trims_since_hidden += 1;
                 self.trim_when_hidden = Some(Instant::now() + next_trim(self.trims_since_hidden));
-            }
-            // macOS, hidden: the Dock icon shows (#1125) unless the user asked to hide it and the
-            // menu bar shows MDM's icon, the way back. A start at login begins without it (no
-            // Dock tile bouncing as the session opens) and gets it here once the menu bar answered.
-            #[cfg(target_os = "macos")]
-            if self.tray_wait.is_none() {
-                let icon_there = self
-                    .tray
-                    .as_ref()
-                    .is_some_and(|t| t.icon() == crate::tray::Icon::There);
-                crate::unix::macos_show_in_dock(!(self.settings.hide_dock_on_close && icon_there));
             }
             ctx.request_repaint_after(self.hidden_tick());
         }

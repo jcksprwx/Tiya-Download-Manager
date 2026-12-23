@@ -255,7 +255,7 @@ mod tests {
             let socket = socket.clone();
             std::thread::Builder::new()
                 .name("idle-serve".into())
-                .spawn(move || serve(&socket, &data, std::process::id(), tx))
+                .spawn(move || serve(&socket, &data, tx))
                 .unwrap()
         };
         let limit = Instant::now() + Duration::from_secs(10);

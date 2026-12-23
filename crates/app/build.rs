@@ -18,6 +18,7 @@ fn main() {
     }
     if windows && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg-bins=/SUBSYSTEM:WINDOWS,5.02");
+        println!("cargo:rustc-link-arg-bins=/STACK:4194304");
         // OpenGL's DLL is loaded at its first use, not as the program starts (#476): where there
         // is no graphics card, MDM can load Mesa's software OpenGL (llvmpipe) from its data
         // folder first, and every OpenGL call goes to it (win32.rs `load_mesa`). Loaded at
