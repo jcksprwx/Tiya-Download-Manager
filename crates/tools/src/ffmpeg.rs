@@ -555,7 +555,12 @@ async fn download_build(
         got => got?,
     }
     let res = if tar_xz {
-        Err(Error::BadRelease("tar.xz ffmpeg builds are not supported".into()))
+        let exe = if build.os == "windows" {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        unpack_tar_xz(&zip_path, into, version, exe)
     } else {
         unpack(&zip_path, into, version, &build.url)
     };
@@ -638,7 +643,12 @@ fn unpack_brought(zip: &Path, build: &Build, into: &Path) -> Result<PathBuf, Err
         return Err(Error::FfmpegList(ListError::NotListed));
     }
     if build.name.ends_with(".tar.xz") {
-        Err(Error::BadRelease("tar.xz ffmpeg builds are not supported".into()))
+        let exe = if build.os == "windows" {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        unpack_tar_xz(zip, into, &build.version, exe)
     } else {
         unpack(zip, into, &build.version, &build.url)
     }
@@ -949,6 +959,53 @@ fn version_folder(root: &Path, version: &str) -> Result<PathBuf, Error> {
 /// into `root/<version>/`: plain files directly in a `bin` folder, by their own name (nothing can
 /// climb out, no link is followed); the programs made runnable. `exe`: the program that must be
 /// there (`ffmpeg`).
+fn unpack_tar_xz(archive: &Path, root: &Path, version: &str, exe: &str) -> Result<PathBuf, Error> {
+    let folder = version_folder(root, version)?;
+    // The whole archive is decompressed in memory: MDM's own builds are about 50 MB unpacked.
+    let mut tar_bytes = Vec::new();
+    lzma_rs::xz_decompress(
+        &mut std::io::BufReader::new(std::fs::File::open(archive)?),
+        &mut tar_bytes,
+    )
+    .map_err(|e| Error::BadRelease(format!("xz: {e}")))?;
+    let mut tar = tar::Archive::new(std::io::Cursor::new(tar_bytes));
+    for entry in tar.entries()? {
+        let mut entry = entry?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let path = entry.path()?.into_owned();
+        let plain = path
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+        let in_bin = path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|p| p == "bin");
+        let Some(name) = path.file_name().map(|n| n.to_owned()) else {
+            continue;
+        };
+        if !plain || !in_bin {
+            continue;
+        }
+        let dest = folder.join(&name);
+        let mut out = std::fs::File::create(&dest)?;
+        std::io::copy(&mut entry, &mut out)?;
+        drop(out);
+        // ffmpeg and ffprobe (the archive marks them so), runnable by their owner and others.
+        #[cfg(unix)]
+        if entry.header().mode().is_ok_and(|m| m & 0o111 != 0) {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o755))?;
+        }
+    }
+    let exe = folder.join(exe);
+    if !exe.is_file() {
+        return Err(Error::Missing("ffmpeg in the build".into()));
+    }
+    Ok(exe)
+}
+
 /// Unpack the zip's `bin/` (ffmpeg.exe, ffprobe.exe and their DLLs) into `root/<version>/`.
 fn unpack(zip_path: &Path, root: &Path, version: &str, from: &str) -> Result<PathBuf, Error> {
     let folder = version_folder(root, version)?;

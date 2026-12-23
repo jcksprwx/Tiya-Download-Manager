@@ -3180,8 +3180,8 @@ fn repair_checks(me: &Path) {
             head.set_size(program.len() as u64);
             head.set_mode(0o755);
             tar.append_data(&mut head, inside, program).unwrap();
-            let xz: Vec<u8> = Vec::new();
-            let _ = tar;
+            let mut xz = Vec::new();
+            lzma_rs::xz_compress(&mut &tar.into_inner().unwrap()[..], &mut xz).unwrap();
             let path = files.path().join(format!("{label}.tar.xz"));
             std::fs::write(&path, xz).unwrap();
             (path, "tar.xz")
