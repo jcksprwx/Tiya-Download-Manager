@@ -2967,7 +2967,7 @@ fn client_with(
         // reqwest reads the system's proxy by default.
         (Proxy::System, None) => {
             proxied = net::system_proxy(url).is_some();
-            builder
+            net::with_system_proxy(builder)
         }
         (
             Proxy::Manual {

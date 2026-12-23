@@ -471,6 +471,7 @@ impl LabServer {
             .route("/dl/{tok}", get(one_time_dl))
             .route("/assets/{file}", get(pages::asset))
             .route("/hls/master.m3u8", get(streams::hls_master))
+            .route("/hls/subs.m3u8", get(streams::hls_subs_master))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
             .route("/hls/{track}/{file}", get(streams::hls_file))
             .route("/hlsg/{site}/master.m3u8", get(streams::hlsg_master))
@@ -1949,13 +1950,26 @@ pub(crate) async fn serve(
         shared.record(entry, 403, "fault:browser_only");
         return challenge();
     }
+    let a_browsers_name = entry
+        .user_agent
+        .as_deref()
+        .is_some_and(|ua| ua.contains("Mozilla/"));
+    let drop_agent = f.drop_agent.as_deref().is_some_and(|text| {
+        let agent = entry.user_agent.as_deref();
+        agent.is_some_and(|ua| ua.contains(text))
+    });
+    let dropped = match f.drop_browsers == Some(true) && a_browsers_name {
+        true => Some("fault:drop_browsers"),
+        false => drop_agent.then_some("fault:drop_agent"),
+    };
+    if let Some(fault) = dropped {
+        shared.record(entry, 0, fault);
+        // A body that fails at once: hyper closes the connection before it sends the headers.
+        let cut = Err::<Bytes, _>(io::Error::other(fault));
+        return Response::new(Body::from_stream(futures::stream::iter([cut])));
+    }
     // SourceForge's (#1422): a browser's name on whatever connection, refused.
-    if f.refuse_browsers == Some(true)
-        && entry
-            .user_agent
-            .as_deref()
-            .is_some_and(|ua| ua.contains("Mozilla/"))
-    {
+    if f.refuse_browsers == Some(true) && a_browsers_name {
         shared.record(entry, 403, "fault:refuse_browsers");
         return challenge();
     }
@@ -2232,7 +2246,12 @@ pub(crate) async fn serve(
     let transfer = Transfer {
         shared: shared.clone(),
         entry: Some(entry),
-        seed,
+        // `node_bytes` (#2730): another copy's own version of the file, at the same size.
+        seed: match node {
+            0 => seed,
+            n if f.node_bytes == Some(true) => seed.wrapping_add(n.wrapping_mul(1_000_003)),
+            _ => seed,
+        },
         magic: q
             .movie
             .map(|(ms, video, audio, height)| {

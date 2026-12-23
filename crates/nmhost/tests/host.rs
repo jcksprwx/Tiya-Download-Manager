@@ -255,9 +255,10 @@ fn what_is_left_to_the_browser_is_logged() {
 #[test]
 fn the_edge_addons_copy_is_served() {
     let dir = data_dir("edge-addons", serde_json::json!({}));
+    let origin = format!("chrome-extension://{}/", tdm_ipc::extension::UNPACKED_ID);
     let (replies, ok) = run(
         &dir,
-        "chrome-extension://hboeebimpjfagammfmiepdadlgmoddag/",
+        &origin,
         &[serde_json::json!({ "rules": true, "userAgent": UA })],
     );
     assert!(ok, "refused: {replies:?}");
@@ -324,7 +325,7 @@ fn registering_needs_no_reg_exe() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(&unique);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let host = dir.join("misterdownloadmanager-nmhost.exe");
+    let host = dir.join("tdm-nmhost.exe");
     std::fs::copy(HOST, &host).unwrap();
     let refusing = real_reg().with_file_name("where.exe");
     std::fs::copy(&refusing, dir.join("reg.exe")).unwrap();
@@ -346,23 +347,24 @@ fn registering_needs_no_reg_exe() {
             ),
         )
     };
-    let entry = |key: &str| format!(r"HKCU\{test_key}\user\{key}\com.misterdownloadmanager.host");
+    let host_name = tdm_ipc::browsers::HOST_NAME;
+    let entry = |key: &str| format!(r"HKCU\{test_key}\user\{key}\{host_name}");
     let chrome = entry(r"Software\Google\Chrome\NativeMessagingHosts");
     let firefox = entry(r"Software\Mozilla\NativeMessagingHosts");
-    let offer = format!(
-        r"HKCU\{test_key}\user\Software\Google\Chrome\Extensions\ejoleppdfgjdndddcjoehopknmlglojp"
-    );
+    let offer = tdm_ipc::extension::store_id().map(|id| {
+        format!(r"HKCU\{test_key}\user\Software\Google\Chrome\Extensions\{id}")
+    });
 
     let (ok, said) = run_host("--register");
     let found = (
         reg_query(&chrome, None),
         reg_query(&firefox, None),
-        reg_query(&offer, Some("update_url")),
+        offer.as_deref().and_then(|k| reg_query(k, Some("update_url"))),
     );
     let (unregistered, said_after) = run_host("--unregister");
     let left = (
         reg_query(&chrome, None),
-        reg_query(&offer, Some("update_url")),
+        offer.as_deref().and_then(|k| reg_query(k, Some("update_url"))),
     );
     let _ = Command::new(real_reg())
         .args(["delete", &format!(r"HKCU\{test_key}"), "/f"])
@@ -371,7 +373,7 @@ fn registering_needs_no_reg_exe() {
     let _ = std::fs::remove_dir_all(&data);
 
     assert!(ok, "--register failed without reg.exe: {said}");
-    let manifest = dir.join("com.misterdownloadmanager.host.json");
+    let manifest = dir.join(format!("{host_name}.json"));
     assert!(
         found
             .0
@@ -383,16 +385,18 @@ fn registering_needs_no_reg_exe() {
         found
             .1
             .as_deref()
-            .is_some_and(|v| v.contains("com.misterdownloadmanager.host.firefox.json")),
+            .is_some_and(|v| v.contains(&format!("{host_name}.firefox.json"))),
         "Firefox's entry: {found:?}"
     );
-    assert!(
-        found
-            .2
-            .as_deref()
-            .is_some_and(|v| v.contains("clients2.google.com/service/update2/crx")),
-        "Chrome's offer of the store's extension: {found:?}"
-    );
+    if offer.is_some() {
+        assert!(
+            found
+                .2
+                .as_deref()
+                .is_some_and(|v| v.contains("clients2.google.com/service/update2/crx")),
+            "Chrome's offer of the store's extension: {found:?}"
+        );
+    }
     assert!(
         unregistered,
         "--unregister failed without reg.exe: {said_after}"

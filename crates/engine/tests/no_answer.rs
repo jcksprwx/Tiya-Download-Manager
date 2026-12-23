@@ -169,8 +169,8 @@ fn asked(log: &[LogEntry]) -> Vec<(&str, &str)> {
 #[tokio::test]
 async fn a_remembered_name_turned_away_is_forgotten_and_asked_as_given() {
     for (faults, fault) in [
-        ("refuse_agent=MisterDownloadManager", "fault:refuse_agent"),
-        ("drop_agent=MisterDownloadManager", "fault:drop_agent"),
+        ("refuse_agent=TiyaDownloadManager", "fault:refuse_agent"),
+        ("drop_agent=TiyaDownloadManager", "fault:drop_agent"),
     ] {
         let s = remembered_then(faults).await;
         let url = s.url("/gen/3M/again.bin?seed=7");
@@ -211,7 +211,7 @@ async fn turned_away_as_given_too_the_answer_stands() {
         ..opts()
     };
     let refused = "refuse_agent=/";
-    let cut = "drop_browsers=1&drop_agent=MisterDownloadManager";
+    let cut = "drop_browsers=1&drop_agent=TiyaDownloadManager";
     for (faults, own, given) in [
         (refused, "fault:refuse_agent", "fault:refuse_agent"),
         (cut, "fault:drop_agent", DROPPED),
