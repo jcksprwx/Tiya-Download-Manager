@@ -1801,9 +1801,193 @@ header.top, main, footer.foot {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tdm-loader-ring::before, .tdm-loader-ring img, .tdm-loader-bar i, .parcel-window, .waybill {
+  .tdm-loader-ring::before, .tdm-loader-ring img, .tdm-loader-bar i, .parcel-window, .waybill,
+  .waybill > *, .aurora-orb, .lane-stamp {
     animation: none !important;
   }
   .tdm-reveal { opacity: 1; transform: none; transition: none; }
-  .btn, .os-card, .sender-list li, .sheet { transition: none; }
+  .btn, .os-card, .sender-list li, .sheet, .tour-panel, .tour-tab, .customs-grid li, .carrier-row li, .qa details {
+    transition: none !important;
+  }
+  .tdm-scroll-progress { display: none; }
+}
+
+/* ---- Fluent Motion, Glassmorphism, 3D Tilt & Micro-Interactions -------------------------------- */
+
+.tdm-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 120;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--go) 0%, #a875ff 50%, var(--stamp) 100%);
+  box-shadow: 0 0 12px rgba(168, 117, 255, .65);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--scroll, 0));
+  will-change: transform;
+}
+
+.top {
+  transition: background-color .28s ease, border-color .28s ease, box-shadow .28s ease, backdrop-filter .28s ease;
+}
+.top.is-scrolled {
+  background: color-mix(in srgb, var(--board) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border-bottom-color: color-mix(in srgb, var(--link) 28%, var(--board-edge));
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .55);
+}
+.nav a {
+  position: relative;
+  transition: background-color .18s ease, color .18s ease;
+}
+.nav a::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--go), var(--link));
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+.nav a:hover::after,
+.nav a[aria-current]::after {
+  transform: scaleX(1);
+}
+
+/* Hero 3D perspective & floating glow */
+.parcel-window {
+  position: relative;
+  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1), filter .32s ease;
+  will-change: transform;
+}
+.parcel-window::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  border-radius: 22px;
+  background: radial-gradient(65% 55% at 50% 45%, rgba(122, 60, 245, .28), rgba(16, 185, 129, .10) 55%, transparent 78%);
+  filter: blur(24px);
+  opacity: .85;
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+.parcel-window:hover::before {
+  opacity: 1;
+}
+
+/* Staggered hero waybill entrance */
+.waybill > * {
+  animation: tdm-rise .65s cubic-bezier(.22, 1, .36, 1) both;
+}
+.waybill > :nth-child(1) { animation-delay: .06s; }
+.waybill > :nth-child(2) { animation-delay: .12s; }
+.waybill > :nth-child(3) { animation-delay: .18s; }
+.waybill > :nth-child(4) { animation-delay: .24s; }
+.waybill > :nth-child(5) { animation-delay: .30s; }
+.waybill > :nth-child(6) { animation-delay: .36s; }
+.waybill > :nth-child(7) { animation-delay: .42s; }
+
+/* Cursor-following radial spotlight on cards & sheets */
+.waybill, .os-card, .race, .sheet {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--link) 14%, var(--line));
+}
+.waybill::before, .os-card::before, .race::before, .sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(168, 117, 255, .13), transparent 60%);
+  transition: opacity .28s ease;
+}
+.waybill:hover::before, .os-card:hover::before, .race:hover::before, .sheet:hover::before {
+  opacity: 1;
+}
+
+.os-card.current {
+  border-color: color-mix(in srgb, var(--link) 55%, var(--line));
+  box-shadow: 0 0 0 1px rgba(168, 117, 255, .25), 0 22px 44px -18px rgba(122, 60, 245, .38);
+}
+
+/* Primary button light-sweep sheen */
+.btn-go {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--go) 0%, #6829e8 100%);
+}
+.btn-go::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -60%;
+  width: 45%;
+  height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .28), transparent);
+  transform: skewX(-22deg);
+  transition: left .55s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.btn-go:hover::after {
+  left: 135%;
+}
+
+/* Fluent Tour transitions */
+.tour-tab {
+  transition: background-color .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1), border-color .22s ease;
+}
+.tour-tab .tour-box i {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), background-color .25s ease;
+}
+.tour-panel {
+  transform: translateY(14px) scale(.985);
+  transition: opacity .42s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1);
+}
+.tour-panel[data-on] {
+  transform: none;
+}
+
+/* Benchmark race & stamp pop */
+.lane-track .seg {
+  transition: width .12s linear, filter .2s ease;
+}
+.lane-stamp {
+  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .25s ease;
+}
+.race-big [data-ratio] {
+  background: linear-gradient(135deg, var(--link) 0%, var(--stamp) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Interactive lists & FAQ polish */
+.customs-grid li, .carrier-row li {
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .22s ease, background-color .22s ease, box-shadow .22s ease;
+}
+.customs-grid li:hover, .carrier-row li:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--link) 40%, var(--line));
+}
+.qa details {
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.qa details[open] {
+  border-color: color-mix(in srgb, var(--link) 35%, var(--line));
+}
+
+/* Staggered scroll reveal */
+.tdm-reveal {
+  transition-delay: var(--reveal-delay, 0ms);
 }

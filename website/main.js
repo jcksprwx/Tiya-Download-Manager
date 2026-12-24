@@ -805,8 +805,9 @@
   }
 })();
 
-// ---- Preloader & scroll-reveal animations --------------------------------------------------------
+// ---- Preloader, scroll progress, glass header, 3D tilt, spotlight & scroll-reveal ---------------
 (function () {
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var loader = document.getElementById("tdm-loader");
   if (loader) {
     var start = Date.now();
@@ -819,16 +820,81 @@
     setTimeout(function () { loader.classList.add("is-done"); }, 1200);
   }
 
-  var nodes = document.querySelectorAll(".sec .sec-intro, .sec .sheet, .os-card, .sender-list li, .cta-band");
+  // Scroll progress bar & frosted sticky header state
+  var header = document.querySelector("header.top");
+  var bar = null;
+  if (!reduced) {
+    bar = document.createElement("div");
+    bar.className = "tdm-scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.appendChild(bar);
+  }
+  var scrollTicking = false;
+  function updateScroll() {
+    scrollTicking = false;
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (header) header.classList.toggle("is-scrolled", y > 14);
+    if (bar) {
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      bar.style.setProperty("--scroll", String(Math.min(1, Math.max(0, y / max))));
+    }
+  }
+  window.addEventListener("scroll", function () {
+    if (!scrollTicking) {
+      scrollTicking = true;
+      requestAnimationFrame(updateScroll);
+    }
+  }, { passive: true });
+  updateScroll();
+
+  // Desktop-only 3D perspective tilt on hero window & cursor spotlight on cards
+  var finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  if (!reduced && finePointer) {
+    var heroWin = document.querySelector(".parcel-window");
+    if (heroWin) {
+      heroWin.addEventListener("pointermove", function (e) {
+        var r = heroWin.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        var nx = (e.clientX - r.left) / r.width - 0.5;
+        var ny = (e.clientY - r.top) / r.height - 0.5;
+        heroWin.style.setProperty("--ry", (nx * 5.5).toFixed(2) + "deg");
+        heroWin.style.setProperty("--rx", (-ny * 4.5).toFixed(2) + "deg");
+      });
+      heroWin.addEventListener("pointerleave", function () {
+        heroWin.style.setProperty("--ry", "0deg");
+        heroWin.style.setProperty("--rx", "0deg");
+      });
+    }
+
+    var glowCards = document.querySelectorAll(".waybill, .os-card, .race, .sheet");
+    for (var g = 0; g < glowCards.length; g++) {
+      (function (el) {
+        el.addEventListener("pointermove", function (e) {
+          var r = el.getBoundingClientRect();
+          el.style.setProperty("--mx", (e.clientX - r.left) + "px");
+          el.style.setProperty("--my", (e.clientY - r.top) + "px");
+        });
+      })(glowCards[g]);
+    }
+  }
+
+  var nodes = document.querySelectorAll(
+    ".sec .sec-intro, .sec .sheet, .os-card, .sender-list li, .cta-band, " +
+    ".contents-group, .customs-grid li, .qa details, .tour, .race, .closing-inner > *"
+  );
   if (!nodes.length || !("IntersectionObserver" in window)) return;
   var io = new IntersectionObserver(function (entries) {
+    var batch = 0;
     for (var i = 0; i < entries.length; i++) {
       if (entries[i].isIntersecting) {
-        entries[i].target.classList.add("is-in");
-        io.unobserve(entries[i].target);
+        var el = entries[i].target;
+        el.style.setProperty("--reveal-delay", Math.min(batch * 55, 330) + "ms");
+        el.classList.add("is-in");
+        io.unobserve(el);
+        batch++;
       }
     }
-  }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+  }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
   for (var j = 0; j < nodes.length; j++) {
     nodes[j].classList.add("tdm-reveal");
     io.observe(nodes[j]);
