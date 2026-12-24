@@ -213,6 +213,26 @@
             </dl>
             <a class="btn btn-go" href="{{FILE_SETUP}}"><svg class="os-ico" aria-hidden="true"><use href="#os-windows"/></svg> Download the installer</a>
           </li>
+          <li class="service os-card" data-os="macos" data-href="/download.html#macos" data-label="Download for macOS">
+            <h3><svg class="os-ico" aria-hidden="true"><use href="#os-macos"/></svg> macOS <small>11 and later</small></h3>
+            <p class="service-tags"><span class="tag">Experimental</span></p>
+            <dl class="fields">
+              <div><dt>Apple Silicon</dt><dd><a href="{{FILE_DMG_ARM64}}">.dmg</a> for M1 and later</dd></div>
+              <div><dt>Intel</dt><dd><a href="{{FILE_DMG_INTEL}}">.dmg</a> for Intel Macs</dd></div>
+              <div><dt>First start</dt><dd>right-click the app → Open (not notarized yet)</dd></div>
+            </dl>
+            <a class="btn btn-line" href="{{FILE_DMG_ARM64}}"><svg class="os-ico" aria-hidden="true"><use href="#os-macos"/></svg> Download for Apple Silicon</a>
+          </li>
+          <li class="service os-card" data-os="linux" data-href="{{FILE_APPIMAGE}}" data-label="Download for Linux">
+            <h3><svg class="os-ico" aria-hidden="true"><use href="#os-linux"/></svg> Linux <small>{{LINUX_CPUS}}</small></h3>
+            <p class="service-tags"><span class="tag stable">Stable</span></p>
+            <dl class="fields">
+              <div><dt>AppImage</dt><dd>any distribution: make it executable, run it</dd></div>
+              <div><dt>Packages</dt><dd><a href="{{FILE_DEB}}">.deb</a> for Debian and Ubuntu, <a href="{{FILE_RPM}}">.rpm</a> for Fedora</dd></div>
+              <div><dt>Or</dt><dd><a href="{{FILE_TAR}}">.tar.gz</a> to unpack anywhere</dd></div>
+            </dl>
+            <a class="btn btn-line" href="{{FILE_APPIMAGE}}"><svg class="os-ico" aria-hidden="true"><use href="#os-linux"/></svg> Download the AppImage</a>
+          </li>
           <!--@beta_card_home-->
         </ul>
         </div>
