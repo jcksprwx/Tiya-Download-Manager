@@ -632,10 +632,13 @@ mod tests {
         assert_eq!(from_saved(&to_saved(&w, &d), &d), w);
     }
 
+    static KEPT_TEST_LOCK: Mutex<()> = Mutex::new(());
+
     /// A table's widths kept under its name go into the settings, come back from them at the next
     /// start, and go away when the table is back at its defaults.
     #[test]
     fn a_tables_widths_are_kept_for_the_next_start() {
+        let _guard = KEPT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let d = [100.0, 50.0];
         assert_eq!(widths_of("t-kept", &d), d, "never resized: its defaults");
         keep("t-kept", &[180.0, 50.0], &d);
@@ -666,6 +669,7 @@ mod tests {
     /// and keeps the width under the table's name; the cells' places follow.
     #[test]
     fn a_table_header_resizes_and_keeps_its_widths() {
+        let _guard = KEPT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = egui::Context::default();
         let mut t = 0.0;
         let titles = ["Name", "Size"];
