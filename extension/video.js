@@ -75,6 +75,8 @@
     video_all_qualities: "All qualities and subtitles...",
     video_part: "Download a part from here...",
     video_subs_only: "Subtitles only",
+    video_subs: "Subtitles",
+    video_sub_none: "None",
     video_looking: "Looking up the qualities…",
     video_no_choices: "No video to download here",
     video_playlist: "A list of videos: choose them in Tiya Download Manager",
@@ -1303,6 +1305,10 @@
   let chosen = false; // the user put it where it is (dragged it, on this site): theirs, never moved for a page's control
   // The menu's filter on this site (#1735; cleanFilter's).
   let filter = cleanFilter(null);
+  // The subtitle chosen in the menu for the current video: undefined = the app's default.
+  let subKey = "";
+  let subPick = undefined;
+  let subPickAuto = false;
   // When the pointer was last over the video (fadeState).
   let lastOver = 0;
   let auto = { v: null, at: null, t: 0 }; // the spot found for this video, kept for a moment
@@ -2963,6 +2969,12 @@ button:focus-visible { outline: none; }
   // settings. Filled as it opens and again when the look-up ends.
   function fillMenu() {
     const c = video ? describeNow(video) : null;
+    // Another video: its subtitle pick is not this one's.
+    if (((c && c.key) || "") !== subKey) {
+      subKey = (c && c.key) || "";
+      subPick = undefined;
+      subPickAuto = false;
+    }
     const look = lookOf(c);
     item("subs").hidden = !subsOnlyOffered(look);
     const site = host.replace(/^www\./, "");
@@ -3248,6 +3260,14 @@ button:focus-visible { outline: none; }
   // An item of the menu, clicked or by key.
   function runItem(b) {
     if (!b) return;
+    if (b.dataset.sub !== undefined) {
+      subPick = b.dataset.sub;
+      subPickAuto = b.dataset.auto === "1";
+      fillMenu();
+      const same = [...filters.querySelectorAll(".fc")].find((x) => x.dataset.sub === String(subPick));
+      focusItem(same || rows.querySelector("button.sel") || menuItems()[0]);
+      return;
+    }
     if (b.dataset.filter !== undefined) return setFilter(b.dataset.filter, b.dataset.value || "");
     if (b.dataset.choice !== undefined) return download({ choice: Number(b.dataset.choice) });
     if (b.dataset.row !== undefined) return download();
