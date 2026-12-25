@@ -370,6 +370,20 @@ pub(crate) fn stack_after(ctx: &egui::Context, id: &str, before: egui::Id) {
 #[derive(Clone, Default)]
 struct Stack(Vec<(egui::Id, egui::Rect, u64)>);
 
+/// Whether the interface is right to left, for the download windows' places.
+fn stack_rtl() -> bool {
+    #[cfg(test)]
+    if let Some(rtl) = TEST_RTL.get() {
+        return rtl;
+    }
+    crate::direction::mirrored()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own direction: the interface language is shared by every test.
+    static TEST_RTL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
 /// The space between download windows in the stack, and from the work area's edges, in points.
 const STACK_GAP: f32 = 8.0;
 
@@ -636,7 +650,11 @@ const CASCADE_STEP: f32 = 28.0;
 /// given by `dialog_window` before it is placed) times [`CASCADE_STEP`]; nothing for the first.
 fn cascade_offset(ctx: &egui::Context, key: egui::Id) -> egui::Vec2 {
     let k = ctx.data(|d| d.get_temp::<usize>(key.with("cascade")).unwrap_or(0)) as f32;
-    let along = if crate::i18n::rtl() { -1.0 } else { 1.0 };
+    let along = if crate::direction::mirrored() {
+        -1.0
+    } else {
+        1.0
+    };
     vec2(along * CASCADE_STEP * k, CASCADE_STEP * k)
 }
 
@@ -7535,15 +7553,15 @@ impl Choice {
                     &self.heading,
                     right - (o.x + 20.0),
                 );
-                for line in &heads {
-                    winui::text_font(
-                        &p,
-                        winui::tahoma_title(),
-                        o.x + 20.0,
-                        o.y + y,
-                        line,
-                        winui::TEXT(),
-                    );
+                let pens = winui::line_pens(
+                    &p,
+                    &winui::tahoma_title(),
+                    &self.heading,
+                    &heads,
+                    o.x + 20.0,
+                );
+                for (line, x) in heads.iter().zip(pens) {
+                    winui::text_font(&p, winui::tahoma_title(), x, o.y + y, line, winui::TEXT());
                     y += 22.0;
                 }
                 winui::readable(

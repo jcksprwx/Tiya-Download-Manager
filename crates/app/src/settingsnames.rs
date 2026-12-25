@@ -48,6 +48,12 @@ pub enum How {
     With(fn(&Value) -> Option<String>),
 }
 
+/// View → Layout direction, as `crate::direction::Layout` saves it.
+const LAYOUT_DIRECTIONS: &[(&str, &str)] = &[
+    ("auto", crate::i18n::mark("Automatic")),
+    ("ltr", crate::i18n::mark("Left to right")),
+    ("rtl", crate::i18n::mark("Right to left")),
+];
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
@@ -476,6 +482,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "language",
         crate::i18n::mark("Language"),
         How::With(language),
+    ),
+    (
+        "layout_direction",
+        crate::i18n::mark("Layout direction"),
+        How::Words(LAYOUT_DIRECTIONS, false),
     ),
     (
         "clipboard_autostart",

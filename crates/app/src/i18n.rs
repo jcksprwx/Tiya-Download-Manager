@@ -118,9 +118,14 @@ pub fn code() -> &'static str {
     i18n().code(lang())
 }
 
-/// Is the interface written right to left (Arabic, Persian, Hebrew, Urdu, Uyghur)? Then every
-/// window is laid out from the right (winui's surfaces).
+/// Is the interface written right to left (Arabic, Persian, Hebrew, Urdu, Uyghur)? The text's
+/// direction: whether the windows are laid out from the right is
+/// [`crate::direction::mirrored`]'s to say (#2741).
 pub fn rtl() -> bool {
+    #[cfg(test)]
+    if let Some(rtl) = crate::direction::test_text_rtl() {
+        return rtl;
+    }
     i18n().rtl(lang())
 }
 

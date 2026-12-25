@@ -495,7 +495,7 @@ pub enum PopupResult<C> {
 pub fn key_label(spec: &'static str) -> String {
     let shown = crate::i18n::tc("key", spec);
     if cfg!(target_os = "macos") {
-        mac_label(spec, shown, winui::rtl())
+        mac_label(spec, shown, winui::text_rtl())
     } else {
         shown.to_owned()
     }
@@ -582,7 +582,7 @@ fn mac_sign(key: &str) -> Option<&'static str> {
 /// signs there on a Mac ("(⌘V)"), whatever its translation calls the key.
 pub(crate) fn keys_in_text(text: &str) -> std::borrow::Cow<'_, str> {
     if cfg!(target_os = "macos") {
-        mac_text(text, winui::rtl()).into()
+        mac_text(text, winui::text_rtl()).into()
     } else {
         text.into()
     }
@@ -1978,7 +1978,7 @@ fn place_menu(ctx: &egui::Context, at: Pos2, size: egui::Vec2, parent: Option<Re
         return pos2(p.x.max(l), p.y.max(t));
     }
     let _ = parent;
-    if crate::i18n::rtl() {
+    if crate::direction::mirrored() {
         return pos2(at.x - size.x, at.y);
     }
     at
@@ -2783,7 +2783,7 @@ fn popup_level<C: Clone>(
     {
         // The submenu's top-left: parent right − 6, slot top − 3 (as measured); in RTL its
         // top-right at parent left + 6.
-        let x = if crate::i18n::rtl() {
+        let x = if crate::direction::mirrored() {
             screen.min.x + 6.0
         } else {
             screen.max.x - 6.0
