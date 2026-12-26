@@ -36,6 +36,8 @@
 //!   repair page
 //! - Rapidgator's on its own (`rapidgator`): a premium account's file pages, file hosts whose
 //!   links answer 404 once they expire
+//! - itch.io's on its own (`itch`): games' pages, their button, storage addresses that answer 403
+//!   once they expire
 //! - `GET /_log` — the request log as JSON; `DELETE /_log` clears it
 //!
 //! Every request is logged except `/`, `/_log` and `/redirect` (the engine's tests read the log
@@ -65,7 +67,7 @@ use tokio::task::JoinHandle;
 
 use crate::content;
 use crate::faults::{CLEARANCE, Faults, challenge_page, every, has_cookie, parse_flag};
-use crate::{debrid, drive, lulustream, mediafire, pages, rapidgator, streams};
+use crate::{debrid, drive, itch, lulustream, mediafire, pages, rapidgator, streams};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -770,7 +772,8 @@ impl Drop for LabServer {
 /// Every address the routes don't have, by its Host header: MediaFire's host names go to the fake
 /// MediaFire (`mediafire`), Rapidgator's to the fake Rapidgator (`rapidgator`), the rest to the
 /// fake Google Drive (`drive`, which answers 404 for any host but Google's). LuluStream's go to
-/// the fake LuluStream (`lulustream`), with the request's body (its form's POST).
+/// the fake LuluStream (`lulustream`), with the request's body (its form's POST), and itch.io's
+/// to the fake itch.io (`itch`), with its button's.
 async fn by_host(
     State(shared): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -790,6 +793,10 @@ async fn by_host(
     if rapidgator::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
         return rapidgator::handle(shared, peer, method, uri, headers, &name, &port).await;
+    }
+    if itch::HOSTS.contains(&name) {
+        let (name, port) = (name.to_owned(), port.to_owned());
+        return itch::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
     }
     if lulustream::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
@@ -1094,6 +1101,15 @@ LULUSTREAM  a fake one for the engine's tests, on LuluStream's host names (resol
                             /d/CODE_h on lulustream.com; /d/CODE_MODE: a form (op, id, mode, hash)
                             which, posted back, answers with the file's link lasting TTL s
   s1.lulu-files.test        /v/01/CODE_MODE/NAME?t=<expiry unix ms>: the file until then, 403 after
+
+ITCH.IO  a fake one for the engine's tests, on itch.io's host names (resolve lab-maker.itch.io and
+    itchio-mirror.lab.r2.cloudflarestorage.com to this server); hand-made pages (src/itch.rs)
+  games: free<USES>, bought<USES>; a file's number is its size in bytes
+  lab-maker.itch.io         /GAME, /GAME/download/ANY: a page with a token and its cookie (and, on
+                            a bought game's download page, the key); POST /GAME/file/SIZE with them:
+                            {"url": the file's address, good for USES requests} or
+                            {"errors": [...]}
+  itchio-mirror.lab...      /upload2/game/7/SIZE?...: the file so many times, 403 after
 
 HTTPS  --tls serves all of it over HTTPS as localhost, its certificate from a test CA made at start
   (written next to the log, or printed); --tls-cert picks a faulty one (a connection's fault,
