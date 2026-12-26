@@ -3203,9 +3203,10 @@ impl App {
         settings.publish_categories();
         // The remote control (#141): off unless Options → Remote turned it on.
         let remote = crate::remote::start(&rt, sink, &settings);
-        // Started with the session where a window can't be hidden (Wayland, #226): minimized.
+        // Started with the session where a window can't be hidden (Wayland, #226), or again while
+        // it was minimized: minimized.
         if start == crate::Start::Minimized {
-            tracing::info!("started with the session: minimized (a window can't be hidden here)");
+            tracing::info!("started minimized (as it was, or a window can't be hidden here)");
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
         let mut app = Self::assemble(
@@ -21597,8 +21598,12 @@ impl App {
         // in the notification area or minimized to the taskbar, no other window open) is felt by
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
-        let minimized = !self.hidden && windows <= 1 && main_minimized(ctx);
-        crate::crash::hidden(crate::crash::out_of_sight(self.hidden, minimized, windows));
+        let down = !self.hidden && main_minimized(ctx);
+        // TDM started again (a lost graphics card) opens the window as it is now.
+        crate::renderer::note_window(self.hidden, down);
+        let minimized = down && windows <= 1;
+        let away = crate::crash::out_of_sight(self.hidden, minimized, windows);
+        crate::crash::hidden(away);
         crate::crash::armed();
         crate::crash::step(crate::crash::Step::Commands);
         let mut handled = false;
