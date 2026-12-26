@@ -23,6 +23,9 @@
   if (prev && typeof prev === "object" && prev.alive()) return;
   if (prev && typeof prev.teardown === "function") prev.teardown();
   for (const old of document.querySelectorAll("mdm-video-button")) old.remove();
+  // An XML document (a feed, a page's answer in a frame): its elements are no HTML ones, so it
+  // has no player and can't hold a button.
+  if (!document.createElement("mdm-video-button").style) return;
   const ext = globalThis.browser ?? globalThis.chrome;
 
   // A video worth a button: big enough to be content, not a short muted looping clip (an
@@ -2543,6 +2546,14 @@ button:focus-visible { outline: none; }
     root.removeAttribute("popover");
   }
 
+  // The logo, loaded as the button first shows, never before: a frame's document is loaded once
+  // more when a picture in it is, also one no page shows. A site that sends a form into an empty
+  // frame it made took that for its server's answer and removed the frame, the form with it: its
+  // login button did nothing (#3638).
+  function wearLogo() {
+    for (const img of shadow.querySelectorAll("img")) if (!img.src) img.src = LOGO;
+  }
+
   function show(v) {
     // Cut off from the extension (updated or removed) and still running (Firefox may leave such
     // a copy going in its own world beside the new one): it goes instead of showing (#336).
@@ -2562,6 +2573,7 @@ button:focus-visible { outline: none; }
     lastOver = Date.now();
     pill.classList.remove("faint");
     clearTimeout(hideTimer);
+    wearLogo();
     root.style.setProperty("display", "block", "important");
     const c = describeNow(v);
     const scheduled = lookingFor;
