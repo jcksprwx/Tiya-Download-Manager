@@ -214,12 +214,7 @@ pub struct LookedUp {
 /// (it looks for Deno alone) every video is dropped: "Requested format is not available". The
 /// same page without the cookies lists its qualities, so a look-up that fails this way and had
 /// cookies is made once more without them, as is a YouTube look-up refused for its signed-in
-<<<<<<< HEAD
-/// viewer (#686: the bot check, a 403, a PO token; [`refused_with_cookies`]); if that fails too,
-=======
-/// viewer (#686: the bot check, a page to reload, a 403, a PO token; [`refused_with_cookies`]). An unreadable
-/// configured browser store also gets one try without cookies (#2254). If the try fails,
->>>>>>> d44f516f (YouTube: "The page needs to be reloaded" is asked once more without the browser's cookies (#2973) (#3756))
+/// viewer (#686: the bot check, a page to reload, a 403, a PO token; [`refused_with_cookies`]); if that fails too,
 /// the first error is the one told.
 /// A look-up whose secure connection failed for a certificate yt-dlp doesn't trust is made once
 /// more with the system's certificates ([`with_system_certs`], #955). One that Cloudflare's bot
