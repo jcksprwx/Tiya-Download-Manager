@@ -17,25 +17,40 @@ use crate::winui::{self, ButtonKind, r};
 /// Every button there is, in the standard order: the name it is saved under (never changed), its
 /// icon and its English label (the "toolbar" texts, `App::toolbar_buttons`; a test holds the two
 /// together). A new button goes where it should stand among them.
-pub const STANDARD: [(&str, Icon, &str); 13] = [
+pub const STANDARD: [(&str, Icon, &str); 15] = [
     ("add-url", Icon::AddUrl, "Add URL"),
     ("add-torrent", Icon::AddTorrent, "Add Torrent"),
+    ("batch-download", Icon::BatchDownload, "Batch Download"),
+    ("import", Icon::Import, "Import"),
     ("resume", Icon::Resume, "Resume"),
     ("stop", Icon::Stop, "Stop"),
-    ("stop-all", Icon::StopAll, "Stop All"),
     ("delete", Icon::Delete, "Delete"),
+    ("stop-all", Icon::StopAll, "Stop All"),
     (
         "delete-completed",
         Icon::DeleteCompleted,
         "Delete Completed",
     ),
     ("delete-missing", Icon::DeleteMissing, "Delete Missing"),
-    ("options", Icon::Options, "Options"),
     ("scheduler", Icon::Scheduler, "Scheduler"),
+    ("options", Icon::Options, "Options"),
     ("start-queue", Icon::StartQueue, "Start Queue"),
     ("stop-queue", Icon::StopQueue, "Stop Queue"),
     ("preview", Icon::PreviewPane, "Preview"),
 ];
+
+/// Buttons in [`STANDARD`] that stay off the default toolbar unless the user adds them.
+const DEFAULT_HIDDEN: [&str; 3] = ["delete-missing", "start-queue", "stop-queue"];
+
+/// The default toolbar buttons, in order.
+pub(crate) fn default_shown() -> Vec<usize> {
+    STANDARD
+        .iter()
+        .enumerate()
+        .filter(|(_, (name, ..))| !DEFAULT_HIDDEN.contains(name))
+        .map(|(i, _)| i)
+        .collect()
+}
 
 /// The preview pane's toggle in [`STANDARD`]: a button that stays pushed in, at the toolbar's
 /// far end while it is the last one.
@@ -114,6 +129,9 @@ impl Layout {
     /// itself shows or not). A button the saved choice doesn't name is a later version's: it
     /// takes its standard place, unless every button was taken off.
     pub fn shown_buttons(&self) -> Vec<usize> {
+        if self.buttons.is_empty() {
+            return default_shown();
+        }
         let mut named = [false; STANDARD.len()];
         let mut shown = Vec::new();
         for (name, on) in &self.buttons {
@@ -143,7 +161,7 @@ impl Layout {
             .cloned()
             .collect();
         self.buttons.clear();
-        if shown.iter().copied().eq(0..STANDARD.len()) {
+        if shown == default_shown().as_slice() {
             return;
         }
         let name = |b: usize| STANDARD[b].0.to_owned();
@@ -172,7 +190,7 @@ impl Layout {
         } else {
             self.shown = true;
             if self.shown_buttons().is_empty() {
-                self.set_buttons(&Vec::from_iter(0..STANDARD.len()));
+                self.set_buttons(&default_shown());
             }
         }
     }
@@ -309,7 +327,7 @@ impl Customize {
             buttons: later,
             ..Default::default()
         };
-        self.shown = (0..STANDARD.len()).collect();
+        self.shown = default_shown();
         self.on_rows.selected = Some(0);
         self.keep_selected();
     }
@@ -641,7 +659,7 @@ mod tests {
         let s = read(serde_json::json!({ "preview_pane": true, "speed_limit_kb": 42 }));
         assert_eq!(s.toolbar, Layout::default());
         assert_eq!(s.toolbar.look(), Some(Look::default()));
-        assert_eq!(s.toolbar.shown_buttons(), Vec::from_iter(0..ALL));
+        assert_eq!(s.toolbar.shown_buttons(), default_shown());
         assert_eq!((s.preview_pane, s.speed_limit_kb), (true, 42));
     }
 
@@ -651,7 +669,7 @@ mod tests {
         // Every rotation of the buttons, cut at every length: 169 choices.
         for turn in 0..ALL {
             for n in 0..=ALL {
-                let shown: Vec<usize> = (0..n).map(|k| (k * 5 + turn) % ALL).collect();
+                let shown: Vec<usize> = (0..n).map(|k| (k * 4 + turn) % ALL).collect();
                 let mut s = Settings::default();
                 s.toolbar.small = n % 2 == 0;
                 s.toolbar.text = [Text::Under, Text::Beside, Text::None][n % 3];
@@ -744,22 +762,26 @@ mod tests {
             ..Layout::default()
         };
         let mut c = Customize::new(&layout);
-        assert!(c.off().is_empty());
-        assert_eq!(c.off_rows.selected, None);
-        c.remove(5);
-        assert_eq!(names(&c.off()), ["delete"]);
+        assert_eq!(names(&c.off()), DEFAULT_HIDDEN);
+        assert_eq!(c.off_rows.selected, Some(0));
+        c.remove(6);
+        assert_eq!(
+            names(&c.off()),
+            ["delete", "delete-missing", "start-queue", "stop-queue"]
+        );
         assert_eq!(
             (c.on_rows.selected, c.off_rows.selected),
             (Some(0), Some(0))
         );
         c.add(0);
-        assert_eq!(c.shown, Vec::from_iter(0..ALL));
+        assert_eq!(c.shown, default_shown());
         assert_eq!(
             c.on_rows.selected,
-            Some(5),
+            Some(6),
             "the button put back is selected"
         );
 
+        let last = c.shown.len() - 1;
         c.on_rows.selected = Some(0);
         c.shift(-1);
         assert_eq!(c.shown[0], 0, "the first stays the first");
@@ -768,10 +790,10 @@ mod tests {
             (&c.shown[..3], c.on_rows.selected),
             (&[1, 0, 2][..], Some(1))
         );
-        c.on_rows.selected = Some(ALL - 1);
+        c.on_rows.selected = Some(last);
         c.shift(1);
-        assert_eq!(c.shown[ALL - 1], PREVIEW, "the last stays the last");
-        c.move_to(ALL - 1, 0);
+        assert_eq!(c.shown[last], PREVIEW, "the last stays the last");
+        c.move_to(last, 0);
         assert_eq!(c.shown[0], PREVIEW);
         let done = c.done();
         assert_eq!(done.shown_buttons(), c.shown);
@@ -824,7 +846,7 @@ mod tests {
         c.remove(0);
         assert!(matches!(pass(&mut c, None), Outcome::Open));
         match pass(&mut c, Some(egui::Key::Enter)) {
-            Outcome::Done(l) => assert_eq!(l.shown_buttons(), Vec::from_iter(1..ALL)),
+            Outcome::Done(l) => assert_eq!(l.shown_buttons(), default_shown()[1..]),
             _ => panic!("Enter keeps it"),
         }
     }

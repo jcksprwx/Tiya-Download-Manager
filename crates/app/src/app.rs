@@ -14735,7 +14735,7 @@ impl App {
         }
     }
 
-    fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 12] {
+    fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 14] {
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
         // So does a failed one waiting to start again by itself (#2694).
@@ -14749,13 +14749,20 @@ impl App {
         [
             (Icon::AddUrl, "Add URL", true, Cmd::AddUrl),
             (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile),
+            (Icon::BatchDownload, "Batch Download", true, Cmd::Batch),
+            (
+                Icon::Import,
+                "Import",
+                true,
+                Cmd::Import { ef2: false },
+            ),
             // i18n: verb: continue the selected downloads
             (Icon::Resume, "Resume", resumable, Cmd::Resume),
             // i18n: verb: stop the selected downloads
             (Icon::Stop, "Stop", running, Cmd::Stop),
-            (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll),
             // i18n: verb: delete the selected downloads
             (Icon::Delete, "Delete", deletable, Cmd::Remove),
+            (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll),
             (
                 Icon::DeleteCompleted,
                 "Delete Completed",
@@ -14769,10 +14776,10 @@ impl App {
                 any_complete,
                 Cmd::DeleteMissing,
             ),
-            // i18n: plural noun: opens the Options window (settings)
-            (Icon::Options, "Options", true, Cmd::Options),
             // i18n: noun: the tool that starts and stops queues on time
             (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler),
+            // i18n: plural noun: opens the Options window (settings)
+            (Icon::Options, "Options", true, Cmd::Options),
             (
                 Icon::StartQueue,
                 "Start Queue",

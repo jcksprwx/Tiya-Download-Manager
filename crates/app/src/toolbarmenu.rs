@@ -105,6 +105,9 @@ impl App {
                     Icon::AddTorrent => {
                         MenuEntry::Sub(name, true, self.popup_entries(Popup::TorrentDrop).0)
                     }
+                    Icon::Import => {
+                        MenuEntry::Sub(name, true, self.popup_entries(Popup::ImportDrop).0)
+                    }
                     Icon::StartQueue => MenuEntry::Sub(name, true, self.queue_drop(true)),
                     Icon::StopQueue => MenuEntry::Sub(name, true, self.queue_drop(false)),
                     _ => MenuEntry::Item(name, cmd, enabled, on == Some(true)),
@@ -185,7 +188,10 @@ mod tests {
             own == table,
             "a button is missing from toolbar.rs's STANDARD, or out of order"
         );
-        assert_eq!(labels(&app), Vec::from_iter(STANDARD.iter().map(|s| s.2)));
+        assert_eq!(
+            labels(&app),
+            Vec::from_iter(crate::toolbar::default_shown().iter().map(|i| STANDARD[*i].2))
+        );
     }
 
     /// Each button does its own thing wherever it was moved.
@@ -194,7 +200,7 @@ mod tests {
         let mut app = app_with(Vec::new());
         let mut layout = Layout::default();
         // Preview first, then Resume and Add URL; the others off.
-        layout.set_buttons(&[PREVIEW, 2, 0]);
+        layout.set_buttons(&[PREVIEW, 4, 0]);
         app.set_toolbar(layout);
         let cmds: Vec<Cmd> = app.shown_toolbar_buttons().iter().map(|b| b.1).collect();
         assert_eq!(cmds, [Cmd::TogglePreview, Cmd::Resume, Cmd::AddUrl]);
@@ -223,27 +229,32 @@ mod tests {
         assert_eq!(app.settings.toolbar.look(), None);
         assert!(view_toolbar(&app).0);
         app.run(Cmd::ToggleToolbar, None, &ctx);
-        assert_eq!(labels(&app).len(), STANDARD.len(), "the standard ones");
+        assert_eq!(
+            labels(&app).len(),
+            crate::toolbar::default_shown().len(),
+            "the standard ones"
+        );
     }
 
     /// The "»" menu holds every button that doesn't fit, with their own menus.
     #[test]
     fn the_more_menu_holds_the_rest() {
         let app = app_with(Vec::new());
+        let shown = crate::toolbar::default_shown();
         let rest = app.toolbar_more(9);
-        assert_eq!(rest.len(), STANDARD.len() - 9);
+        assert_eq!(rest.len(), shown.len() - 9);
         // By variables: the catalog's extractor takes literal ones as texts to translate.
-        let (scheduler, start, preview) = ("Scheduler", "Start Queue", "Preview");
+        let (scheduler, options, preview) = ("Scheduler", "Options", "Preview");
         assert!(matches!(
             &rest[0],
             MenuEntry::Item(l, Cmd::Scheduler, true, false) if *l == scheduler
         ));
         assert!(matches!(
             &rest[1],
-            MenuEntry::Sub(l, true, queues) if *l == start && !queues.is_empty()
+            MenuEntry::Item(l, Cmd::Options, true, false) if *l == options
         ));
         assert!(matches!(
-            &rest[3],
+            &rest[2],
             MenuEntry::Item(l, Cmd::TogglePreview, true, false) if *l == preview
         ));
     }
