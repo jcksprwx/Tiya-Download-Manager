@@ -48,6 +48,7 @@ mod hold;
 mod hotkey;
 mod i18n;
 mod icons;
+mod infohash;
 mod langpick;
 mod launch;
 mod linkparts;

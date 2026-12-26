@@ -8309,6 +8309,12 @@ impl App {
         let Some(text) = crate::clipboard::copied().filter(|_| on) else {
             return;
         };
+        // A torrent's info hash that says so (#2738). A bare one isn't taken: by its shape it is
+        // a Git commit's id as well.
+        if let Some(magnet) = crate::infohash::named(&text) {
+            self.offer_copied_hash(magnet, ctx);
+            return;
+        }
         // Several links (or words) are not one address: the address parser drops line breaks,
         // and made one address of a copied list (#709). They are for Tasks → Add batch download
         // from clipboard.
@@ -8373,22 +8379,174 @@ impl App {
             }
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
-            // Its Download File Info waits during a full-screen app, as every window that comes
-            // up by itself does (#1773), behind those already waiting.
-            if self.hold.busy().is_some() || self.hold.waiting() > 0 {
-                tracing::info!("clipboard: the link waits until the user is back");
-                self.copied_serial += 1;
-                self.copied_waiting.push_back((self.copied_serial, text));
-                return;
-            }
-            let cmd = ipc::Command {
-                url: Some(text),
-                ..Default::default()
-            };
-            self.handle_command(cmd, ctx);
+            self.offer_copied(text, ctx);
         }
     }
 
+<<<<<<< HEAD
+=======
+    /// A torrent's info hash was copied (#2738): Add torrent opens with its magnet link. Not when
+    /// copied links aren't offered or magnet links are another program's, not for a torrent in
+    /// the list, and not when a debrid account takes the torrents: it would get this one with
+    /// nobody asked.
+    fn offer_copied_hash(&mut self, magnet: String, ctx: &egui::Context) {
+        if self.offers_hash(&magnet) {
+            tracing::info!("clipboard: a newly copied info hash, offered for download");
+            self.offer_copied(magnet, ctx);
+        }
+    }
+
+    /// Whether a copied info hash is offered, by its magnet link ([`App::offer_copied_hash`]).
+    fn offers_hash(&self, magnet: &str) -> bool {
+        let hash = mdm_torrent::trackers::magnet_hash(magnet);
+        self.settings.clipboard_autostart
+            && !self.settings.torrent_no_magnets
+            && self.torrent_account().is_none()
+            && !self
+                .items
+                .iter()
+                .filter_map(|i| i.torrent.as_ref())
+                .any(|t| Some(&t.hash) == hash.as_ref())
+    }
+
+    /// Hands on `text`, a copied address, as if a browser had sent it.
+    fn offer_copied(&mut self, text: String, ctx: &egui::Context) {
+        // Its Download File Info waits during a full-screen app, as every window that comes
+        // up by itself does (#1773), behind those already waiting.
+        if self.hold.busy().is_some() || self.hold.waiting() > 0 {
+            tracing::info!("clipboard: the link waits until the user is back");
+            self.copied_serial += 1;
+            self.copied_waiting.push_back((self.copied_serial, text));
+            return;
+        }
+        let cmd = ipc::Command {
+            url: Some(text),
+            ..Default::default()
+        };
+        self.handle_command(cmd, ctx);
+    }
+
+    /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
+    /// limits). The tick stops it once over one; raised, a finished torrent under them again is
+    /// shared again (when finished torrents are shared).
+    fn set_share_limits(&mut self, id: u64, share: Option<crate::torrents::OwnShare>) {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        let Some(spec) = item.torrent.as_mut() else {
+            return;
+        };
+        if spec.share == share {
+            return;
+        }
+        spec.share = share;
+        tracing::info!("torrents: share limits of {id}: {share:?}");
+        item.note(match share {
+            // i18n: event log entry: the torrent's share limits are Torrent settings' for all torrents again
+            None => crate::i18n::t("Share limits: those in Torrent settings").to_owned(),
+            // i18n: event log entry: the torrent got share limits of its own (Share limits...)
+            Some(_) => crate::i18n::t("Share limits: its own").to_owned(),
+        });
+        self.dirty = true;
+        if self.settings.shares_finished() {
+            self.torrent_host.set_sharing(
+                &self.rt,
+                self.session_hashes(),
+                self.complete_torrents(),
+                true,
+            );
+        }
+    }
+
+    /// Torrent settings' choice taken: the network for the next session, the upload limit and
+    /// the seeding limits at once, sharing, and (`assoc_too`: the desktop's window) the
+    /// file associations.
+    fn apply_torrent_choice(&mut self, choice: crate::torrentdlg::TorrentChoice, assoc_too: bool) {
+        let crate::torrentdlg::TorrentChoice {
+            share,
+            assoc,
+            save_torrent_file,
+            no_magnets,
+            net,
+            upload,
+            seeding,
+            guards,
+        } = choice;
+        self.settings.torrent_save_file = save_torrent_file;
+        // #2669: the add-on reads it at once (CaptureRules); the system's handler below.
+        let magnets_changed = no_magnets != self.settings.torrent_no_magnets;
+        self.settings.torrent_no_magnets = no_magnets;
+        // #2577: the automatic upload cap (torrent_tick applies it) and metered connections.
+        self.settings.torrent_upload_auto = guards.upload_auto;
+        self.settings.torrent_metered_pause = guards.metered;
+        // The network: the next torrent session takes it (torrent_tick).
+        net.apply(&mut self.settings);
+        // The upload limit: at once (torrent_tick sets it on the session).
+        (
+            self.settings.torrent_upload_on,
+            self.settings.torrent_upload_kb,
+        ) = upload;
+        // Seeding limits: the tick stops those over them; raised, the finished
+        // torrents now under them are shared again (when sharing stays on).
+        let s = &mut self.settings;
+        let before = s.sharing_limits();
+        s.torrent_stop_ratio_on = seeding.ratio_on;
+        s.torrent_stop_ratio = seeding.ratio;
+        s.torrent_stop_minutes_on = seeding.minutes_on;
+        s.torrent_stop_minutes = seeding.minutes;
+        s.torrent_stop_seeds_on = seeding.seeds_on;
+        s.torrent_stop_seeds = seeding.seeds;
+        if share
+            && self.settings.shares_finished()
+            && share == self.settings.torrent_keep_sharing
+            && before != self.settings.sharing_limits()
+        {
+            self.torrent_host.set_sharing(
+                &self.rt,
+                self.session_hashes(),
+                self.complete_torrents(),
+                true,
+            );
+        }
+        // Switched here: the person chose, and is never asked (#2577).
+        if share != self.settings.torrent_keep_sharing {
+            self.settings.torrent_keep_sharing = share;
+            self.settings.torrent_share_asked = true;
+            self.torrent_host.set_sharing(
+                &self.rt,
+                self.session_hashes(),
+                self.complete_torrents(),
+                share,
+            );
+        }
+        if assoc_too && Some(assoc) != self.settings.torrent_associations {
+            self.settings.torrent_associations = Some(assoc);
+            // Not from an instance off the screens (a test's), as at start.
+            if !crate::offscreen() {
+                #[cfg(windows)]
+                crate::win32::set_torrent_handlers(assoc, !no_magnets);
+                #[cfg(unix)]
+                crate::unix::set_torrent_handlers(assoc, !no_magnets);
+            }
+            // Windows: a choice recorded in Default apps for another program stays
+            // first, and only the user can change it (#1091): MDM says so and opens
+            // its page there. Linux and macOS: the switch made MDM the default.
+            #[cfg(windows)]
+            if assoc {
+                self.tell_torrent_defaults();
+            }
+        } else if magnets_changed && !crate::offscreen() {
+            // Only the magnet part changes (#2669); .torrent files stay as they are.
+            let torrents = self.settings.torrent_associations == Some(true);
+            #[cfg(windows)]
+            crate::win32::set_torrent_handlers(torrents, !no_magnets);
+            #[cfg(unix)]
+            crate::unix::set_torrent_handlers(torrents, !no_magnets);
+        }
+        self.dirty = true;
+    }
+
+>>>>>>> c90350de (Torrents: add one from its info hash alone (#3792))
     /// Open (or bring back) the File Properties of a download.
     fn properties(&mut self, id: u64) {
         if self.properties.iter().any(|p| p.id == id) {
@@ -30822,6 +30980,24 @@ mod tracker_remove_tests {
         t.extend(b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae");
         t.push(b'e');
         t
+    }
+
+    /// #2738: a copied info hash is offered, unless its torrent is in the list, copied links
+    /// aren't offered or magnet links are another program's.
+    #[test]
+    fn a_copied_info_hash_is_offered_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path());
+        let named = |hash: &str| crate::infohash::named(&format!("Info hash: {hash}")).unwrap();
+        let (listed, new) = (named(&HASH.to_uppercase()), named(&"5".repeat(40)));
+        app.settings.clipboard_autostart = true;
+        assert!(app.offers_hash(&new));
+        assert!(!app.offers_hash(&listed));
+        app.settings.torrent_no_magnets = true;
+        assert!(!app.offers_hash(&new));
+        app.settings.torrent_no_magnets = false;
+        app.settings.clipboard_autostart = false;
+        assert!(!app.offers_hash(&new));
     }
 
     /// An App whose one download is that torrent, on a runtime that runs its actions.
