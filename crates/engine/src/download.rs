@@ -6969,7 +6969,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             let pick = ctx.shared.with_planner(|p| {
                 if let Some(a) = p.assign(id, after.take()).or_else(|| p.take_stalled(id)) {
                     Pick::Got(a)
-                } else if p.active_workers() > 0 {
+                } else if !p.is_complete() && p.active_workers() > 0 {
                     Pick::Wait
                 } else {
                     Pick::Done
@@ -6985,7 +6985,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     ctx.shared.conn(id, ConnView::finish);
                     tokio::select! {
                         _ = ctx.cancel.cancelled() => {
-                            return if ctx.shared.with_planner(|p| p.active_workers() == 0) {
+                            return if ctx.shared.with_planner(|p| p.is_complete() || p.active_workers() == 0) {
                                 Ok(())
                             } else {
                                 Err(Error::Cancelled)
