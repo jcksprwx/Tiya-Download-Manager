@@ -125,6 +125,12 @@ fn picks(merge: bool) -> Vec<Pick> {
             });
         }
     }
+    // Only the subtitles, last as for a single video (#2542).
+    out.push(Pick {
+        label: crate::videodlg::choice_label(mdm_tools::resolve::SUBS_ONLY_LABEL),
+        selector: mdm_tools::resolve::SUBS_ONLY.into(),
+        ext: "srt",
+    });
     out
 }
 
@@ -744,7 +750,11 @@ impl PlaylistView {
             .filter_map(|(e, _)| Some((url::Url::parse(&e.url).ok()?, e.title.clone())))
             .collect();
         // Every video's sound in Options' language when it has it, else its original (#1961).
-        let selector = in_sound_language(&pick.selector);
+        let selector = if self.subtitles_only() {
+            pick.selector.clone()
+        } else {
+            in_sound_language(&pick.selector)
+        };
         PlaylistAdd {
             entries,
             selector,
@@ -762,6 +772,11 @@ impl PlaylistView {
         }
     }
 
+    /// The chosen quality saves only the subtitles.
+    pub fn subtitles_only(&self) -> bool {
+        self.ext == "srt"
+    }
+
     /// The file the chosen quality's videos go into when `chosen` is asked for (#2667): an MKV
     /// for a video quality with ffmpeg (`merge`), else as before.
     pub fn container_for(
@@ -769,7 +784,7 @@ impl PlaylistView {
         merge: bool,
         chosen: tdm_tools::video::Container,
     ) -> tdm_tools::video::Container {
-        if merge && !self.sound {
+        if merge && !self.sound && !self.subtitles_only() {
             chosen
         } else {
             tdm_tools::video::Container::Mp4
@@ -814,7 +829,13 @@ mod tests {
         assert!(!plain.iter().any(|p| p.selector.starts_with("mp3:")));
         assert!(!plain.iter().any(|p| p.ext == "opus" || p.ext == "flac"));
         // #611: the "Audio only" ones save only the sound, the heights don't.
-        for p in m.iter().chain(&plain) {
+        // The last saves only the subtitles, with or without ffmpeg.
+        for last in [m.last().unwrap(), plain.last().unwrap()] {
+            assert_eq!(last.selector, mdm_tools::resolve::SUBS_ONLY);
+            assert!(!last.sound_only());
+        }
+        let videos = |p: &&Pick| p.selector != mdm_tools::resolve::SUBS_ONLY;
+        for p in m.iter().chain(&plain).filter(videos) {
             let audio = p.selector == "ba" || p.ext != "mp4";
             assert_eq!(p.sound_only(), audio, "{}", p.selector);
         }
