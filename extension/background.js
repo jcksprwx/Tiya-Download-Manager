@@ -3575,6 +3575,9 @@ const OPENED = {
   WMV: ["video/x-ms-wmv"],
   AVI: ["video/x-msvideo", "video/avi"],
   MKV: ["video/x-matroska"],
+  WEBM: ["video/webm"],
+  FLAC: ["audio/flac", "audio/x-flac"],
+  OPUS: ["audio/opus"],
 };
 const OPENED_RULE = 1;
 let openedTypes = [];
