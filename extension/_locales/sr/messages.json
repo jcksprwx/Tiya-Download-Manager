@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Само титлови"
   },
+  "video_thumb_only": {
+    "message": "Само сличица"
+  },
   "video_failed": {
     "message": "Tiya Download Manager није инсталиран или није покренут"
   },

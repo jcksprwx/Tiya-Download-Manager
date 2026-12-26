@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Samo podnapisi"
   },
+  "video_thumb_only": {
+    "message": "Samo sličica"
+  },
   "video_failed": {
     "message": "Tiya Download Manager ni nameščen ali se ni zagnal"
   },

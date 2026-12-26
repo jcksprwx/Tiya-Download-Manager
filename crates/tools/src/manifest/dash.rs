@@ -310,6 +310,7 @@ impl Dash {
             needs_js_runtime: false,
             page_titled: false,
             picked,
+            thumbnail: false,
         })
     }
 }

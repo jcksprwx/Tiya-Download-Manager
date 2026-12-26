@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Doar subtitrări"
   },
+  "video_thumb_only": {
+    "message": "Doar miniatura"
+  },
   "video_failed": {
     "message": "Tiya Download Manager nu este instalat sau nu a pornit"
   },

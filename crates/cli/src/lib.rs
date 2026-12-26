@@ -229,9 +229,10 @@ enum Cmd {
         /// "mp3:320", "mp3:256", "mp3:192" or "mp3:128" the sound as an MP3 at that bitrate,
         /// "mp3:0" at its best variable one; "opus:" as Opus; "flac:" as FLAC (lossless, but it
         /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" the
-        /// subtitles alone, those `--subs` names, without the video (#2542). Without it
-        /// (and `--quality`), the best, as the Download video window starts on: the best picture
-        /// with the best sound joined to it (with ffmpeg), else the best file with both.
+        /// subtitles alone, those `--subs` names, without the video (#2542); "thumb:" the video's
+        /// thumbnail alone, as a picture file (#3524). Without it (and `--quality`), the best, as
+        /// the Download video window starts on: the best picture with the best sound joined to it
+        /// (with ffmpeg), else the best file with both.
         #[arg(short, long, conflicts_with = "quality")]
         format: Option<String>,
         /// The video's height ("1080", "720p"): the best of that height, else of the nearest
@@ -1864,11 +1865,17 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 Some(f) => f,
                 None => pick_quality(&v, &choices, quality, ffmpeg.is_some(), json)?,
             };
+            let (address, browser) = match declared.as_ref().filter(|d| d.serves(&format)) {
+                Some(d) => (d.address.clone(), d.browser(&Default::default())),
+                None => (url.clone(), Default::default()),
+            };
             let container = video_container(container, ffmpeg.is_some(), &format)?;
             // A stem no file in the folder has, whatever the extension: yt-dlp takes any
             // `<stem>.*` there as its own (#32). The extension only sizes the name.
             let ext = if tdm_tools::resolve::subtitles_only(&format) {
                 "srt"
+            } else if tdm_tools::resolve::thumbnail_only(&format) {
+                "jpg"
             } else if container == tdm_tools::video::Container::Mkv {
                 "mkv"
             } else {
@@ -2181,16 +2188,17 @@ fn parse_container(s: &str) -> Result<tdm_tools::video::Container, String> {
 }
 
 /// The file a video of `format` is saved in when `asked` is (#2667): an MKV needs ffmpeg, which
-/// moves the streams into it (an error without it, never an MP4 in its place); a sound alone and
-/// the subtitles alone keep their own files.
+/// moves the streams into it (an error without it, never an MP4 in its place); a sound, the
+/// subtitles or the thumbnail alone keep their own files.
 fn video_container(
     asked: tdm_tools::video::Container,
     ffmpeg: bool,
     format: &str,
 ) -> anyhow::Result<tdm_tools::video::Container> {
     use tdm_tools::video::Container;
-    let video =
-        !tdm_tools::resolve::subtitles_only(format) && !tdm_tools::resolve::sound_only(format, "");
+    let video = !tdm_tools::resolve::subtitles_only(format)
+        && !tdm_tools::resolve::thumbnail_only(format)
+        && !tdm_tools::resolve::sound_only(format, "");
     match asked {
         Container::Mkv if !video => Ok(Container::Mp4),
         Container::Mkv if !ffmpeg => {
@@ -3387,7 +3395,7 @@ mod tests {
         );
         let err = video_container(Container::Mkv, false, "b").unwrap_err();
         assert!(err.to_string().contains("install-ffmpeg"), "{err}");
-        for sound in ["ba", "mp3:320", "opus:", "subs:"] {
+        for sound in ["ba", "mp3:320", "opus:", "subs:", "thumb:"] {
             assert_eq!(
                 video_container(Container::Mkv, false, sound).unwrap(),
                 Container::Mp4,

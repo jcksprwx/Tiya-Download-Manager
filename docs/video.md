@@ -169,6 +169,15 @@ When the video has subtitles, the **Subtitles** list offers them: the uploader's
 
 TDM offers the same choice again for the next video when it has that language.
 
+### Only the thumbnail {#thumbnail-only}
+
+To keep the picture a site shows for a video, without the video, choose **Thumbnail only** in the qualities, just before **Subtitles only**, and click **Download Now**. The browser's video button has it in its menu too, once TDM has looked the video up and found a picture: one click saves it without opening the window.
+
+- TDM saves the largest picture the site has. If the largest can't be had, it takes the next one.
+- The file is named as the video would be, and it's a JPEG: `My video.jpg`. A WebP or PNG picture is made a JPEG with ffmpeg. One with see-through parts keeps its own type, and so does any picture when ffmpeg isn't there.
+- The video and its sound aren't downloaded, so **Subtitles**, **Only a part**, the chapters and the file type are greyed.
+- When the site has no picture for the video, **Download Now** is greyed and says so, and the browser's menu leaves the line out. A playlist's window doesn't have it.
+
 A site may refuse subtitles when it's asked too often: YouTube does, most of all for its translated captions. The video is saved all the same. TDM asks for the subtitles once more after 20 seconds, and if they still don't come, the **Download complete** window and the download's log say which ones are missing and why. Try them again later. When subtitles meant to go inside the video only come on that second try, they're saved beside it instead.
 
 ## Chapters

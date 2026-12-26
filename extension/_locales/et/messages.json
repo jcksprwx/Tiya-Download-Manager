@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Ainult subtiitrid"
   },
+  "video_thumb_only": {
+    "message": "Ainult pisipilt"
+  },
   "video_failed": {
     "message": "Tiya Download Manager pole installitud või ei käivitunud"
   },

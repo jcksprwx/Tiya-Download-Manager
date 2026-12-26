@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Només els subtítols"
   },
+  "video_thumb_only": {
+    "message": "Només la miniatura"
+  },
   "video_failed": {
     "message": "Tiya Download Manager no està instal·lat o no s'ha iniciat"
   },

@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "માત્ર સબટાઈટલ"
   },
+  "video_thumb_only": {
+    "message": "માત્ર થંબનેલ"
+  },
   "video_failed": {
     "message": "Tiya Download Manager ઇન્સ્ટોલ કરેલ નથી અથવા શરૂ થયું નથી"
   },

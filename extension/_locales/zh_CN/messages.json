@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "仅字幕"
   },
+  "video_thumb_only": {
+    "message": "仅缩略图"
+  },
   "video_failed": {
     "message": "Tiya Download Manager 未安装或未启动"
   },

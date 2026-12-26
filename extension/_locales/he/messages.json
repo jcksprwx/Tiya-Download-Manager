@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "כתוביות בלבד"
   },
+  "video_thumb_only": {
+    "message": "תמונה ממוזערת בלבד"
+  },
   "video_failed": {
     "message": "Tiya Download Manager אינו מותקן או לא הופעל"
   },

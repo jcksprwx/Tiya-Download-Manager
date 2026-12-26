@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Solo subtítulos"
   },
+  "video_thumb_only": {
+    "message": "Solo miniatura"
+  },
   "video_failed": {
     "message": "Tiya Download Manager no está instalado o no se inició"
   },

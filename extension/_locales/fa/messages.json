@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "فقط زیرنویس‌ها"
   },
+  "video_thumb_only": {
+    "message": "فقط تصویر بندانگشتی"
+  },
   "video_failed": {
     "message": "Tiya Download Manager نصب نشده است یا اجرا نشد"
   },

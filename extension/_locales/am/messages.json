@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "ንዑስ ርእሶች ብቻ"
   },
+  "video_thumb_only": {
+    "message": "ድንክዬ ብቻ"
+  },
   "video_failed": {
     "message": "Tiya Download Manager አልተጫነም ወይም አልጀመረም"
   },

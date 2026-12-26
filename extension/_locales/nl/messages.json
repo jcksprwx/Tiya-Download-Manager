@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Alleen ondertiteling"
   },
+  "video_thumb_only": {
+    "message": "Alleen miniatuur"
+  },
   "video_failed": {
     "message": "Tiya Download Manager is niet geïnstalleerd of is niet gestart"
   },

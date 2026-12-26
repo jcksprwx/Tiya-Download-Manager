@@ -411,6 +411,9 @@
   "video_subs_only": {
     "message": "Hanya subtitel"
   },
+  "video_thumb_only": {
+    "message": "Hanya gambar mini"
+  },
   "video_failed": {
     "message": "Tiya Download Manager tidak terinstal atau tidak dimulai"
   },
