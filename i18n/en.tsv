@@ -3106,6 +3106,12 @@
 #. the software renderer's window, offered once at a start where Windows' own software renderer (WARP, keep the name) draws TDM because no graphics card has a driver for it; llvmpipe (keep the name) is Mesa's software renderer; {size} = its download's size (e.g. 66.3 MB)
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	No graphics card here has a driver TDM can draw with, so Windows' software renderer (WARP) draws its windows and keeps the processor busy. Mesa's software renderer (llvmpipe) draws them with far less. Download it once ({size}, from Mesa's builds on GitHub)? TDM draws with it from its next start.	No graphics card here has a driver TDM can draw with, so Windows' software renderer (WARP) draws its windows and keeps the processor busy. Mesa's software renderer (llvmpipe) draws them with far less. Download it once ({size}, from Mesa's builds on GitHub)? TDM draws with it from its next start.
+#. message or event log entry in the main window
+#. the status strip under the list: Windows hasn't accepted TDM's icon for the notification area (system tray), so the window can't be hidden there
+	No icon in the notification area	No icon in the notification area
+#. text in phonesystem.rs
+#. why a download failed (phone): no network at all
+	No internet connection. It goes on when you're back online.	No internet connection. It goes on when you're back online.
 #. tooltip (why a control is greyed) in langpick.rs
 #. tooltip of the greyed OK button in the language picker
 	No language matches the search	No language matches the search
@@ -5701,6 +5707,28 @@
 #. text in the Options window
 #. Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in TDM's settings, encrypted so that only this Windows account can read them
 	Windows Credential Manager didn't answer, so sign-ins and passwords are kept in TDM's settings, encrypted for your Windows account.	Windows Credential Manager didn't answer, so sign-ins and passwords are kept in TDM's settings, encrypted for your Windows account.
+#. text in win32.rs
+#. after "{file} could not be deleted from the disk: ": the file was meant for the Recycle Bin, but Windows erased it instead (it can't be restored)
+	Windows deleted it for good instead of moving it to the Recycle Bin	Windows deleted it for good instead of moving it to the Recycle Bin
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has TDM's rule, other peers can connect
+	Windows Firewall lets other peers connect.	Windows Firewall lets other peers connect.
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has no rule for TDM, it may block peers that connect
+	Windows Firewall may block peers that connect.	Windows Firewall may block peers that connect.
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall's rules couldn't be read (another firewall, a policy)
+	Windows Firewall's rules couldn't be read.	Windows Firewall's rules couldn't be read.
+#. text in the Add torrent window
+#. Torrent settings, under "Connect over uTP too": Windows Firewall's rules for TDM are being read
+#. the trailing ... means it is still going on: keep it
+	Windows Firewall: checking...	Windows Firewall: checking...
+#. message or event log entry in the main window
+#. tooltip of "No icon in the notification area"
+	Windows hasn't accepted Tiya Download Manager's icon for the notification area, so closing or minimizing the window leaves it on the taskbar. Tiya Download Manager keeps trying. If the icon doesn't come, restart Windows Explorer in Task Manager, or sign out of Windows and in again.	Windows hasn't accepted Tiya Download Manager's icon for the notification area, so closing or minimizing the window leaves it on the taskbar. Tiya Download Manager keeps trying. If the icon doesn't come, restart Windows Explorer in Task Manager, or sign out of Windows and in again.
+#. text in winupdate.rs
+#. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number
+	Windows is installing {kb}: follow its window.	Windows is installing {kb}: follow its window.
 #. text in a dialog box
 #. why the computer could not be put to sleep (fills {error})
 	Windows refused	Windows refused
