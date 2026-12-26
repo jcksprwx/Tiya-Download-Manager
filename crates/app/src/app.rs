@@ -2179,6 +2179,9 @@ pub struct App {
     /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
     /// once more just before the entries go.
     missing_scan: Option<(MissingScanFor, crate::recent::MissingScan)>,
+    /// Move/Rename asked for downloads whose files were all missing as last seen: them, and the
+    /// look at the disk that decides (#3674).
+    move_look: Option<(Vec<u64>, crate::recent::MissingScan)>,
     /// Last observed main-window focus state, to refresh visible completed rows on refocus (#2574).
     last_window_focused: Option<bool>,
     /// Set on an unfocused -> focused transition and consumed after the next list draw (#2574).
@@ -3536,6 +3539,7 @@ impl App {
             on_disk: Default::default(),
             missing: Default::default(),
             missing_scan: None,
+            move_look: None,
             last_window_focused: None,
             recheck_visible_on_focus: false,
             netwatch: Default::default(),
@@ -4099,6 +4103,24 @@ impl App {
 
     fn is_item_missing(&self, it: &Item) -> bool {
         it.status == Status::Complete && !it.moved_away && self.missing.is_missing(&it.dest)
+    }
+
+    /// A finished download with no file to work on, as last seen (#3674): missing, or an archive
+    /// extracted and then removed (Open opens its folder; nothing else has a file).
+    fn has_no_file(&self, it: &Item) -> bool {
+        it.status == Status::Complete && !it.moved_away && self.missing.no_file(&it.dest)
+    }
+
+    /// The files of the downloads a menu on `target` acts on (the selection's, with None), looked
+    /// at again beside the window as it opens: its entries follow the answer (#3674).
+    fn recheck_chosen(&self, target: Option<u64>) {
+        let paths: Vec<&std::path::Path> = self
+            .chosen(target)
+            .into_iter()
+            .filter(|i| i.status == Status::Complete && !i.moved_away)
+            .map(|i| i.dest.as_path())
+            .collect();
+        self.missing.recheck(&paths, &self.rt, &self.ui_ctx);
     }
 
     /// Trigger lazy background checks for unseen visible completed rows, or refresh all visible
@@ -7720,6 +7742,15 @@ impl App {
         ));
     }
 
+    /// What a look at the disk found, for the list's rows and menus.
+    fn keep_seen(&self, results: &[(u64, PathBuf, crate::recent::Found)]) {
+        let seen: Vec<(PathBuf, crate::recent::Found)> = results
+            .iter()
+            .map(|(_, path, found)| (path.clone(), *found))
+            .collect();
+        self.missing.set_known(&seen);
+    }
+
     /// Each frame: Delete Missing's look at the disk, once it answers (#2574).
     fn poll_missing_scan(&mut self) {
         let Some((_, rx)) = &self.missing_scan else {
@@ -7733,16 +7764,12 @@ impl App {
         let Some((purpose, _)) = self.missing_scan.take() else {
             return;
         };
-        let updates: Vec<(PathBuf, bool)> = results
-            .iter()
-            .map(|(_, path, gone)| (path.clone(), *gone))
-            .collect();
-        self.missing.set_known(&updates);
+        self.keep_seen(&results);
         // Still a finished download, at the same place, not moved away nor started again while
         // the disk was looked at.
         let ids: Vec<u64> = results
             .into_iter()
-            .filter(|(_, _, gone)| *gone)
+            .filter(|(_, _, found)| *found == crate::recent::Found::Gone)
             .filter(|(id, path, _)| {
                 self.items.iter().any(|i| {
                     i.id == *id
@@ -13821,11 +13848,12 @@ impl App {
                 }
             }
             Cmd::MoveRename => {
-                if many.len() > 1 {
-                    self.move_many(many);
-                } else if let Some(id) = target {
-                    self.move_rename(id);
-                }
+                let ids = if many.len() > 1 {
+                    many
+                } else {
+                    target.into_iter().collect()
+                };
+                self.ask_move(ids, ctx);
             }
             Cmd::DeleteQueue(q) => {
                 if q >= 2 && q < self.queues.len() {
@@ -15704,18 +15732,31 @@ impl App {
             .collect();
         let open = self.settings.double_click_open;
         // Several selected: enabled when one of them can go; the others are said to stay (#333).
-        let movable = chosen.iter().any(|i| can_move(i));
+        let movable = chosen.iter().any(|i| can_move(i) && !self.has_no_file(i));
+        // What needs the finished file is greyed while it is gone (#3674); Open still opens the
+        // folder of an archive that was extracted and then removed (#3391).
+        let missing = it.is_some_and(|i| self.is_item_missing(i));
+        let no_file = it.is_some_and(|i| self.has_no_file(i));
+        // A finished download goes to another device as its file, a torrent as its address
+        // (`send_item`).
+        let sendable = chosen
+            .iter()
+            .any(|i| i.torrent.is_some() || !self.has_no_file(i));
         let redo = it.is_some_and(|i| self.can_redownload(i.id));
         let extractable = chosen.iter().any(|i| {
             i.status == Status::Complete
                 && i.torrent.is_none()
                 && i.video.is_none()
                 && !i.testing
+                && !self.has_no_file(i)
                 && crate::extractq::archive_name(&i.file_name)
         });
-        let testable = chosen
-            .iter()
-            .any(|i| crate::archtest::testable(i) && !i.testing && !self.extracts.extracting(i.id));
+        let testable = chosen.iter().any(|i| {
+            crate::archtest::testable(i)
+                && !i.testing
+                && !self.has_no_file(i)
+                && !self.extracts.extracting(i.id)
+        });
         let torrent = it.and_then(|i| i.torrent.as_ref().map(|t| (i, t)));
         let refreshable = !live
             && !done
@@ -15724,8 +15765,8 @@ impl App {
             });
         let mut entries = vec![
             // i18n: verb: opens the downloaded file
-            I("Open file", Cmd::Open, done, false),
-            I("Open with...", Cmd::OpenWith, done, false),
+            I("Open file", Cmd::Open, done && !missing, false),
+            I("Open with...", Cmd::OpenWith, done && !no_file, false),
             // A torrent's folder is there while it downloads (#354).
             I(
                 "Open containing folder",
@@ -15749,7 +15790,12 @@ impl App {
                 refreshable,
                 false,
             ),
-            I("Verify checksum...", Cmd::VerifyChecksum, sel, false),
+            I(
+                "Verify checksum...",
+                Cmd::VerifyChecksum,
+                sel && !no_file,
+                false,
+            ),
             // i18n: verb: unpack the downloaded archive (zip, 7z, rar) into its folder
             I("Extract", Cmd::Extract, extractable, false),
             // i18n: verb: read the downloaded archive (zip, 7z, rar) back and check that none of its files is damaged
@@ -15806,8 +15852,11 @@ impl App {
                 .iter()
                 .position(|e| matches!(e, I(_, Cmd::OpenFolder, ..)))
         {
-            // i18n: verb: sends the downloaded file to another app (Android's share sheet)
-            entries.insert(k + 1, I("Share...", Cmd::ShareFile, done, false));
+            entries.insert(
+                k + 1,
+                // i18n: verb: sends the downloaded file to another app (Android's share sheet)
+                I("Share...", Cmd::ShareFile, done && !no_file, false),
+            );
         }
         // A phone (phone.rs) has no double click: a tap opens a download.
         if crate::app::phone::active(&self.ui_ctx)
@@ -16286,6 +16335,9 @@ impl App {
     }
 
     fn open_popup(&mut self, kind: Popup, at: Pos2) {
+        if let Popup::Item(Some(id)) = kind {
+            self.recheck_chosen(Some(id));
+        }
         self.popup_serial += 1;
         self.popup = Some((kind, at, self.popup_serial));
     }
@@ -19398,6 +19450,58 @@ impl App {
         }
     }
 
+    /// Move/Rename of `ids`. With every file that could move missing as last seen, the disk is
+    /// asked once more beside the window: still missing, that is said instead of asking for a
+    /// place nothing can go to (Ctrl+M, F2; the menu's entry is greyed, #3674).
+    fn ask_move(&mut self, ids: Vec<u64>, ctx: &egui::Context) {
+        let movable: Vec<&Item> = self
+            .items
+            .iter()
+            .filter(|i| ids.contains(&i.id) && can_move(i))
+            .collect();
+        if movable.is_empty() || movable.iter().any(|i| !self.has_no_file(i)) {
+            self.open_move(ids);
+        } else if self.move_look.is_none() {
+            let files = movable.iter().map(|i| (i.id, i.dest.clone())).collect();
+            let look = crate::recent::MissingFiles::scan_all(files, &self.rt, ctx);
+            self.move_look = Some((ids, look));
+        }
+    }
+
+    /// Each frame: the look at the disk [`Self::ask_move`] waits for, once it answers.
+    fn poll_move_look(&mut self) {
+        let Some((_, look)) = &self.move_look else {
+            return;
+        };
+        let results = match look.try_recv() {
+            Ok(results) => results,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Vec::new(),
+        };
+        let Some((ids, _)) = self.move_look.take() else {
+            return;
+        };
+        self.keep_seen(&results);
+        let there = |found: &crate::recent::Found| *found == crate::recent::Found::There;
+        match results.first() {
+            Some((_, path, _)) if !results.iter().any(|(_, _, found)| there(found)) => {
+                self.notice = Some((
+                    crate::i18n::mark("Move/Rename"),
+                    crate::dialogs::gone_text(path),
+                ));
+            }
+            _ => self.open_move(ids),
+        }
+    }
+
+    fn open_move(&mut self, ids: Vec<u64>) {
+        match ids.as_slice() {
+            [] => {}
+            [id] => self.move_rename(*id),
+            _ => self.move_many(ids),
+        }
+    }
+
     /// Move/Rename: a Save As box at the file's place; a finished file is moved there, one
     /// that hasn't started gets the new name and folder, one stopped part-way takes its part
     /// file and resume state along (#1739).
@@ -21583,6 +21687,7 @@ impl App {
         self.apply_gone_looks(ctx);
         self.track_window_focus(ctx);
         self.poll_missing_scan();
+        self.poll_move_look();
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();
