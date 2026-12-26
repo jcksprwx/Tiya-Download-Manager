@@ -15,15 +15,16 @@
 //!   fetched and linked; `GET /_debrid/rd-selected/{id}` shows what a torrent was sent.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State as AxumState};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 use serde_json::{Value, json};
 
 use crate::debrid::{HOSTER, seed};
+use crate::server::Shared;
 
 struct Torrent {
     service: &'static str,
@@ -34,14 +35,30 @@ struct Torrent {
     selected: Option<Vec<usize>>,
 }
 
-static TORRENTS: Mutex<Option<HashMap<String, Torrent>>> = Mutex::new(None);
-/// Real-Debrid's `selectFiles` as sent (`all` or the ids), by torrent id: kept after the torrent
-/// is deleted, for the tests (`GET /_debrid/rd-selected/{id}`).
-static RD_SELECTED: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
-static NEXT: Mutex<u64> = Mutex::new(1);
+pub(crate) struct State {
+    torrents: Mutex<HashMap<String, Torrent>>,
+    /// Real-Debrid's `selectFiles` as sent (`all` or the ids), by torrent id: kept after the
+    /// torrent is deleted, for the tests (`GET /_debrid/rd-selected/{id}`).
+    rd_selected: Mutex<HashMap<String, String>>,
+    next: Mutex<u64>,
+    tb_web: Mutex<HashMap<u64, Web>>,
+    tb_device: Mutex<HashMap<String, u32>>,
+}
 
-fn with<T>(f: impl FnOnce(&mut HashMap<String, Torrent>) -> T) -> T {
-    f(TORRENTS.lock().unwrap().get_or_insert_with(HashMap::new))
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            torrents: Mutex::new(HashMap::new()),
+            rd_selected: Mutex::new(HashMap::new()),
+            next: Mutex::new(1),
+            tb_web: Mutex::new(HashMap::new()),
+            tb_device: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+fn with<T>(state: &State, f: impl FnOnce(&mut HashMap<String, Torrent>) -> T) -> T {
+    f(&mut state.torrents.lock().unwrap())
 }
 
 /// The files of a torrent: (path in it, size text, bytes).
@@ -93,10 +110,10 @@ fn magnet(text: &str) -> Option<(String, String)> {
     ))
 }
 
-fn add(service: &'static str, text: &str) -> Option<(String, String, String)> {
+fn add(state: &State, service: &'static str, text: &str) -> Option<(String, String, String)> {
     let (name, hash) = magnet(text)?;
     let id = {
-        let mut n = NEXT.lock().unwrap();
+        let mut n = state.next.lock().unwrap();
         *n += 1;
         match service {
             "rd" => format!("RDT{}", *n),
@@ -104,7 +121,7 @@ fn add(service: &'static str, text: &str) -> Option<(String, String, String)> {
             _ => format!("pmt{}", *n),
         }
     };
-    with(|m| {
+    with(state, |m| {
         m.insert(
             id.clone(),
             Torrent {
@@ -120,8 +137,8 @@ fn add(service: &'static str, text: &str) -> Option<(String, String, String)> {
 }
 
 /// One poll of a torrent: (still there, its polls so far, dead?).
-fn poll(id: &str, service: &str) -> Option<(u32, bool)> {
-    with(|m| {
+fn poll(state: &State, id: &str, service: &str) -> Option<(u32, bool)> {
+    with(state, |m| {
         let t = m.get_mut(id).filter(|t| t.service == service)?;
         t.polls += 1;
         Some((t.polls, t.hash.starts_with("dead")))
@@ -145,27 +162,27 @@ fn token_ok(headers: &HeaderMap) -> bool {
 }
 
 /// `GET /_debrid/torrents`: the ids the fake accounts still hold.
-pub async fn held() -> Response {
-    let mut ids: Vec<String> = with(|m| m.keys().cloned().collect());
+pub async fn held(AxumState(shared): AxumState<Arc<Shared>>) -> Response {
+    let state = &shared.debrid_torrents;
+    let mut ids: Vec<String> = with(state, |m| m.keys().cloned().collect());
     // TorBox's web downloads too.
-    ids.extend(
-        TB_WEB
-            .lock()
-            .unwrap()
-            .iter()
-            .flat_map(|m| m.keys().map(u64::to_string)),
-    );
+    ids.extend(state.tb_web.lock().unwrap().keys().map(u64::to_string));
     axum::Json(json!(ids)).into_response()
 }
 
 /// `GET /_debrid/rd-selected/{id}`: what that fake Real-Debrid torrent was sent in
 /// `selectFiles`, as plain text (`all`, `1`, `1,3`); 404 when it was sent nothing.
-pub async fn rd_selected(Path(id): Path<String>) -> Response {
-    let sent = RD_SELECTED
+pub async fn rd_selected(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    Path(id): Path<String>,
+) -> Response {
+    let sent = shared
+        .debrid_torrents
+        .rd_selected
         .lock()
         .unwrap()
-        .as_ref()
-        .and_then(|m| m.get(&id).cloned());
+        .get(&id)
+        .cloned();
     match sent {
         Some(s) => s.into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
@@ -183,11 +200,15 @@ fn rd_error(status: StatusCode, error: &str, code: i64) -> Response {
 }
 
 /// `POST /rd/rest/1.0/torrents/addMagnet`.
-pub async fn rd_add(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn rd_add(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return rd_error(StatusCode::UNAUTHORIZED, "bad_token", 8);
     }
-    match field(&form(&body), "magnet").and_then(|m| add("rd", &m)) {
+    match field(&form(&body), "magnet").and_then(|m| add(&shared.debrid_torrents, "rd", &m)) {
         Some((id, ..)) => (
             StatusCode::CREATED,
             axum::Json(json!({"id": id, "uri": format!("https://api.real-debrid.com/rest/1.0/torrents/info/{id}")})),
@@ -198,14 +219,19 @@ pub async fn rd_add(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 /// `GET /rd/rest/1.0/torrents/info/{id}`.
-pub async fn rd_info(headers: HeaderMap, Path(id): Path<String>) -> Response {
+pub async fn rd_info(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
     if !token_ok(&headers) {
         return rd_error(StatusCode::UNAUTHORIZED, "bad_token", 8);
     }
-    let Some((polls, dead)) = poll(&id, "rd") else {
+    let state = &shared.debrid_torrents;
+    let Some((polls, dead)) = poll(state, &id, "rd") else {
         return rd_error(StatusCode::NOT_FOUND, "unknown_ressource", 7);
     };
-    let (name, hash, selected, files) = with(|m| {
+    let (name, hash, selected, files) = with(state, |m| {
         let t = &m[&id];
         (t.name.clone(), t.hash.clone(), t.selected.clone(), files(t))
     });
@@ -254,14 +280,20 @@ pub async fn rd_info(headers: HeaderMap, Path(id): Path<String>) -> Response {
 
 /// `POST /rd/rest/1.0/torrents/selectFiles/{id}` (`files`: `all`, or the files' ids
 /// comma-separated, as Real-Debrid documents it): 204. An id the torrent hasn't: 400.
-pub async fn rd_select(headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Response {
+pub async fn rd_select(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return rd_error(StatusCode::UNAUTHORIZED, "bad_token", 8);
     }
     let Some(sent) = field(&form(&body), "files") else {
         return rd_error(StatusCode::BAD_REQUEST, "wrong_parameter", 2);
     };
-    let Some(count) = with(|m| m.get(&id).map(|t| files(t).len())) else {
+    let state = &shared.debrid_torrents;
+    let Some(count) = with(state, |m| m.get(&id).map(|t| files(t).len())) else {
         return rd_error(StatusCode::NOT_FOUND, "unknown_ressource", 7);
     };
     let ids: Option<Vec<usize>> = if sent == "all" {
@@ -279,23 +311,23 @@ pub async fn rd_select(headers: HeaderMap, Path(id): Path<String>, body: Bytes) 
     let Some(ids) = ids.filter(|ids| !ids.is_empty()) else {
         return rd_error(StatusCode::BAD_REQUEST, "wrong_parameter", 2);
     };
-    RD_SELECTED
-        .lock()
-        .unwrap()
-        .get_or_insert_with(HashMap::new)
-        .insert(id.clone(), sent);
-    match with(|m| m.get_mut(&id).map(|t| t.selected = Some(ids))) {
+    state.rd_selected.lock().unwrap().insert(id.clone(), sent);
+    match with(state, |m| m.get_mut(&id).map(|t| t.selected = Some(ids))) {
         Some(()) => StatusCode::NO_CONTENT.into_response(),
         None => rd_error(StatusCode::NOT_FOUND, "unknown_ressource", 7),
     }
 }
 
 /// `DELETE /rd/rest/1.0/torrents/delete/{id}`: 204.
-pub async fn rd_delete(headers: HeaderMap, Path(id): Path<String>) -> Response {
+pub async fn rd_delete(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
     if !token_ok(&headers) {
         return rd_error(StatusCode::UNAUTHORIZED, "bad_token", 8);
     }
-    match with(|m| m.remove(&id)) {
+    match with(&shared.debrid_torrents, |m| m.remove(&id)) {
         Some(_) => StatusCode::NO_CONTENT.into_response(),
         None => rd_error(StatusCode::NOT_FOUND, "unknown_ressource", 7),
     }
@@ -315,7 +347,11 @@ fn ad_error(code: &str) -> Response {
 }
 
 /// `POST /ad/v4/magnet/upload` (`magnets[]`).
-pub async fn ad_upload(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn ad_upload(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return ad_error("AUTH_BAD_APIKEY");
     }
@@ -323,7 +359,7 @@ pub async fn ad_upload(headers: HeaderMap, body: Bytes) -> Response {
     let Some(m) = field(&f, "magnets[]") else {
         return ad_error("MAGNET_NO_URI");
     };
-    match add("ad", &m) {
+    match add(&shared.debrid_torrents, "ad", &m) {
         Some((id, name, hash)) => ad_ok(json!({"magnets": [{
             "magnet": m, "hash": hash, "name": name, "size": (2 << 20) + (64 << 10),
             "ready": false, "id": id.parse::<i64>().unwrap_or(0)}]})),
@@ -333,15 +369,20 @@ pub async fn ad_upload(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 /// `POST /ad/v4.1/magnet/status` (`id`).
-pub async fn ad_status(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn ad_status(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return ad_error("AUTH_BAD_APIKEY");
     }
     let id = field(&form(&body), "id").unwrap_or_default();
-    let Some((polls, dead)) = poll(&id, "ad") else {
+    let state = &shared.debrid_torrents;
+    let Some((polls, dead)) = poll(state, &id, "ad") else {
         return ad_error("MAGNET_INVALID_ID");
     };
-    let name = with(|m| m[&id].name.clone());
+    let name = with(state, |m| m[&id].name.clone());
     let size: u64 = (2 << 20) + (64 << 10);
     let (status, code, done) = if dead {
         ("File not available - no peer", 15, 0)
@@ -357,12 +398,18 @@ pub async fn ad_status(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 /// `POST /ad/v4/magnet/files` (`id[]`): each file a node `{n, s, l}`, each folder `{n, e}`.
-pub async fn ad_files(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn ad_files(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return ad_error("AUTH_BAD_APIKEY");
     }
     let id = field(&form(&body), "id[]").unwrap_or_default();
-    let Some(files) = with(|m| m.get(&id).filter(|t| t.service == "ad").map(files)) else {
+    let Some(files) = with(&shared.debrid_torrents, |m| {
+        m.get(&id).filter(|t| t.service == "ad").map(files)
+    }) else {
         return ad_ok(
             json!({"magnets": [{"id": id, "error": {"code": "MAGNET_INVALID_ID", "message": "lab"}}]}),
         );
@@ -392,12 +439,16 @@ pub async fn ad_files(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 /// `POST /ad/v4/magnet/delete` (`id`).
-pub async fn ad_delete(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn ad_delete(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return ad_error("AUTH_BAD_APIKEY");
     }
     let id = field(&form(&body), "id").unwrap_or_default();
-    match with(|m| m.remove(&id)) {
+    match with(&shared.debrid_torrents, |m| m.remove(&id)) {
         Some(_) => ad_ok(json!({"message": "Magnet was successfully deleted"})),
         None => ad_error("MAGNET_INVALID_ID"),
     }
@@ -411,11 +462,15 @@ fn pm_error(code: &str) -> Response {
 }
 
 /// `POST /pm/api/transfer/create` (`src`).
-pub async fn pm_create(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn pm_create(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return pm_error("authentication_failed");
     }
-    match field(&form(&body), "src").and_then(|m| add("pm", &m)) {
+    match field(&form(&body), "src").and_then(|m| add(&shared.debrid_torrents, "pm", &m)) {
         Some((id, name, _)) => {
             axum::Json(json!({"status": "success", "id": id, "name": name, "type": "torrent"}))
                 .into_response()
@@ -425,11 +480,12 @@ pub async fn pm_create(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 /// `GET /pm/api/transfer/list`: every transfer, each asked once more.
-pub async fn pm_list(headers: HeaderMap) -> Response {
+pub async fn pm_list(AxumState(shared): AxumState<Arc<Shared>>, headers: HeaderMap) -> Response {
     if !token_ok(&headers) {
         return pm_error("authentication_failed");
     }
-    let ids: Vec<String> = with(|m| {
+    let state = &shared.debrid_torrents;
+    let ids: Vec<String> = with(state, |m| {
         m.iter()
             .filter(|(_, t)| t.service == "pm")
             .map(|(id, _)| id.clone())
@@ -438,8 +494,8 @@ pub async fn pm_list(headers: HeaderMap) -> Response {
     let transfers: Vec<Value> = ids
         .iter()
         .filter_map(|id| {
-            let (polls, dead) = poll(id, "pm")?;
-            let name = with(|m| m[id].name.clone());
+            let (polls, dead) = poll(state, id, "pm")?;
+            let name = with(state, |m| m[id].name.clone());
             let (status, progress, folder) = if dead {
                 ("error", 0.0, Value::Null)
             } else if polls < 3 {
@@ -459,7 +515,11 @@ pub async fn pm_list(headers: HeaderMap) -> Response {
 
 /// `GET /pm/api/folder/list?id=`: `f-<transfer>` is the torrent's folder, `f-<transfer>-x` its
 /// "extras".
-pub async fn pm_folder(headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Response {
+pub async fn pm_folder(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     if !token_ok(&headers) {
         return pm_error("authentication_failed");
     }
@@ -471,7 +531,7 @@ pub async fn pm_folder(headers: HeaderMap, Query(q): Query<HashMap<String, Strin
         },
         None => return pm_error("not_found"),
     };
-    let Some(files) = with(|m| m.get(&tid).map(files)) else {
+    let Some(files) = with(&shared.debrid_torrents, |m| m.get(&tid).map(files)) else {
         return pm_error("not_found");
     };
     let mut content = Vec::new();
@@ -494,12 +554,16 @@ pub async fn pm_folder(headers: HeaderMap, Query(q): Query<HashMap<String, Strin
 }
 
 /// `POST /pm/api/transfer/delete` (`id`).
-pub async fn pm_delete(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn pm_delete(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !token_ok(&headers) {
         return pm_error("authentication_failed");
     }
     let id = field(&form(&body), "id").unwrap_or_default();
-    match with(|m| m.remove(&id)) {
+    match with(&shared.debrid_torrents, |m| m.remove(&id)) {
         Some(_) => axum::Json(json!({"status": "success"})).into_response(),
         None => pm_error("not_found"),
     }
@@ -514,7 +578,6 @@ pub async fn pm_delete(headers: HeaderMap, body: Bytes) -> Response {
 /// A web download: (its polls so far, the file's size, name and direct link, the link it was
 /// made from).
 type Web = (u32, u64, String, String, String);
-static TB_WEB: Mutex<Option<HashMap<u64, Web>>> = Mutex::new(None);
 
 fn tb_ok(data: Value) -> Response {
     axum::Json(json!({"success": true, "error": null, "detail": "lab", "data": data}))
@@ -564,8 +627,8 @@ fn tb_bad_token() -> Response {
     tb_error(StatusCode::FORBIDDEN, "BAD_TOKEN")
 }
 
-fn tb_next() -> u64 {
-    let mut n = NEXT.lock().unwrap();
+fn tb_next(state: &State) -> u64 {
+    let mut n = state.next.lock().unwrap();
     *n += 1;
     *n
 }
@@ -586,16 +649,11 @@ pub async fn tb_user(headers: HeaderMap) -> Response {
     )
 }
 
-static TB_DEVICE: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
-
 /// `GET /tb/v1/api/user/auth/device/start?app=` (public).
-pub async fn tb_device_start() -> Response {
-    let device = format!("tbdev{}", tb_next());
-    TB_DEVICE
-        .lock()
-        .unwrap()
-        .get_or_insert_with(HashMap::new)
-        .insert(device.clone(), 0);
+pub async fn tb_device_start(AxumState(shared): AxumState<Arc<Shared>>) -> Response {
+    let state = &shared.debrid_torrents;
+    let device = format!("tbdev{}", tb_next(state));
+    state.tb_device.lock().unwrap().insert(device.clone(), 0);
     tb_ok(
         json!({"device_code": device, "interval": 0, "expires_at": "2099-01-01T00:00:00Z",
         "verification_url": "https://torbox.app/oauth/device?app=MisterDownloadManager",
@@ -605,11 +663,14 @@ pub async fn tb_device_start() -> Response {
 
 /// `POST /tb/v1/api/user/auth/device/token`, JSON `device_code`: allowed on the third poll,
 /// then a premium token (`good-device`).
-pub async fn tb_device_token(body: Bytes) -> Response {
+pub async fn tb_device_token(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    body: Bytes,
+) -> Response {
     let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let device = v["device_code"].as_str().unwrap_or_default().to_owned();
-    let mut all = TB_DEVICE.lock().unwrap();
-    let Some(polls) = all.get_or_insert_with(HashMap::new).get_mut(&device) else {
+    let mut all = shared.debrid_torrents.tb_device.lock().unwrap();
+    let Some(polls) = all.get_mut(&device) else {
         return tb_error(StatusCode::BAD_REQUEST, "ITEM_NOT_FOUND");
     };
     *polls += 1;
@@ -628,7 +689,11 @@ pub async fn tb_hosters() -> Response {
 }
 
 /// `POST /tb/v1/api/webdl/createwebdownload` (`link`).
-pub async fn tb_web_create(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn tb_web_create(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let Some(premium) = tb_premium(&headers) else {
         return tb_bad_token();
     };
@@ -644,11 +709,12 @@ pub async fn tb_web_create(headers: HeaderMap, body: Bytes) -> Response {
     if !premium {
         return tb_error(StatusCode::FORBIDDEN, "PLAN_RESTRICTED_FEATURE");
     }
-    let id = tb_next();
-    TB_WEB
+    let state = &shared.debrid_torrents;
+    let id = tb_next(state);
+    state
+        .tb_web
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
         .insert(id, (0, size, name, direct, link.to_string()));
     tb_ok(json!({"hash": "h", "webdownload_id": id, "auth_id": "a"}))
 }
@@ -670,6 +736,7 @@ fn tb_item(id: u64, name: &str, polls: u32, dead: bool, files: Vec<Value>) -> Va
 
 /// `GET /tb/v1/api/{webdl,torrents}/mylist?id=`.
 pub async fn tb_list(
+    AxumState(shared): AxumState<Arc<Shared>>,
     headers: HeaderMap,
     Path(kind): Path<String>,
     Query(q): Query<HashMap<String, String>>,
@@ -677,10 +744,10 @@ pub async fn tb_list(
     if tb_premium(&headers).is_none() {
         return tb_bad_token();
     }
+    let state = &shared.debrid_torrents;
     let id: u64 = q.get("id").and_then(|i| i.parse().ok()).unwrap_or(0);
     if kind == "webdl" {
-        let mut all = TB_WEB.lock().unwrap();
-        let all = all.get_or_insert_with(HashMap::new);
+        let mut all = state.tb_web.lock().unwrap();
         // No id: the whole list, each with the link it was made from.
         if !q.contains_key("id") {
             if all.is_empty() {
@@ -703,11 +770,12 @@ pub async fn tb_list(
         let files = vec![json!({"id": 0, "name": name, "short_name": name, "size": size})];
         return tb_ok(tb_item(id, name, *polls, false, files));
     }
-    let Some((polls, dead)) = poll(&id.to_string(), "tb") else {
+    let Some((polls, dead)) = poll(state, &id.to_string(), "tb") else {
         return tb_not_found();
     };
-    let Some((name, list)) = with(|m| m.get(&id.to_string()).map(|t| (t.name.clone(), files(t))))
-    else {
+    let Some((name, list)) = with(state, |m| {
+        m.get(&id.to_string()).map(|t| (t.name.clone(), files(t)))
+    }) else {
         return tb_not_found();
     };
     let files = list
@@ -723,6 +791,7 @@ pub async fn tb_list(
 
 /// `GET /tb/v1/api/{webdl,torrents}/requestdl?token=&<id>=&file_id=&redirect=false`.
 pub async fn tb_requestdl(
+    AxumState(shared): AxumState<Arc<Shared>>,
     headers: HeaderMap,
     Path(kind): Path<String>,
     Query(q): Query<HashMap<String, String>>,
@@ -734,6 +803,7 @@ pub async fn tb_requestdl(
         // MDM always asks for the link itself: a redirect puts the key in the download's address.
         return tb_error(StatusCode::BAD_REQUEST, "INVALID_OPTION");
     }
+    let state = &shared.debrid_torrents;
     let file: usize = q.get("file_id").and_then(|i| i.parse().ok()).unwrap_or(0);
     let id_name = if kind == "webdl" {
         "web_id"
@@ -742,24 +812,29 @@ pub async fn tb_requestdl(
     };
     let id: u64 = q.get(id_name).and_then(|i| i.parse().ok()).unwrap_or(0);
     if kind == "webdl" {
-        let all = TB_WEB.lock().unwrap();
-        return match all.as_ref().and_then(|m| m.get(&id)) {
+        let all = state.tb_web.lock().unwrap();
+        return match all.get(&id) {
             Some((_, _, _, direct, _)) => tb_ok(json!(direct)),
             None => tb_not_found(),
         };
     }
-    match with(|m| m.get(&id.to_string()).map(files)).and_then(|l| l.into_iter().nth(file)) {
+    match with(state, |m| m.get(&id.to_string()).map(files)).and_then(|l| l.into_iter().nth(file))
+    {
         Some((path, size, _)) => tb_ok(json!(direct_link(&headers, &path, size))),
         None => tb_not_found(),
     }
 }
 
 /// `POST /tb/v1/api/torrents/createtorrent` (`magnet`).
-pub async fn tb_torrent_create(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn tb_torrent_create(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if tb_premium(&headers).is_none() {
         return tb_bad_token();
     }
-    match field(&form(&body), "magnet").and_then(|m| add("tb", &m)) {
+    match field(&form(&body), "magnet").and_then(|m| add(&shared.debrid_torrents, "tb", &m)) {
         Some((id, _, hash)) => tb_ok(
             json!({"hash": hash, "torrent_id": id.parse::<u64>().unwrap_or(0), "auth_id": "a"}),
         ),
@@ -769,7 +844,11 @@ pub async fn tb_torrent_create(headers: HeaderMap, body: Bytes) -> Response {
 
 /// `POST /tb/v1/api/{webdl/controlwebdownload,torrents/controltorrent}`, JSON
 /// `{"<webdl_id|torrent_id>": id, "operation": "delete"}`.
-pub async fn tb_control(headers: HeaderMap, body: Bytes) -> Response {
+pub async fn tb_control(
+    AxumState(shared): AxumState<Arc<Shared>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if tb_premium(&headers).is_none() {
         return tb_bad_token();
     }
@@ -783,13 +862,9 @@ pub async fn tb_control(headers: HeaderMap, body: Bytes) -> Response {
     else {
         return tb_error(StatusCode::BAD_REQUEST, "MISSING_REQUIRED_OPTION");
     };
-    let torrent = with(|m| m.remove(&id.to_string())).is_some();
-    let web = TB_WEB
-        .lock()
-        .unwrap()
-        .as_mut()
-        .and_then(|m| m.remove(&id))
-        .is_some();
+    let state = &shared.debrid_torrents;
+    let torrent = with(state, |m| m.remove(&id.to_string())).is_some();
+    let web = state.tb_web.lock().unwrap().remove(&id).is_some();
     if torrent || web {
         tb_ok(Value::Null)
     } else {

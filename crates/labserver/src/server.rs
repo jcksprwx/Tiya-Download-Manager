@@ -297,6 +297,8 @@ pub(crate) struct Shared {
     pub(crate) drive_uuids: Mutex<HashSet<String>>,
     /// The fake LuluStream's form posts, per video code (`lulustream`).
     pub(crate) lulu_posts: Mutex<HashMap<String, u32>>,
+    /// Per-server fake debrid torrent and TorBox state (`debrid_torrents`).
+    pub(crate) debrid_torrents: crate::debrid_torrents::State,
     files: Option<std::path::PathBuf>,
     /// Over HTTPS: each connection's ClientHello, browser-like or not (`LogEntry::browser_tls`),
     /// by the client's address.
@@ -448,6 +450,7 @@ impl LabServer {
             on_log: cfg.on_log,
             drive_uuids: Mutex::default(),
             lulu_posts: Mutex::default(),
+            debrid_torrents: Default::default(),
             files: cfg.files,
             browser_tls: Mutex::default(),
             link_free: Mutex::new(Instant::now()),
