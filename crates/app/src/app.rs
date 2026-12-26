@@ -748,7 +748,7 @@ enum Cmd {
     ToggleAlwaysDark,
     /// View → Appearance (Light / Dark / System).
     Appearance(crate::theme::AppearanceMode),
-    /// View → Density (hompact / homfortable).
+    /// View → Density (Compact / Comfortable).
     Density(crate::settings::Density),
     /// View → Theme → custom accent color...
     AccentDialog,
@@ -15190,7 +15190,7 @@ impl App {
         )
     }
 
-    /// View -> Density: hompact / homfortable.
+    /// View -> Density: Compact / Comfortable.
     fn density_menu(&self) -> MenuEntry<Cmd> {
         use crate::settings::Density;
         use MenuEntry::{Radio, Sub};
@@ -15200,13 +15200,13 @@ impl App {
             true,
             vec![
                 Radio(
-                    "ho&mpact",
+                    "Co&mpact",
                     Cmd::Density(Density::Compact),
                     true,
                     cur == Density::Compact,
                 ),
                 Radio(
-                    "hom&fortable",
+                    "Com&fortable",
                     Cmd::Density(Density::Comfortable),
                     true,
                     cur == Density::Comfortable,
