@@ -82,6 +82,7 @@ const INITIAL_PIECE: u64 = 64 * 1024;
 /// sooner than PREEMPT_MIN).
 const PREEMPT_TTFB: u32 = 2;
 const PREEMPT_MIN: Duration = Duration::from_millis(20);
+const STALL_AFTER: Duration = Duration::from_secs(2);
 /// The most connections a download offers to use (IDM's ceiling too).
 pub const MAX_CONNECTIONS: u32 = 32;
 /// The most connections once the user allows more than `MAX_CONNECTIONS` (issue #12); the
@@ -2808,6 +2809,11 @@ impl Ctx {
             .unwrap_or_else(|| self.target())
     }
 
+    fn answered_in(&self, took: Duration) {
+        let preempt = (took * PREEMPT_TTFB).max(PREEMPT_MIN);
+        self.shared.with_planner(|p| p.set_preempt_after(preempt));
+    }
+
     /// Whether mirror `i` is still in use (`mirrors::Slot::in_use`).
     fn mirror_in_use(&self, i: usize) -> bool {
         self.shared
@@ -3980,6 +3986,7 @@ async fn run_fresh(
     let size = if let Some(size) = size {
         let mut planner = Planner::new(size, opts.min_split);
         planner.set_preempt_after(preempt_after);
+        planner.set_stall_after(STALL_AFTER);
         *shared.planner.lock().unwrap() = Some(planner);
         let mut saved = ResumeState::new(
             req.url.clone(),
@@ -4259,6 +4266,7 @@ async fn run_fresh_ftp(
     let size = if let Some(size) = size {
         let mut planner = Planner::new(size, opts.min_split);
         planner.set_preempt_after(preempt_after);
+        planner.set_stall_after(STALL_AFTER);
         *shared.planner.lock().unwrap() = Some(planner);
         // No password on disk: whoever resumes gives the login again.
         let url = crate::ftp::without_password(&req.url);
@@ -4511,6 +4519,7 @@ async fn run_resume(
     let mut planner = Planner::resume(saved.size, opts.min_split, &saved.segments)
         .map_err(|_| bad("segments do not cover the file"))?;
     planner.set_preempt_after(PREEMPT_MIN);
+    planner.set_stall_after(STALL_AFTER);
     *shared.planner.lock().unwrap() = Some(planner);
     {
         let mut v = shared.view.lock().unwrap();
@@ -7205,7 +7214,9 @@ enum Received {
 /// first answer, which costs nothing, else by comparing what is on disk with it.
 async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
     if target.mirror.is_some() {
+        let asked = std::time::Instant::now();
         let body = request_mirror(ctx, target, from, to).await?;
+        ctx.answered_in(asked.elapsed());
         return Ok(body);
     }
     // Another connection may have found the address ended and gone on to the next one.
@@ -7479,6 +7490,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
                 if from > 0 {
                     ctx.learn_ranges(true);
                 }
+                ctx.answered_in(asked.elapsed());
                 Ok(PartAnswer {
                     body: Body::Ftp(t),
                     same: false,
@@ -7656,6 +7668,8 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
     }
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
+    // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.
+    ctx.answered_in(took);
     Ok(PartAnswer {
         body,
         same,
