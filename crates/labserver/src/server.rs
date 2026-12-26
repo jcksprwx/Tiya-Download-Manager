@@ -502,6 +502,7 @@ impl LabServer {
             .route("/idx/{style}/{*rest}", get(index))
             // ZIPs whose files are taken out one by one (#1775, `zip`).
             .route("/zip/{name}", get(zipped))
+            .route("/zipgen/{size}/{name}", get(zipped_of_size))
             // A fake GitHub: its API rate limited, its release pages (#1337, `github`).
             .route("/gh/api/{*rest}", get(crate::github::api))
             .route(
@@ -1511,6 +1512,39 @@ async fn zipped(
         shared.record(entry, 404, "error");
         return (StatusCode::NOT_FOUND, "no such ZIP\n").into_response();
     };
+    send_zip(&shared, entry, method, query, data)
+}
+
+async fn zipped_of_size(
+    State(shared): State<Arc<Shared>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    method: Method,
+    Path((size, name)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let entry = shared.begin(
+        peer,
+        &method,
+        format!("/zipgen/{size}/{name}"),
+        query.clone(),
+        &headers,
+        &[],
+    );
+    let Some(data) = crate::content::parse_size(&size).and_then(crate::zip::sized) else {
+        shared.record(entry, 404, "error");
+        return (StatusCode::NOT_FOUND, "no ZIP of that size\n").into_response();
+    };
+    send_zip(&shared, entry, method, query, &data)
+}
+
+fn send_zip(
+    shared: &Shared,
+    entry: LogEntry,
+    method: Method,
+    query: Option<String>,
+    data: &[u8],
+) -> Response {
     let asked = Faults::parse(query.as_deref().unwrap_or("")).unwrap_or_default();
     let ranges = shared.faults().overridden_by(&asked).no_range != Some(true);
     let size = data.len() as u64;

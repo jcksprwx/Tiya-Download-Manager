@@ -1712,7 +1712,7 @@ impl Looks {
             own.extend(crate::pieces::files_in(folder));
         }
         for (rest, part) in after_stem(&listing.files, &prefix) {
-            let alone = (rest.strip_suffix(".mdm.part")).is_some_and(|ext| MEDIA.contains(&ext));
+            let alone = rest.strip_suffix(".tdm.part").or_else(|| rest.strip_suffix(".mdm.part")).is_some_and(|ext| MEDIA.contains(&ext));
             let state = state::state_path(&part.with_extension("").with_extension(""));
             if alone
                 && !own.contains(part)
