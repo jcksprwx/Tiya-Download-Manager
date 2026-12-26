@@ -311,6 +311,11 @@ egui_glow = { git = "https://github.com/anefzaoui/egui.git", rev = "249819b7e9b3
 egui-wgpu = { git = "https://github.com/anefzaoui/egui.git", rev = "249819b7e9b37c515f1d13e15a92f1961ed7d886" }
 egui_extras = { git = "https://github.com/anefzaoui/egui.git", rev = "249819b7e9b37c515f1d13e15a92f1961ed7d886" }
 eframe = { git = "https://github.com/anefzaoui/egui.git", rev = "249819b7e9b37c515f1d13e15a92f1961ed7d886" }
+# AccessKit's Windows adapter 0.35.2 (branch mdm-windows-refused-events): what Windows refuses is
+# no longer a panic (#3656; AccessKit/accesskit#912).
+accesskit = { git = "https://github.com/anefzaoui/accesskit.git", rev = "720b909ce7082f12d83edd4841c18aef3c0790ef" }
+accesskit_consumer = { git = "https://github.com/anefzaoui/accesskit.git", rev = "720b909ce7082f12d83edd4841c18aef3c0790ef" }
+accesskit_windows = { git = "https://github.com/anefzaoui/accesskit.git", rev = "720b909ce7082f12d83edd4841c18aef3c0790ef" }
 # winit: storytold's craft fork at a517b38 with two changes, from the owner's fork (branch
 # fix/wayland-hide-unmaps). On Windows, `TaskbarCreated` no longer holds the window-state lock
 # across Explorer's COM call, where a second `TaskbarCreated` re-entered and hung the window thread
