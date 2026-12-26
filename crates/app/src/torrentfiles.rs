@@ -711,6 +711,7 @@ mod tests {
 
     fn spec_of(files: Option<Vec<usize>>, priorities: Vec<u8>) -> crate::torrents::TorrentSpec {
         crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files,

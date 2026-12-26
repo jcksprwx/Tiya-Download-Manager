@@ -892,6 +892,7 @@ enum RssEvent {
         rule: u64,
         feed: u64,
         title: String,
+        /// The article gave a magnet link, not a .torrent's address.
         from_magnet: bool,
         res: Result<tdm_torrent::Meta, String>,
     },
@@ -2931,6 +2932,21 @@ fn file_icon(name: &str) -> IconKey {
     }
 }
 
+/// Where a download comes from, as the Source column says it (one of its filter's values).
+fn source(it: &Item) -> &'static str {
+    if it.torrent.as_ref().is_some_and(|t| t.from_magnet) {
+        // i18n: where a download comes from: a magnet link (BitTorrent; shown on a small colored label)
+        "Magnet"
+    } else if it.torrent.is_some() || it.remote.is_some() {
+        // A torrent through a debrid account is a torrent too (#44).
+        // i18n: where a download comes from: BitTorrent (shown on a small colored label)
+        "Torrent"
+    } else {
+        // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
+        "Web"
+    }
+}
+
 fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -2965,7 +2981,14 @@ fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
         ),
         // Added: the order of addition itself (ids only grow), exact even without a time.
         list::ADDED => (it.id as f64, String::new()),
-        list::SOURCE => (f64::from(u8::from(it.torrent.is_some())), String::new()),
+        list::SOURCE => (
+            match source(it) {
+                "Web" => 0.0,
+                "Torrent" => 1.0,
+                _ => 2.0,
+            },
+            String::new(),
+        ),
         // A torrent's upload, its peers, and its share ratio (not the text: "10" would come
         // before "9"). Anything but a torrent, and a torrent that has taken nothing, sorts as
         // zero.
@@ -3920,13 +3943,7 @@ impl App {
                 .map_or(String::new(), model::date_text),
             7 => it.error.clone().unwrap_or_else(|| it.description.clone()),
             list::ADDED => it.added.as_deref().map_or(String::new(), model::date_text),
-            // A torrent through a debrid account is a torrent too (#44).
-            list::SOURCE if it.torrent.is_some() || it.remote.is_some() => {
-                // i18n: where a download comes from: BitTorrent (shown on a small colored label)
-                "Torrent".into()
-            }
-            // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
-            list::SOURCE => "Web".into(),
+            list::SOURCE => source(it).into(),
             // A torrent's own numbers (#357): the peers it has, what it gave back against what
             // it took (as the General tab works it out), what it sends.
             list::PEERS => it
@@ -8383,8 +8400,6 @@ impl App {
         }
     }
 
-<<<<<<< HEAD
-=======
     /// A torrent's info hash was copied (#2738): Add torrent opens with its magnet link. Not when
     /// copied links aren't offered or magnet links are another program's, not for a torrent in
     /// the list, and not when a debrid account takes the torrents: it would get this one with
@@ -8398,7 +8413,7 @@ impl App {
 
     /// Whether a copied info hash is offered, by its magnet link ([`App::offer_copied_hash`]).
     fn offers_hash(&self, magnet: &str) -> bool {
-        let hash = mdm_torrent::trackers::magnet_hash(magnet);
+        let hash = tdm_torrent::trackers::magnet_hash(magnet);
         self.settings.clipboard_autostart
             && !self.settings.torrent_no_magnets
             && self.torrent_account().is_none()
@@ -8546,7 +8561,6 @@ impl App {
         self.dirty = true;
     }
 
->>>>>>> c90350de (Torrents: add one from its info hash alone (#3792))
     /// Open (or bring back) the File Properties of a download.
     fn properties(&mut self, id: u64) {
         if self.properties.iter().any(|p| p.id == id) {
@@ -10791,6 +10805,7 @@ impl App {
                 item.file_name = meta.name.clone();
             }
             item.torrent = Some(crate::torrents::TorrentSpec {
+                from_magnet: add.from_magnet,
                 ownership: Some(ownership),
                 hash: meta.info_hash.clone(),
                 files: add.files.clone(),
@@ -11011,8 +11026,10 @@ impl App {
             self.rss_events.clone(),
         );
         self.rt.spawn(async move {
+            let magnet = tdm_torrent::Source::magnet(&article.torrent);
+            let from_magnet = magnet.is_some();
             let res = async {
-                let src = match tdm_torrent::Source::magnet(&article.torrent) {
+                let src = match magnet {
                     Some(m) => m,
                     None => match remote_parts {
                         Some(remote) => {
@@ -24854,6 +24871,7 @@ mod deferred_rename_guard_tests {
         let dir = tempfile::tempdir().unwrap();
         let mut item = test_item(1, dir.path().to_owned());
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -24916,6 +24934,7 @@ mod deferred_rename_guard_tests {
 
         let mut single_torrent = test_item(3, downloads.join("ubuntu.iso"));
         single_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             folder: downloads.clone(),
@@ -24939,6 +24958,7 @@ mod deferred_rename_guard_tests {
         std::fs::create_dir_all(&pack_dir).unwrap();
         let mut folder_torrent = test_item(4, pack_dir.clone());
         folder_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "fedcba9876543210fedcba9876543210fedcba98".into(),
             folder: pack_dir,
@@ -29514,6 +29534,7 @@ mod move_unfinished_tests {
         );
         let mut torrent = stopped(2, &dir.path().join("t"));
         torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -30254,6 +30275,7 @@ mod finished_torrent_files_tests {
         );
         (item.status, item.size, item.downloaded) = (Status::Complete, Some(100), 100);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash,
             files: Some(vec![0]),
             folder: dir.join("set"),
@@ -31012,6 +31034,7 @@ mod tracker_remove_tests {
         let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
         let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash: HASH.into(),
             files: None,
             folder: dir.join("t"),

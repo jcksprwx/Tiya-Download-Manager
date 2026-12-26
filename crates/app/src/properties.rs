@@ -779,6 +779,7 @@ mod tests {
 
     fn torrent_spec() -> crate::torrents::TorrentSpec {
         crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             files: None,

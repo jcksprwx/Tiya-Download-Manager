@@ -19,7 +19,7 @@ branches and the category or queue you were looking at.
 
 | Column | What it shows |
 |---|---|
-| **Source** | **Web** (a web server) or **Torrent**. |
+| **Source** | **Web** (a web server), **Torrent** (added from a `.torrent` file) or **Magnet** (a torrent added from a magnet link). |
 | **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or TDM's where the system has none. |
 | **Q** | A queue icon when the download is in a queue. |
 | **Size** | The file's size, when the server told it. |
