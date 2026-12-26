@@ -134,6 +134,8 @@ struct Node {
     /// of its chosen files are Normal). A file left out has neither.
     high: u32,
     max: u32,
+    /// How many of its files the excluded file names leave out (a file: 0 or 1), chosen or not.
+    excluded: u32,
     open: bool,
 }
 
@@ -317,6 +319,7 @@ impl FileTree {
                 on_bytes: if on { bytes } else { 0 },
                 high: u32::from(on && level == FilePriority::High.level()),
                 max: u32::from(on && level >= FilePriority::Maximum.level()),
+                excluded: 0,
                 open: false,
             });
             stack.extend(n.kids.iter().rev().map(|&k| (k, id, depth + 1)));
@@ -498,6 +501,41 @@ impl FileTree {
             (_, 0, _, 0) => Some(FilePriority::High),
             (_, 0, 0, _) => Some(FilePriority::Maximum),
             _ => None,
+        }
+    }
+
+    /// The excluded file names (#2738) leave out these files, by their index in the torrent:
+    /// while they are unticked, their rows say Excluded ([`Self::left_out_by_name`]).
+    pub fn mark_excluded(&mut self, files: impl IntoIterator<Item = usize>) {
+        for n in &mut self.nodes {
+            n.excluded = 0;
+        }
+        for f in files {
+            if let Some(&m) = self.by_file.get(&f) {
+                self.nodes[m as usize].excluded = 1;
+            }
+        }
+        for m in (0..self.nodes.len()).rev() {
+            let (p, k) = (self.nodes[m].parent, self.nodes[m].excluded);
+            if p != TOP {
+                self.nodes[p as usize].excluded += k;
+            }
+        }
+    }
+
+    /// Whether node `m` is left out by its name: a file the excluded names leave out that isn't
+    /// ticked, or a folder with only such files in it.
+    pub fn left_out_by_name(&self, m: u32) -> bool {
+        let n = &self.nodes[m as usize];
+        n.files > 0 && n.excluded == n.files && n.on_files == 0
+    }
+
+    /// Node `m`'s priority as its row says it: Excluded for one left out by its name.
+    pub fn priority_text(&self, m: u32) -> &'static str {
+        if self.left_out_by_name(m) {
+            excluded_label()
+        } else {
+            priority_label(self.priority(m))
         }
     }
 
@@ -971,4 +1009,10 @@ pub fn priority_label(p: Option<FilePriority>) -> &'static str {
         // i18n: a torrent folder's download priority when its files have different ones
         None => crate::i18n::t("Mixed"),
     }
+}
+
+/// Said in place of Skip for a file left out by its name.
+pub fn excluded_label() -> &'static str {
+    // i18n: a torrent file in place of its download priority: not downloaded, because its name is in the user's list of excluded file names (Add torrent → Excluded names)
+    crate::i18n::t("Excluded")
 }

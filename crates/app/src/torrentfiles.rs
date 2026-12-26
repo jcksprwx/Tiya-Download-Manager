@@ -32,6 +32,8 @@ pub struct TorrentFiles {
     heading: String,
     /// The files as a folder tree with search (filetreeview.rs), made once they are drawn.
     view: Option<crate::filetreeview::FileTreeView>,
+    /// The excluded file names (#2738): the files they name, left out, are marked.
+    excluded: std::sync::Arc<crate::filematch::Excluded>,
     /// Read the files again (a rename was done): set by the app.
     pub reload: bool,
     /// What reading them again takes.
@@ -138,11 +140,18 @@ impl TorrentFiles {
             pending: None,
             levels: spec.priorities.clone(),
             view: None,
+            excluded: Default::default(),
             reload: false,
             source,
             renaming: None,
             asked: None,
         })
+    }
+
+    /// The excluded file names (#2738), to mark the files they name.
+    pub fn with_excluded(mut self, names: std::sync::Arc<crate::filematch::Excluded>) -> Self {
+        self.excluded = names;
+        self
     }
 
     /// `/show torrent-files:rename[:<name>]` (the screenshots, and a rename made without the
@@ -173,7 +182,7 @@ impl TorrentFiles {
             }
             if let Some(view) = &mut self.view {
                 let levels = view.tree.priorities();
-                let mut tree = build_tree(&self.rows, &levels);
+                let mut tree = build_tree(&self.rows, &levels, &self.excluded);
                 tree.open_to(2);
                 view.replace(tree);
             }
@@ -216,7 +225,7 @@ impl TorrentFiles {
                 let id = self.id;
                 let view = self.view.get_or_insert_with(|| {
                     let mut view = crate::filetreeview::FileTreeView::new(
-                        build_tree(&self.rows, &self.levels),
+                        build_tree(&self.rows, &self.levels, &self.excluded),
                         format!("torrent-files-{id}"),
                     );
                     view.tree.open_to(2);
@@ -365,8 +374,12 @@ impl TorrentFiles {
 
 /// The tree of `rows` (padding files are left out when the rows are read), each chosen file
 /// with its priority level from `levels`; one file always stays chosen.
-fn build_tree(rows: &[FileRow], levels: &[u8]) -> crate::filetree::FileTree {
-    crate::filetree::FileTree::new(
+fn build_tree(
+    rows: &[FileRow],
+    levels: &[u8],
+    excluded: &crate::filematch::Excluded,
+) -> crate::filetree::FileTree {
+    let mut tree = crate::filetree::FileTree::new(
         rows.iter().map(|(i, f, on, _)| crate::filetree::Entry {
             index: *i,
             path: f.path.to_string_lossy().into_owned(),
@@ -376,7 +389,13 @@ fn build_tree(rows: &[FileRow], levels: &[u8]) -> crate::filetree::FileTree {
             padding: f.padding,
         }),
         true,
-    )
+    );
+    tree.mark_excluded(
+        rows.iter()
+            .filter(|r| excluded.excludes(&r.1.path))
+            .map(|r| r.0),
+    );
+    tree
 }
 
 impl TorrentFiles {
@@ -524,6 +543,9 @@ pub struct FilesTab {
     view: Option<crate::filetreeview::FileTreeView>,
     /// What the tree shows: each file's index, whether it is chosen, and its level.
     seen: Vec<(usize, bool, u8)>,
+    /// The excluded file names (#2738), and those the tree was marked with.
+    pub excluded: std::sync::Arc<crate::filematch::Excluded>,
+    marked: std::sync::Arc<crate::filematch::Excluded>,
 }
 
 impl FilesTab {
@@ -542,8 +564,12 @@ impl FilesTab {
         for (row, w) in rows.iter_mut().zip(&wanted) {
             row.2 = w.1;
         }
-        if self.view.is_none() || self.seen != wanted {
-            let mut tree = build_tree(&rows, &spec.priorities);
+        if self.view.is_none()
+            || self.seen != wanted
+            || !std::sync::Arc::ptr_eq(&self.excluded, &self.marked)
+        {
+            self.marked = self.excluded.clone();
+            let mut tree = build_tree(&rows, &spec.priorities, &self.excluded);
             tree.open_to(2);
             match &mut self.view {
                 Some(view) => view.replace(tree),

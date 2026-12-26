@@ -26,6 +26,7 @@ mod dropread;
 mod droptarget;
 mod edition;
 mod errors;
+mod excludednames;
 mod extension;
 mod extractq;
 mod fileclip;

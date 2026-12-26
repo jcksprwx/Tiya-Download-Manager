@@ -1384,12 +1384,11 @@ fn folder_has_untracked_item_files(item: &Item) -> bool {
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|b| tdm_torrent::files_from_bytes(&b).ok());
         if let Some(entries) = manifest {
+            let on = crate::torrents::chosen_flags(spec.files.as_deref(), entries.len());
             let allowed: Vec<PathBuf> = entries
                 .into_iter()
                 .enumerate()
-                .filter(|(i, f)| {
-                    f.padding || spec.files.as_ref().is_none_or(|chosen| chosen.contains(i))
-                })
+                .filter(|(i, f)| f.padding || on[*i])
                 .map(|(_, f)| item.dest.join(f.path))
                 .collect();
             return crate::deferred_rename::folder_has_untracked_files(&item.dest, &allowed);
@@ -2048,6 +2047,8 @@ pub struct App {
     /// Download a gallery (#58).
     gallery_dlg: Option<crate::gallerydlg::GalleryDialog>,
     torrent_dlg: Option<crate::torrentdlg::TorrentDialog>,
+    /// The excluded file names as the windows over a torrent's files read them (#2738).
+    excluded_names: crate::excludednames::Kept,
     /// Magnet links and .torrents handed over while Add torrent was open (#507), oldest first:
     /// each opens in Add torrent when the one before it closes.
     torrent_waiting: std::collections::VecDeque<(String, Option<crate::torrents::Remote>)>,
@@ -3430,6 +3431,7 @@ impl App {
             lookups: Default::default(),
             gallery_dlg: None,
             torrent_dlg: None,
+            excluded_names: Default::default(),
             torrent_waiting: Default::default(),
             torrent_closed: false,
             torrent_settings: None,
@@ -10217,7 +10219,18 @@ impl App {
                 })
         {
             let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
-            self.add_remote_torrent(magnet, dir, Category::Torrents, true, None, None, None);
+            // Its files aren't known here: the service's list goes by the excluded names (#2738).
+            let excluded = self.settings.torrent_excluded.clone();
+            self.add_remote_torrent(
+                magnet,
+                dir,
+                Category::Torrents,
+                true,
+                None,
+                None,
+                None,
+                excluded,
+            );
             self.show_window(ctx);
             return;
         }
@@ -10264,7 +10277,8 @@ impl App {
 
     /// A torrent through the debrid account (#44): a row whose files come over HTTP once the
     /// service has them, into `dir` (a torrent of several files in a folder of its own there).
-    /// `files`: the paths ticked in Add torrent (None: all), `size` theirs when known.
+    /// `files`: the paths ticked in Add torrent (None: all), `size` theirs when known;
+    /// `excluded`: the excluded file names, for one whose files nobody saw.
     #[allow(clippy::too_many_arguments)]
     fn add_remote_torrent(
         &mut self,
@@ -10275,6 +10289,7 @@ impl App {
         renamed: Option<String>,
         files: Option<Vec<String>>,
         size: Option<u64>,
+        excluded: Vec<String>,
     ) {
         let Some((account, service)) = self.torrent_account() else {
             return;
@@ -10325,6 +10340,7 @@ impl App {
                 folder: dir,
                 renamed,
                 files,
+                excluded,
             });
         }
         self.selection.set(id);
@@ -10362,6 +10378,7 @@ impl App {
                 folder: spec.folder.clone(),
                 renamed: spec.renamed.clone(),
                 files: spec.files.clone(),
+                skip: crate::excludednames::skip(&spec.excluded),
                 net,
                 poll: std::time::Duration::from_secs(5),
             },
@@ -10506,6 +10523,7 @@ impl App {
                 renamed,
                 files,
                 Some(size).filter(|s| *s > 0),
+                Vec::new(),
             );
             return None;
         }
@@ -10562,15 +10580,14 @@ impl App {
             ));
             return None;
         }
+        let on = crate::torrents::chosen_flags(add.files.as_deref(), meta.files.len());
         let preexisting =
             if dest == folder && crate::deferred_rename::folder_has_any_entries(&folder) {
                 let allowed: Vec<PathBuf> = meta
                     .files
                     .iter()
                     .enumerate()
-                    .filter(|(i, f)| {
-                        f.padding || add.files.as_ref().is_none_or(|chosen| chosen.contains(i))
-                    })
+                    .filter(|(i, f)| f.padding || on[*i])
                     .map(|(_, f)| folder.join(&f.path))
                     .collect();
                 crate::deferred_rename::folder_has_untracked_files(&folder, &allowed)
@@ -10581,7 +10598,7 @@ impl App {
             .files
             .iter()
             .enumerate()
-            .filter(|(i, f)| !f.padding && add.files.as_ref().is_none_or(|c| c.contains(i)))
+            .filter(|(i, f)| !f.padding && on[*i])
             .map(|(_, f)| f.size)
             .sum();
         let direct = !add.create_subfolder && meta.files.iter().filter(|f| !f.padding).count() > 1;
@@ -10947,17 +10964,9 @@ impl App {
             return;
         }
         // Excluded names (#2696): their files left out; none left, not added.
-        let chosen =
-            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
-        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
-            chosen
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| **c)
-                .map(|(i, _)| i)
-                .collect::<Vec<_>>()
-        });
-        if files.as_ref().is_some_and(Vec::is_empty) {
+        let Some((files, left_out)) =
+            crate::excludednames::Taken::of(&self.settings.torrent_excluded, &meta.files).files()
+        else {
             tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
             self.rss.note(
                 now,
@@ -10969,7 +10978,7 @@ impl App {
             );
             self.save_rss();
             return;
-        }
+        };
         let hash = meta.info_hash.clone();
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
@@ -11018,6 +11027,9 @@ impl App {
                     ("feed", &crate::i18n::isolate(&feed)),
                 ],
             ));
+            if let Some(note) = crate::excludednames::note(left_out) {
+                item.note(note);
+            }
         }
     }
 
@@ -12075,11 +12087,23 @@ impl App {
                 );
                 continue;
             }
+            // The excluded names' files stay out, as nobody ticks them here (#2738).
+            let taken = crate::excludednames::Taken::of(
+                &self.settings.torrent_excluded,
+                &meta.files,
+            );
+            let (files, left_out) = match taken.files() {
+                Some(t) => t,
+                None => {
+                    tracing::warn!("{}: not added: every file excluded", meta.name);
+                    continue;
+                }
+            };
             let id = self.add_torrent(crate::torrentdlg::TorrentAdd {
                 existing: Vec::new(),
                 meta,
                 dir,
-                files: None,
+                files,
                 category,
                 start_now: queue.is_none() || start,
                 from_magnet,
@@ -12089,6 +12113,11 @@ impl App {
                 queue,
                 quiet: true,
             });
+            if let (Some(note), Some(id)) = (crate::excludednames::note(left_out), id)
+                && let Some(i) = self.item(id)
+            {
+                i.note(note);
+            }
             if let (Some(g), Some(id)) = (group, id)
                 && let Some(i) = self.item(id)
             {
@@ -13279,7 +13308,9 @@ impl App {
             Cmd::TorrentFiles => {
                 if let Some(item) = target.and_then(|id| self.items.iter().find(|i| i.id == id)) {
                     self.torrent_files =
-                        crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                        crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host).map(|w| {
+                            w.with_excluded(self.excluded_names.of(&self.settings.torrent_excluded))
+                        });
                 }
             }
             Cmd::TorrentWindow => {
@@ -18160,9 +18191,10 @@ impl App {
         }
     }
 
-    /// A watched folder's .torrent, looked up, added without asking: every file, to the
-    /// Torrents category's folder, started. Not when the list has it, or files of its names are
-    /// already in the folder (#40: nothing is written into them unasked); what stops it is said.
+    /// A watched folder's .torrent, looked up, added without asking: every file but the excluded
+    /// names', to the Torrents category's folder, started. Not when the list has it, or files of
+    /// its names are already in the folder (#40: nothing is written into them unasked); what
+    /// stops it is said.
     fn watch_add(&mut self, path: &std::path::Path, res: Result<tdm_torrent::Meta, String>) {
         let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
         let why = match res {
@@ -18173,13 +18205,22 @@ impl App {
             }
             Ok(meta) => {
                 let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
-                if meta.existing_in(&dir).is_empty() {
+                let taken =
+                    crate::excludednames::Taken::of(&self.settings.torrent_excluded, &meta.files)
+                        .files();
+                if !meta.existing_in(&dir).is_empty() {
+                    crate::i18n::fmt(
+                        // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+                        crate::i18n::t("files of its names are already in {folder}"),
+                        &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
+                    )
+                } else if let Some((files, left_out)) = taken {
                     let hash = meta.info_hash.clone();
                     self.add_torrent(crate::torrentdlg::TorrentAdd {
                         existing: Vec::new(),
                         meta,
                         dir,
-                        files: None,
+                        files,
                         category: Category::Torrents,
                         start_now: true,
                         from_magnet: false,
@@ -18199,14 +18240,14 @@ impl App {
                             crate::i18n::t("Added from the watched folder ({file})"),
                             &[("file", &file)],
                         ));
+                        if let Some(note) = crate::excludednames::note(left_out) {
+                            item.note(note);
+                        }
                     }
                     return;
+                } else {
+                    crate::excludednames::nothing_left().to_owned()
                 }
-                crate::i18n::fmt(
-                    // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
-                    crate::i18n::t("files of its names are already in {folder}"),
-                    &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
-                )
             }
         };
         tracing::warn!("watched folder: a .torrent was not added: {why}");
@@ -19835,7 +19876,9 @@ impl App {
         for id in files_requested {
             if let Some(item) = self.items.iter().find(|i| i.id == id) {
                 self.torrent_files =
-                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host).map(|w| {
+                        w.with_excluded(self.excluded_names.of(&self.settings.torrent_excluded))
+                    });
             }
         }
         let mut hashes = Vec::new();
@@ -20714,6 +20757,7 @@ impl App {
                         p.rename_guard = None;
                     }
                 }
+                p.set_excluded(self.excluded_names.of(&self.settings.torrent_excluded));
                 actions.push((p.id, p.show(ctx, item, item.snap.as_ref())));
                 details_toggled = p.take_details_toggled().or(details_toggled);
             }

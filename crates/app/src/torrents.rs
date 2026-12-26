@@ -530,6 +530,45 @@ pub async fn read_kept(hash: &str) -> Result<Vec<u8>, String> {
     })
 }
 
+/// The torrent's largest chosen video or sound file (#1682: what Preview opens), from its own
+/// list (the .torrent kept for it): never a file of the user's beside its files. None: it has
+/// none. Each torrent's list is read once (the menu asks while it is shown).
+pub fn preview_file(spec: &TorrentSpec) -> Option<PathBuf> {
+    type Files = Vec<Option<(PathBuf, u64)>>;
+    static LISTS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Files>>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut lists = LISTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let files = lists.entry(spec.hash.clone()).or_insert_with(|| {
+        torrent_file(&spec.hash)
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| tdm_torrent::files_from_bytes(&b).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| (!f.padding).then_some((f.path, f.size)))
+            .collect()
+    });
+    let on = chosen_flags(spec.files.as_deref(), files.len());
+    files
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| on[*i])
+        .filter_map(|(_, f)| f.as_ref())
+        // Only a plain path inside the torrent's folder.
+        .filter(|(p, _)| {
+            p.components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+        })
+        .filter(|(p, _)| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(crate::model::Category::playable)
+        })
+        .max_by_key(|(_, size)| *size)
+        .map(|(p, _)| spec.folder.join(p))
+}
+
 /// A magnet link for a torrent in the list, with its trackers, from the .torrent kept for it.
 pub fn magnet_of(hash: &str) -> Option<String> {
     let bytes = std::fs::read(torrent_file(hash)?).ok()?;
@@ -3077,15 +3116,13 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
     let done = stats.file_done.clone();
     let (entries, chosen, piece_length) = t.seen_files(hash).unwrap_or_default();
     let swarm = t.seen_swarm(hash);
+    let on = chosen_flags(chosen.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
-            .map(|(i, f)| {
-                let on = chosen.as_ref().is_none_or(|c| c.contains(&i));
-                (i, f, on, done.get(i).copied().unwrap_or(0))
-            })
+            .map(|(i, f)| (i, f, on[i], done.get(i).copied().unwrap_or(0)))
             .collect(),
         piece_length,
         peers: swarm.peers,
@@ -3131,13 +3168,14 @@ fn kept_details_from(
             .collect(),
         _ => Vec::new(),
     };
+    let chosen = chosen_flags(spec.files.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
             .map(|(i, f)| {
-                let on = spec.files.as_ref().is_none_or(|c| c.contains(&i));
+                let on = chosen[i];
                 let done = match &mapped {
                     Some(m) => m.get(i).copied().unwrap_or(0).min(f.size),
                     None if complete && on => f.size,
@@ -3238,6 +3276,22 @@ pub fn url_marks_direct(url: &url::Url) -> bool {
             .any(|(k, v)| k == DIRECT_MARK && v == "direct")
 }
 
+/// Which of a torrent's `count` files are among `files` (None: all). A torrent can have tens of
+/// thousands of files with nearly all of them chosen: searching the list for each file would be
+/// a billion steps, some of them in every frame of the progress window.
+pub fn chosen_flags(files: Option<&[usize]>, count: usize) -> Vec<bool> {
+    let Some(files) = files else {
+        return vec![true; count];
+    };
+    let mut on = vec![false; count];
+    for &i in files {
+        if let Some(f) = on.get_mut(i) {
+            *f = true;
+        }
+    }
+    on
+}
+
 /// The file the list row stands for: the torrent's folder, or its one file.
 pub fn dest_for(
     meta: &tdm_torrent::Meta,
@@ -3246,11 +3300,12 @@ pub fn dest_for(
     create_subfolder: bool,
 ) -> PathBuf {
     let folder = meta.folder_in_with_subfolder(dir, create_subfolder);
+    let on = chosen_flags(files, meta.files.len());
     let chosen: Vec<&tdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     match chosen.as_slice() {
@@ -3266,11 +3321,12 @@ pub fn remote_choice(
     meta: &tdm_torrent::Meta,
     files: Option<&[usize]>,
 ) -> (Option<Vec<String>>, u64) {
+    let on = chosen_flags(files, meta.files.len());
     let ticked: Vec<&tdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     let size = ticked.iter().map(|f| f.size).sum();
@@ -3292,6 +3348,45 @@ pub fn remote_choice(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_chosen_files_as_flags() {
+        assert_eq!(super::chosen_flags(None, 3), [true; 3]);
+        assert_eq!(super::chosen_flags(Some(&[]), 2), [false; 2]);
+        // In any order, twice, or past the end.
+        assert_eq!(
+            super::chosen_flags(Some(&[3, 0, 3, 9]), 4),
+            [true, false, false, true]
+        );
+        assert!(super::chosen_flags(Some(&[1]), 0).is_empty());
+    }
+
+    #[test]
+    fn saving_a_torrent_file_copies_the_kept_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let kept = tmp.path().join("kept.torrent");
+        std::fs::write(&kept, b"d4:infod4:name1:aee").unwrap();
+        let to = tmp.path().join("chosen.torrent");
+        super::copy_kept(&kept, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"d4:infod4:name1:aee");
+        // The kept file chosen as the target stays whole.
+        super::copy_kept(&kept, &kept).unwrap();
+        assert_eq!(std::fs::read(&kept).unwrap(), b"d4:infod4:name1:aee");
+        // A folder that isn't there: an error to show, nothing made.
+        let gone = tmp.path().join("no-such-folder").join("x.torrent");
+        assert!(super::copy_kept(&kept, &gone).is_err());
+        assert!(!gone.exists());
+    }
+
+    #[test]
+    fn a_saved_torrent_file_is_named_after_the_torrent() {
+        use super::torrent_file_name as name;
+        assert_eq!(name("Open Movie Night"), "Open Movie Night.torrent");
+        assert_eq!(name("clip.mkv"), "clip.mkv.torrent");
+        assert_eq!(name("set.torrent"), "set.torrent");
+        assert!(!name("a/b\\c:d").contains(['/', '\\', ':']));
+        assert_eq!(name(""), "download.torrent");
+    }
+
     use super::*;
 
     /// A session started before the clock's first `set_config` (a magnet link Windows started
