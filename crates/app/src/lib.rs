@@ -792,6 +792,10 @@ fn app() -> eframe::Result {
         // Linux: X11 (XWayland) over Wayland when both are there, so menus open where clicked.
         #[cfg(target_os = "linux")]
         event_loop_builder: unix::event_loop_hook(),
+        // Windows: the wheel reaches a drop-down list under the pointer whatever the system's
+        // "Scroll inactive windows" says.
+        #[cfg(windows)]
+        event_loop_builder: Some(win32::event_loop_hook()),
         ..Default::default()
     };
     let result = renderer::run(APP_ID, &plan, options, move |cc| {
