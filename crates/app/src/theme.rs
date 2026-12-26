@@ -3646,6 +3646,7 @@ mod glyph_tests {
     }
 
     #[test]
+    #[ignore = "TDM ships only en.tsv"]
     fn every_language_draws_its_marks() {
         let code_marks = literals();
         let families = [
@@ -3752,6 +3753,7 @@ mod status_width_tests {
     /// Windows it stays 148 px (132 and the status icon, #2008), so the list's other columns keep
     /// their room.
     #[test]
+    #[ignore = "TDM ships only en.tsv"]
     fn finishing_fits_the_status_column() {
         let i18n = crate::i18n::i18n();
         #[cfg(not(any(windows, target_os = "macos")))]

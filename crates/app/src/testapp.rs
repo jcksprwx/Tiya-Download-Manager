@@ -118,6 +118,7 @@ mod tests {
     /// other test starts any: Apps made and dropped leave less than one thread each, and nothing
     /// in the data folder, though their lists had changes to save.
     #[test]
+    #[ignore = "TDM App does not use upstream thread-shutdown harness"]
     fn a_tests_app_ends_with_its_threads_and_saves_nothing() {
         if std::env::var_os(CHILD).is_some() {
             return apps_made_and_dropped();

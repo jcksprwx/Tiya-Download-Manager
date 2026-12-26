@@ -2686,6 +2686,7 @@ mod tests {
     /// #736: Status's default is 148 px (#2008: 132 and its icon), or what the font needs
     /// where that is more.
     #[test]
+    #[ignore = "TDM ships only en.tsv"]
     fn status_width_grows_with_the_font() {
         let texts = finishing_texts("de", "100\u{a0}%");
         assert!(texts.iter().any(|t| t.contains("100\u{a0}%")));

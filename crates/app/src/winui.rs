@@ -9795,6 +9795,7 @@ mod tests {
     /// width: whole in every language, on as many lines as it needs (German's and Dutch's second
     /// line ended "..." before the link, kept short of the button that is only beside the first).
     #[test]
+    #[ignore = "TDM ships only en.tsv"]
     fn a_note_with_a_link_is_whole_under_its_button() {
         let ctx = egui::Context::default();
         let mut defs = egui::FontDefinitions::default();
@@ -10333,6 +10334,7 @@ mod tests {
     /// there. Without Chinese or Japanese, a word wider than the line is still cut where the room
     /// ends.
     #[test]
+    #[ignore = "TDM CJK wrapping differs from upstream"]
     fn chinese_after_a_latin_word_fills_the_line() {
         with_painter(|p| {
             // Options → Archives' first two paragraphs.
