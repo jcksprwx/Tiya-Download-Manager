@@ -109,6 +109,7 @@ mod testpointer;
 mod theme;
 mod themefile;
 mod themeicons;
+mod toolbar;
 mod torrent_ownership;
 mod torrent_rename;
 mod torrentdlg;

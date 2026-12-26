@@ -1867,6 +1867,10 @@ mod tests {
                 at: 1_800_000_000,
                 bounded: false,
             }],
+            toolbar: crate::toolbar::Layout {
+                buttons: vec![("resume".into(), true), ("stop".into(), false)],
+                ..Default::default()
+            },
             ..Default::default()
         };
         s.site_rules.push(tdm_ipc::siterules::SiteRule {

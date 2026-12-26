@@ -737,6 +737,12 @@ enum Cmd {
     ToggleCategories,
     /// View → Preview pane, the toolbar's toggle, Alt+P (#1368).
     TogglePreview,
+    /// View → Toolbar (toolbarmenu.rs): show it or not, small icons, where its text is, and
+    /// Customize...
+    ToggleToolbar,
+    ToolbarSmall(bool),
+    ToolbarText(crate::toolbar::Text),
+    CustomizeToolbar,
     /// View → Dark Mode support.
     ToggleDarkMode,
     /// View → Always dark (#60).
@@ -1628,8 +1634,10 @@ enum Popup {
     TorrentDrop,
     /// The Import button's drop-down arrow.
     ImportDrop,
-    /// Right-click on the toolbar band.
-    Toolbarhontext,
+    /// Right-click on the toolbar: View → Toolbar's items.
+    Toolbar,
+    /// The "»" of a toolbar wider than the window: its buttons from this one on.
+    ToolbarMore(usize),
     /// Right-click on the drop target.
     DropTarget,
     /// Categories right-click: the node's view (None: the "Queues" root).
@@ -1641,6 +1649,10 @@ enum Popup {
 // The main window in a phone's layout (Android).
 #[path = "phone.rs"]
 pub(crate) mod phone;
+
+// View → Toolbar (#2741): its menus, and the buttons it shows.
+#[path = "toolbarmenu.rs"]
+mod toolbarmenu;
 
 /// Hidden to the tray, the window's memory is given back 2 s after it hid (its last frames done),
 /// again 2 minutes after it hid (the clock's ticks page some back in, about 5 MB in the first
@@ -2303,8 +2315,8 @@ pub struct App {
     confirm_delete_missing: Option<dialogs::ConfirmDeleteMissing>,
     /// The Columns dialog (header right-click).
     columns_dialog: Option<dialogs::Columns>,
-    /// The Customize Toolbar dialog (View -> Toolbar -> Customize Toolbar...).
-    customize_toolbar: Option<dialogs::CustomizeToolbar>,
+    /// View → Toolbar → Customize....
+    toolbar_dialog: Option<crate::toolbar::Customize>,
     /// The Custom Accent Color dialog (View -> Theme -> custom accent color...).
     accent_dialog: Option<dialogs::AccentDialog>,
     /// Queue right-click → Delete, asking first: the queue and the question.
@@ -3610,7 +3622,7 @@ impl App {
             confirm_delete: None,
             confirm_delete_missing: None,
             columns_dialog: None,
-            customize_toolbar: None,
+            toolbar_dialog: None,
             accent_dialog: None,
             confirm_queue_delete: None,
             confirm_redownload: None,
@@ -5594,6 +5606,7 @@ impl App {
             "batch-clipboard" => self.run(Cmd::BatchClipboard, None, ctx),
             "find" => self.run(Cmd::Find, None, ctx),
             "columns" => self.run(Cmd::ColumnsDialog, None, ctx),
+            "toolbar" => self.run(Cmd::CustomizeToolbar, None, ctx),
             // scheduler:files opens it on its main queue's Files in the queue.
             "scheduler" => {
                 self.run(Cmd::Scheduler, None, ctx);
@@ -6187,6 +6200,8 @@ impl App {
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
+                    // menu:3:toolbar: View → Toolbar (#2741).
+                    "toolbar" => "Toolbar",
                     // menu:0:export / menu:0:import: Tasks → Export / Import (#2723).
                     "export" => "E&xport",
                     "import" => "&Import",
@@ -6212,6 +6227,17 @@ impl App {
                 if let Some(id) = self.shown_ids().first().copied() {
                     self.open_popup(Popup::Item(Some(id)), egui::pos2(360.0, 220.0));
                 }
+            }
+            // The toolbar's right-click menu, and its "»" menu from a button on (#2741), for
+            // screenshots.
+            "context" if tab.starts_with("toolbar") => {
+                self.open_menu = None;
+                let more = tab.strip_prefix("toolbar-more-").map(str::parse);
+                let kind = match more {
+                    Some(Ok(first)) => Popup::ToolbarMore(first),
+                    _ => Popup::Toolbar,
+                };
+                self.open_popup(kind, egui::pos2(360.0, 60.0));
             }
             // A finished archive's right-click menu (Extract, #37), for screenshots.
             "context" => {
@@ -13446,6 +13472,10 @@ impl App {
                 }
                 self.dirty = true;
             }
+            Cmd::ToggleToolbar
+            | Cmd::ToolbarSmall(_)
+            | Cmd::ToolbarText(_)
+            | Cmd::CustomizeToolbar => self.run_toolbar(cmd, ctx),
             Cmd::ChooseLanguage => {
                 if self.lang_picker.is_none() {
                     self.lang_picker = Some(crate::langpick::Picker::new(
@@ -14990,7 +15020,8 @@ impl App {
                     self.settings.mini_mode,
                 ),
                 self.arrange_menu(),
-                self.toolbar_menu(),
+                // i18n: noun: the toolbar (submenu of View with its settings)
+                Sub("Toolbar", true, self.toolbar_menu()),
                 self.tray_icon_menu(),
                 // The list's columns, as the header's Columns... (#1566).
                 I("C&ustomize URL List...", Cmd::ColumnsDialog, true, false),
@@ -15748,20 +15779,8 @@ impl App {
                 ],
                 None,
             ),
-            Popup::Toolbarhontext => (
-                vec![
-                    MenuEntry::Item("&Customize Toolbar...", Cmd::CustomizeToolbar, true, false),
-                    MenuEntry::Item(
-                        "Show &search bar",
-                        Cmd::ToggleSearchBar,
-                        true,
-                        self.settings.show_search_bar,
-                    ),
-                    MenuEntry::Sep,
-                    MenuEntry::Item("&Reset Toolbar", Cmd::ResetToolbar, true, false),
-                ],
-                None,
-            ),
+            Popup::Toolbar => (self.toolbar_menu(), None),
+            Popup::ToolbarMore(first) => (self.toolbar_more(first), None),
             Popup::Node(node) => (self.node_entries(node), None),
             Popup::PhoneMore => (self.phone_more_entries(), None),
             Popup::DropTarget => (
@@ -16405,7 +16424,7 @@ impl App {
     ) -> f32 {
         use crate::preview::{self, Shows, Summary};
         let ctx = ui.ctx().clone();
-        let top = o.y + chrome::MENU_H + chrome::pane_top();
+        let top = o.y + chrome::MENU_H + chrome::pane_top(self.settings.toolbar.look());
         let bottom = o.y + h - STRIP_H - 5.0;
         let right = o.x + w - 7.0;
         // As wide as it was left, the list keeping room of its own (a narrow window: the pane
@@ -16897,103 +16916,43 @@ impl App {
                 } else {
                     None
                 };
-                let pane = tab_to(from, self.show_categories, self.settings.preview_pane, back);
+                let next =
+                    |from| tab_to(from, self.show_categories, self.settings.preview_pane, back);
+                let mut pane = next(from);
+                // Past a toolbar that isn't shown.
+                if pane == Pane::Toolbar && self.settings.toolbar.look().is_none() {
+                    pane = next(Some(pane));
+                }
                 self.give_keys(pane);
                 crate::chrome::show_cues(&ctx);
             }
         }
 
-        // Toolbar — customizable button list + optional inline live search + Preview toggle.
-        let picked = self.chosen(None);
-        // A finished torrent being shared stops too (#2577).
-        let running = picked
-            .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
-        let resumable = picked.iter().any(|i| i.can_start());
-        let deletable = picked.iter().any(|i| i.live.is_none());
-        let can_stop_all = self.can_stop_all();
-        let any_complete = self.items.iter().any(|i| i.status == Status::Complete);
-        let buttons: Vec<(Icon, &str, bool, Cmd)> = self
-            .settings
-            .effective_toolbar()
-            .into_iter()
-            .map(|item| match item {
-                crate::settings::ToolbarItem::AddUrl => {
-                    (Icon::AddUrl, "Add URL", true, Cmd::AddUrl)
-                }
-                crate::settings::ToolbarItem::AddTorrent => {
-                    (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile)
-                }
-                crate::settings::ToolbarItem::BatchDownload => {
-                    (Icon::BatchDownload, "Batch Download", true, Cmd::Batch)
-                }
-                crate::settings::ToolbarItem::Import => {
-                    (Icon::Import, "Import", true, Cmd::Import { ef2: false })
-                }
-                // i18n: verb: continue the selected downloads
-                crate::settings::ToolbarItem::Resume => {
-                    (Icon::Resume, "Resume", resumable, Cmd::Resume)
-                }
-                // i18n: verb: pause/stop the selected downloads
-                crate::settings::ToolbarItem::Stop => (Icon::Stop, "Pause", running, Cmd::Stop),
-                crate::settings::ToolbarItem::StopAll => {
-                    (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll)
-                }
-                // i18n: verb: delete the selected downloads
-                crate::settings::ToolbarItem::Delete => {
-                    (Icon::Delete, "Delete", deletable, Cmd::Remove)
-                }
-                crate::settings::ToolbarItem::DeleteCompleted => (
-                    Icon::DeleteCompleted,
-                    "Delete Completed",
-                    any_complete,
-                    Cmd::DeleteCompleted,
-                ),
-                // i18n: noun: the tool that starts and stops queues on time
-                crate::settings::ToolbarItem::Scheduler => {
-                    (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler)
-                }
-                crate::settings::ToolbarItem::StartQueue => (
-                    Icon::StartQueue,
-                    "Start Queue",
-                    self.queues.first().is_some_and(|q| !q.running),
-                    Cmd::StartQueue(0),
-                ),
-                crate::settings::ToolbarItem::StopQueue => (
-                    Icon::StopQueue,
-                    "Stop Queue",
-                    self.queues.first().is_some_and(|q| q.running),
-                    Cmd::StopQueue(0),
-                ),
-                crate::settings::ToolbarItem::LinkGrabber => {
-                    (Icon::LinkGrabber, "Link Grabber", true, Cmd::LinkGrabber)
-                }
-                crate::settings::ToolbarItem::Search => (Icon::Search, "Search", true, Cmd::Find),
-                // i18n: plural noun: opens the Options window (settings)
-                crate::settings::ToolbarItem::Settings => {
-                    (Icon::Options, "Settings", true, Cmd::Options)
-                }
-            })
-            .collect();
-        let tb: Vec<(Icon, &str, bool)> = buttons.iter().map(|(i, l, e, _)| (*i, *l, *e)).collect();
+        // Toolbar — full labels (IDM truncates "Delete Co...", "Start Qu...": user decision).
+        // The ones the user chose, in their order (View → Toolbar), or none at all.
+        let look = self.settings.toolbar.look();
+        let buttons = self.shown_toolbar_buttons();
+        let tb: Vec<_> = buttons.iter().map(|(b, _)| *b).collect();
         let tb_keys = (self.toolbar_keys && free).then_some(self.toolbar_at);
-        // The preview pane's toggle at the band's end (#1368), its picture on the pane's side.
-        // i18n: toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
-        let mut toggle = (Icon::PreviewPane, "Preview", self.settings.preview_pane);
-        if winui::rtl() {
-            toggle.0 = Icon::PreviewPaneLeft;
-        }
         let search = self
             .settings
             .show_search_bar
             .then_some(&mut self.list.search_query);
-        match chrome::toolbar_with_search(ui, o, w, &tb, Some(toggle), tb_keys, search) {
-            Some(ToolbarEvent::Click(k)) if k == buttons.len() => {
-                chosen = Some((Cmd::TogglePreview, None));
+        let tb_event = match look {
+            Some(look) => chrome::toolbar_with_search(ui, o, w, look, &tb, tb_keys, search),
+            None => {
+                chrome::etch(ui.painter(), o, w);
+                None
             }
-            Some(ToolbarEvent::Click(k)) => chosen = Some((buttons[k].3, None)),
+        };
+        match tb_event {
+            Some(ToolbarEvent::Click(k)) => chosen = Some((buttons[k].1, None)),
+            Some(ToolbarEvent::More(first, at)) => {
+                self.open_popup_asked(Popup::ToolbarMore(first), at, &ctx);
+            }
+            Some(ToolbarEvent::Context(at)) => self.open_popup_asked(Popup::Toolbar, at, &ctx),
             Some(ToolbarEvent::Drop(k, at)) => {
-                let kind = match buttons[k].0 {
+                let kind = match tb[k].0 {
                     Icon::AddTorrent => Popup::TorrentDrop,
                     Icon::Import => Popup::ImportDrop,
                     icon => Popup::QueueDrop(matches!(icon, Icon::StartQueue)),
@@ -17003,9 +16962,6 @@ impl App {
             Some(ToolbarEvent::Keys(k)) => {
                 self.give_keys(Pane::Toolbar);
                 self.toolbar_at = k;
-            }
-            Some(ToolbarEvent::Context(at)) => {
-                self.open_popup_asked(Popup::Toolbarhontext, at, &ctx);
             }
             None => {}
         }
@@ -17022,7 +16978,7 @@ impl App {
             let cat_w = (self.settings.categories_width as f32).clamp(100.0, max_w);
             let right = o.x + 6.0 + cat_w;
             let split = winui::rect(egui::Rect::from_min_max(
-                pos2(right, o.y + chrome::MENU_H + chrome::pane_top()),
+                pos2(right, o.y + chrome::MENU_H + chrome::pane_top(look)),
                 pos2(right + 4.0, o.y + h - STRIP_H - 5.0),
             ));
             let sr = ui.interact(
@@ -17107,6 +17063,7 @@ impl App {
                 &tree,
                 self.tree_keys && free,
                 dragged.then_some(&mut drop),
+                look,
             );
             let over = drop.over.map(|k| (k, targets[k]));
             self.drag_over_tree(&rows, over);
@@ -17157,7 +17114,10 @@ impl App {
             w - 7.0
         };
         let outer = egui::Rect::from_min_max(
-            pos2(o.x + list_left, o.y + chrome::MENU_H + chrome::pane_top()),
+            pos2(
+                o.x + list_left,
+                o.y + chrome::MENU_H + chrome::pane_top(look),
+            ),
             pos2(o.x + list_right, o.y + h - STRIP_H - 4.0),
         );
         self.list.menu_open = self.popup.is_some() || self.open_menu.is_some();
@@ -20430,18 +20390,13 @@ impl App {
                 }
             }
         }
-        if let Some(d) = &mut self.customize_toolbar {
+        if let Some(d) = &mut self.toolbar_dialog {
             match d.show(ctx) {
                 Outcome::Open => {}
-                Outcome::Closed => self.customize_toolbar = None,
-                Outcome::Done((picked, show_search)) => {
-                    self.customize_toolbar = None;
-                    self.settings.toolbar = Some(picked);
-                    self.settings.show_search_bar = show_search;
-                    if !show_search {
-                        self.list.search_query.clear();
-                    }
-                    self.dirty = true;
+                Outcome::Closed => self.toolbar_dialog = None,
+                Outcome::Done(layout) => {
+                    self.toolbar_dialog = None;
+                    self.set_toolbar(layout);
                 }
             }
         }
@@ -25789,7 +25744,8 @@ mod access_key_tests {
             Popup::QueueDrop(false),
             Popup::TorrentDrop,
             Popup::ImportDrop,
-            Popup::Toolbarhontext,
+            Popup::Toolbar,
+            Popup::ToolbarMore(0),
             Popup::DropTarget,
             Popup::Item(None),
         ];
