@@ -17270,8 +17270,12 @@ impl App {
             &self.rt,
             ctx,
         )
-        .with_one_folder(self.settings.one_folder);
-        fi.remember = self.settings.change_folder_on_last;
+        .with_one_folder(self.settings.one_folder)
+        .with_change_folder(
+            self.settings.change_folder_on_last,
+            self.settings.category_change_folder.clone(),
+        );
+        fi.remember = self.settings.changes_folder(fi.category);
         fi.folders = self.settings.folder_history.clone();
         // As large as the last one was left at this display scale (#2488).
         let scale = (ctx.pixels_per_point() * 100.0).round() as u32;
@@ -20772,7 +20776,7 @@ impl App {
                 Outcome::Open => false,
                 Outcome::Closed => true,
                 Outcome::Done(add) => {
-                    if self.settings.change_folder_on_last
+                    if self.settings.changes_folder(add.category)
                         && self
                             .settings
                             .keep_save_dir(add.category, &add.dir, &self.downloads)
@@ -20845,7 +20849,7 @@ impl App {
                     // Options' "Change folder for this category on last selected", which
                     // Download File Info follows through its box (#475): Music's for a
                     // sound-only choice (#611).
-                    if self.settings.change_folder_on_last
+                    if self.settings.changes_folder(v.category())
                         && self.settings.keep_save_dir(
                             v.category(),
                             &v.save_folder(),
