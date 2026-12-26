@@ -2132,6 +2132,7 @@ fn video_engine(connections: u32, page: &str) -> tdm_tools::streams::Engine {
     }
     tdm_tools::streams::Engine {
         handle: tokio::runtime::Handle::current(),
+        named_over_https: false,
         opts,
     }
 }
@@ -2152,6 +2153,7 @@ fn look_up_page(
 > {
     let reader = tdm_tools::streams::Engine {
         handle: tokio::runtime::Handle::current(),
+        named_over_https: false,
         opts,
     };
     tokio::task::block_in_place(|| {
@@ -2446,7 +2448,11 @@ fn with_site_rules(
     }
     // The engine asks the rules for each address the download goes to; what the command line
     // gave comes first.
-    opts.rule_headers = tdm_tools::ruleheaders::rule_headers(&sites.rules);
+    opts.rule_headers = tdm_tools::ruleheaders::rule_headers(
+        &sites.rules,
+        // The page given with `--referer`, as the app counts a download's page.
+        tdm_tools::ruleheaders::over_https([headers.get(REFERER).and_then(|r| r.to_str().ok())]),
+    );
     if let Some(rules) = &mut opts.rule_headers {
         for name in headers.keys() {
             rules.keep_own(name.clone());

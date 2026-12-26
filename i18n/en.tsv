@@ -1106,6 +1106,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cook Islands	Cook Islands
+#. text in settingsnames.rs
+#. Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+	Cookie and Authorization on to unprotected (http) addresses	Cookie and Authorization on to unprotected (http) addresses
 #. group box title in the Options window
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 	Cookies for video sites	Cookies for video sites
@@ -3848,6 +3851,9 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	Selected: {files}, {size}	Selected: {files}, {size}
 #. text in crashui.rs
+#. text in requestedit.rs
+	Send Cookie and Authorization on to unprotected (http) addresses	Send Cookie and Authorization on to unprotected (http) addresses
+#. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 	Send on GitHub	Send on GitHub
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -4697,6 +4703,9 @@
 #. text in errors.rs
 	the server answered {status}	the server answered {status}
 #. text in errors.rs
+#. why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
+	the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick "{box}" in Options → Connection → Site rules	the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick "{box}" in Options → Connection → Site rules
+#. text in errors.rs
 	the server can't send parts of the file, so it can't be resumed	the server can't send parts of the file, so it can't be resumed
 #. text in errors.rs
 #. Zip preview (#1775): the server doesn't send parts of a file (HTTP ranges), so MDM can't fetch only some files from inside a ZIP; the whole archive still downloads
@@ -5536,6 +5545,9 @@
 #. text in remote.rs
 #. remote control page (on a phone): label of the choice: start the new download now, or let it wait in a queue
 	When	When
+#. text in requestedit.rs
+#. Site rule: under the check box "Send Cookie and Authorization on to unprotected (http) addresses"; Cookie and Authorization are header names and stay as they are
+	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.
 #. text in the Options window
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.
 #. text in the Batch download window
@@ -6026,6 +6038,10 @@
 #. Link grabber, a Hugging Face repository's or GitHub release's status: the site's ({site}) answer wasn't what it sends (changed, cut, or not its own)
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	{site}'s list of files couldn't be read.	{site}'s list of files couldn't be read.
+#. text in settingsio.rs
+#. Import settings: a site rule ({site}) of the file has the check box {box} ticked; this computer's rule for the site has a sign-in the file doesn't, so the box is left unticked. {box}: the check box's own text, as in the Site rule window
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	{site}: this computer's own sign-in is kept, so "{box}" stays off	{site}: this computer's own sign-in is kept, so "{box}" stays off
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} Bytes)

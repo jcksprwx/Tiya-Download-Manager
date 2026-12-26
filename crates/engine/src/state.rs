@@ -78,6 +78,10 @@ pub struct ResumeState {
     /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_from: Option<Url>,
+    /// The way to `final_url` was HTTPS somewhere: a resume, which asks there at once, keeps a
+    /// site rule's sign-in from plain HTTP as the first run did (`ruleheaders::for_connection`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub came_over_https: bool,
 }
 
 impl ResumeState {
@@ -101,6 +105,7 @@ impl ResumeState {
             browser_like: false,
             at_browser_final: false,
             ipv4: None,
+            came_over_https: false,
         }
     }
 
@@ -140,6 +145,14 @@ impl ResumeState {
     pub fn write(&self, path: &Path) -> io::Result<()> {
         let json = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
         craft_atomic::atomic_write(path, &json)
+    }
+
+    /// The download goes on from `url`, another address of the same file: how the old one was
+    /// reached says nothing about it.
+    pub fn go_on_from(&mut self, url: Url) {
+        self.final_url = url.clone();
+        self.url = url;
+        self.came_over_https = false;
     }
 
     /// Bytes already on disk.

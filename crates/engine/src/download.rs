@@ -399,10 +399,30 @@ impl Options {
         }
     }
 
+    /// These options for one job, and its site rules, which remember that job's refusals only
+    /// ([`RuleHeaders::for_a_job`]).
+    fn for_a_job(mut self) -> (Options, Option<RuleHeaders>) {
+        self.rule_headers = self.rule_headers.map(|r| r.for_a_job());
+        let rules = self.rule_headers.clone();
+        (self, rules)
+    }
+
+    /// Whether a request of this download went over HTTPS, or what named its address did.
+    fn came_over_https(&self) -> bool {
+        self.rule_headers.as_ref().is_some_and(RuleHeaders::secure)
+            || self.cookie_jar.as_ref().is_some_and(|j| j.went_secure())
+    }
+
+    /// These options for a download whose way here was HTTPS (`secure`).
+    pub(crate) fn after_https(mut self, secure: bool) -> Options {
+        self.rule_headers = self.rule_headers.map(|r| r.after_https(secure));
+        self
+    }
+
     /// `own` headers as a request to `url` carries them, the site rules' for it among them: to
     /// look at. The requests put them on themselves ([`Ask`]).
     pub(crate) fn headers_at(&self, url: &Url, own: &HeaderMap) -> HeaderMap {
-        dress(self.rule_headers.as_ref(), url, own, None, false)
+        dress(self.rule_headers.as_ref(), url, own, None, false).0
     }
 
     /// `request_cap`, when it applies: some bytes, without a form's POST.
@@ -449,6 +469,12 @@ pub enum Error {
     Http(Arc<reqwest::Error>),
     #[error("server answered {0}")]
     Status(StatusCode),
+    /// 401 or 403 to a request that went without a site rule's sign-in, its address being plain
+    /// HTTP (`ruleheaders::for_connection`): the rule has a box for it.
+    #[error(
+        "the server answered {0}: a secure page or link led to this unprotected (http) address, which gets the site rule's Cookie and Authorization only when the rule's box \"Send Cookie and Authorization on to unprotected (http) addresses\" is ticked"
+    )]
+    RuleKeptBack(StatusCode),
     /// The site's bot check refused the request: it lets browsers through, not programs (#376).
     /// Cloudflare says so in its answer (`cf-mitigated: challenge`).
     #[error("the site's bot check refused the download")]
@@ -575,7 +601,7 @@ impl Error {
     /// host's, #701). A fresh address for the same file (Refresh download address, the browser's
     /// next download of it) is what helps; the interface waits for one.
     pub fn wants_new_address(&self) -> bool {
-        matches!(self, Error::Status(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410))
+        matches!(self, Error::Status(s) | Error::RuleKeptBack(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410))
             || matches!(
                 self,
                 Error::LinkExpired | Error::GotWebPage | Error::NotTheFile { .. }
@@ -1040,7 +1066,7 @@ impl Ask<'_> {
         loop {
             secure |= self.url.scheme() == "https";
             let rules = self.client.rules.as_ref();
-            let mut headers = dress(rules, &self.url, &self.own, self.jar, secure);
+            let (mut headers, kept_back) = dress(rules, &self.url, &self.own, self.jar, secure);
             if let Some(site) = request_agent(self.site_agent, &self.url)
                 && !headers.contains_key(header::USER_AGENT)
             {
@@ -1066,6 +1092,9 @@ impl Ask<'_> {
             }
             let asked = req.url().clone();
             let resp = http.execute(req).await?;
+            if let Some(rules) = rules {
+                rules.answered(resp.status(), resp.headers(), kept_back);
+            }
             let Some(next) = self.client.left(&resp) else {
                 return Ok(resp);
             };
@@ -1978,6 +2007,7 @@ impl Download {
     pub fn start_with(req: Request, opts: Options, kept: Option<KeptAnswer>) -> Download {
         Download::spawn(req.url.clone(), move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -1987,7 +2017,7 @@ impl Download {
                     run_fresh(req, opts, sh, cancel, kept).await
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -2013,8 +2043,10 @@ impl Download {
             saved.url.clone(),
             on_disk,
             move |shared, cancel| {
+                let (opts, rules) = opts.for_a_job();
                 run(
                     run_resume(saved, state_file, headers, opts, shared.clone(), cancel),
+                    rules,
                     shared,
                 )
             },
@@ -2039,6 +2071,7 @@ impl Download {
     ) -> Download {
         Download::spawn_showing(req.url.clone(), shown, move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -2070,7 +2103,7 @@ impl Download {
                     }
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -2093,6 +2126,7 @@ impl Download {
     ) -> Download {
         Download::spawn(req.url.clone(), move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -2113,7 +2147,7 @@ impl Download {
                     _ => run_fresh(req, opts, sh, cancel, kept).await,
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -3391,6 +3425,7 @@ fn client_with(
 /// Runs a download body and records its final state.
 async fn run(
     body: impl Future<Output = Result<Outcome, Error>>,
+    rules: Option<RuleHeaders>,
     shared: Arc<Shared>,
 ) -> Result<Outcome, Error> {
     let result = body.await.map_err(|e| {
@@ -3401,6 +3436,17 @@ async fn run(
     });
     // Said as it stopped (`Shared::stopping`) when it was downloading.
     let said = shared.view.lock().unwrap().state == State::Stopping;
+    // Refused, every way tried, without what a site rule kept back: told as that, with the rule's
+    // box. A bot check stays one (`RuleHeaders::answered`: the box needn't help there, and the app
+    // rests the site), unless the browser-like connection got past it and met the sign-in's.
+    let kept_back = rules.as_ref().is_some_and(RuleHeaders::kept_back);
+    let result = match result {
+        Err(Error::Status(s)) if kept_back && matches!(s.as_u16(), 401 | 403) => {
+            Err(Error::RuleKeptBack(s))
+        }
+        Err(Error::BotCheck) if kept_back => Err(Error::RuleKeptBack(StatusCode::FORBIDDEN)),
+        other => other,
+    };
     match &result {
         Ok(o) => shared.event(format!("Complete: {}", o.path.display())),
         Err(Error::Cancelled) if said => {}
@@ -3797,6 +3843,11 @@ async fn run_fresh(
     // Whichever connection it came through, the browser-like one too (#954); the look's answer,
     // kept, was told as it came.
     shared.seen.get_or_init(Default::default).answered(&head);
+    if let Some(rules) = &opts.rule_headers
+        && head.status.is_success()
+    {
+        rules.let_through();
+    }
     // The browser-like connection (#668) downloads on as many connections as any download: the
     // first part asked of it tells whether the site takes ranges on it (`wait_for_ranges`,
     // `request`), else it goes on with this one connection, as a browser downloads.
@@ -3944,6 +3995,7 @@ async fn run_fresh(
         saved.browser_like = browser.is_some();
         saved.at_browser_final = at_browser_final;
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
+        saved.came_over_https = opts.came_over_https();
         let ctx = Arc::new(Ctx {
             client: client0.clone(),
             validators: Mutex::new(validators),
@@ -4319,6 +4371,8 @@ async fn run_resume(
         true => ResumeState::load(&state_file).map_err(Error::BadState)?,
         false => saved,
     };
+    // It may be asked at once where its way led, without the addresses before.
+    let mut opts = opts.after_https(saved.came_over_https);
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
     }
@@ -5142,6 +5196,7 @@ async fn save_state(
         if meta_changed {
             saved.validators = validators;
             saved.final_url = final_url;
+            saved.came_over_https |= ctx.opts.came_over_https();
             saved.final_get = final_get;
             saved.bytes_from = bytes_from;
             saved.at_browser_final = target.at_browser_final;
@@ -5168,6 +5223,7 @@ async fn save_state(
     let mut s = saved.clone();
     s.validators = validators;
     s.final_url = final_url;
+    s.came_over_https |= ctx.opts.came_over_https();
     s.final_get = final_get;
     s.bytes_from = bytes_from;
     s.at_browser_final = target.at_browser_final;
@@ -5856,6 +5912,7 @@ async fn get(
     let (mut url, mut headers) = (url, headers);
     // #2591: a 401 is a refusal the other IP family may not get only when no login was sent.
     let with_login = dress(client.rules.as_ref(), &url, &headers, None, false)
+        .0
         .contains_key(header::AUTHORIZATION)
         || !url.username().is_empty()
         || url.password().is_some();
@@ -8240,7 +8297,7 @@ fn header_str(h: &HeaderMap, name: header::HeaderName) -> Option<&str> {
 /// program's with its own 403 page ("Access Denied", served by `AkamaiGHost`, #771), where a
 /// browser gets the file. The site's own 403 behind Akamai comes from its servers, not the edge's
 /// page, and stays a plain refusal.
-pub(crate) fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
+pub fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
     status == StatusCode::FORBIDDEN
         && (h
             .get("cf-mitigated")

@@ -2784,6 +2784,7 @@ pub(crate) fn look_up(
     }
     let reader = tdm_tools::streams::Engine {
         handle: rt.clone(),
+        named_over_https: false,
         opts: crate::settings::own_net(),
     };
     let (mut looked, _, declared) =

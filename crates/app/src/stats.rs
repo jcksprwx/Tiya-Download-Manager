@@ -135,7 +135,7 @@ impl Entry {
 pub fn reason_of(failure: Option<&tdm_engine::Error>) -> String {
     use tdm_engine::Error as E;
     match failure {
-        Some(E::Status(code)) => format!("http-{}", code.as_u16()),
+        Some(E::Status(code) | E::RuleKeptBack(code)) => format!("http-{}", code.as_u16()),
         Some(E::Throttled(..) | E::BotCheck | E::GotWebPage) => "site".into(),
         Some(E::Http(_) | E::Adapter(_)) => "network".into(),
         Some(E::FileChanged | E::BadRange(_) | E::NoRanges | E::ShortBody) => "changed".into(),
