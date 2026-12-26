@@ -8785,6 +8785,20 @@ const until = async (what, ms, check) => {
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
 }
+// Half an emoji (a title cut at its 300th unit, a label or a title the page cut) made the host
+// refuse the whole message: the halves go, whole emoji stay.
+{
+  const page = "https://watch.example/ep3";
+  const { api, calls, listeners } = fakeApi({ firefox: false, rules: { videoLookup: true } });
+  load(api, false);
+  await settle();
+  const kept = `${"a".repeat(297)}😀`;
+  const subs = [{ url: "https://cdn.example/subs/de.vtt", label: "\ude00Deutsch\ud83d" }];
+  await new Promise((r) => listeners.message({ type: "video-lookup", url: page, title: `${kept}😀 and more`, subs }, { id: "ours", url: page, frameId: 0, tab: { id: 93, url: page } }, r));
+  const m = natives(calls).find((x) => x.videoLookup);
+  assert.deepEqual([m.videoLookup.title, m.subs[0].name], [kept, "Deutsch"]);
+  ok("half an emoji in a title or a subtitle's label never goes to the host");
+}
 // #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
 // repository and user folders.
 {
