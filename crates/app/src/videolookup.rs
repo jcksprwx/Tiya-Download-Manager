@@ -1,4 +1,4 @@
-﻿//! The browser's quality menu over a video (the extension's button, crates/nmhost): MDM looks
+//! The browser's quality menu over a video (the extension's button, crates/nmhost): MDM looks
 //! the video up with yt-dlp on a thread of its own and answers at once with a token
 //! (`video_lookup`); the browser asks how it goes (`video_poll`) and sends the choice made there
 //! (`video_pick`), a place in the list MDM offered, which MDM downloads with its own selector for
@@ -26,6 +26,7 @@ use tdm_ipc::api::{VideoChoice, VideoLookupAnswer, VideoNotice, VideoSubtitle, l
 use tdm_tools::resolve::{Choice, Looked, Video};
 use tdm_tools::video::{InfoSlot, LOOKUP_WAIT, Preloaded, Subs};
 
+use crate::helperstatus::NotOurs;
 use crate::videodlg::VideoAdd;
 
 /// How long a look-up's token is kept.
@@ -75,12 +76,12 @@ impl Missing {
     }
 }
 
-/// yt-dlp's program, whether ffmpeg is there, and whether yt-dlp is the system's copy
-/// (`helperstatus.rs`).
+/// yt-dlp's program, whether ffmpeg is there (the qualities that need merging are offered), and
+/// whether yt-dlp is a copy TDM never updates, and which.
 pub struct Known {
     pub exe: PathBuf,
     pub merge: bool,
-    pub system_ytdlp: bool,
+    pub not_ours: Option<NotOurs>,
 }
 
 /// The helpers a look-up runs with, as the shared status has them (helperstatus.rs).
@@ -123,13 +124,13 @@ fn no_helpers_yet() -> String {
     crate::i18n::t("MDM couldn't check its helpers in time. Try again in a moment.").to_owned()
 }
 
-/// yt-dlp's program, whether ffmpeg is there, and whether yt-dlp is the system's copy.
+/// yt-dlp's program, whether ffmpeg is there, and whose copy yt-dlp is, from `status`.
 fn tools_of(status: &crate::helperstatus::Status) -> Result<Known, Missing> {
     let tool = status.found.ytdlp.as_ref().ok_or(Missing::Ytdlp)?;
     Ok(Known {
         exe: tool.exe.clone(),
         merge: status.found.ffmpeg.is_some(),
-        system_ytdlp: tool.is_system(),
+        not_ours: NotOurs::of(tool, status.found.ytdlp_picked),
     })
 }
 
@@ -176,6 +177,8 @@ struct Search {
     /// Its choices are merged qualities (ffmpeg was there): known once its helpers are
     /// ([`Helpers::Later`]: set by its thread before anything is found).
     merge: Merge,
+    /// Which yt-dlp TDM never updates the look-up ran, if one (#2973, #2731).
+    not_ours: Whose,
     /// The menu that asked lists the picture without its sound too (#1735, [`offered`]).
     silent: bool,
     /// Whether yt-dlp was the system's copy, once known (#2973).
@@ -184,6 +187,10 @@ struct Search {
 
 /// Whether a look-up's choices are merged qualities, once known.
 pub type Merge = Arc<OnceLock<bool>>;
+
+/// Which yt-dlp MDM never updates the look-up ran, if one ([`Known::not_ours`]); empty until its
+/// helpers are known.
+pub type Whose = Arc<OnceLock<Option<NotOurs>>>;
 
 /// A [`Merge`] known already.
 fn merge_of(merge: bool) -> Merge {
@@ -229,6 +236,7 @@ struct Recent {
     started: Instant,
     found: Shared,
     info: InfoSlot,
+    not_ours: Whose,
 }
 
 /// A running look-up's place among the [`RUNNING`]: given back when dropped, however its
@@ -252,7 +260,8 @@ pub struct Job {
     /// The qualities that need merging are offered (ffmpeg is there), once its helpers are
     /// known.
     pub merge: Merge,
-    pub system_ytdlp: Merge,
+    /// Which yt-dlp TDM never updates the look-up runs, if one, once its helpers are known.
+    pub not_ours: Whose,
     pub running: Running,
 }
 
@@ -313,8 +322,8 @@ impl Lookups {
         rt: tokio::runtime::Handle,
         now: Instant,
     ) -> VideoLookupAnswer {
-        let (merge, system_ytdlp) = match &helpers {
-            Helpers::Known(k) => (Some(k.merge), Some(k.system_ytdlp)),
+        let (merge, not_ours) = match &helpers {
+            Helpers::Known(k) => (Some(k.merge), Some(k.not_ours)),
             Helpers::Later(_) => (None, None),
         };
         if let Some(merge) = merge
@@ -322,7 +331,7 @@ impl Lookups {
         {
             return self.poll(&token, now);
         }
-        let Some(job) = self.open(ask, cmd, merge, system_ytdlp, now) else {
+        let Some(job) = self.open(ask, cmd, merge, not_ours, now) else {
             return VideoLookupAnswer::of(lookup::BUSY);
         };
         let (token, found, info) = (job.token.clone(), job.found.clone(), job.info.clone());
@@ -364,7 +373,14 @@ impl Lookups {
                     Found::List | Found::Failed(_) | Found::NotLooked(..) => false,
                 }
         })?;
-        let (found, info) = (earlier.found.clone(), earlier.info.clone());
+        let (found, info, not_ours) = (
+            earlier.found.clone(),
+            earlier.info.clone(),
+            earlier.not_ours.clone(),
+        );
+            && let Found::Video(v, _) = &mut *lock(&found)
+        {
+        }
         self.make_room();
         let token = tdm_ipc::random_token();
         self.searches.insert(
@@ -377,6 +393,7 @@ impl Lookups {
                 found,
                 info,
                 merge: merge_of(merge),
+                not_ours,
                 silent: ask.silent,
                 system_ytdlp: Arc::new(OnceLock::new()),
             },
@@ -429,17 +446,17 @@ impl Lookups {
         merge: bool,
         now: Instant,
     ) -> Option<Job> {
-        self.open(ask, cmd, Some(merge), Some(false), now)
+        self.open(ask, cmd, Some(merge), Some(None), now)
     }
 
-    /// [`Lookups::begin`], with `merge` and `system_ytdlp` not known yet (`None`: its helpers are
+    /// [`Lookups::begin`], with `merge` and `not_ours` not known yet (None: its helpers are
     /// waited for on its thread, [`Helpers::Later`]); a click shares it only when it is known.
     fn open(
         &mut self,
         ask: &tdm_ipc::VideoLookup,
         cmd: &tdm_ipc::Command,
         merge: Option<bool>,
-        system_ytdlp: Option<bool>,
+        not_ours: Option<Option<NotOurs>>,
         now: Instant,
     ) -> Option<Job> {
         self.prune(now);
@@ -458,7 +475,7 @@ impl Lookups {
         let found = Shared::default();
         let info = InfoSlot::new(now);
         let merged: Merge = Arc::new(merge.map(OnceLock::from).unwrap_or_default());
-        let sys_ytdlp: Merge = Arc::new(system_ytdlp.map(OnceLock::from).unwrap_or_default());
+        let whose: Whose = Arc::new(not_ours.map(OnceLock::from).unwrap_or_default());
         let job = Job {
             token: token.clone(),
             address: address.clone(),
@@ -466,7 +483,7 @@ impl Lookups {
             found: found.clone(),
             info: info.clone(),
             merge: merged.clone(),
-            system_ytdlp: sys_ytdlp.clone(),
+            not_ours: whose.clone(),
             running,
         };
         // The one a later click shares, in place of any earlier one of the same thing.
@@ -481,6 +498,7 @@ impl Lookups {
                 started: now,
                 found: found.clone(),
                 info: info.clone(),
+                not_ours: whose.clone(),
             });
         }
         self.searches.insert(
@@ -493,6 +511,7 @@ impl Lookups {
                 found,
                 info,
                 merge: merged,
+                not_ours: whose,
                 silent: ask.silent,
                 system_ytdlp: sys_ytdlp,
             },
@@ -852,11 +871,12 @@ fn runtime_notice() -> VideoNotice {
     }
 }
 
-/// The menu's note that a failed look-up used the system's yt-dlp, with its help page (#2973).
-fn outdated_system_ytdlp_notice() -> VideoNotice {
+/// The menu's note when a failed look-up ran the system's yt-dlp and the error looks like an
+/// outdated yt-dlp (#2973, #2731), with its help page.
+fn outdated_ytdlp_notice(which: NotOurs) -> VideoNotice {
     VideoNotice {
-        text: crate::videodlg::outdated_system_ytdlp_note().to_owned(),
-        // i18n: link in the browser's video menu, after the note that a failed look-up used the system's yt-dlp: opens the help page that explains how TDM updates its own helpers
+        text: crate::videodlg::outdated_ytdlp_note(which).to_owned(),
+        // i18n: link in the browser's video menu, after the note that a failed look-up used the system's yt-dlp, or one the person picked: opens the help page that explains how TDM updates its own helpers
         link: crate::i18n::t("How to fix it").to_owned(),
         url: crate::help::page_url(crate::videodlg::HELPER_UPDATES_HELP, crate::i18n::code()),
     }
@@ -900,11 +920,11 @@ fn answer(token: &str, s: &Search, sub_pref: &Subs) -> VideoLookupAnswer {
                 crate::videodlg::request_error(e, &crate::videodlg::from_browser(&s.context));
             let notice = if tdm_tools::proc::runtime_missing_failure(e) {
                 Some(runtime_notice())
-            } else if s.system_ytdlp.get().copied().unwrap_or(false)
+            } else if let Some(which) = s.not_ours.get().copied().flatten()
                 && tdm_tools::autoupdate::outdated(tdm_tools::autoupdate::Tool::YtDlp, e)
                 && !tdm_tools::helpers_frozen()
             {
-                Some(outdated_system_ytdlp_notice())
+                Some(outdated_ytdlp_notice(which))
             } else {
                 None
             };
@@ -1096,7 +1116,7 @@ pub fn run(job: Job, helpers: Helpers, rt: tokio::runtime::Handle) -> std::io::R
                 found,
                 info,
                 merge: merged,
-                system_ytdlp: sys,
+                not_ours: whose,
                 running,
                 ..
             } = job;
@@ -1107,7 +1127,7 @@ pub fn run(job: Job, helpers: Helpers, rt: tokio::runtime::Handle) -> std::io::R
             let Known {
                 exe,
                 merge,
-                system_ytdlp,
+                not_ours,
             } = match helpers {
                 Helpers::Known(known) => known,
                 Helpers::Later(wait) => match waited(wait) {
@@ -1121,7 +1141,7 @@ pub fn run(job: Job, helpers: Helpers, rt: tokio::runtime::Handle) -> std::io::R
             };
             // Before anything is found: a choice taken from it reads it (`Lookups::pick`).
             let _ = merged.set(merge);
-            let _ = sys.set(system_ytdlp);
+            let _ = whose.set(not_ours);
             // A stream's playlist MDM reads exactly as yt-dlp would (as Options' proxy, or a
             // site rule's for its address, #1960, and the browser's request for it); none for
             // anything else.
@@ -2267,7 +2287,7 @@ mod tests {
             Ok(Helpers::Known(Known {
                 exe: PathBuf::from("C:/no/such/folder/yt-dlp-missing.exe"),
                 merge: false,
-                system_ytdlp: false,
+                not_ours: None,
             }))
         };
         // On this computer, at a port nothing listens on: nothing is asked of any site.

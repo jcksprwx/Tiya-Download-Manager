@@ -12,6 +12,7 @@ use tdm_tools::resolve::{Choice, Looked, SoundLanguage, SubChoice, Video};
 use tdm_tools::video::{ALL_UPLOADERS, Container, InfoSlot, ORIGINAL, Preloaded, Subs};
 
 use crate::dialogs::Outcome;
+use crate::helperstatus::NotOurs;
 use crate::model::Category;
 use crate::winui::{self, ButtonKind, r, text};
 
@@ -130,9 +131,11 @@ pub struct VideoDialog {
     /// (#3108, `tdm_tools::proc::runtime_missing_failure`): the runtime is offered with it.
     runtime_failed: bool,
     /// The error is yt-dlp's look-up failing with words that usually mean yt-dlp is out of date
-    /// (#2973, #2731, `tdm_tools::autoupdate::outdated`): when TDM ran the system's copy (which
-    /// TDM never updates automatically), TDM's own copy is offered with it.
+    /// (#2973, #2731, `tdm_tools::autoupdate::outdated`): when TDM ran the system's copy or one
+    /// the person picked (which TDM never updates), TDM's own copy is offered with it.
     outdated_failed: bool,
+    /// The yt-dlp in use is one the person picked (`helperstatus::Found::ytdlp_picked`).
+    ytdlp_picked: bool,
     focused: bool,
     /// Download Now (true) or Later, once chosen.
     start_now: Option<bool>,
@@ -340,6 +343,7 @@ impl VideoDialog {
             error: None,
             runtime_failed: false,
             outdated_failed: false,
+            ytdlp_picked: false,
             focused: false,
             start_now: None,
             auto_look: false,
@@ -814,6 +818,7 @@ impl VideoDialog {
         let again = self.tools.is_none() && self.tools_seen.is_some();
         let merged = self.tools.as_ref().is_some_and(|t| t.2.is_some());
         self.tools = Some(tools_of(&status));
+        self.ytdlp_picked = status.found.ytdlp_picked;
         self.tools_seen = Some(status.ticket);
         if again || self.tools.as_ref().is_some_and(|t| t.2.is_some()) != merged {
             if let Some((v, _)) = self.video.take() {
@@ -1181,7 +1186,7 @@ impl VideoDialog {
         let net = crate::settings::own_net();
         rt.spawn(async move {
             let res = match tool {
-                Tool::YtDlp => tdm_tools::install_latest(&dir, &net, None).await,
+                Tool::YtDlp => tdm_tools::use_own(&dir, &net, None).await,
                 Tool::Ffmpeg => tdm_tools::ffmpeg::install_latest(&dir, &net, None).await,
                 Tool::JsRuntime => tdm_tools::jsruntime::install_latest(&dir, &net, None).await,
             };
@@ -1424,7 +1429,7 @@ impl VideoDialog {
             if clicked {
                 crate::help::open_page(JS_RUNTIME_HELP);
             }
-        } else if outdated_note {
+        } else if let Some(note) = outdated_note {
             let x = winui::note_mark(ui, &p, o.x + 11.0, line_y, Some(crate::icons::Mark::Fail));
             let (clicked, lines) = winui::note_with_link_below(
                 ui,
@@ -1432,11 +1437,11 @@ impl VideoDialog {
                 x,
                 line_y,
                 16.0,
-                outdated_system_ytdlp_note(),
+                outdated_ytdlp_note(note),
                 winui::ERROR(),
                 o.x + status_right,
                 below,
-                // i18n: link after the note that a failed video look-up used the system's yt-dlp: opens the help page that explains how TDM updates its own helpers
+                // i18n: link after the note that a failed video look-up used the system's yt-dlp, or one the person picked: opens the help page that explains how TDM updates its own helpers
                 "How to fix it",
                 "video-outdated",
             );
@@ -1510,7 +1515,9 @@ impl VideoDialog {
         let error_in_list = self.video.is_none()
             && self.list.is_none()
             && self.error.as_ref().is_some_and(|e| {
-                runtime_note || outdated_note || winui::text_width(&p, e) > (width(ui.ctx()) - 22.0)
+                runtime_note
+                    || outdated_note.is_some()
+                    || winui::text_width(&p, e) > (width(ui.ctx()) - 22.0)
             });
         if let Some(e) = self.error.as_ref().filter(|_| !error_in_list) {
             let x = winui::note_mark(
@@ -1929,12 +1936,12 @@ impl VideoDialog {
     }
 
     /// #2973, #2731: a look-up that failed with words meaning yt-dlp is out of date while TDM
-    /// ran the system's copy (which TDM never updates automatically).
-    fn outdated_note(&self, ytdlp: &Option<tdm_tools::Installed>) -> bool {
-        self.error.is_some()
-            && self.outdated_failed
-            && ytdlp.as_ref().is_some_and(tdm_tools::Installed::is_system)
-            && !tdm_tools::helpers_frozen()
+    /// ran a copy it never updates: which one.
+    fn outdated_note(&self, ytdlp: &Option<tdm_tools::Installed>) -> Option<NotOurs> {
+        if self.error.is_none() || !self.outdated_failed || tdm_tools::helpers_frozen() {
+            return None;
+        }
+        NotOurs::of(ytdlp.as_ref()?, self.ytdlp_picked)
     }
 
     /// The Look up failed with yt-dlp's message `e`: said in plain words, and the JavaScript
@@ -1955,22 +1962,23 @@ impl VideoDialog {
     }
 
     /// A YouTube Look up that failed with YouTube's "The page needs to be reloaded" on an
-    /// outdated system yt-dlp (`/show video-failed:outdated`, #2973).
-    pub fn show_sample_outdated_failure(&mut self) {
+    /// outdated system yt-dlp (`/show video-failed:outdated`, #2973), or on one the person
+    /// `picked` (`video-failed:picked`, #2731).
+    pub fn show_sample_outdated_failure(&mut self, picked: bool) {
         self.page = "https://www.youtube.com/watch?v=aqz-KE-bpKQ".into();
         self.looked_up = self.page.clone();
         self.auto_look = false;
         self.tools = Some((
             tdm_tools::tools_dir().or_else(|| Some(PathBuf::from("tools"))),
             Some(tdm_tools::Installed {
-                version: "system".into(),
+                version: if picked { "2025.06.30" } else { "system" }.into(),
                 exe: PathBuf::from("yt-dlp"),
             }),
             None,
         ));
-        self.look_up_failed(
-            "yt-dlp failed: [youtube] aqz-KE-bpKQ: The page needs to be reloaded.",
-        );
+        self.ytdlp_picked = picked;
+        self.tools_seen = None;
+        self.look_up_failed("yt-dlp failed: [youtube] aqz-KE-bpKQ: The page needs to be reloaded.");
     }
 
     /// A YouTube Look up that failed for want of a JavaScript runtime, as yt-dlp says it
@@ -2735,12 +2743,20 @@ pub(crate) fn js_runtime_note() -> &'static str {
     )
 }
 
-/// #2973, #2731: what a failed look-up says when TDM ran the system's yt-dlp (which TDM never
-/// updates automatically) and the failure looks like an outdated yt-dlp: in the Download video
-/// window, and in the browser's quality menu.
-pub(crate) fn outdated_system_ytdlp_note() -> &'static str {
-    // i18n: in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and TDM ran the computer's own copy (not TDM's auto-updated copy); yt-dlp is a program name
-    crate::i18n::t("Your system's yt-dlp may be out of date; TDM updates its own copy.")
+/// #2973, #2731: what a failed look-up says when TDM ran a yt-dlp it never updates (`which`) and
+/// the failure looks like an outdated yt-dlp: in the Download video window, and in the browser's
+/// quality menu.
+pub(crate) fn outdated_ytdlp_note(which: NotOurs) -> &'static str {
+    match which {
+        NotOurs::System => {
+            // i18n: in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and TDM ran the computer's own copy (not TDM's auto-updated copy); yt-dlp is a program name
+            crate::i18n::t("Your system's yt-dlp may be out of date; TDM updates its own copy.")
+        }
+        NotOurs::Picked => {
+            // i18n: in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and TDM ran the yt-dlp the person picked with "Use another program..." (not TDM's auto-updated copy); yt-dlp is a program name
+            crate::i18n::t("The yt-dlp you picked may be out of date; TDM updates its own copy.")
+        }
+    }
 }
 
 /// The title of the page the browser played video `v` on (`tdm_ipc::Command::video_title`,

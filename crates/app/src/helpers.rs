@@ -1316,11 +1316,11 @@ impl Programs {
             winui::readable(ui, name_rc, ("helper-name", k), h.name());
             let found = self.found[k].as_ref();
             let chosen = self.chosen[k].clone();
-            // One of the person's, maybe passed over (a gallery-dl too old, #236).
+            // One of the person's, maybe passed over (too old for MDM, #236, #2731).
             let mine = chosen.is_some();
             let too_old = chosen
                 .as_ref()
-                .filter(|c| h == Helper::GalleryDl && tdm_tools::gallery::too_old(&c.version));
+                .filter(|c| tdm_tools::chosen::too_old(h, &c.version));
             let checking = self.checking.as_ref().is_some_and(|(c, _)| *c == h);
             let downloading = self.installing.as_ref().is_some_and(|(i, _)| *i == h);
             // Whether MDM downloads a copy of its own on this system and processor: yt-dlp
@@ -1343,13 +1343,13 @@ impl Programs {
                     crate::i18n::t("Checking the program...").to_owned()
                 }
                 (Some(old), _) => crate::i18n::fmt(
-                    // i18n: Video helpers: the person's own gallery-dl is too old and not used; {version} = its version, {oldest} = the oldest MDM can use
+                    // i18n: Video helpers: the person's own program (yt-dlp or gallery-dl) is too old and not used; {version} = its version, {oldest} = the oldest MDM can use
                     crate::i18n::t(
                         "Your own program ({version}) is too old: TDM needs {oldest} or newer",
                     ),
                     &[
                         ("version", &old.version),
-                        ("oldest", tdm_tools::gallery::OLDEST),
+                        ("oldest", tdm_tools::chosen::oldest(h).unwrap_or_default()),
                     ],
                 ),
                 (None, Some(i)) if mine => crate::i18n::fmt(
