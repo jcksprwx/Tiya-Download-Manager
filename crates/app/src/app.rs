@@ -4538,7 +4538,9 @@ impl App {
         let Some(item) = self.item(id) else { return };
         let from = item.dest.clone();
         if dest != from {
-            let final_dest = if !replace && dest.exists() {
+            let same_file = cfg!(any(windows, target_os = "macos"))
+                && dest.to_string_lossy().to_lowercase() == from.to_string_lossy().to_lowercase();
+            let final_dest = if !replace && !same_file && dest.exists() {
                 if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
                     tdm_engine::naming::unique_path(dir, &name.to_string_lossy())
                 } else {
@@ -4550,7 +4552,7 @@ impl App {
             if let Some(p) = final_dest.parent() {
                 let _ = std::fs::create_dir_all(p);
             }
-            if (!replace || !final_dest.exists() || std::fs::remove_file(&final_dest).is_ok())
+            if (!replace || same_file || !final_dest.exists() || std::fs::remove_file(&final_dest).is_ok())
                 && std::fs::rename(&from, &final_dest).is_ok()
                 && let Some(item) = self.items.iter_mut().find(|i| i.id == id)
             {
