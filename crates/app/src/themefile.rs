@@ -178,7 +178,25 @@ pub type Followed = (PathBuf, Stamp);
 
 /// pywal's file as last read for the active theme, with its stamp then: None when the active
 /// theme isn't made from it.
+#[cfg(not(test))]
 static PYWAL_READ: std::sync::Mutex<Option<Followed>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+std::thread_local! {
+    static PYWAL_READ: std::cell::RefCell<Option<Followed>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_pywal_read<T>(f: impl FnOnce(&mut Option<Followed>) -> T) -> T {
+    #[cfg(not(test))]
+    {
+        let mut guard = PYWAL_READ.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut guard)
+    }
+    #[cfg(test)]
+    {
+        PYWAL_READ.with(|cell| f(&mut cell.borrow_mut()))
+    }
+}
 
 /// A file's [`Stamp`] (a look at its details on the disk).
 pub fn stamp(path: &Path) -> Stamp {
@@ -191,31 +209,29 @@ pub fn stamp(path: &Path) -> Stamp {
 
 /// The active theme stops following pywal's file (a theme is being chosen).
 pub fn forget_pywal() {
-    *PYWAL_READ.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    with_pywal_read(|p| *p = None);
 }
 
 /// pywal's file taken as seen at `written`: a file that didn't read is read again only once it
 /// is written again.
 pub fn pywal_seen_as(written: Stamp) {
-    if let Some((_, seen)) = PYWAL_READ
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-    {
-        *seen = written;
-    }
+    with_pywal_read(|p| {
+        if let Some((_, seen)) = p.as_mut() {
+            *seen = written;
+        }
+    });
 }
 
 /// The pywal file the active theme is made from, with its stamp when it was read; None when the
 /// theme isn't made from it. `lookwatch`'s thread compares it with the file's stamp now, and
 /// reads the theme again when `wal` has written it since (its time or size changed).
 pub fn following_pywal() -> Option<Followed> {
-    PYWAL_READ.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    with_pywal_read(|p| p.clone())
 }
 
 /// The active theme follows this pywal file from now on (None: none), as [`read`] found it.
 pub fn follow_pywal(followed: Option<Followed>) {
-    *PYWAL_READ.lock().unwrap_or_else(|e| e.into_inner()) = followed;
+    with_pywal_read(|p| *p = followed);
 }
 
 /// The theme with this id (a built-in, or the file of that name in [`dir`]) or in the theme
