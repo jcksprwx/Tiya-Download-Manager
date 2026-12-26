@@ -397,9 +397,6 @@ pub struct Settings {
     /// Optional custom accent color (`#rrggbb`) overriding the active theme's accent.
     #[serde(default)]
     pub accent_color: Option<String>,
-    /// Customized toolbar button order/visibility (`None` uses `ToolbarItem::DEFAULTS`).
-    #[serde(default)]
-    pub toolbar: Option<Vec<ToolbarItem>>,
     /// Show the inline live search bar in the main window toolbar.
     #[serde(default = "default_true")]
     pub show_search_bar: bool,
@@ -537,7 +534,7 @@ pub struct Settings {
     /// an MP3 in its player); holding the bypass key while clicking leaves one to the browser.
     pub capture_opened: bool,
     /// General → Keys: the key held while clicking a link to leave its download to the browser
-    /// instead of TDM: one of `TDM_ipc::capture::BYPASS_KEYS` ("Alt", "Ctrl", "Shift" or
+    /// instead of TDM: one of `tdm_ipc::capture::BYPASS_KEYS` ("Alt", "Ctrl", "Shift" or
     /// "Delete"); Alt by default. The browser extension reads it (`bypassKey`).
     pub capture_bypass_key: String,
     /// File types: files smaller than this (KB) stay with the browser; 0 takes any size.
@@ -1023,7 +1020,6 @@ impl Default for Settings {
             theme: "classic".into(),
             density: Density::Comfortable,
             accent_color: None,
-            toolbar: None,
             show_search_bar: true,
             renderer: None,
             software_drawing: false,
@@ -1064,7 +1060,7 @@ impl Default for Settings {
             video_panel_full: false,
             video_panel_scale: 100,
             capture_opened: true,
-            capture_bypass_key: TDM_ipc::capture::BYPASS_KEYS[0].into(),
+            capture_bypass_key: tdm_ipc::capture::BYPASS_KEYS[0].into(),
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
             category_dirs: Vec::new(),
@@ -1209,13 +1205,6 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn effective_toolbar(&self) -> Vec<ToolbarItem> {
-        self.toolbar
-            .clone()
-            .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| ToolbarItem::DEFAULTS.to_vec())
-    }
-
     /// Download File Info's size for a display scale of `scale` % (#2488): the one left at that
     /// scale, else at the nearest scale, else the width an earlier version kept (its least
     /// height). None: its least size. The window still opens no larger than the screen.
@@ -2048,7 +2037,7 @@ static OWN_ROUTE: std::sync::RwLock<tdm_engine::Route> =
     std::sync::RwLock::new(tdm_engine::Route::Any);
 
 /// Options → General → Keys: the key names as the Options, the errors and the Link grabber show
-/// them, in the order of `TDM_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
+/// them, in the order of `tdm_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
 /// [`offered_bypass_key_labels`], without Ctrl on a Mac).
 pub const BYPASS_KEY_LABELS: [&str; 4] = [
     // i18n: Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
@@ -2064,18 +2053,18 @@ pub const BYPASS_KEY_LABELS: [&str; 4] = [
 /// The key's name as the interface shows it ("Alt", "Ctrl", "Shift" or "Del/Delete"), translated
 /// as the keyboard shows key names; Alt for anything else (Ctrl on a Mac too).
 pub fn bypass_key_label(key: &str) -> &'static str {
-    let at = TDM_ipc::capture::BYPASS_KEYS
+    let at = tdm_ipc::capture::BYPASS_KEYS
         .iter()
-        .position(|k| *k == TDM_ipc::capture::clean_bypass_key(key))
+        .position(|k| *k == tdm_ipc::capture::clean_bypass_key(key))
         .unwrap_or(0);
     crate::i18n::t(BYPASS_KEY_LABELS[at])
 }
 
 /// The keys Options → General → Keys lists on this platform, as its list shows them, in the
-/// order of `TDM_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
+/// order of `tdm_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
 /// context menu).
 pub fn offered_bypass_key_labels() -> Vec<&'static str> {
-    TDM_ipc::capture::OFFERED_BYPASS_KEYS
+    tdm_ipc::capture::OFFERED_BYPASS_KEYS
         .iter()
         .map(|k| bypass_key_label(k))
         .collect()
@@ -2087,7 +2076,7 @@ static OWN_BYPASS_KEY: std::sync::RwLock<Option<String>> = std::sync::RwLock::ne
 
 /// Keep [`bypass_key`] on the settings' bypass key (cheap when it didn't change).
 pub fn share_bypass_key(key: &str) {
-    let key = TDM_ipc::capture::clean_bypass_key(key);
+    let key = tdm_ipc::capture::clean_bypass_key(key);
     let mut slot = OWN_BYPASS_KEY.write().unwrap_or_else(|e| e.into_inner());
     if slot.as_deref() != Some(key) {
         *slot = Some(key.to_owned());
@@ -2101,7 +2090,7 @@ pub fn bypass_key() -> String {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-        .unwrap_or_else(|| TDM_ipc::capture::BYPASS_KEYS[0].to_owned())
+        .unwrap_or_else(|| tdm_ipc::capture::BYPASS_KEYS[0].to_owned())
 }
 
 /// Keep [`own_net`], yt-dlp and the media-server checks on the chosen network adapter as it is

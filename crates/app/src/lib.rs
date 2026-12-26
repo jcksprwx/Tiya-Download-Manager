@@ -58,6 +58,86 @@ mod listbackup;
 mod listbench;
 mod logo;
 mod lookwatch;
+
+#[cfg(test)]
+pub(crate) mod pixels {
+    use egui::{Color32, Pos2, Rect, pos2, vec2};
+
+    pub(crate) fn shapes_at(
+        ctx: &egui::Context,
+        ppp: f32,
+        mut run: impl FnMut(&mut egui::Ui),
+    ) -> Vec<egui::Shape> {
+        ctx.set_pixels_per_point(ppp);
+        let mut shapes = Vec::new();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        for frame in 0..3 {
+            while frame == 2 && ctx.has_pending_images() {
+                assert!(std::time::Instant::now() < until, "a picture never loaded");
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| run(ui));
+            out.textures_delta.clear();
+            shapes = out.shapes.into_iter().map(|s| s.shape).collect();
+        }
+        assert_eq!(ctx.pixels_per_point(), ppp);
+        shapes
+    }
+
+    fn over(under: Color32, top: Color32) -> Color32 {
+        let k = 255 - u32::from(top.a());
+        if k == 0 {
+            return top;
+        }
+        let m = |t: u8, u: u8| (u32::from(t) + (u32::from(u) * k + 127) / 255).min(255) as u8;
+        Color32::from_rgba_premultiplied(
+            m(top.r(), under.r()),
+            m(top.g(), under.g()),
+            m(top.b(), under.b()),
+            m(top.a(), under.a()),
+        )
+    }
+
+    pub(crate) fn drawn(
+        shapes: &[egui::Shape],
+        ppp: f32,
+    ) -> std::collections::HashMap<(i32, i32), Color32> {
+        fn meshes<'a>(s: &'a egui::Shape, out: &mut Vec<&'a egui::Mesh>) {
+            match s {
+                egui::Shape::Mesh(m) => out.push(m),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| meshes(s, out)),
+                _ => {}
+            }
+        }
+        let mut all = Vec::new();
+        shapes.iter().for_each(|s| meshes(s, &mut all));
+        let mut px = std::collections::HashMap::new();
+        let whole = |v: f32| {
+            let v = v * ppp;
+            assert!((v - v.round()).abs() < 0.02, "an edge between pixels: {v}");
+            v.round() as i32
+        };
+        for m in all
+            .iter()
+            .filter(|m| m.texture_id == egui::TextureId::default())
+        {
+            for q in m.vertices.as_chunks::<4>().0 {
+                let r = Rect::from_points(&[q[0].pos, q[1].pos, q[2].pos, q[3].pos]);
+                for y in whole(r.top())..whole(r.bottom()) {
+                    for x in whole(r.left())..whole(r.right()) {
+                        let c = px.entry((x, y)).or_insert(Color32::TRANSPARENT);
+                        *c = over(*c, q[0].color);
+                    }
+                }
+            }
+        }
+        px
+    }
+}
 mod metered;
 mod model;
 mod native;

@@ -99,7 +99,7 @@ impl Item {
 /// recolour it or hide what stands before.
 pub(crate) fn shown(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    tdm_engine::naming::clean_display_text(&line, 1000)
+    line.chars().filter(|c| !c.is_control()).take(1000).collect()
 }
 
 /// `item`, and `why` in brackets.

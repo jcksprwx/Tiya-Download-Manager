@@ -606,6 +606,27 @@ pub fn left_to_browser(sites: &str, addresses: &[String], url: &str) -> bool {
         || addresses.iter().any(|p| address_matches(p, url))
 }
 
+/// Whether `url` is allowed for an external subtitle fetch: non-local URLs are always allowed,
+/// while loopback/private URLs are allowed only when `page` is also local.
+pub fn local_allowed(url: &url::Url, page: Option<&url::Url>) -> bool {
+    let is_local = |u: &url::Url| {
+        let Some(h) = u.host_str() else {
+            return false;
+        };
+        h.eq_ignore_ascii_case("localhost")
+            || h.parse::<std::net::IpAddr>().is_ok_and(|ip| {
+                ip.is_loopback()
+                    || match ip {
+                        std::net::IpAddr::V4(v4) => v4.is_private() || v4.is_link_local(),
+                        std::net::IpAddr::V6(v6) => {
+                            v6.is_unique_local() || v6.is_unicast_link_local()
+                        }
+                    }
+            })
+    };
+    !is_local(url) || page.is_some_and(is_local)
+}
+
 /// `*` matches any run of characters (IDM's address patterns).
 fn wildcard(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();

@@ -378,9 +378,6 @@ impl Lookups {
             earlier.info.clone(),
             earlier.not_ours.clone(),
         );
-            && let Found::Video(v, _) = &mut *lock(&found)
-        {
-        }
         self.make_room();
         let token = tdm_ipc::random_token();
         self.searches.insert(
@@ -513,7 +510,7 @@ impl Lookups {
                 merge: merged,
                 not_ours: whose,
                 silent: ask.silent,
-                system_ytdlp: sys_ytdlp,
+                system_ytdlp: Arc::new(OnceLock::new()),
             },
         );
         Some(job)
@@ -1211,6 +1208,7 @@ mod tests {
             sub_lang: None,
             sub_auto: None,
             subs_only: false,
+            thumb_only: false,
         }
     }
 
@@ -2409,7 +2407,7 @@ mod tests {
                 &look(PAGE, None, None),
                 &sent(false, "a=1"),
                 Some(false),
-                Some(true),
+                Some(Some(crate::helperstatus::NotOurs::System)),
                 now,
             )
             .unwrap();
@@ -2418,7 +2416,10 @@ mod tests {
         let failed = sys.poll(&a.token, now);
         assert_eq!(failed.state, lookup::FAILED);
         let notice = failed.notice.expect("the system yt-dlp notice");
-        assert_eq!(notice.text, crate::videodlg::outdated_system_ytdlp_note());
+        assert_eq!(
+            notice.text,
+            crate::videodlg::outdated_ytdlp_note(crate::helperstatus::NotOurs::System)
+        );
         assert!(!notice.link.is_empty());
         assert!(
             notice.url.starts_with("https://tdm.pages.dev/")

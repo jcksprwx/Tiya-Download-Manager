@@ -2105,7 +2105,6 @@ impl Progress {
                 &crate::i18n::sentence_start(item.error.as_deref().unwrap_or_default()),
                 winui::TEXT(),
                 o.x + PAGE_TEXT_RIGHT,
-                o.y + row(7) - 12.0,
                 16.0,
             );
         }
@@ -3197,7 +3196,8 @@ fn phone_segments(p: &egui::Painter, at: egui::Rect, item: &Item, segments: &[(u
             }
         };
         for &(first, got) in segments {
-            if let Some((a, b)) = segment_columns(first, got, total, w) {
+            if let Some((a, b)) = segment_columns(first, got, total, w as usize, 2) {
+                let (a, b) = (a as f32, b as f32);
                 let (l, r) = (x(a - 1.0), x(b + 1.0));
                 clip.rect_filled(
                     egui::Rect::from_x_y_ranges(l.min(r)..=l.max(r), inner.y_range()),

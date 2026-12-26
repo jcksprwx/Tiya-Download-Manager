@@ -7205,9 +7205,7 @@ enum Received {
 /// first answer, which costs nothing, else by comparing what is on disk with it.
 async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
     if target.mirror.is_some() {
-        let asked = std::time::Instant::now();
         let body = request_mirror(ctx, target, from, to).await?;
-        ctx.answered_in(asked.elapsed());
         return Ok(body);
     }
     // Another connection may have found the address ended and gone on to the next one.
@@ -7415,7 +7413,6 @@ async fn compare_piece(
     if same_as.is_some_and(|m| !m.same_copy(&answer.marks)) {
         return Ok(Compared::Another);
     }
-    let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
     let want = (to - from) as usize;
     let mut theirs = Vec::with_capacity(want);
     let ended = loop {
@@ -7482,7 +7479,6 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
                 if from > 0 {
                     ctx.learn_ranges(true);
                 }
-                ctx.answered_in(asked.elapsed());
                 Ok(PartAnswer {
                     body: Body::Ftp(t),
                     same: false,
@@ -7660,8 +7656,6 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
     }
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
-    // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.
-    ctx.answered_in(took);
     Ok(PartAnswer {
         body,
         same,

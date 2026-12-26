@@ -565,9 +565,14 @@ impl Stack {
                 (CASCADE_STEP * ppp).round(),
                 rtl,
             ),
-            None => {
-                crate::scale::cascaded(centred * ppp, &taken, (CASCADE_STEP * ppp).round(), rtl)
-            }
+            None => crate::scale::cascaded(
+                centred * ppp,
+                size,
+                &taken,
+                (CASCADE_STEP * ppp).round(),
+                rtl,
+                None,
+            ),
         };
         Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
         Some(at / ppp)
@@ -6962,7 +6967,7 @@ fn opens_as(path: &Path) -> PathBuf {
 /// Why a download's file isn't where MDM saved it, when it was dragged out of Download complete
 /// (#869) or the list (#1210) to a place MDM couldn't learn.
 fn moved_away_text(path: &Path) -> String {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
             "{file} was moved elsewhere by dragging it out of TDM, and TDM couldn't learn where. Look for it where you dropped it.",
@@ -6973,7 +6978,7 @@ fn moved_away_text(path: &Path) -> String {
 
 /// That a download's file isn't where MDM saved it any more.
 pub fn gone_text(path: &Path) -> String {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
             "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.",
@@ -6991,7 +6996,7 @@ fn hand_over(
     moved_away: bool,
     hand: impl FnOnce(&Path) -> Result<(), String>,
 ) -> bool {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     let failed = if !path.exists() && moved_away {
         moved_away_text(path)
     } else if !path.exists() {
@@ -7241,12 +7246,25 @@ pub struct QueueChoices {
     icons: Vec<winui::ItemIcon>,
 }
 
+impl QueuePick {
+    #[cfg(test)]
+    pub(crate) fn chosen(&self) -> usize {
+        self.chosen
+    }
+}
+
 impl QueueChoices {
     /// The queues: each one's name, and whether it is a synchronization queue.
     pub fn new(queues: Vec<(String, bool)>) -> Self {
         let icons = queues
             .iter()
-            .map(|(_, sync)| winui::ItemIcon::Shell(crate::scheduler::queue_icon(*sync)))
+            .map(|(_, sync)| {
+                winui::ItemIcon::Shell(crate::chrome::IconKey::Silk(if *sync {
+                    "folder_link"
+                } else {
+                    "folder"
+                }))
+            })
             .collect();
         QueueChoices {
             names: queues.into_iter().map(|(name, _)| name).collect(),
@@ -7278,6 +7296,10 @@ impl QueueChoices {
 }
 
 impl QueuePick {
+    pub(crate) fn set_chosen(&mut self, chosen: usize) {
+        self.chosen = chosen.min(self.queues.count().saturating_sub(1));
+    }
+
     /// The queues: each one's name, and whether it is a synchronization queue.
     pub fn new(queues: Vec<(String, bool)>) -> Self {
         QueuePick {
@@ -9245,7 +9267,7 @@ mod tests {
         // How far each box and button starts from the window's start edge, and its width.
         let places = |code: &str| {
             crate::i18n::set_lang(Some(code));
-            let at = AddUrlLayout::for_window();
+            let at = AddUrlLayout::for_window(&egui::Context::default());
             let group = at.group.unwrap();
             [at.address, group, at.login, at.password, at.ok, at.cancel].map(|b| {
                 let end = at.client[0] - b.right();

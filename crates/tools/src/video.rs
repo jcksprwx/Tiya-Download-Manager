@@ -3167,6 +3167,7 @@ fn supervise(
     recorder: &Recorder,
     part: Option<&PartRun>,
     cover: bool,
+    name: &Name,
 ) {
     // The first run only: a run after it looks the page up afresh (links expire).
     let mut preloaded = preloaded;
@@ -3274,7 +3275,7 @@ fn supervise(
                 }
                 // Subtitles only (#2542): the first saved is the download's file.
                 let f = if saves_subtitles_only(&ours) {
-                    match saved_subtitles(&f) {
+                    match saved_subtitles(&f, &problems, name) {
                         Some(sub) => sub,
                         None => {
                             let mut p = progress.lock().unwrap();
@@ -4351,6 +4352,7 @@ fn attempt(
     cookies: &Cookies,
     recorder: &Recorder,
     part: Option<&PartRun>,
+    name: &Name,
 ) -> Attempt {
     let failed = |error: String, rerouted: bool| Attempt::Failed { error, rerouted };
     cookies.droppable.set(false);
@@ -4400,6 +4402,8 @@ fn attempt(
     // The site's pictures of the video, for a sound's cover once it is saved (#1962).
     let thumbs = crate::cover::candidates(&info);
     // The subtitles in the video's own language: which that is, the page says.
+    let subs_only = saves_subtitles_only(&ours);
+    let site = crate::subs::site_of(url);
     let mut automatic = ours.iter().any(|a| a == "--write-auto-subs");
     let own_retry;
     let mut retry = retry;
@@ -5726,6 +5730,8 @@ impl VideoJob {
         });
         // MDM's own yt-dlp and ffmpeg (and its JavaScript runtime), held by the job's own thread
         // before its first run ([`hold_helpers`]).
+        let (own, ending) = crate::ownfiles::OwnFiles::starting(&folder, stem);
+        let name = ending.name.clone();
         let helpers: Vec<PathBuf> = [Some(exe), ffmpeg]
             .into_iter()
             .flatten()
@@ -5739,6 +5745,7 @@ impl VideoJob {
                 // here, before anything runs.
                 let _cookies = cookies;
                 let _hold = hold_helpers(&helpers);
+                let _ending = ending;
                 // A panic in here must not leave the download "running" forever.
                 let run = std::panic::AssertUnwindSafe(|| {
                     supervise(
@@ -5756,6 +5763,7 @@ impl VideoJob {
                         &recorder,
                         part.as_ref(),
                         cover,
+                        &_ending.name,
                     )
                 });
                 if std::panic::catch_unwind(run).is_err() {

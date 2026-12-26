@@ -2431,6 +2431,7 @@ fn thumbnail_only_checks(me: &Path) {
             Some(tdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
                 opts: Default::default(),
+                named_over_https: false,
             }),
         )
         .expect("started");

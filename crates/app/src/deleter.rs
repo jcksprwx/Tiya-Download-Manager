@@ -1690,8 +1690,8 @@ mod tests {
             [
                 "bin",
                 "film.f137.mp4",
-                "half.iso.mdm.json",
-                "half.iso.mdm.part"
+                "half.iso.tdm.json",
+                "half.iso.tdm.part"
             ]
         );
         assert_eq!(said, [""; 0], "it is in the list: nothing to say");

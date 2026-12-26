@@ -5,6 +5,19 @@ pub mod browserlike;
 pub mod coding;
 pub mod cookies;
 pub mod disk;
+pub mod docs {
+    use std::path::Path;
+    pub fn covered(_: &Path) -> bool {
+        false
+    }
+    pub fn is_dir(p: &Path) -> bool {
+        p.is_dir()
+    }
+    pub fn exists(p: &Path) -> bool {
+        p.exists()
+    }
+}
+
 pub mod dns;
 pub mod download;
 pub mod fault;

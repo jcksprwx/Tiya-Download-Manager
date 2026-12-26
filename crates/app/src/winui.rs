@@ -7022,7 +7022,7 @@ fn face_icon_rect(rc: Rect) -> Rect {
 
 /// The room an item's icon takes on a drop-down's face before its label: the icon and a gap of
 /// 5 (the list's own icon column: chrome.rs).
-const ITEM_ICON_ROOM: f32 = MARK + 5.0;
+pub(crate) const ITEM_ICON_ROOM: f32 = MARK + 5.0;
 
 /// A result's mark before its line or word (#2008): it holds, it failed, a warning, or under way
 /// (`crate::icons::Mark`), [`MARK`] points square at English `min` (mirrored in a right-to-left
@@ -9858,7 +9858,7 @@ mod tests {
             {
                 continue;
             }
-            let i = crate::i18n::i18n_with(lang);
+            let i = crate::i18n::i18n();
             for (note, link) in notes {
                 let (note, link) = (i.t(lang, note), i.t(lang, link));
                 let (texts, lines) = draw(note, link, (489.0, 5));
@@ -12988,3 +12988,5 @@ pub fn bar_chart(ui: &Ui, rc: Rect, values: &[u64], tips: &[String], id: &str) {
     );
     readable(ui, rc, (id, "all"), &tips.join(", "));
 }
+
+pub(crate) fn lead_bottom(r: Rect) -> Pos2 { pos2(if crate::direction::mirrored() { r.right() } else { r.left() }, r.bottom()) }

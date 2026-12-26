@@ -389,11 +389,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
-        "stack_download_windows",
-        crate::i18n::mark("Stack download windows in a corner of the screen"),
-        How::Plain,
-    ),
-    (
         "hold_popups",
         crate::i18n::mark("Don't show pop-ups while a full-screen app or presentation is running"),
         How::Plain,
@@ -1068,11 +1063,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "show_search_bar",
         crate::i18n::mark("Show search bar"),
-        How::Plain,
-    ),
-    (
-        "toolbar",
-        crate::i18n::mark("Toolbar buttons"),
         How::Plain,
     ),
     (

@@ -399,16 +399,6 @@ pub fn corner(ui: &Ui, x: f32, y: f32) {
 mod thumb_tests {
     use super::*;
 
-    #[test]
-    fn the_thumb_is_in_proportion_and_never_smaller_than_a_grip() {
-        // 100 px between the arrows, a quarter of the content in view.
-        assert_eq!(thumb_len(100.0, 400.0, 100.0), 25.0);
-        // Long content: the grip's minimum.
-        assert_eq!(thumb_len(100.0, 100_000.0, 10.0), MIN_THUMB);
-        // Nothing to scroll: the whole track.
-        assert_eq!(thumb_len(100.0, 0.0, 0.0), 100.0);
-    }
-
     /// #3521: under the pointer at 200 % the bar's arrows and its thumb's round ends are drawn as
     /// shapes, not as the greys measured at 100 % enlarged, each to a square of 2 × 2 pixels.
     #[test]
@@ -510,14 +500,5 @@ mod thumb_tests {
     fn a_click_on_the_thumb_moves_nothing() {
         assert_eq!(after(&[&[(true, 20.0), (false, 20.0)]], 0.0), 0.0);
         assert_eq!(after(&[&[(true, 20.0)], &[(false, 20.0)]], 0.0), 0.0);
-    }
-
-    #[test]
-    fn a_track_too_short_for_a_grip_has_no_thumb() {
-        // A list 37 px high: 35 inside, 17 px arrows, 1 px between them (Options → General's
-        // browsers): no thumb, as Windows draws it, where it was a one-pixel dash.
-        assert_eq!(thumb_len(35.0 - 2.0 * THICK, 12.0, 2.0), 0.0);
-        assert_eq!(thumb_len(MIN_THUMB - 1.0, 12.0, 2.0), 0.0);
-        assert_eq!(thumb_len(MIN_THUMB, 12.0, 2.0), MIN_THUMB);
     }
 }

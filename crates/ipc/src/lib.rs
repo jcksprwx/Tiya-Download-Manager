@@ -329,6 +329,22 @@ pub struct VideoLookup {
     pub silent: bool,
 }
 
+/// An external subtitle track carried with a video pick.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ExternalSub {
+    pub url: String,
+    #[serde(default)]
+    pub lang: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub ext: Option<String>,
+    #[serde(default)]
+    pub referer: Option<String>,
+    #[serde(default)]
+    pub origin: Option<String>,
+}
+
 /// A choice made in the browser's quality menu ([`Command::video_pick`]).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
@@ -1383,6 +1399,7 @@ mod tests {
                 sub_lang: None,
                 sub_auto: None,
                 subs_only: false,
+                thumb_only: false,
             }),
             startup: true,
             ..Default::default()
@@ -1429,6 +1446,7 @@ mod tests {
                 sub_lang: None,
                 sub_auto: None,
                 subs_only: false,
+                thumb_only: false,
             })
         );
         let raw: Command =

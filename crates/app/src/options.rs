@@ -1551,6 +1551,7 @@ impl OptionsDialog {
             // TDM's (#2741): no icon at all. Minimize and the icon's click, above and below, are
             // greyed with it off.
             (
+                240.0,
                 &mut s.tray_icon,
                 // i18n: checkbox, Options → General: TDM has its icon in the notification area (system tray; the menu bar on macOS); unticked, TDM shows no icon there and goes on running without it
                 crate::i18n::mark("Show the icon in the notification area"),
@@ -1574,7 +1575,7 @@ impl OptionsDialog {
         // automatically (#2707), whose answer has a file of its own.
         let row_step = GENERAL_STEP;
         let rows = checks.len();
-        for (i, (v, label)) in checks.into_iter().enumerate() {
+        for (i, (_y, v, label)) in checks.into_iter().enumerate() {
             let y = GENERAL_TOP + row_step * i as f32;
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
             // extensions: an IDM-era Chrome policy with no meaning for TDM's extension (MV3):
@@ -1659,39 +1660,6 @@ impl OptionsDialog {
             ));
         } else if s.stats_record {
             self.delete_stats = false;
-        }
-        // TDM's (#2707): the answer to the crash report window's "Send crash reports
-        // automatically?", changed here; the last report filed, to follow on GitHub.
-        let y = GENERAL_TOP + row_step * rows as f32;
-        let last = crate::crashsend::last_issue()
-            .filter(|_| self.crash_read)
-            .map(|n| {
-                crate::i18n::fmt(
-                    // i18n: Options → General, after "Send crash reports automatically": a link to the GitHub issue the last automatic crash report was filed as; {number} is the issue's number
-                    crate::i18n::t("Last report: #{number}"),
-                    &[("number", &n.to_string())],
-                )
-            });
-        let link_x = last.as_ref().map(|l| 392.0 - winui::text_width(&p, l));
-        let crash = winui::checkbox_light_until(
-            ui,
-            o + vec2(30.0, y),
-            &mut self.crash_send,
-            // i18n: checkbox: TDM sends its crash, freeze and internal error reports to its developers by itself (the user agreed); unticked, the crash report window offers to send each one from the browser
-            crate::i18n::mark("Send crash reports automatically"),
-            self.crash_read,
-            link_x.map(|x| x - 8.0),
-        );
-        if crash.hovered() {
-            // i18n: tooltip of "Send crash reports automatically": what is sent and what isn't, and what happens when unticked
-            crash.on_hover_text(crate::i18n::t(
-                "Checked, a crash, freeze or internal error is reported to TDM's developers by itself: where in TDM's code it happened, and which TDM and system it ran on. Nothing personal. Unchecked, the crash report window offers to send each report from your browser",
-            ));
-        }
-        if let (Some(label), Some(x), Some(n)) = (&last, link_x, crate::crashsend::last_issue())
-            && winui::link(ui, &p, o.x + x, o.y + y + 10.0, label, "crash-last-issue")
-        {
-            crate::launch::open(TDM_crash::auto::issue_url(n));
         }
         // The rest of the page a row lower, for "Delete files for good" (#2661).
         let o = o + vec2(0.0, GENERAL_REST);
@@ -6259,7 +6227,7 @@ impl OptionsDialog {
                         let dy = lines.saturating_sub(2) as f32 * 14.0;
                         crate::dialogs::grow_px(ui.ctx(), "opt-keys", dy);
                         let label = crate::i18n::t("Key to hold:");
-                        let keys = TDM_ipc::capture::OFFERED_BYPASS_KEYS;
+                        let keys = tdm_ipc::capture::OFFERED_BYPASS_KEYS;
                         let labels = crate::settings::offered_bypass_key_labels();
                         let combo_w = winui::combo_fit_width(&p, &labels, 80.0, 140.0);
                         let combo_x = (14.0 + winui::text_width(&p, label) + 10.0)
@@ -6278,7 +6246,7 @@ impl OptionsDialog {
                         }
                         let at = keys
                             .iter()
-                            .position(|k| *k == TDM_ipc::capture::clean_bypass_key(&bypass))
+                            .position(|k| *k == tdm_ipc::capture::clean_bypass_key(&bypass))
                             .unwrap_or(0);
                         if let Some(i) = winui::combo_light(
                             ui,

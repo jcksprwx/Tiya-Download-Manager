@@ -956,6 +956,7 @@ enum PieceError {
     /// The site's bot check refused it on the browser-like connection too (#1289): neither a
     /// new list nor another try gets past it.
     Refused(String),
+    Empty(String),
     Stopped,
 }
 
@@ -1216,6 +1217,7 @@ pub async fn download(
         }
         Some(
             PieceError::Dead(e)
+            | PieceError::Empty(e)
             | PieceError::Forbidden(e)
             | PieceError::Gone(e)
             | PieceError::Again(e)
@@ -1373,6 +1375,7 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 // A gallery's file that can't be had is left for gallery-dl.
                 Err(
                     PieceError::Dead(e)
+                    | PieceError::Empty(e)
                     | PieceError::Forbidden(e)
                     | PieceError::Gone(e)
                     | PieceError::Refused(e),
@@ -1488,7 +1491,7 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 Err(PieceError::Refused(e)) => {
                     return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
                 }
-                Err(PieceError::Dead(e)) => {
+                Err(PieceError::Dead(e) | PieceError::Empty(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
                     if !relist(&run, i, generation).await {
                         return Err(PieceError::Dead(e));
@@ -1553,7 +1556,7 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         true => "in the new list too",
                         false => "and no new list came",
                     };
-                    skip_gone(&run, i, &e, why)?;
+                    skip_gone(&run, i, &e, listed_again)?;
                     join_whole(&run).await;
                     break;
                 }
@@ -1963,9 +1966,10 @@ async fn ask(
             let req = run.client.get(url.clone()).headers(headers.clone());
             let sent = tokio::select! {
                 _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
-                r = run.direct.get(url, &headers, run.secure.load(Ordering::SeqCst)) => r,
+                r = req.send() => r,
             };
-            let (resp, kept_back) = sent.map_err(PieceError::Again)?;
+            let resp = sent.map_err(|e| PieceError::Again(e.to_string()))?;
+            let kept_back = false;
             let status = resp.status();
             let browser = browserlike::refuses_programs(status, resp.headers())
                 .then(|| run.browser_for(url, what, status.as_u16()))

@@ -727,6 +727,7 @@ mod imp {
         let rules = site.or_else(|| b.rules.clone());
         // The cookies servers set on the way, where no jar keeps them.
         let mut met = HeaderMap::new();
+        let mut secure = false;
         // A connection of its own while its answer comes in, its redirects asked on it too.
         let lease = Lease::take(&b.in_use);
         let group = wreq::Group::new(lease.n as u64);

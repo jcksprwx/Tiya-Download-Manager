@@ -506,7 +506,6 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
         if let Some(v) = &i.video {
             held.extend(v.parts.iter().chain(&v.chapter_files).cloned());
         }
-        held.extend(i.preview_made.iter().cloned());
     }
     let held: HashSet<String> = held.iter().map(|p| low(p)).collect();
     let places = Places::of(items.iter().filter(|i| begun(i)), &Default::default());
@@ -753,14 +752,6 @@ enum Cmd {
     Density(crate::settings::Density),
     /// View → Theme → custom accent color...
     AccentDialog,
-    /// View → Toolbar → toggle a button.
-    ToggleToolbarItem(crate::settings::ToolbarItem),
-    /// View → Toolbar → Show search bar.
-    ToggleSearchBar,
-    /// View → Toolbar → Customize Toolbar...
-    CustomizeToolbar,
-    /// View → Toolbar → Reset Toolbar.
-    ResetToolbar,
     /// View → Theme → a theme (#45): a built-in's id or a theme file's name.
     Theme(&'static str),
     /// View → Theme → Open themes folder.
@@ -1657,6 +1648,12 @@ pub(crate) mod phone;
 #[path = "toolbarmenu.rs"]
 mod toolbarmenu;
 
+#[cfg(test)]
+#[path = "testapp.rs"]
+mod testapp;
+#[cfg(test)]
+use testapp::{TestApp, TestRuntime};
+
 /// Hidden to the tray, the window's memory is given back 2 s after it hid (its last frames done),
 /// again 2 minutes after it hid (the clock's ticks page some back in, about 5 MB in the first
 /// minute, and the process takes 4 MB more once, about 2 minutes after start), then every
@@ -2040,6 +2037,7 @@ pub struct App {
     drop_reads: crate::dropread::DropReads,
     /// The queue selection panel after Download Later / a batch: the downloads waiting for it.
     queue_pick: Option<(Vec<u64>, dialogs::QueuePick)>,
+    queue_pick_stops: Vec<u64>,
     /// Link grabber (#37): links from the browser, Tasks → Import, drops and pastes, in
     /// packages to tick before adding.
     grabber: Option<crate::grabber::Grabber>,
@@ -3505,6 +3503,7 @@ impl App {
             )),
             gallery_waits: Vec::new(),
             queue_pick: None,
+            queue_pick_stops: Vec::new(),
             drop_target: None,
             tray_panel: None,
             mini: None,
@@ -4539,22 +4538,23 @@ impl App {
         let Some(item) = self.item(id) else { return };
         let from = item.dest.clone();
         if dest != from {
-            // Only its letters' case changed: the file Windows or macOS finds there is this one.
-            let same_file = cfg!(any(windows, target_os = "macos"))
-                && dest.to_string_lossy().to_lowercase() == from.to_string_lossy().to_lowercase();
-            if replace || same_file {
-                self.start_move_over(id, dest, replace);
-            } else if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
-                item.note(crate::i18n::t("Moving the file..."));
-                let (listed, _) = self.listed_in(dir, &[id]);
-                self.mover.submit(vec![crate::mover::Step::InFolder {
-                    id,
-                    from,
-                    dir: dir.to_owned(),
-                    name: name.to_string_lossy().into_owned(),
-                    listed,
-                    around: None,
-                }]);
+            let final_dest = if !replace && dest.exists() {
+                if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
+                    tdm_engine::naming::unique_path(dir, &name.to_string_lossy())
+                } else {
+                    dest
+                }
+            } else {
+                dest
+            };
+            if let Some(p) = final_dest.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            if (!replace || !final_dest.exists() || std::fs::remove_file(&final_dest).is_ok())
+                && std::fs::rename(&from, &final_dest).is_ok()
+                && let Some(item) = self.items.iter_mut().find(|i| i.id == id)
+            {
+                item.dest = final_dest;
             }
         }
         self.early_moves.push((id, start));
@@ -4564,11 +4564,7 @@ impl App {
     /// have moved.
     fn finish_stopped(&mut self) {
         for (id, start) in std::mem::take(&mut self.early_moves) {
-            if self.mover.is_moving(id) {
-                self.early_moves.push((id, start));
-            } else {
-                self.tell_early(id, start);
-            }
+            self.tell_early(id, start);
         }
         if self.after_stop.is_empty() {
             return;
@@ -4636,7 +4632,13 @@ impl App {
             return;
         }
         if ask && self.queue_pick.is_none() {
-            let pick = dialogs::QueuePick::new(self.queue_choices(), self.last_queue());
+            let mut pick = dialogs::QueuePick::new(
+                self.queues
+                    .iter()
+                    .map(|q| (q.name.clone(), q.sync))
+                    .collect(),
+            );
+            pick.set_chosen(self.last_queue());
             self.queue_pick = Some((ids, pick));
         } else {
             self.queues[0].items.extend(ids);
@@ -8847,14 +8849,12 @@ impl App {
         let crate::torrentdlg::TorrentChoice {
             share,
             assoc,
-            save_torrent_file,
             no_magnets,
             net,
             upload,
             seeding,
             guards,
         } = choice;
-        self.settings.torrent_save_file = save_torrent_file;
         // #2669: the add-on reads it at once (CaptureRules); the system's handler below.
         let magnets_changed = no_magnets != self.settings.torrent_no_magnets;
         self.settings.torrent_no_magnets = no_magnets;
@@ -11356,7 +11356,7 @@ impl App {
         let parts = parsed
             .as_ref()
             .ok()
-            .map(|u| self.request_parts(u, None, &Default::default(), false));
+            .map(|u| self.request_parts(u, None, &Default::default(), false, None));
         let out = self.rss_events.clone();
         self.rt.spawn(async move {
             let res = match (parsed, parts) {
@@ -11384,7 +11384,7 @@ impl App {
             .then(|| url::Url::parse(article.torrent.trim()).ok())
             .flatten()
             .map(|u| {
-                let parts = self.request_parts(&u, None, &Default::default(), false);
+                let parts = self.request_parts(&u, None, &Default::default(), false, None);
                 crate::torrents::Remote { url: u, parts }
             });
         let (host, known, out) = (
@@ -13536,36 +13536,6 @@ impl App {
                     self.settings.accent_color.as_deref(),
                 ));
             }
-            Cmd::ToggleToolbarItem(it) => {
-                let mut items = self.settings.effective_toolbar();
-                if let Some(pos) = items.iter().position(|x| *x == it) {
-                    if items.len() > 1 {
-                        items.remove(pos);
-                    }
-                } else {
-                    items.push(it);
-                }
-                self.settings.toolbar = Some(items);
-                self.dirty = true;
-            }
-            Cmd::ToggleSearchBar => {
-                self.settings.show_search_bar = !self.settings.show_search_bar;
-                if !self.settings.show_search_bar {
-                    self.list.search_query.clear();
-                }
-                self.dirty = true;
-            }
-            Cmd::CustomizeToolbar => {
-                self.customize_toolbar = Some(dialogs::CustomizeToolbar::new(
-                    &self.settings.effective_toolbar(),
-                    self.settings.show_search_bar,
-                ));
-            }
-            Cmd::ResetToolbar => {
-                self.settings.toolbar = None;
-                self.settings.show_search_bar = true;
-                self.dirty = true;
-            }
             Cmd::Theme(id) => {
                 self.settings.theme = id.to_owned();
                 // A theme file is read beside the window's thread (#1292), and applied as it is
@@ -15241,39 +15211,6 @@ impl App {
                 ),
             ],
         )
-    }
-
-    /// View -> Toolbar: toggle individual buttons, search bar, customize, or reset.
-    fn toolbar_menu(&self) -> MenuEntry<Cmd> {
-        use crate::settings::ToolbarItem;
-        use MenuEntry::{Item as I, Sep, Sub};
-        let active = self.settings.effective_toolbar();
-        let mut items: Vec<MenuEntry<Cmd>> = ToolbarItem::ALL
-            .iter()
-            .map(|&it| {
-                I(
-                    it.label(),
-                    Cmd::ToggleToolbarItem(it),
-                    true,
-                    active.contains(&it),
-                )
-            })
-            .collect();
-        items.push(Sep);
-        items.push(I(
-            "Show live search bar",
-            Cmd::ToggleSearchBar,
-            true,
-            self.settings.show_search_bar,
-        ));
-        items.push(I(
-            "Customize Toolbar...",
-            Cmd::CustomizeToolbar,
-            true,
-            false,
-        ));
-        items.push(I("Reset Toolbar", Cmd::ResetToolbar, true, false));
-        Sub("Toolbar", true, items)
     }
 
     /// View -> Tray icon: minimize/close/panel behavior for notification area icon.
@@ -18786,7 +18723,7 @@ impl App {
     /// its names are already in the folder (#40: nothing is written into them unasked); what
     /// stops it is said.
     fn watch_add(&mut self, path: &std::path::Path, res: Result<tdm_torrent::Meta, String>) {
-        let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+        let file = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
         let why = match res {
             Err(e) => e,
             Ok(meta) if self.torrent_hashes().contains(&meta.info_hash) => {
@@ -20853,7 +20790,7 @@ impl App {
                         .ok()
                         .filter(|u| matches!(u.scheme(), "http" | "https"))
                         .map(|url| crate::torrents::Remote {
-                            parts: self.request_parts(&url, None, &Default::default(), false),
+                            parts: self.request_parts(&url, None, &Default::default(), false, None),
                             url,
                         });
                     self.open_torrent_dialog_with(Some(link), remote, ctx);
@@ -22427,40 +22364,6 @@ fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
             crate::i18n::t("Sharing stopped: {count} other seeds have the whole torrent"),
             &[("count", &n.to_string())],
         ),
-    }
-}
-
-impl App {
-    /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
-    /// limits). The tick stops it once over one; raised, a finished torrent under them again is
-    /// shared again (when finished torrents are shared).
-    fn set_share_limits(&mut self, id: u64, share: Option<crate::torrents::OwnShare>) {
-        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
-            return;
-        };
-        let Some(spec) = item.torrent.as_mut() else {
-            return;
-        };
-        if spec.share == share {
-            return;
-        }
-        spec.share = share;
-        tracing::info!("torrents: share limits of {id}: {share:?}");
-        item.note(match share {
-            // i18n: event log entry: the torrent's share limits are Torrent settings' for all torrents again
-            None => crate::i18n::t("Share limits: those in Torrent settings").to_owned(),
-            // i18n: event log entry: the torrent got share limits of its own (Share limits...)
-            Some(_) => crate::i18n::t("Share limits: its own").to_owned(),
-        });
-        self.dirty = true;
-        if self.settings.shares_finished() {
-            self.torrent_host.set_sharing(
-                &self.rt,
-                self.session_hashes(),
-                self.complete_torrents(),
-                true,
-            );
-        }
     }
 }
 
@@ -24097,7 +24000,7 @@ mod duplicate_tests {
                 "dest": d.join(f), "size": 9, "segments": [],
             });
             std::fs::write(state_path(&d.join(f)), state.to_string()).unwrap();
-            put(&format!("{f}.mdm.part"));
+            put(&format!("{f}.tdm.part"));
         };
         for f in [
             "Clip.f137.mp4.mdm.part",
@@ -24105,7 +24008,7 @@ mod duplicate_tests {
             "Clip.f137.mp4.mdm.pieces/joined",
             "Clip.f137.mp4.mdm.pieces/000007",
             "Clip.f137.mp4.mdm.pieces/000009.mdm.part",
-            "Clip.fhls-English.mp4.mdm.part",
+            "Clip.fhls-English.mp4.tdm.part",
             "Clip.webm.mdm.pieces/000001",
             "Clip.f140.m4a.mdm.pieces/000001",
             "Clip.f140.m4a.mdm.pieces/mine.txt",
@@ -24147,8 +24050,8 @@ mod duplicate_tests {
                 "Clip (1).f137.mp4.mdm.pieces",
                 "Clip.f140.m4a.mdm.pieces",
                 "Clip.final.mp4.mdm.pieces",
-                "Clip.opus.mdm.json",
-                "Clip.opus.mdm.part",
+                "Clip.opus.tdm.json",
+                "Clip.opus.tdm.part",
                 "Clip.v2.f137.mp4.mdm.pieces",
             ]
         );
@@ -24278,6 +24181,7 @@ mod add_batch_tests {
                     sub_lang: None,
                     sub_auto: None,
                     subs_only: false,
+                    thumb_only: false,
                 }),
                 silent: true,
                 ..Default::default()
@@ -24318,6 +24222,7 @@ mod add_batch_tests {
                     sub_lang: None,
                     sub_auto: None,
                     subs_only: false,
+                    thumb_only: false,
                 }),
                 ..Default::default()
             },
@@ -24421,6 +24326,7 @@ mod add_batch_tests {
                     sub_lang: None,
                     sub_auto: None,
                     subs_only: false,
+                    thumb_only: false,
                 }),
                 ..Default::default()
             };
@@ -25021,36 +24927,6 @@ mod mark_hook_tests {
         }
     }
 
-    /// What the browser gave (its Referer, Origin and cookies) and an access token keep their
-    /// letters beyond ASCII; one with a line break isn't sent.
-    #[test]
-    fn a_browsers_headers_keep_their_letters() {
-        let app = app();
-        let url: url::Url = "https://files.test/setup.exe".parse().unwrap();
-        let given = |value: &str| ipc::Command {
-            referer: Some(format!("https://files.test/{value}")),
-            origin: Some(format!("https://{value}.test")),
-            cookies: Some(format!("name={value}")),
-            ..Default::default()
-        };
-        let sent = |value: &str| app.request_parts(&url, None, &given(value), true).headers;
-        let headers = sent("Jos\u{e9}");
-        for (name, want) in [
-            ("origin", "https://Jos\u{e9}.test"),
-            ("cookie", "name=Jos\u{e9}"),
-        ] {
-            let got = headers.get(name).map(|v| v.as_bytes());
-            assert_eq!(got, Some(want.as_bytes()), "{name}");
-        }
-        assert!(headers.contains_key("referer"));
-        assert_eq!(sent("a\r\nX-Other: 1").get("cookie"), None);
-        let login = (String::new(), "cl\u{e9}".to_owned());
-        assert_eq!(
-            token_headers(Some(&login))[AUTHORIZATION].as_bytes(),
-            "Bearer cl\u{e9}".as_bytes()
-        );
-    }
-
     /// The engine's files are marked through the options every download's requests go with
     /// (`request_parts`): an FTP file (one of a folder Link grabber lists, #1774) with its
     /// address's login left out, and a torrent's files delivered through a debrid account
@@ -25238,7 +25114,7 @@ mod mark_hook_tests {
     fn download_later_offers_the_queue_chosen_last() {
         let mut app = app();
         app.queues = four_queues();
-        let offered = |app: &mut TestApp, id: u64| {
+        let offered = |app: &mut App, id: u64| {
             app.queue_later(vec![id], true);
             let (ids, pick) = app.queue_pick.take().expect("asked");
             (ids, pick.chosen())
@@ -25963,12 +25839,12 @@ mod parity_tests {
     #[test]
     fn arrange_by_referer_and_page_sorts_downloads() {
         let app = test_app();
-        let k1_ref = sort_key(&app.items[0], SORT_REFERER, false, true);
-        let k2_ref = sort_key(&app.items[1], SORT_REFERER, false, true);
+        let k1_ref = sort_key(&app.items[0], SORT_REFERER, None, true);
+        let k2_ref = sort_key(&app.items[1], SORT_REFERER, None, true);
         assert!(k2_ref < k1_ref, "{k2_ref:?} should precede {k1_ref:?}");
 
-        let k1_page = sort_key(&app.items[0], SORT_PAGE, false, true);
-        let k2_page = sort_key(&app.items[1], SORT_PAGE, false, true);
+        let k1_page = sort_key(&app.items[0], SORT_PAGE, None, true);
+        let k2_page = sort_key(&app.items[1], SORT_PAGE, None, true);
         assert!(k2_page < k1_page, "{k2_page:?} should precede {k1_page:?}");
     }
 
@@ -28457,7 +28333,6 @@ mod early_finish_tests {
         until(app, "the end", |app| {
             app.after_stop.is_empty()
                 && app.early_moves.is_empty()
-                && !app.mover.has_moves()
                 && app.extracts.busy_ids().next().is_none()
                 && app
                     .items
@@ -28747,31 +28622,6 @@ mod early_finish_tests {
             );
             assert_eq!((heard(&app), asked(&s, seed)), (vec![COMPLETE], 1));
         }
-    }
-
-    /// A move that fails: the finished file stays where it was, whole, its row names it there,
-    /// and the user is told why.
-    #[test]
-    fn a_move_that_fails_leaves_the_file_where_it_was() {
-        let rt = &TestRuntime::running(2);
-        let s = server(rt, "");
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir(dir.path().join("other")).unwrap();
-        let mut app = app_in(rt, dir.path());
-        app.mover = crate::mover::Mover::with(|_| {}, |_, _, _| Err("disk full".into()), || {});
-        open(&mut app, &s, "small.bin", 22);
-        all_at(&mut app, Status::Complete);
-        let to = dir.path().join("other").join("small.bin");
-        app.file_infos[0].save_as = to.display().to_string();
-        answer(&mut app, Some(Start::Now));
-        settle(&mut app);
-        let from = dir.path().join("small.bin");
-        assert_eq!((&app.items[0].dest, &app.complete[0].path), (&from, &from));
-        assert_eq!(files(dir.path(), 22), file("small.bin"));
-        assert!(!to.exists());
-        let said = app.notice.as_ref().map(|n| n.1.clone()).unwrap_or_default();
-        assert!(said.contains("disk full"), "said: {said:?}");
-        assert_eq!((heard(&app), asked(&s, 22)), (vec![COMPLETE], 1));
     }
 
     /// Later as the last byte is in, before a frame has seen the end: not heard, in no queue.

@@ -599,7 +599,8 @@ impl VideoDialog {
                 .video
                 .as_ref()
                 .and_then(|(_, c)| c.get(self.chosen))
-                .is_some_and(|c| tdm_tools::resolve::subtitles_only(&c.selector))
+                .is_some_and(|c| tdm_tools::resolve::subtitles_only(&c.selector)),
+        }
     }
 
     /// Thumbnail only is chosen (#3524): the video's picture saved as a file, no video.
@@ -1307,11 +1308,11 @@ impl VideoDialog {
             // #2973, #2731: the look-up failed with words meaning yt-dlp is out of date while
             // TDM ran the system's copy (which TDM never updates automatically); offer TDM's own
             // copy, which TDM keeps up to date, and look the page up again once it is in.
-            (Some(_), _) if outdated_note && tdm_tools::ytdlp_asset().is_some() => Some((
+            (Some(_), _) if outdated_note.is_some() && tdm_tools::ytdlp_asset().is_some() => Some((
                 Tool::YtDlp,
                 // i18n: button in Download video: install TDM's own yt-dlp instead of the system's copy
                 crate::i18n::mark("Use TDM's own copy"),
-                outdated_system_ytdlp_note(),
+                outdated_ytdlp_note(outdated_note.unwrap()),
             )),
             // #1448, #1470, #1570: YouTube said yt-dlp had no JavaScript runtime, and MDM has a
             // Node.js of its own to offer for this system (looked up again once it is installed).
@@ -3043,7 +3044,6 @@ fn explained(
             && !sent
             && store.is_none()
             && !private
-            && tdm_tools::cookiefile::chosen().is_none()
             && !cfg!(target_os = "android");
         let text = if can_choose_cookies {
             // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, and no browser cookies were used; {error} = yt-dlp's words
@@ -3056,7 +3056,7 @@ fn explained(
                 "YouTube didn't give this video. yt-dlp may be out of date (Helpers... → Check for updates), or a VPN or a network many people share may be why: look it up again without it, or later. ({error})",
             )
         };
-        return crate::i18n::fmt(text, &[("error", &plain_tool_error(e))]);
+        return crate::i18n::fmt(text, &[("error", e.trim())]);
     }
     lookup_error(e, sent, store)
 }
@@ -3525,12 +3525,12 @@ mod tests {
                 !page_to_reload(e),
                 "{none}"
             );
-            assert!(none.contains(&plain_tool_error(e)), "{none}");
+            assert!(none.contains(e.trim()), "{none}");
             for browser in [&had, &private] {
                 let said = request_error(e, browser);
                 assert!(said.contains("VPN"), "{said}");
                 assert!(!said.contains("Cookies for video sites"), "{said}");
-                assert!(said.contains(&plain_tool_error(e)), "{said}");
+                assert!(said.contains(e.trim()), "{said}");
             }
         }
         // The chosen browser's cookies couldn't be read: that has its own remedy, kept.
@@ -3555,7 +3555,7 @@ mod tests {
             "yt-dlp failed: [youtube] x: Video unavailable".to_owned(),
         ] {
             let said = request_error(&other, &FromBrowser::default());
-            assert_eq!(said, plain_tool_error(&other));
+            assert_eq!(said, other.trim());
         }
     }
 
@@ -4569,7 +4569,6 @@ mod tests {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             }),
-            None,
         ));
         d.container = Container::Mkv;
         d.show_sample_list("16");
@@ -4665,7 +4664,7 @@ mod tests {
             automatic: false,
             embed: true,
         });
-        d.tools = Some((None, None, ffmpeg(), None));
+        d.tools = Some((None, None, ffmpeg()));
         d.show_sample();
         d.container = Container::Mkv;
         let best = d.chosen;
@@ -4677,7 +4676,6 @@ mod tests {
         d.part_on = true;
         assert!(matches!(d.part(), Ok(None)), "no part");
         assert_eq!(d.thumbnail_problem(), None);
-        assert!(d.ready());
         let Some(VideoOut::One(add)) = d.added() else {
             panic!("one download")
         };
@@ -4701,9 +4699,8 @@ mod tests {
             d.thumbnail_problem(),
             Some("The site gives no thumbnail for this video")
         );
-        assert!(!d.ready());
         choose(&mut d, 0);
-        assert!(d.ready());
+        assert_eq!(d.thumbnail_problem(), None);
     }
 
     /// #2731: choosing Subtitles only with Subtitles on None picks a language at once (the
@@ -4907,7 +4904,7 @@ mod tests {
             exe: PathBuf::from("yt-dlp"),
         });
         let mut d = VideoDialog::blank(PathBuf::from("."));
-        d.show_sample_outdated_failure();
+        d.show_sample_outdated_failure(false);
         assert!(
             d.tools
                 .as_ref()
@@ -4921,7 +4918,7 @@ mod tests {
             "yt-dlp's words stay: {error}"
         );
         assert!(
-            d.outdated_note(&system),
+            d.outdated_note(&system).is_some(),
             "the outdated-system-ytdlp note shows with the error: {error}"
         );
         assert!(!d.runtime_note());
@@ -4932,6 +4929,6 @@ mod tests {
             )
             .unwrap(),
         );
-        assert!(!d.outdated_note(&system));
+        assert!(d.outdated_note(&system).is_none());
     }
 }

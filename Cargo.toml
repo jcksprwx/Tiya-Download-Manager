@@ -54,6 +54,7 @@ flate2 = "1.1.10"
 arboard ={ version = "3.7.0", default-features = false }
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Media_Audio",

@@ -567,7 +567,12 @@ pub fn preview_file(spec: &TorrentSpec) -> Option<PathBuf> {
         .filter(|(p, _)| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(crate::model::Category::playable)
+                .is_some_and(|n| {
+                    matches!(
+                        crate::model::Category::of(n),
+                        crate::model::Category::Video | crate::model::Category::Music
+                    )
+                })
         })
         .max_by_key(|(_, size)| *size)
         .map(|(p, _)| spec.folder.join(p))
@@ -2403,7 +2408,7 @@ fn rename_on_disk(from: &Path, to: &Path) -> Result<(), String> {
             crate::i18n::t("Something named {name} is already in the torrent's folder"),
             &[(
                 "name",
-                &crate::i18n::isolate(&to.file_name().unwrap_or_default().to_string_lossy()),
+                &crate::i18n::file_name(&to.file_name().unwrap_or_default().to_string_lossy()),
             )],
         )
     };
@@ -3844,7 +3849,6 @@ mod tests {
     /// whatever the stopped start does late: Stop; Stop, Resume; Stop, Resume, Stop.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_torrent_stopped_while_it_starts_ends_as_last_clicked() {
-        use futures::FutureExt;
         let data = format!("mdm-torrent-stop-tests-{}", std::process::id());
         tdm_ipc::set_data_dir(std::env::temp_dir().join(data));
         let pair = Pair::new().await;
@@ -3878,7 +3882,11 @@ mod tests {
             within(clicks, "started", &|| file.exists()).await;
             for click in 1..=clicks {
                 if click == 2 {
-                    let turn = host.turn(&pair.hash).now_or_never();
+                    let turn = tokio::select! {
+                        biased;
+                        t = host.turn(&pair.hash) => Some(t),
+                        _ = std::future::ready(()) => None,
+                    };
                     assert!(turn.is_none(), "a start still at work let go of its turn");
                     run = start();
                 } else {

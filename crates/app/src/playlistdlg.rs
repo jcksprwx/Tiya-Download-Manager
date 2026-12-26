@@ -237,6 +237,7 @@ impl PlaylistView {
                 title: (*title).into(),
                 duration: *duration,
                 unavailable: *unavailable,
+                ..Default::default()
             })
             .collect();
         let checked: Vec<bool> = entries.iter().map(|e| !e.unavailable).collect();
@@ -856,6 +857,7 @@ mod tests {
                     title: format!("Video {i}"),
                     duration: None,
                     unavailable: false,
+                    ..Default::default()
                 })
                 .collect()
         };

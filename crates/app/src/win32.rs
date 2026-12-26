@@ -1108,10 +1108,7 @@ unsafe fn above_others(hwnd: HWND) {
 fn window_icon_sizes(dpi: u32) -> [u32; 2] {
     use windows_sys::Win32::UI::WindowsAndMessaging::SM_CXICON;
     let small = small_icon_px_for_dpi(dpi).unwrap_or_else(|| (16 * dpi + 48) / 96);
-    let big = dpi_fns()
-        .get_system_metrics_for_dpi
-        // SAFETY: a plain query.
-        .and_then(|f| u32::try_from(unsafe { f(SM_CXICON, dpi) }).ok())
+    let big = u32::try_from(unsafe { windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(SM_CXICON, dpi) }).ok()
         .filter(|&px| px > 0)
         .unwrap_or((32 * dpi + 48) / 96);
     [small, big]
@@ -1529,7 +1526,7 @@ pub fn thin_frame_on(
 /// #802). Windows 11 colours the sizing frame's strip above its title bar ([`caption_colour`]);
 /// Windows 10 can't (DWMWA_CAPTION_COLOR is Windows 11's), so there the strip, 7 px at 100 %, keeps
 /// the system's title bar colour (white, the accent colour, or black in dark mode).
-fn windows_11() -> bool {
+pub(crate) fn windows_11() -> bool {
     use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
@@ -2851,14 +2848,7 @@ mod find_own_window_tests {
         };
         let title = format!("mdm icon sizes {}", std::process::id());
         let window = test_window(&title);
-        assert!(dialog_frame(
-            &title,
-            [200.0, 100.0],
-            true,
-            1.0,
-            false,
-            false
-        ));
+        assert!(dialog_frame(&title, [200.0, 100.0], true, 1.0, false));
         let dpi = window_dpi(window);
         let wide = |kind: u32| {
             // SAFETY: the test's own window and icon; the bitmaps GetIconInfo makes are freed.
@@ -12016,7 +12006,7 @@ mod open_folders {
             };
             if known == 0 {
                 // Windows 7, and disks that only know the older question.
-                id = super::file_index(&open).ok()?;
+                return None;
             }
             (id.FileId.Identifier != [0; 16]).then(|| Place {
                 volume: id.VolumeSerialNumber,
@@ -13614,5 +13604,24 @@ mod error_dialog_tests {
         assert_eq!(mode & SEM_FAILCRITICALERRORS, SEM_FAILCRITICALERRORS);
         // SAFETY: gives plain flags.
         assert_eq!(unsafe { GetErrorMode() }, 0, "TDM's own mode is put back");
+    }
+}
+
+pub fn thread_count() -> usize {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next};
+    unsafe {
+        let all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        assert_ne!(all, INVALID_HANDLE_VALUE, "no snapshot of the threads");
+        let mut entry: THREADENTRY32 = std::mem::zeroed();
+        entry.dwSize = size_of::<THREADENTRY32>() as u32;
+        let mut count = 0;
+        let mut more = Thread32First(all, &mut entry);
+        while more != 0 {
+            count += usize::from(entry.th32OwnerProcessID == std::process::id());
+            more = Thread32Next(all, &mut entry);
+        }
+        CloseHandle(all);
+        count
     }
 }

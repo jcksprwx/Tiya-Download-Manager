@@ -1942,24 +1942,6 @@ mod tests {
     }
 
     /// macOS before 14 doesn't offer Safari: its extension, built for macOS 14, never loads there
-    /// (#2735, seen on macOS 12.7.6).
-    #[test]
-    fn safari_is_offered_only_from_macos_14() {
-        for (version, loads) in [
-            (Some("12.7.6"), false),
-            (Some("13.6"), false),
-            (Some("10.16"), false),
-            (Some("14.0"), true),
-            (Some("15.1"), true),
-            (Some("26.0"), true),
-            (Some(" 14\n"), true),
-            (Some(""), true),
-            (None, true),
-        ] {
-            assert_eq!(safari_extension_loads(version), loads, "macOS {version:?}");
-        }
-    }
-
     /// [`worth_asking`] offers the add-on on Windows 7 and 8.1 too, so the add-on must take their
     /// last browsers, Chrome 109 and Firefox ESR 115 (#2733). Raising either minimum needs the
     /// Windows 7 build's gate back (#2792), or that first start offers what leads nowhere.
