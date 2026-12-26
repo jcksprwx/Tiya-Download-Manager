@@ -68,6 +68,8 @@ pub enum IconKey {
     Themed(&'static str, &'static str),
     /// A crisp vector Lucide/TDM UI icon (`crate::icons::Icon`).
     Svg(crate::icons::Icon),
+    /// A queue's own icon (#3611), the same wherever the queue is shown.
+    Queue(crate::queue::QueueMark),
 }
 
 /// The embedded Silk icons (XP-era look, like IDM's tree icons).
@@ -138,6 +140,9 @@ impl ShellIcons {
                 {
                     paint_image(ui, painter, src, rc);
                 }
+            }
+            IconKey::Queue(mark) => {
+                winui::paint_icon(ui, painter, crate::icons::queue(*mark), rc);
             }
             IconKey::Ext(e) | IconKey::ExtLarge(e) => {
                 // The key holds the extension alone (empty when there is none).

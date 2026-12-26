@@ -878,9 +878,12 @@ pub struct Settings {
     /// last left: a web page's address is read and its files listed in Link grabber to pick
     /// from. Off.
     pub add_url_page_files: bool,
-    /// Link grabber's Queue row (#2678): the queue (by name) its downloads went to last time;
-    /// None, or a queue no longer there: the main download queue.
-    pub grabber_queue: Option<String>,
+    /// The queue (by name) chosen last, offered first by everything that asks for one (#3611:
+    /// Download later's panel and sheet, Link grabber's Queue row #2678); None, or a queue no
+    /// longer there: the main download queue. Saved under the name it had when only Link
+    /// grabber kept it.
+    #[serde(rename = "grabber_queue")]
+    pub last_queue: Option<String>,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -1160,7 +1163,7 @@ impl Default for Settings {
             grabber_check: true,
             grabber_hide_pages: true,
             add_url_page_files: false,
-            grabber_queue: None,
+            last_queue: None,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
