@@ -53,6 +53,7 @@ mod system;
 pub mod update;
 pub mod video;
 pub mod workdir;
+mod working;
 pub mod youtube;
 
 use std::path::{Path, PathBuf};
