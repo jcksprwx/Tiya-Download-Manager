@@ -5135,7 +5135,7 @@ impl VideoJob {
         let expected = if convert.is_some() { None } else { expected };
         // Subtitles go with a picture only (none for a sound), and with the whole video only: a
         // part's would be the whole's, their times out of step with it (#1662).
-        let with_subs = convert.is_none() && !subs.langs.is_empty() && part.is_none();
+        let with_subs = convert.is_none() && !subs.langs.is_empty() && part.is_none() && !thumb_only;
         // How yt-dlp chooses the formats for the engine (#769): the same choice, merge and
         // conversion as the download's run, without downloading.
         let mut choose: Vec<String> = vec![
