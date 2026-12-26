@@ -30,7 +30,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -743,6 +743,39 @@ impl Run {
         }
     }
 
+    /// The next piece to download, a given-back one first. None: no piece is left, and the
+    /// connection that asked no longer counts as going. Under `given_back`'s lock, as
+    /// [`Run::give_back`]: a piece given back always finds a connection that takes it.
+    fn take(&self) -> Option<usize> {
+        let n = self.pieces.lock().unwrap().len();
+        let mut given_back = self.given_back.lock().unwrap();
+        let next = || Some(self.next.fetch_add(1, Ordering::SeqCst)).filter(|i| *i < n);
+        let i = given_back.pop().or_else(next);
+        if i.is_none() {
+            self.going.fetch_sub(1, Ordering::SeqCst);
+        }
+        i
+    }
+
+    /// Whether [`Run::take`] would find a piece.
+    fn pieces_left(&self) -> bool {
+        let n = self.pieces.lock().unwrap().len();
+        !self.given_back.lock().unwrap().is_empty() || self.next.load(Ordering::SeqCst) < n
+    }
+
+    /// Give piece `i` back. True: more connections are going than may (`at_most`), and the one
+    /// that gave it back closes (it no longer counts as going).
+    fn give_back(&self, i: usize) -> bool {
+        let mut given_back = self.given_back.lock().unwrap();
+        given_back.push(i);
+        let most = self.at_most.load(Ordering::SeqCst);
+        self.going
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
+                (g > most).then(|| g - 1)
+            })
+            .is_ok()
+    }
+
     /// Where piece `i` is saved once whole.
     fn file(&self, i: usize) -> PathBuf {
         match &self.files {
@@ -891,6 +924,10 @@ enum PieceError {
 /// fails: a site behind Cloudflare is often back within minutes.
 const DOWN_PATIENCE: Duration = Duration::from_secs(600);
 
+/// A busy server (429, 503) leaves a stream at least this many connections: one alone fetched
+/// the last pieces one after another, which looked stuck at 99 %.
+const BUSY_AT_LEAST: usize = 2;
+
 /// What every connection shares.
 struct Run {
     client: reqwest::Client,
@@ -907,10 +944,21 @@ struct Run {
     /// Bumped when the list is asked again: a piece of an older list asks again with the new.
     generation: AtomicU64,
     next: AtomicUsize,
-    /// Pieces a connection gave back (it closed for the server's sake): taken before `next`.
+    /// Pieces a connection gave back (the server was busy): taken before `next`.
     given_back: Mutex<Vec<usize>>,
     /// Connections still going.
     going: AtomicUsize,
+    /// How many of a stream's connections may go on: halved each time the server is busy again
+    /// after a pause, never below [`BUSY_AT_LEAST`].
+    at_most: AtomicUsize,
+    /// A connection has found no piece left: the ones waiting out a pause look again.
+    none_left: tokio::sync::Notify,
+    /// The connections a busy server turned away (429, 503) wait this long before they ask
+    /// again: the `Retry-After` it gave, or a backoff that grows with `busy_streak`.
+    busy_until: Mutex<Option<Instant>>,
+    /// Pauses since the last piece came whole: the backoff's step. One step counts for a whole
+    /// pause, however many connections the server turned away in it.
+    busy_streak: AtomicU32,
     keys: tokio::sync::Mutex<HashMap<Url, [u8; 16]>>,
     dir: PathBuf,
     /// Each piece a file of its own (`Target::Files`): one that fails is left out, not fatal.
@@ -1071,6 +1119,10 @@ pub async fn download(
         next: AtomicUsize::new(0),
         given_back: Default::default(),
         going: AtomicUsize::new(connections),
+        at_most: AtomicUsize::new(connections),
+        none_left: Default::default(),
+        busy_until: Mutex::new(None),
+        busy_streak: AtomicU32::new(0),
         keys: Default::default(),
         dir: dir.clone(),
         files,
@@ -1194,20 +1246,41 @@ async fn join_whole(run: &Run) {
     }
 }
 
+/// Wait out the pause a busy server asked for (`Run::busy_until`), or until no piece is left to
+/// take: the other connections took them all meanwhile, and the download isn't held up.
+async fn wait_busy(run: &Run) -> Result<(), PieceError> {
+    loop {
+        let none_left = run.none_left.notified();
+        tokio::pin!(none_left);
+        // Counted from here on: a piece taken between the look and the wait isn't missed.
+        none_left.as_mut().enable();
+        let Some(until) = *run.busy_until.lock().unwrap() else {
+            return Ok(());
+        };
+        if until <= Instant::now() || !run.pieces_left() {
+            return Ok(());
+        }
+        tokio::select! {
+            _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
+            _ = none_left => {}
+            _ = tokio::time::sleep_until(until.into()) => {}
+        }
+    }
+}
+
 /// One connection: the next piece not taken, until none is left.
 async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
-    loop {
-        let given_back = run.given_back.lock().unwrap().pop();
-        let i = given_back.unwrap_or_else(|| run.next.fetch_add(1, Ordering::SeqCst));
-        let n = run.pieces.lock().unwrap().len();
-        if i >= n {
+    // Times in a row a busy server turned this connection away.
+    let mut turned_away = 0u32;
+    'pieces: loop {
+        let Some(i) = run.take() else {
             set_conn(&run, c, |v| {
                 v.status = ConnStatus::Finished;
                 v.speed = 0;
             });
-            run.going.fetch_sub(1, Ordering::SeqCst);
+            run.none_left.notify_waiters();
             return Ok(());
-        }
+        };
         if i < run.joined_before || run.file(i).exists() {
             continue;
         }
@@ -1231,7 +1304,11 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 down_since.get_or_insert_with(Instant::now);
             }
             match got {
-                Ok(()) => break,
+                Ok(()) => {
+                    run.busy_streak.store(0, Ordering::SeqCst);
+                    turned_away = 0;
+                    break;
+                }
                 // The server is down for now: wait it out (up to 30 s between tries).
                 Err(PieceError::Down(e))
                     if down_since.is_some_and(|t: Instant| t.elapsed() < DOWN_PATIENCE) =>
@@ -1261,15 +1338,16 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         .note(format!("File {}: {e}; left for gallery-dl", i + 1));
                     break;
                 }
-                // The server wants fewer requests (Wikimedia's 429): while others go on, this
-                // connection closes and gives its piece back; the last one waits as it asks.
+                // A gallery's file (Wikimedia's 429): extra connections close and give their
+                // files back, as before (#769).
                 Err(PieceError::Busy(e, _))
-                    if run
-                        .going
-                        .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
-                            (g > 1).then(|| g - 1)
-                        })
-                        .is_ok() =>
+                    if run.files.is_some()
+                        && run
+                            .going
+                            .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
+                                (g > 1).then(|| g - 1)
+                            })
+                            .is_ok() =>
                 {
                     run.given_back.lock().unwrap().push(i);
                     run.shared.note(format!(
@@ -1281,6 +1359,56 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         v.speed = 0;
                     });
                     return Ok(());
+                }
+                // A stream's server is busy (429, 503): too many connections at once, or too
+                // many requests. The connection gives its piece back. Each time the server is
+                // busy again after a pause, half of the connections may go on, and the ones it
+                // turns away above that close; the others wait the pause out and go on in
+                // parallel. A connection it still serves isn't held up. A pause counts once,
+                // however many connections were turned away in it.
+                Err(PieceError::Busy(e, wait)) if run.files.is_none() => {
+                    turned_away += 1;
+                    let now = Instant::now();
+                    let wait = {
+                        let mut until = run.busy_until.lock().unwrap();
+                        let streak = if until.is_none_or(|u| u <= now) {
+                            let half = run.at_most.load(Ordering::SeqCst).div_ceil(2);
+                            run.at_most
+                                .fetch_min(half.max(BUSY_AT_LEAST), Ordering::SeqCst);
+                            run.busy_streak.fetch_add(1, Ordering::SeqCst) + 1
+                        } else {
+                            run.busy_streak.load(Ordering::SeqCst).max(1)
+                        };
+                        if streak > run.max_retries.saturating_mul(4).max(24) {
+                            return Err(PieceError::Again(format!("piece {}: {e}", i + 1)));
+                        }
+                        let step = streak.max(turned_away) - 1;
+                        let backoff = run.retry_delay * 2u32.saturating_pow(step.min(6));
+                        let wait = wait
+                            .unwrap_or(backoff)
+                            .max(backoff)
+                            .min(Duration::from_secs(60));
+                        *until = Some(until.map_or(now + wait, |u| u.max(now + wait)));
+                        wait
+                    };
+                    if run.give_back(i) {
+                        run.shared.note(format!(
+                            "Connection {}: {e}; the server is busy: closed, the others go on",
+                            c + 1
+                        ));
+                        set_conn(&run, c, |v| {
+                            v.status = ConnStatus::Finished;
+                            v.speed = 0;
+                        });
+                        return Ok(());
+                    }
+                    run.shared.note(format!(
+                        "Connection {}: {e}; the server is busy, waiting {} s",
+                        c + 1,
+                        wait.as_secs().max(1)
+                    ));
+                    wait_busy(&run).await?;
+                    continue 'pieces;
                 }
                 Err(PieceError::Busy(e, wait)) => {
                     failures += 1;
