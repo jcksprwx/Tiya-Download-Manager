@@ -6210,7 +6210,6 @@ impl CustomizeToolbar {
                 }
                 self.rows.name = crate::i18n::t("Toolbar buttons");
                 let items = &mut self.items;
-                let mut toggle = None;
                 let ev = winui::row_list(
                     ui,
                     "toolbar-rows",
@@ -6222,9 +6221,7 @@ impl CustomizeToolbar {
                         let (item, on) = &mut items[i];
                         let name = crate::i18n::t(item.label()).to_owned();
                         let glyph = egui::pos2(row.left() + 5.0, row.top() + 2.0);
-                        if winui::row_check(ui, clip, glyph, on, &name, ("tb-row", i)) {
-                            toggle = Some(i);
-                        }
+                        winui::row_check(ui, clip, glyph, on, &name, ("tb-row", i));
                         look.name = name.clone();
                         winui::fit(
                             ui,
@@ -6244,7 +6241,7 @@ impl CustomizeToolbar {
                         crate::i18n::t(self.items[i].0.label()).to_owned()
                     });
                 }
-                if let Some(i) = toggle.or(ev.space).or(ev.double_clicked) {
+                if let Some(i) = ev.space.or(ev.double_clicked) {
                     if let Some((_, on)) = self.items.get_mut(i) {
                         *on = !*on;
                     }
