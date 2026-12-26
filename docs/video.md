@@ -270,7 +270,8 @@ cookies, the small files that keep you signed in.
   account it sees used by a program.
 
 Signed in, YouTube sometimes refuses what it gives a visitor: its servers answer the video with
-*HTTP Error 403: Forbidden*, or the look-up with its bot check, where a private window plays it.
+*HTTP Error 403: Forbidden*, or the look-up with its bot check or *The page needs to be
+reloaded*, where a private window plays it.
 When YouTube refuses a video anyone may watch that way, TDM looks it up once more without your
 cookies, as a private window would, and the download's log says so. A private, members' or
 age-restricted video keeps them.
