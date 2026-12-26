@@ -341,11 +341,11 @@ pub struct Settings {
     /// Show the "Download complete" dialog (Options → Downloads).
     pub show_complete: bool,
     /// Download complete snoozed until then (unix seconds; its window's Snooze menu, #741):
-    /// `show_complete` stays as it is. A snooze until MDM restarts is not saved.
+    /// `show_complete` stays as it is. A snooze until TDM restarts is not saved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub complete_snoozed_until: Option<i64>,
     /// Options → Downloads: "Don't show pop-ups while a full-screen app or presentation is
-    /// running" (#1773, hold.rs): Download complete and MDM's other windows that come up by
+    /// running" (#1773, hold.rs): Download complete and TDM's other windows that come up by
     /// themselves wait while a full-screen game, app or video, a presentation or the locked
     /// screen is on, and show when the user is back. On by default, for lists saved before it
     /// too.
@@ -383,7 +383,7 @@ pub struct Settings {
     /// View → Dark Mode support (IDM 6.37): follow Windows' dark app mode; off = always light.
     pub dark_mode_support: bool,
     /// View → Always dark (#60): dark whatever the system says (a desktop that reports no
-    /// preference, or a dark MDM on a light desktop).
+    /// preference, or a dark TDM on a light desktop).
     pub always_dark: bool,
     /// The look (#45): a built-in theme's id ("classic", the default) or a theme file's name in
     /// the data folder's `themes` folder (crate::themefile).
@@ -401,17 +401,17 @@ pub struct Settings {
     #[serde(default = "default_true")]
     pub show_search_bar: bool,
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
-    /// None: MDM's default (`renderer::DEFAULT`), which may change.
+    /// None: TDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
     /// View → Draw with → Software (#2729): a software renderer draws from the next start (Mesa's
     /// llvmpipe or Direct3D 12 on WARP on Windows, Vulkan on lavapipe on Linux), for a graphics
-    /// driver that draws MDM wrongly. Off by default; `renderer` is kept for when it's turned off.
+    /// driver that draws TDM wrongly. Off by default; `renderer` is kept for when it's turned off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub software_drawing: bool,
     /// View → Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
-    /// (XWayland) or Wayland, used from the next start, however MDM is started (its menu entry,
-    /// the browser's helper, the session's autostart). None: MDM decides at each start
-    /// (`unix::window_system`). `MDM_WAYLAND=1` or `0` overrides it for one start.
+    /// (XWayland) or Wayland, used from the next start, however TDM is started (its menu entry,
+    /// the browser's helper, the session's autostart). None: TDM decides at each start
+    /// (`unix::window_system`). `TDM_WAYLAND=1` or `0` overrides it for one start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window_system: Option<WindowSystemPick>,
     /// View → Interface size (#262), percent: one of `crate::scale::STEPS` (100 to 200). Every
@@ -460,21 +460,21 @@ pub struct Settings {
     pub clipboard_autostart: bool,
     /// General: Minimize hides the main window, and a download's progress window, to the
     /// notification area, as closing the main window does (#63). On by default (the
-    /// maintainer's choice), for existing lists too. Only where a tray shows MDM's icon.
+    /// maintainer's choice), for existing lists too. Only where a tray shows TDM's icon.
     pub minimize_to_tray: bool,
-    /// General: closing the main window keeps MDM running, hidden in the notification area (else
+    /// General: closing the main window keeps TDM running, hidden in the notification area (else
     /// closing quits). On by default, for existing lists too, in every copy. Only where a tray
-    /// shows MDM's icon.
+    /// shows TDM's icon.
     pub close_to_tray: bool,
     /// General: "Show downloads when the notification area icon is clicked" (#1365): a click on
     /// the icon shows the downloads panel (traypanel.rs), a double click the window; unticked,
     /// the click shows the window again or hides it there, as before. Ticked for a new list; a
     /// list saved before it reads unticked (the field's own default), so nobody's click changes
-    /// under them. Only where a tray shows MDM's icon.
+    /// under them. Only where a tray shows TDM's icon.
     #[serde(default)]
     pub tray_panel: bool,
     /// General: a private (incognito) window's downloads are written to the saved list like any
-    /// other, so they survive MDM closing or restarting (their cookies stay in memory, as every
+    /// other, so they survive TDM closing or restarting (their cookies stay in memory, as every
     /// download's do); unticked, they live in memory only, as the browser keeps them. On by
     /// default (#1581: a finished download that left the list a day later looked lost). Saved
     /// as `keep_private_list`: the lists before #1581 saved `keep_private_downloads: false`,
@@ -523,7 +523,7 @@ pub struct Settings {
     /// an MP3 in its player); holding the bypass key while clicking leaves one to the browser.
     pub capture_opened: bool,
     /// General → Keys: the key held while clicking a link to leave its download to the browser
-    /// instead of MDM: one of `mdm_ipc::capture::BYPASS_KEYS` ("Alt", "Ctrl", "Shift" or
+    /// instead of TDM: one of `TDM_ipc::capture::BYPASS_KEYS` ("Alt", "Ctrl", "Shift" or
     /// "Delete"); Alt by default. The browser extension reads it (`bypassKey`).
     pub capture_bypass_key: String,
     /// File types: files smaller than this (KB) stay with the browser; 0 takes any size.
@@ -554,14 +554,16 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
-    /// The same dialog's "Stack download windows in a corner of the screen" (#3020): progress
-    /// and Download complete windows open in a stack in the bottom corner of the main window's
-    /// screen. Off, they open over the main window as before. On.
-    pub stack_download_windows: bool,
+    /// The same dialog's "Side by side in a corner of the screen" (#3020): progress and Download
+    /// complete windows open beside each other in the bottom corner of the main window's screen.
+    /// Off, they open over each other, a step apart. Off. (Up to 0.6.1 `stack_download_windows`
+    /// said it, on unless turned off: a new name, so that everyone starts with this default
+    /// once; the old one is among [`RETIRED`].)
+    pub download_windows_side_by_side: bool,
     /// Where the user last moved each kind of download window (#2728: "progress", "complete",
     /// "group-done"): its top left corner in screen pixels. The next window of that kind opens
-    /// there (inside the screen), stacked or not, after a restart too. A kind not listed opens in
-    /// the stack (or over the main window, the stack turned off).
+    /// there (inside the screen), side by side or not, after a restart too. A kind not listed opens
+    /// over the main window, or in the corner.
     pub download_window_places: Vec<(String, [i32; 2])>,
     /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
     /// details last left them (#2759): the next window opens so, after a restart too. Shown.
@@ -586,7 +588,7 @@ pub struct Settings {
     /// "User-Agent for manually added downloads": the user's, or empty for the automatic one
     /// (the default browser's, #668: `tdm_engine::agent::automatic`). Saved before #668 as
     /// Internet Explorer 11's, the default then: read as empty (`own_user_agent`), which an older
-    /// MDM reads as its default again.
+    /// TDM reads as its default again.
     #[serde(deserialize_with = "automatic_agent")]
     pub user_agent: String,
     /// Connection: per-server connection limits (server, number), in their order: the first
@@ -607,7 +609,7 @@ pub struct Settings {
     pub proxy_mode: u8,
     /// "No proxy/socks" was clicked on the Proxy / Socks page, or the browser box unticked while
     /// it was on (#1616). Since #2730 "No proxy/socks" is direct for everything whatever it says;
-    /// kept for an older MDM reading the list, which sends yt-dlp and gallery-dl direct only when
+    /// kept for an older TDM reading the list, which sends yt-dlp and gallery-dl direct only when
     /// it is on.
     pub proxy_none_chosen: bool,
     /// Saved by a version where "No proxy/socks" is direct (#2730): a list or a settings text
@@ -697,7 +699,7 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
-    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// Whether TDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
     /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
     /// choice any time.
     pub torrent_firewall_asked: bool,
@@ -712,7 +714,7 @@ pub struct Settings {
     /// hotspot, a Wi-Fi marked as metered. On by default.
     pub torrent_metered_pause: bool,
     /// Torrent settings' "Open magnet links and .torrent files with Tiya Download Manager":
-    /// the system opens them with MDM (D-018: opt-in, current user), and the browser hands a
+    /// the system opens them with TDM (D-018: opt-in, current user), and the browser hands a
     /// .torrent download over (#1058: off, it stays with the browser for the user's own torrent
     /// client). None: never decided, settled once at the first start (`settle_torrent_handler`)
     /// and saved. Saved as `torrent_handler`, which tdm_ipc::capture::CaptureRules reads (None
@@ -726,7 +728,7 @@ pub struct Settings {
     pub torrent_associations_before: bool,
     /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
     /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
-    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// which reads it under the same name) and TDM stops being what the system opens them with
     /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
     /// the switch above has them, as when TORRENT is taken out of File types.
     pub torrent_no_magnets: bool,
@@ -844,7 +846,7 @@ pub struct Settings {
     pub video_cookies: String,
     pub video_cookies_profile: String,
     /// Options → Sites Logins → Use my yt-dlp config file: yt-dlp also reads its own config
-    /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
+    /// file, and TDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
     pub ytdlp_config: bool,
     /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
@@ -856,7 +858,7 @@ pub struct Settings {
     /// files come out, so only they need room (large downloads on a nearly full disk). Off.
     pub extract_in_place: bool,
     /// Options → Archives → Use another program... (#1525): the 7-Zip command line program
-    /// chosen for 7z and RAR archives (PeaZip's own, a portable copy); empty: the one MDM
+    /// chosen for 7z and RAR archives (PeaZip's own, a portable copy); empty: the one TDM
     /// finds (`extractq::seven_zip_for`).
     pub seven_zip_path: String,
     /// Into a folder named after the archive: 0 when it holds several things at its top (smart),
@@ -924,7 +926,12 @@ pub struct Settings {
 
 /// Setting names no TDM reads any more (each says so where it was replaced): read into nothing,
 /// so the next save drops them and an import never carries them.
-pub const RETIRED: &[&str] = &["delete_files_too", "keep_private_downloads", "ftp_pasv"];
+pub const RETIRED: &[&str] = &[
+    "delete_files_too",
+    "keep_private_downloads",
+    "ftp_pasv",
+    "stack_download_windows",
+];
 
 fn without_retired<'de, D: serde::Deserializer<'de>>(
     d: D,
@@ -937,7 +944,7 @@ fn without_retired<'de, D: serde::Deserializer<'de>>(
 
 /// Options → File types defaults (IDM 6.42), shared with the browser host (tdm_ipc::capture).
 pub use tdm_ipc::capture::{DEFAULT_AUTO_TYPES, DEFAULT_EXCLUDED_SITES};
-/// The browsers IDM 6.42 lists, plus Firefox's forks MDM tells apart (#41; capture::browser_named),
+/// The browsers IDM 6.42 lists, plus Firefox's forks TDM tells apart (#41; capture::browser_named),
 /// all captured on.
 pub const BROWSERS: [&str; 12] = [
     "Apple Safari",          // not translated: a product name
@@ -1035,7 +1042,7 @@ impl Default for Settings {
             video_panel_full: false,
             video_panel_scale: 100,
             capture_opened: true,
-            capture_bypass_key: mdm_ipc::capture::BYPASS_KEYS[0].into(),
+            capture_bypass_key: TDM_ipc::capture::BYPASS_KEYS[0].into(),
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
             category_dirs: Vec::new(),
@@ -1048,7 +1055,7 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
-            stack_download_windows: true,
+            download_windows_side_by_side: false,
             download_window_places: Vec::new(),
             progress_details: true,
             only_add_to_queue: false,
@@ -1395,7 +1402,7 @@ pub fn remember(list: &mut Vec<String>, value: &str) {
     list.truncate(HISTORY);
 }
 
-/// A saved "User-Agent for manually added downloads": MDM's former default (Internet Explorer
+/// A saved "User-Agent for manually added downloads": TDM's former default (Internet Explorer
 /// 11's, before #668) or nothing is the automatic one (empty).
 fn automatic_agent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     let saved = String::deserialize(d)?;
@@ -1577,7 +1584,7 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
-            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // An off-screen test copy's local swarm (`TDM_LAB_PEERS`), for magnet links' look-ups
             // too (#2676's checks); empty in every other copy.
             lab_peers: crate::torrents::lab_peers(),
             encryption: self.torrent_encryption,
@@ -1598,7 +1605,7 @@ impl Settings {
         };
         let manual = self.manual_proxy().map(|(kind, _, _)| kind);
         match self.proxy_mode {
-            // "No proxy/socks" (#2730): straight to the servers, for everything MDM sends and
+            // "No proxy/socks" (#2730): straight to the servers, for everything TDM sends and
             // runs: the downloads, its own requests, and yt-dlp and gallery-dl kept off the
             // system's and the environment's proxy (`Proxy::Direct`). Before, with "Use
             // proxy/socks from a browser's request if there are download errors" ticked, it was
@@ -1642,7 +1649,7 @@ impl Settings {
     }
 
     /// Whether [`Self::proxy`] is the system's settings ("Use system settings", or the
-    /// browser's proxy with no proxy of MDM's own): the system's script is then watched for.
+    /// browser's proxy with no proxy of TDM's own): the system's script is then watched for.
     pub fn follows_system(&self) -> bool {
         match self.proxy_mode {
             0 => false,
@@ -1678,7 +1685,7 @@ impl Settings {
     }
 
     /// Why a download from the browser can't start (#42): its proxy asks for a login that the
-    /// VPN or proxy extension gives, which MDM can't have. Going around it would show the
+    /// VPN or proxy extension gives, which TDM can't have. Going around it would show the
     /// user's own address, so the download stops and says so.
     /// A site rule's proxy for the download's address (#1960) is the user's choice for that site:
     /// nothing is refused then.
@@ -1689,7 +1696,7 @@ impl Settings {
     ) -> Option<String> {
         let rule_says = self.site_settings(url).proxy.is_some();
         (self.proxy_from_browser && context.proxy_login && !rule_says).then(|| {
-            // i18n: an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
+            // i18n: an error: the browser's VPN or proxy extension logs in to its proxy itself, and TDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
             crate::i18n::t(
                 "the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks",
             )
@@ -1969,7 +1976,7 @@ pub fn dns_choice(
     })
 }
 
-/// The proxy MDM's own downloads go through (its helpers, its updates, a crash report's
+/// The proxy TDM's own downloads go through (its helpers, its updates, a crash report's
 /// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); the system's
 /// settings in a process that hasn't read them (the crash monitor reads them itself, #2730).
 static OWN_PROXY: std::sync::RwLock<Option<tdm_engine::Proxy>> = std::sync::RwLock::new(None);
@@ -1999,7 +2006,7 @@ static OWN_ROUTE: std::sync::RwLock<tdm_engine::Route> =
     std::sync::RwLock::new(tdm_engine::Route::Any);
 
 /// Options → General → Keys: the key names as the Options, the errors and the Link grabber show
-/// them, in the order of `mdm_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
+/// them, in the order of `TDM_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
 /// [`offered_bypass_key_labels`], without Ctrl on a Mac).
 pub const BYPASS_KEY_LABELS: [&str; 4] = [
     // i18n: Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
@@ -2015,18 +2022,18 @@ pub const BYPASS_KEY_LABELS: [&str; 4] = [
 /// The key's name as the interface shows it ("Alt", "Ctrl", "Shift" or "Del/Delete"), translated
 /// as the keyboard shows key names; Alt for anything else (Ctrl on a Mac too).
 pub fn bypass_key_label(key: &str) -> &'static str {
-    let at = mdm_ipc::capture::BYPASS_KEYS
+    let at = TDM_ipc::capture::BYPASS_KEYS
         .iter()
-        .position(|k| *k == mdm_ipc::capture::clean_bypass_key(key))
+        .position(|k| *k == TDM_ipc::capture::clean_bypass_key(key))
         .unwrap_or(0);
     crate::i18n::t(BYPASS_KEY_LABELS[at])
 }
 
 /// The keys Options → General → Keys lists on this platform, as its list shows them, in the
-/// order of `mdm_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
+/// order of `TDM_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
 /// context menu).
 pub fn offered_bypass_key_labels() -> Vec<&'static str> {
-    mdm_ipc::capture::OFFERED_BYPASS_KEYS
+    TDM_ipc::capture::OFFERED_BYPASS_KEYS
         .iter()
         .map(|k| bypass_key_label(k))
         .collect()
@@ -2038,7 +2045,7 @@ static OWN_BYPASS_KEY: std::sync::RwLock<Option<String>> = std::sync::RwLock::ne
 
 /// Keep [`bypass_key`] on the settings' bypass key (cheap when it didn't change).
 pub fn share_bypass_key(key: &str) {
-    let key = mdm_ipc::capture::clean_bypass_key(key);
+    let key = TDM_ipc::capture::clean_bypass_key(key);
     let mut slot = OWN_BYPASS_KEY.write().unwrap_or_else(|e| e.into_inner());
     if slot.as_deref() != Some(key) {
         *slot = Some(key.to_owned());
@@ -2052,7 +2059,7 @@ pub fn bypass_key() -> String {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-        .unwrap_or_else(|| mdm_ipc::capture::BYPASS_KEYS[0].to_owned())
+        .unwrap_or_else(|| TDM_ipc::capture::BYPASS_KEYS[0].to_owned())
 }
 
 /// Keep [`own_net`], yt-dlp and the media-server checks on the chosen network adapter as it is
@@ -2100,7 +2107,7 @@ pub fn sound_language() -> Option<String> {
     tdm_tools::resolve::language_code(&l)
 }
 
-/// The network adapter MDM's connections go through now (#35).
+/// The network adapter TDM's connections go through now (#35).
 pub fn own_route() -> tdm_engine::Route {
     OWN_ROUTE.read().unwrap().clone()
 }
@@ -2193,7 +2200,7 @@ impl Settings {
     }
 }
 
-/// How MDM downloads its own files: its engine, as itself, through the user's proxy, DNS and
+/// How TDM downloads its own files: its engine, as itself, through the user's proxy, DNS and
 /// network adapter.
 pub fn own_net() -> tdm_engine::Options {
     let proxy = OWN_PROXY
@@ -2347,9 +2354,38 @@ mod tests {
         assert!(again.show_progress && again.show_progress_minimized);
     }
 
+    /// Download windows open over each other unless side by side is chosen. A settings file from
+    /// before has another name for it, on or off: everyone starts with the new default once, the
+    /// old name is gone with the next save (0.6.1, opening that file, then has its own default),
+    /// and what is chosen from then on stays.
+    #[test]
+    fn download_windows_open_over_each_other_until_side_by_side_is_chosen() {
+        use super::Settings;
+        assert!(!Settings::default().download_windows_side_by_side);
+        for old in [
+            serde_json::json!({ "show_progress": true }),
+            serde_json::json!({ "stack_download_windows": true }),
+            serde_json::json!({ "stack_download_windows": false }),
+        ] {
+            let read: Settings = serde_json::from_value(old.clone()).unwrap();
+            assert!(!read.download_windows_side_by_side, "{old}");
+            let saved = serde_json::to_value(&read).unwrap();
+            assert!(saved.get("stack_download_windows").is_none(), "{old}");
+        }
+        let s = Settings {
+            download_windows_side_by_side: true,
+            ..Settings::default()
+        };
+        let mut saved = serde_json::to_value(&s).unwrap();
+        // Saved in between by 0.6.1, which keeps the name it doesn't know and writes its own.
+        saved["stack_download_windows"] = true.into();
+        let again: Settings = serde_json::from_value(saved).unwrap();
+        assert!(again.download_windows_side_by_side);
+    }
+
     /// #668: the User-Agent for links added by hand is the default browser's unless one is set.
-    /// Saved before, MDM's former default (Internet Explorer 11's) or nothing reads as automatic;
-    /// automatic is saved empty, which an older MDM reads as its own default again.
+    /// Saved before, TDM's former default (Internet Explorer 11's) or nothing reads as automatic;
+    /// automatic is saved empty, which an older TDM reads as its own default again.
     #[test]
     fn the_user_agent_is_automatic_unless_one_is_set() {
         use super::Settings;
@@ -2441,7 +2477,7 @@ mod tests {
     #[test]
     fn one_folder_sends_every_category_to_generals() {
         use crate::model::Category;
-        let root = std::env::temp_dir().join("mdm-1973");
+        let root = std::env::temp_dir().join("TDM-1973");
         let downloads = root.join("Downloads");
         let downloads = downloads.as_path();
         let old: super::Settings = serde_json::from_value(serde_json::json!({
@@ -2730,7 +2766,7 @@ mod tests {
         }
     }
 
-    /// #2730: "No proxy/socks" is direct for everything (`Proxy::Direct`: the downloads, MDM's own
+    /// #2730: "No proxy/socks" is direct for everything (`Proxy::Direct`: the downloads, TDM's own
     /// requests, and yt-dlp and gallery-dl kept off the system's and the environment's proxy),
     /// with "Use proxy/socks from a browser's request if there are download errors" ticked or
     /// not, clicked or not; the system's script isn't watched for. Before, with the box ticked
@@ -2852,7 +2888,7 @@ mod tests {
             let changed = s.settle_torrent_handler(installer, || registered);
             (s.torrent_associations, changed)
         };
-        // Never decided: MDM opens .torrent files now (the installer's task, an earlier tick,
+        // Never decided: TDM opens .torrent files now (the installer's task, an earlier tick,
         // an all-users association) → on; it doesn't → off.
         assert_eq!(settle(undecided(), None, true), (Some(true), true));
         assert_eq!(settle(undecided(), None, false), (Some(false), true));
@@ -3580,7 +3616,7 @@ pub(crate) mod sealed {
         }
 
         #[test]
-        fn the_close_button_keeps_mdm_running_unless_told_otherwise() {
+        fn the_close_button_keeps_TDM_running_unless_told_otherwise() {
             let s: crate::settings::Settings =
                 serde_json::from_value(serde_json::json!({})).unwrap();
             assert!(

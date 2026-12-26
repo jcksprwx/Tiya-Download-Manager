@@ -606,6 +606,21 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+<<<<<<< HEAD
+=======
+        "download_windows_side_by_side",
+        // i18n: Import settings: download windows (progress, Download complete) open side by side in a corner of the screen, not over each other
+        crate::i18n::mark("Download windows: side by side in a corner"),
+        How::Plain,
+    ),
+    (
+        "progress_details",
+        // i18n: Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+        crate::i18n::mark("Download progress: show details"),
+        How::Plain,
+    ),
+    (
+>>>>>>> ec90187a (Several download windows open over each other, a step apart (#3680))
         "only_add_to_queue",
         crate::i18n::mark("Do not start downloading, only add files to the queue"),
         How::Plain,

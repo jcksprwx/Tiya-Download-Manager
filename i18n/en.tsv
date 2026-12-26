@@ -1418,6 +1418,12 @@
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 	Download progress dialog	Download progress dialog
+#. text in settingsnames.rs
+#. Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+	Download progress: show details	Download progress: show details
+#. text in settingsnames.rs
+#. Import settings: a download's progress window opens minimized, on the taskbar
+	Download progress: start minimized	Download progress: start minimized
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 	Download rules	Download rules
@@ -1437,6 +1443,13 @@
 #. text in helpers.rs
 #. the headline of the first start's helpers window
 	Download videos from YouTube and 1,000+ sites	Download videos from YouTube and 1,000+ sites
+#. text in settingsnames.rs
+#. Import settings: download windows (progress, Download complete) open side by side in a corner of the screen, not over each other
+	Download windows: side by side in a corner	Download windows: side by side in a corner
+#. text in the Download video window
+#. the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+	Download {choice} · {size}	Download {choice} · {size}
 #. text in the Scheduler window
 #. {files} is a number box (with up/down arrows), drawn where it stands in the translation
 	Download {files} files at the same time	Download {files} files at the same time
@@ -3309,12 +3322,20 @@
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (macOS): scheduling a wake needs an administrator's password
 	On macOS, only an administrator can schedule a wake	On macOS, only an administrator can schedule a wake
+#. text in the Options window
+#. Options → Downloads → Edit..., macOS: under two greyed choices of how several download windows open
+	On macOS, they always open over each other.	On macOS, they always open over each other.
+#. text in galleryphone.rs
+	On most sites the newest come first.	On most sites the newest come first.
 #. text in remote.rs
 #. remote control page (on a phone): how to pair; "Options", "Remote" and "Pair a device" are TDM's dialog, tab and button
 	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.
 #. text in the Options window
 #. Options → Remote → Pair a device: how to pair
 	On the phone, scan this code with the camera, or open the address and enter the code.	On the phone, scan this code with the camera, or open the address and enter the code.
+#. text in the Options window
+#. Options → Downloads → Edit..., Linux: under two greyed choices of how several download windows open (Wayland is a display system's name)
+	On Wayland, your desktop decides where windows open.	On Wayland, your desktop decides where windows open.
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites, a Chrome-like browser chosen on Windows
 	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.
@@ -3431,6 +3452,19 @@
 	Or paste your API token:	Or paste your API token:
 #. text in the Options window
 	Other	Other
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+	Other seeds	Other seeds
+#. text in settingsio.rs
+#. Import settings: heading over the rest of the changes
+	Other settings	Other settings
+#. text in the Options window
+#. Options → Downloads → Edit...: several download windows open over each other, each a small step further down and to the side, like a fan of cards, so that every title bar can be seen
+	Over each other, a step apart	Over each other, a step apart
 #. text in the Add torrent window
 #. Own trackers window title
 	Own trackers	Own trackers
@@ -4111,6 +4145,9 @@
 #. text in the queues
 #. what the computer does when the queue is done (verb: shut down the computer)
 	Shut down	Shut down
+#. text in the Options window
+#. Options → Downloads → Edit...: several download windows open one beside the other in the bottom corner of the screen, none over another
+	Side by side in a corner of the screen	Side by side in a corner of the screen
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sierra Leone	Sierra Leone
@@ -4310,7 +4347,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sri Lanka	Sri Lanka
-#. text in the Link grabber window; text in remote.rs
+#. text in the Link grabber window; text in grabberphone.rs; text in phonesystem.rs; text in remote.rs
 #. Link grabber button: download the ticked links now
 #. remote control page (on a phone): button: start a download or a queue
 	Start	Start
@@ -5693,6 +5730,47 @@
 	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.
 #. text in the Options window
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.
+#. text in the Options window
+#. Options → Downloads → Edit...: over two choices, how the progress and Download complete windows open when there are several: "Over each other" or "Side by side in a corner of the screen"
+	When several download windows are open	When several download windows are open
+#. text in phonesystem.rs
+#. the phone's queue page: what happens when every download of the queue is done
+	When the queue is done	When the queue is done
+#. text in sharelimits.rs
+#. asked once, when "Remove it and its files" is chosen in Share limits; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+	When {name} reaches a share limit, it will be taken off the list and the files TDM made for it deleted from the disk. Files that were already there stay. Do that?	When {name} reaches a share limit, it will be taken off the list and the files TDM made for it deleted from the disk. Files that were already there stay. Do that?
+#. text in sharelimits.rs
+#. Share limits: the first line; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+	When {name} stops being shared once finished:	When {name} stops being shared once finished:
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the categories' folders)
+	Where downloads are saved	Where downloads are saved
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+	Where from	Where from
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the proxy, DNS, site rules)
+	Where TDM's connections go	Where TDM's connections go
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the start download dialog)
+	Whether TDM asks before a download starts	Whether TDM asks before a download starts
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+	Which browser's sign-ins yt-dlp uses	Which browser's sign-ins yt-dlp uses
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+	Which sites may send links to TDM	Which sites may send links to TDM
+#. text in phonesystem.rs
+#. the phone's Help page: a question
+	Why did a download stop?	Why did a download stop?
+#. message or event log entry in the main window; text in netcheck.rs
+#. the window's title (#2545): why TDM can't connect to servers, and what to do
+	Why TDM can't connect	Why TDM can't connect
+#. text in phone.rs
+#. the phone's Home page: the phone is on a Wi-Fi network
+	Wi-Fi	Wi-Fi
 #. text in the Batch download window
 	Wildcard size	Wildcard size
 #. text in the Scheduler window

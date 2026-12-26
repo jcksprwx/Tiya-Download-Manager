@@ -1,4 +1,4 @@
-//! View → Interface size (#262): every window of MDM drawn larger, 100 % to 200 %, as a browser
+//! View → Interface size (#262): every window of TDM drawn larger, 100 % to 200 %, as a browser
 //! zooms a page (Ctrl + / Ctrl − / Ctrl 0 too). It is egui's zoom factor, which multiplies the
 //! display's own scale: the windows are laid out in points, so a dialog, a menu or the drop
 //! target opens that much larger, and an open one is made larger with it.
@@ -41,19 +41,19 @@ pub fn next(percent: u16, up: bool) -> u16 {
     STEPS[to]
 }
 
-/// MDM_ZOOM=2: a test run drawn at that zoom (sharp 2× screenshots), whatever the setting,
+/// TDM_ZOOM=2: a test run drawn at that zoom (sharp 2× screenshots), whatever the setting,
 /// which it neither shows nor changes.
 pub fn test_zoom() -> Option<f32> {
     static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *Z.get_or_init(|| {
-        std::env::var("MDM_ZOOM")
+        std::env::var("TDM_ZOOM")
             .ok()
             .and_then(|z| z.parse::<f32>().ok())
             .filter(|z| (0.5..=4.0).contains(z))
     })
 }
 
-/// The zoom a start draws at: MDM_ZOOM's, else the setting's.
+/// The zoom a start draws at: TDM_ZOOM's, else the setting's.
 pub fn startup(setting: u16) -> f32 {
     test_zoom().unwrap_or_else(|| factor(setting))
 }
@@ -121,23 +121,51 @@ const FRAME: Vec2 = vec2(16.0, 40.0);
 #[cfg(not(windows))]
 const FRAME_AND_PANELS: Vec2 = vec2(32.0, 120.0);
 
-/// MDM_TEST_SCREEN=1366x768, for off-screen test runs: windows are sized for a screen that size
+/// TDM_TEST_SCREEN=1366x768, for off-screen test runs: windows are sized for a screen that size
 /// (at 100 %, with a 40 px taskbar) instead of this computer's, to check them on a small one.
 fn test_screen() -> Option<Vec2> {
     static S: std::sync::OnceLock<Option<Vec2>> = std::sync::OnceLock::new();
     *S.get_or_init(|| {
-        let v = std::env::var("MDM_TEST_SCREEN").ok()?;
+        let v = std::env::var("TDM_TEST_SCREEN").ok()?;
         let (w, h) = v.split_once('x')?;
         Some(vec2(w.trim().parse().ok()?, h.trim().parse().ok()?))
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The work areas (screen pixels) of the screens a test has, instead of this computer's.
+    pub(crate) static TEST_WORK_AREAS: std::cell::RefCell<Vec<Rect>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The one of [`TEST_WORK_AREAS`] nearest to `at`, in points as [`work_area`] gives it.
+#[cfg(test)]
+fn test_work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
+    let ppp = ctx.pixels_per_point();
+    let far = |r: &Rect| r.distance_sq_to_pos(at * ppp);
+    TEST_WORK_AREAS.with_borrow(|areas| {
+        areas
+            .iter()
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+            .map(|a| Rect::from_min_max(a.min / ppp, a.max / ppp))
+    })
+}
+
 /// The monitor's work area around `at` (the screen without the taskbar), in points of the
 /// window being drawn; none where the window manager doesn't say (native Wayland, macOS),
-/// or in an off-screen test run (its windows are far off the screens and must stay there).
+/// or in an off-screen test run (its windows are far off the screens and must stay there) without
+/// a test screen.
 pub fn work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
+    #[cfg(test)]
+    if let Some(area) = test_work_area(ctx, at) {
+        return Some(area);
+    }
     if crate::offscreen() {
-        return None;
+        // With a test screen (`TDM_TEST_SCREEN`), its work area, the main window near its corner.
+        let ppp = ctx.pixels_per_point();
+        let from = Pos2::from(crate::offscreen_at()) - vec2(120.0, 60.0);
+        return test_screen().map(|s| Rect::from_min_size(from / ppp, vec2(s.x, s.y - 40.0) / ppp));
     }
     #[cfg(windows)]
     {
@@ -366,12 +394,73 @@ pub fn in_place_of(r: Rect, size: Vec2, rtl: bool) -> Option<Pos2> {
     Some(pos2(x, r.max.y - size.y).round())
 }
 
-pub fn cascaded(first: Pos2, taken: &[Rect], step: f32, rtl: bool) -> Pos2 {
-    let along = if rtl { -step } else { step };
-    (0..=64)
-        .map(|k| first + vec2(along, step) * k as f32)
-        .find(|p| taken.iter().all(|t| (t.min - *p).length() >= 1.0))
-        .unwrap_or(first)
+/// How many windows of a cascade go down before it begins again beside its first place, where the
+/// screen's edge isn't known.
+const CASCADE_UNKNOWN: i32 = 10;
+
+/// Where a download window of `size` opens in the cascade of those open (`taken`): at `first`, or
+/// `step` further down and towards the trailing side (left in a right-to-left interface, `rtl`)
+/// for each place already in use. At the edge of the work area `area` the cascade begins again
+/// from `first`, a step to the leading side: each window then still shows the trailing end of its
+/// title bar beside the ones in front of it. Then on `first`'s other side, then upwards (a `first`
+/// at the bottom of the screen), and with half the step where the screen has no such place left
+/// (a small screen at a large scale). A place whose window would hide another's whole title bar
+/// (a wider one over a narrower one) is taken only when no other is left. All in one unit
+/// (screen pixels); without an `area` (macOS, Wayland, an off-screen test run) the cascade begins
+/// again after [`CASCADE_UNKNOWN`] windows.
+pub fn cascaded(
+    first: Pos2,
+    size: Vec2,
+    taken: &[Rect],
+    step: f32,
+    rtl: bool,
+    area: Option<Rect>,
+) -> Pos2 {
+    let along = if rtl { -1.0 } else { 1.0 };
+    let inside = |p: Pos2| area.map_or(p, |a| keep_inside(p, size, a)).round();
+    let first = inside(first);
+    let rows = if area.is_some() { 64 } else { CASCADE_UNKNOWN };
+    // The places of the cascade begun `lane` steps to `first`'s trailing side, downwards or
+    // upwards; none when it can't begin there.
+    let run = |step: f32, lane: i32, rows: std::ops::Range<i32>, way: f32| {
+        let start = first + vec2(along * step * lane as f32, 0.0);
+        rows.map(move |k| start + vec2(along * step, step) * (k as f32 * way))
+            .take_while(move |p| inside(start) == start && inside(*p) == *p)
+    };
+    let free = |p: Pos2, step: f32| {
+        taken.iter().all(|t| {
+            let d = (t.min - p).abs();
+            d.x.max(d.y) >= step / 2.0
+        })
+    };
+    // Whether every title bar the window would open over keeps an end in sight.
+    let titles_show = |p: Pos2, step: f32| {
+        let r = Rect::from_min_size(p, size);
+        taken.iter().all(|t| {
+            r.min.y >= t.min.y + step
+                || r.max.y <= t.min.y
+                || r.min.x - t.min.x >= step / 2.0
+                || t.max.x - r.max.x >= step / 2.0
+        })
+    };
+    let lanes = || (0..=64).map(|l| -l).chain(1..=64);
+    let mut step = step.round();
+    while step >= 2.0 {
+        let places: Vec<Pos2> = lanes()
+            .flat_map(|l| run(step, l, 0..rows, 1.0))
+            .chain(lanes().flat_map(|l| run(step, l, 1..rows, -1.0)))
+            .filter(|p| free(*p, step))
+            .collect();
+        if let Some(p) = places
+            .iter()
+            .find(|p| titles_show(**p, step))
+            .or(places.first())
+        {
+            return *p;
+        }
+        step = (step / 2.0).floor();
+    }
+    first
 }
 
 /// A window's frame in points (`outer` = client + this), for [`keep_inside`].
@@ -441,7 +530,7 @@ pub fn remapped(old: Rect, now: Rect, outer: Rect) -> Option<Pos2> {
 
 /// A layout of `content` points drawn in the space `ui` has, scrolled when that is smaller (a
 /// fixed-size window larger than the screen, at a large interface size): scroll bars at the
-/// trailing and bottom edges (MDM's own, `scrollbar::bar`), the wheel where nothing inside takes
+/// trailing and bottom edges (TDM's own, `scrollbar::bar`), the wheel where nothing inside takes
 /// it, and the control the keyboard focuses brought into view. `body` gets the layout's origin
 /// (moved by the scrolling), as a window's client origin. Fits: `body` as is, nothing added.
 pub fn pane<R>(
@@ -951,6 +1040,242 @@ mod tests {
         assert_eq!(
             bars(vec2(651.0, 500.0), vec2(649.0, 500.0), 1.0),
             (true, true)
+        );
+    }
+
+    /// A progress window (details shown) and a Download complete window as Windows frames them,
+    /// at the scale `k`, in screen pixels.
+    fn progress_px(k: f32) -> Vec2 {
+        (vec2(550.0, 444.0) * k).round()
+    }
+    fn complete_px(k: f32) -> Vec2 {
+        (vec2(461.0, 244.0) * k).round()
+    }
+
+    /// Windows of `sizes` opened one after the other into the stack, each where [`stacked`] puts
+    /// it, at the scale `k` (gap 8 and step 28 points).
+    fn open_stack(area: Rect, sizes: &[Vec2], k: f32, rtl: bool) -> Vec<Rect> {
+        let mut taken = Vec::new();
+        for &s in sizes {
+            let p = stacked(area, s, &taken, 8.0 * k, 28.0 * k, rtl);
+            taken.push(Rect::from_min_size(p, s));
+        }
+        taken
+    }
+
+    fn work(l: f32, t: f32, r: f32, b: f32) -> Rect {
+        Rect::from_min_max(pos2(l, t), pos2(r, b))
+    }
+
+    /// #3020 on 1920 × 1080 at 100 % (a 48 px taskbar): the first in the bottom right corner, 8 px
+    /// from both edges; the second straight above it, 8 px apart; the third starts the second
+    /// column, 8 px further left, on the bottom again; six fill three columns, each whole on the
+    /// screen and apart from every other; the seventh to the tenth open over the stack, each a
+    /// step further in and up, none exactly over another.
+    #[test]
+    fn download_windows_stack_up_from_the_bottom_right_corner() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let s = progress_px(1.0);
+        let w = open_stack(area, &[s; 10], 1.0, false);
+        assert_eq!(w[0].max, pos2(1912.0, 1024.0), "the corner");
+        assert_eq!(w[1].min.x, w[0].min.x, "the same column");
+        assert_eq!(w[0].min.y - w[1].max.y, 8.0, "8 px apart");
+        assert_eq!(w[2].max, pos2(w[0].min.x - 8.0, 1024.0), "the next column");
+        assert_eq!(w[3].min.x, w[2].min.x);
+        assert_eq!(w[4].max.x, w[2].min.x - 8.0, "the third column");
+        for (i, a) in w[..6].iter().enumerate() {
+            assert!(area.contains_rect(*a), "{i} on the screen: {a:?}");
+            for b in &w[i + 1..6] {
+                assert!(apart(*a, &[*b], 8.0), "{a:?} and {b:?} overlap");
+            }
+        }
+        for (i, r) in w[6..].iter().enumerate() {
+            let k = (i + 1) as f32;
+            assert_eq!(
+                r.min,
+                w[0].min + vec2(-28.0, -28.0) * k,
+                "over the stack, step {k}"
+            );
+            assert!(area.contains_rect(*r));
+        }
+    }
+
+    /// Right to left (#3020): the same stack mirrored, from the bottom left corner, the next
+    /// column to its right.
+    #[test]
+    fn download_windows_stack_from_the_bottom_left_in_right_to_left() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let w = open_stack(area, &[progress_px(1.0); 3], 1.0, true);
+        assert_eq!(w[0].min.x, 8.0);
+        assert_eq!(w[0].max.y, 1024.0);
+        assert_eq!(w[1].min.x, 8.0);
+        assert_eq!(w[0].min.y - w[1].max.y, 8.0);
+        assert_eq!(w[2].min.x, w[0].max.x + 8.0);
+        assert_eq!(w[2].max.y, 1024.0);
+    }
+
+    /// A window that closes leaves its place to the next one to open; the others stay where they
+    /// are (they never move under the pointer).
+    #[test]
+    fn a_closed_download_windows_place_goes_to_the_next_one() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let s = progress_px(1.0);
+        let mut w = open_stack(area, &[s; 4], 1.0, false);
+        let gone = w.remove(1);
+        let next = stacked(area, s, &w, 8.0, 28.0, false);
+        assert_eq!(next, gone.min, "the place it left");
+        // With the first two gone, the next takes the corner.
+        let rest = vec![w[1], w[2]];
+        assert_eq!(stacked(area, s, &rest, 8.0, 28.0, false), w[0].min);
+    }
+
+    /// A Download complete window (narrower, shorter) in the same stack: its right edge lines up
+    /// with the progress window's below it, 8 px above it; the columns stay as wide as the widest.
+    #[test]
+    fn download_windows_of_two_sizes_line_up() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let w = open_stack(
+            area,
+            &[
+                progress_px(1.0),
+                complete_px(1.0),
+                complete_px(1.0),
+                complete_px(1.0),
+            ],
+            1.0,
+            false,
+        );
+        assert_eq!(w[1].max.x, w[0].max.x, "the trailing edges line up");
+        assert_eq!(w[0].min.y - w[1].max.y, 8.0);
+        // 1032 - 8 - 444 - 8 - 244 - 8 = 320 px left above them: room for one more of 244.
+        assert_eq!(w[2].max.x, w[0].max.x);
+        assert_eq!(w[1].min.y - w[2].max.y, 8.0);
+        assert!(w[2].min.y >= 8.0);
+        // The fourth: the next column, as far from the first as the widest window and a gap.
+        assert_eq!(w[3].max.x, w[0].min.x - 8.0);
+    }
+
+    /// Screens of other sizes and scales: everything in screen pixels, the gap and the step at
+    /// the scale. A small screen holds two (each whole), then they open over the stack; a
+    /// 1440p screen at 150 % and a 4K one at 200 % hold six; a second screen left of and above
+    /// the primary (negative coordinates) has the stack in its own corner.
+    #[test]
+    fn download_windows_stack_on_screens_of_every_size_and_scale() {
+        // 1366 × 768 at 100 %, a 40 px taskbar: one row (444 + 2 gaps of 8 in 728), two columns.
+        let small = work(0.0, 0.0, 1366.0, 728.0);
+        let w = open_stack(small, &[progress_px(1.0); 5], 1.0, false);
+        assert_eq!(w[0].max, pos2(1358.0, 720.0));
+        assert_eq!(w[1].max, pos2(w[0].min.x - 8.0, 720.0));
+        assert!(w[..2].iter().all(|r| small.contains_rect(*r)));
+        assert_eq!(w[2].min, w[0].min + vec2(-28.0, -28.0));
+        assert_eq!(w[4].min, w[0].min + vec2(-84.0, -84.0));
+        // 1366 × 768 at 125 %: the window is 688 px wide, so one column; still whole.
+        let w = open_stack(small, &[progress_px(1.25); 2], 1.25, false);
+        assert_eq!(w[0].max, pos2(1356.0, 718.0));
+        assert!(small.contains_rect(w[0]));
+        assert_eq!(w[1].min, w[0].min + vec2(-35.0, -35.0));
+        // 2560 × 1440 at 150 % (a 72 px taskbar): 825 × 666, two rows of three columns.
+        let qhd = work(0.0, 0.0, 2560.0, 1368.0);
+        let w = open_stack(qhd, &[progress_px(1.5); 7], 1.5, false);
+        assert_eq!(w[0].max, pos2(2548.0, 1356.0));
+        assert_eq!(w[0].min.y - w[1].max.y, 12.0, "the gap at 150 %");
+        assert_eq!(w[2].max.x, w[0].min.x - 12.0);
+        assert!(w[..6].iter().all(|r| qhd.contains_rect(*r)));
+        assert_eq!(w[6].min, w[0].min + vec2(-42.0, -42.0));
+        // 3840 × 2160 at 200 % (a 96 px taskbar): the same six.
+        let uhd = work(0.0, 0.0, 3840.0, 2064.0);
+        let w = open_stack(uhd, &[progress_px(2.0); 6], 2.0, false);
+        assert_eq!(w[0].max, pos2(3824.0, 2048.0));
+        assert!(w.iter().all(|r| uhd.contains_rect(*r)));
+        assert_eq!(w[4].max.x, 3824.0 - 2.0 * (1100.0 + 16.0));
+        // A screen left of and above the primary.
+        let left = work(-1920.0, -1080.0, 0.0, -48.0);
+        let w = open_stack(left, &[progress_px(1.0); 2], 1.0, false);
+        assert_eq!(w[0].max, pos2(-8.0, -56.0));
+        assert!(w.iter().all(|r| left.contains_rect(*r)));
+    }
+
+    /// A window the user moved (or resized) stays where they put it: the stack goes around it
+    /// (one moved into the corner pushes the next one up), and one moved away leaves room.
+    #[test]
+    fn download_windows_stack_around_one_the_user_moved() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let s = progress_px(1.0);
+        // Moved by the user over the corner, a little off the stack's place.
+        let moved = Rect::from_min_size(pos2(1300.0, 600.0), s);
+        let p = stacked(area, s, &[moved], 8.0, 28.0, false);
+        let r = Rect::from_min_size(p, s);
+        assert!(apart(r, &[moved], 8.0), "{r:?}");
+        assert!(area.contains_rect(r));
+        assert_eq!(r.max.y, moved.min.y - 8.0, "above the moved one");
+        // Moved to the top left of the screen: the corner is free.
+        let away = Rect::from_min_size(pos2(20.0, 20.0), s);
+        assert_eq!(
+            stacked(area, s, &[away], 8.0, 28.0, false),
+            pos2(1362.0, 580.0)
+        );
+    }
+
+    /// A finished download's Download complete opens in its progress window's place: the same
+    /// bottom and trailing edges (the stack's corner stays put); one larger doesn't (None).
+    #[test]
+    fn download_complete_takes_its_progress_windows_place() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let w = open_stack(area, &[progress_px(1.0); 3], 1.0, false);
+        let done = complete_px(1.0);
+        let p = in_place_of(w[1], done, false).expect("fits");
+        assert_eq!(p + done, w[1].max, "bottom right on the progress window's");
+        let p = in_place_of(w[1], done, true).expect("fits");
+        assert_eq!(
+            pos2(p.x, p.y + done.y),
+            pos2(w[1].min.x, w[1].max.y),
+            "right to left"
+        );
+        let small = Rect::from_min_size(w[0].min, done);
+        assert_eq!(in_place_of(small, progress_px(1.0), false), None);
+    }
+
+    /// A window taller than the screen keeps its title bar on it.
+    #[test]
+    fn a_download_window_larger_than_the_screen_keeps_its_title_bar_on_it() {
+        let area = work(0.0, 0.0, 800.0, 560.0);
+        let p = stacked(area, vec2(900.0, 700.0), &[], 8.0, 28.0, false);
+        assert_eq!(p, pos2(0.0, 0.0));
+    }
+
+    /// No work area known (macOS, Wayland, off-screen): a step down and to the trailing side for
+    /// each window in the way, the first step free.
+    #[test]
+    fn download_windows_cascade_where_the_screen_is_unknown() {
+        let first = pos2(400.0, 300.0);
+        let s = progress_px(1.0);
+        assert_eq!(cascaded(first, s, &[], 28.0, false, None), first);
+        let one = Rect::from_min_size(first, s);
+        assert_eq!(
+            cascaded(first, s, &[one], 28.0, false, None),
+            pos2(428.0, 328.0)
+        );
+        assert_eq!(
+            cascaded(first, s, &[one], 28.0, true, None),
+            pos2(372.0, 328.0)
+        );
+        let two = Rect::from_min_size(pos2(428.0, 328.0), s);
+        assert_eq!(
+            cascaded(first, s, &[two], 28.0, false, None),
+            first,
+            "the first closed: its place again"
+        );
+        assert_eq!(
+            cascaded(first, s, &[one, two], 28.0, false, None),
+            pos2(456.0, 356.0)
+        );
+        // It doesn't go down for ever: the eleventh begins again beside the first.
+        let ten: Vec<Rect> = (0..10)
+            .map(|k| Rect::from_min_size(first + vec2(28.0, 28.0) * k as f32, s))
+            .collect();
+        assert_eq!(
+            cascaded(first, s, &ten, 28.0, false, None),
+            pos2(372.0, 300.0)
         );
     }
 }

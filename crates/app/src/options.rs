@@ -81,9 +81,13 @@ enum Sub {
     Panels(bool, PanelSize, u16, String, String),
     /// General → Keys...: (also take the files the browser would open, the bypass key).
     Keys(bool, String),
-    /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966): (show it
-    /// when a download starts, starts it minimized).
-    Progress { show: bool, minimized: bool },
+    /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966, #3020): (show
+    /// it when a download starts, starts it minimized, several open side by side).
+    Progress {
+        show: bool,
+        minimized: bool,
+        side_by_side: bool,
+    },
     /// General → Test browser integration...: the checks, read beside the window (#1218) when it
     /// opened, and again once a Set it up finished.
     Test(crate::extension::Tester),
@@ -300,7 +304,7 @@ fn cookie_browser_chosen(s: &Settings) -> usize {
 }
 
 /// Sites Logins → Cookies for video sites' browser at first (#229): the one chosen, else the
-/// first browser whose extension reached MDM when yt-dlp reads it (MDM doesn't know the
+/// first browser whose extension reached TDM when yt-dlp reads it (TDM doesn't know the
 /// system's default browser), else Firefox, which yt-dlp reads on every system.
 fn cookie_browser_at(s: &Settings) -> usize {
     let browsers = tdm_tools::proc::cookie_browsers();
@@ -424,10 +428,10 @@ pub struct OptionsDialog {
     /// HatchZip's command line program (Archives: extract in place), looked for with 7-Zip.
     hatch_zip: Option<std::path::PathBuf>,
     /// What the window looks for on the disk as it opens (7-Zip and HatchZip along the PATH,
-    /// the browsers whose extension reached MDM), beside the window's thread (#1292): until it
+    /// the browsers whose extension reached TDM), beside the window's thread (#1292): until it
     /// is in, 7-Zip and HatchZip aren't named and the cookies' browser is the one chosen.
     found: Option<std::sync::mpsc::Receiver<Found>>,
-    /// Archives → Use MDM's own 7-Zip again: the one looked for beside the window's thread.
+    /// Archives → Use TDM's own 7-Zip again: the one looked for beside the window's thread.
     own_7zip: Option<std::sync::mpsc::Receiver<Option<std::path::PathBuf>>>,
     /// 7-Zip was chosen in the window since it opened: what was found then doesn't replace it.
     seven_zip_chosen: bool,
@@ -542,6 +546,7 @@ impl OptionsDialog {
                 self.sub = Some(Sub::Progress {
                     show: self.s.show_progress,
                     minimized: self.s.show_progress_minimized,
+                    side_by_side: self.s.download_windows_side_by_side,
                 })
             }
             "keys" => {
@@ -1478,7 +1483,7 @@ impl OptionsDialog {
                 &mut s.advanced_integration,
                 crate::i18n::mark("Use advanced browser integration"),
             ),
-            // MDM's: turns back on the delete confirmation that "Don't show this dialog again"
+            // TDM's: turns back on the delete confirmation that "Don't show this dialog again"
             // turned off. The browsers' group below starts a row lower for it.
             (
                 150.0,
@@ -1498,13 +1503,13 @@ impl OptionsDialog {
                     crate::i18n::mark("Delete files for good, without the Trash")
                 },
             ),
-            // MDM's: a private window's downloads saved in the list like any other (off: memory
-            // only, gone when MDM closes). The rows below, and the browsers' group, a row lower,
+            // TDM's: a private window's downloads saved in the list like any other (off: memory
+            // only, gone when TDM closes). The rows below, and the browsers' group, a row lower,
             // its list a row shorter again (it scrolls).
             (
                 180.0,
                 &mut s.keep_private_downloads,
-                // i18n: checkbox: downloads started from a browser's private (incognito) window are saved in MDM's download list like any other, so they are still there after MDM restarts
+                // i18n: checkbox: downloads started from a browser's private (incognito) window are saved in TDM's download list like any other, so they are still there after TDM restarts
                 crate::i18n::mark("Keep private-window downloads in the list"),
             ),
             // TDM's (#2434): the statistics record (stats.rs) kept, or not.
@@ -1514,46 +1519,46 @@ impl OptionsDialog {
                 // i18n: checkbox, Options → General: TDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
                 crate::i18n::mark("Keep download statistics"),
             ),
-            // MDM's (#63): Minimize hides the main window and progress windows in the tray too.
+            // TDM's (#63): Minimize hides the main window and progress windows in the tray too.
             // The browsers' group starts a row lower again, its list a row shorter (it scrolls).
             (
                 210.0,
                 &mut s.minimize_to_tray,
-                // i18n: checkbox: the Minimize button hides MDM's windows to the notification area (system tray) instead of the taskbar
+                // i18n: checkbox: the Minimize button hides TDM's windows to the notification area (system tray) instead of the taskbar
                 crate::i18n::mark("Minimize to the notification area"),
             ),
-            // MDM's: the × hides the window in the notification area, or quits.
+            // TDM's: the × hides the window in the notification area, or quits.
             (
                 225.0,
                 &mut s.close_to_tray,
-                // i18n: checkbox: closing keeps MDM running, in the notification area when available or else the taskbar, instead of quitting
+                // i18n: checkbox: closing keeps TDM running, in the notification area when available or else the taskbar, instead of quitting
                 crate::i18n::mark("Keep running when closing the window"),
             ),
-            // MDM's (#1365): a click on the tray icon shows the downloads panel (traypanel.rs);
+            // TDM's (#1365): a click on the tray icon shows the downloads panel (traypanel.rs);
             // unticked, it shows or hides the window as before.
             (
                 240.0,
                 &mut s.tray_panel,
-                // i18n: checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
+                // i18n: checkbox: a click on TDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
                 crate::i18n::mark("Show downloads when the notification area icon is clicked"),
             ),
         ];
-        // Greyed where no tray shows MDM's icon (some Linux desktops): nothing could bring the
+        // Greyed where no tray shows TDM's icon (some Linux desktops): nothing could bring the
         // window back from there.
         let tray = crate::tray::available();
         for (i, (y, v, label)) in checks.into_iter().enumerate() {
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
-            // extensions: an IDM-era Chrome policy with no meaning for MDM's extension (MV3):
+            // extensions: an IDM-era Chrome policy with no meaning for TDM's extension (MV3):
             // shown as IDM has it, greyed (D-021).
             let enabled = !(portable && i == 0) && i != 2 && (i < 8 || tray);
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
                 check.on_hover_text(if crate::can_start_in_tray() {
-                    // i18n: tooltip of "Launch Tiya Download Manager on startup": started with the computer, MDM's window stays hidden, its icon in the notification area (system tray)
+                    // i18n: tooltip of "Launch Tiya Download Manager on startup": started with the computer, TDM's window stays hidden, its icon in the notification area (system tray)
                     crate::i18n::t("Started with the computer, it waits in the notification area")
                 } else {
-                    // i18n: the same tooltip where no notification area (system tray) shows MDM's icon (some Linux desktops): its window starts minimized instead
+                    // i18n: the same tooltip where no notification area (system tray) shows TDM's icon (some Linux desktops): its window starts minimized instead
                     crate::i18n::t(
                         "Started with the computer, it starts minimized: no notification area shows its icon here",
                     )
@@ -1571,7 +1576,7 @@ impl OptionsDialog {
                     )
                 });
             } else if i == 6 && check.hovered() {
-                // i18n: tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
+                // i18n: tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive TDM closing or restarting; unchecked, they are kept in memory only and are gone when TDM closes. Their cookies are never saved.
                 check.on_hover_text(crate::i18n::t(
                     "Checked, downloads from a browser's private window are saved in the list and are still there when TDM restarts; unchecked, they are kept in memory only and are gone when TDM closes. Their cookies are never saved",
                 ));
@@ -1581,12 +1586,12 @@ impl OptionsDialog {
                     "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
                 ));
             } else if i == 10 && check.hovered() {
-                // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on MDM's tray icon does when it is ticked and when not
+                // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on TDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
                     "Checked, a click on TDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
                 ));
             } else if i == 9 && check.hovered() {
-                // i18n: tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
+                // i18n: tooltip of the close-setting: checked keeps TDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
                 check.on_hover_text(crate::i18n::t(
                     "Checked, closing the window keeps TDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits TDM",
                 ));
@@ -1607,7 +1612,7 @@ impl OptionsDialog {
             self.delete_stats = false;
         }
         let o = o + vec2(0.0, 2.0);
-        // MDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
+        // TDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
         // the main window (Windows and macOS).
         let hk_supported = cfg!(any(windows, target_os = "macos"));
         let hk_taken = hk_supported
@@ -1618,7 +1623,7 @@ impl OptionsDialog {
             winui::buttons_to_right(&p, 392.0, 0.0, &[("Clear", 56.0)], 110.0)[0];
         let box_w = 126.0;
         let box_x = clear_x - 6.0 - box_w;
-        // i18n: Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
+        // i18n: Options → General: label for the global keyboard shortcut that shows or hides TDM's main window (#558)
         let base_hk_label = crate::i18n::t("Shortcut to show or hide window:");
         // i18n: Options → General: shown when the chosen global shortcut is already registered by another program (#558)
         let taken_msg = crate::i18n::t("This shortcut is already in use");
@@ -1798,7 +1803,7 @@ impl OptionsDialog {
                     ("browser", i),
                 );
                 // Its logo between the box and the name (a globe in the row's ink for a name
-                // MDM has no logo for), then its name in the row's ink (white on the selection).
+                // TDM has no logo for), then its name in the row's ink (white on the selection).
                 winui::browser_icon(
                     ui,
                     clip,
@@ -1843,7 +1848,7 @@ impl OptionsDialog {
             r(o, add_at.0, 337.0, add_at.1, 21.0),
             crate::i18n::mark("Add browser..."),
         );
-        // MDM's: what stands between a browser and MDM, checked in order.
+        // TDM's: what stands between a browser and TDM, checked in order.
         if winui::button_light(
             ui,
             r(o, test_at.0, 337.0, test_at.1, 21.0),
@@ -2033,7 +2038,7 @@ impl OptionsDialog {
         {
             self.sub = Some(Sub::Addresses(self.s.excluded_addresses.join("\n")));
         }
-        // MDM's: a receipt or an icon isn't worth a download window.
+        // TDM's: a receipt or an icon isn't worth a download window.
         let label = crate::i18n::t("Don't take files smaller than (KB, 0 = any size):");
         // Before its box: a longer translation is cut with "..." and shown whole on hover.
         let (rect, cut) = winui::label_into(
@@ -2376,6 +2381,7 @@ impl OptionsDialog {
             self.sub = Some(Sub::Progress {
                 show: self.s.show_progress,
                 minimized: self.s.show_progress_minimized,
+                side_by_side: self.s.download_windows_side_by_side,
             });
         }
         let s = &mut self.s;
@@ -2401,14 +2407,14 @@ impl OptionsDialog {
             "Show download complete dialog",
             true,
         );
-        // MDM's (#1773): pop-ups wait while a full-screen app, a presentation or the locked
+        // TDM's (#1773): pop-ups wait while a full-screen app, a presentation or the locked
         // screen is on (hold.rs). A row under Download complete; the note and the separator 19
         // lower, the four rows after them 20 apart (were 29, 25, 24) to end where they did.
         let hold = winui::checkbox_light(
             ui,
             o + vec2(24.0, 179.0),
             &mut s.hold_popups,
-            // i18n: checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
+            // i18n: checkbox, Options → Downloads: Download complete and TDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
             "Don't show pop-ups while a full-screen app or presentation is running",
             true,
         );
@@ -2592,7 +2598,7 @@ impl OptionsDialog {
             ui,
             o + vec2(auto_x, 378.0),
             &mut self.ua_auto,
-            // i18n: checkbox: the User-Agent is the default browser's, which MDM finds itself
+            // i18n: checkbox: the User-Agent is the default browser's, which TDM finds itself
             "Automatic",
             true,
         )
@@ -3061,7 +3067,7 @@ impl OptionsDialog {
         winui::etched_h(&p, o.x + 22.0, o.y + 159.0, 380.0);
         winui::etched_h(&p, o.x + 21.0, o.y + 187.0, 380.0);
         winui::etched_h(&p, o.x + 21.0, o.y + 242.0, 380.0);
-        // The script's address (http, https or file): MDM fetches and runs it (pacfetch.rs,
+        // The script's address (http, https or file): TDM fetches and runs it (pacfetch.rs,
         // tdm_engine::pac).
         let script = s.proxy_mode == 2;
         // i18n: noun: the web address (URL)
@@ -3418,7 +3424,7 @@ impl OptionsDialog {
                         if vault.unread(&format!("debrid/{}", a.id))
                             && vault.kept() == crate::secrets::Kept::Locked
                         {
-                            // i18n: Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
+                            // i18n: Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; TDM never unlocks it
                             crate::i18n::t("in the locked keyring").to_owned()
                         } else {
                             // i18n: Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
@@ -3558,7 +3564,7 @@ impl OptionsDialog {
             ui,
             o + vec2(21.0, 324.0),
             &mut self.s.debrid_torrents,
-            // i18n: Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
+            // i18n: Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; TDM then downloads the files from it (no connections to peers)
             "Send torrents and magnet links to the first account instead of to peers",
             self.s.debrid_on,
         );
@@ -4058,10 +4064,10 @@ impl OptionsDialog {
         // found (#1525), at the row's end.
         let own = !s.seven_zip_path.is_empty();
         let tool_label = if own {
-            // i18n: Options → Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip MDM finds on the computer by itself
+            // i18n: Options → Archives: button, shown once a 7-Zip program was chosen with "Use another program...": go back to the 7-Zip TDM finds on the computer by itself
             crate::i18n::mark("Find 7-Zip automatically")
         } else {
-            // i18n: Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
+            // i18n: Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one TDM finds
             crate::i18n::mark("Use another program...")
         };
         let (tool_x, tool_w) =
@@ -4667,7 +4673,7 @@ impl OptionsDialog {
             .unwrap_or_default()
     }
 
-    /// Remote's port as typed, or the one saved when it isn't a port MDM takes.
+    /// Remote's port as typed, or the one saved when it isn't a port TDM takes.
     fn remote_port(&self) -> u16 {
         self.port
             .trim()
@@ -4696,10 +4702,10 @@ impl OptionsDialog {
     }
 
     /// Remote (#141, ours): phones and computers on the local network add and control
-    /// downloads from a page MDM serves, once paired with a code shown here.
+    /// downloads from a page TDM serves, once paired with a code shown here.
     fn remote_page(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
-        // i18n: Options page title: control MDM from a phone or another computer on the local network
+        // i18n: Options page title: control TDM from a phone or another computer on the local network
         let title = crate::i18n::mark("Remote control");
         let w = winui::text_width_font(&p, winui::tahoma_bold(), title);
         header(ui, o, Icon::PageRemote, title, true, 406.0 - w, 61.0, 406.0);
@@ -4718,7 +4724,7 @@ impl OptionsDialog {
             &p,
             o.x + 21.0,
             o.y + 131.0,
-            // i18n: Options → Remote: label before the choice of the address MDM listens on
+            // i18n: Options → Remote: label before the choice of the address TDM listens on
             crate::i18n::t("Listen on:"),
             color,
         );
@@ -4888,7 +4894,7 @@ impl OptionsDialog {
                 (crate::i18n::mark("Device"), 120.0),
                 // i18n: column title: when the device was paired
                 (crate::i18n::mark("Paired"), 256.0),
-                // i18n: column title: when the device last reached MDM
+                // i18n: column title: when the device last reached TDM
                 (crate::i18n::mark("Last seen"), 392.0),
             ],
             &rows,
@@ -6108,7 +6114,7 @@ impl OptionsDialog {
                 let out = window(
                     ctx,
                     "opt-keys",
-                    // i18n: window title: the keys that force or prevent downloading with MDM
+                    // i18n: window title: the keys that force or prevent downloading with TDM
                     "Keys",
                     [
                         400.0,
@@ -6157,7 +6163,7 @@ impl OptionsDialog {
                         let dy = lines.saturating_sub(2) as f32 * 14.0;
                         crate::dialogs::grow_px(ui.ctx(), "opt-keys", dy);
                         let label = crate::i18n::t("Key to hold:");
-                        let keys = mdm_ipc::capture::OFFERED_BYPASS_KEYS;
+                        let keys = TDM_ipc::capture::OFFERED_BYPASS_KEYS;
                         let labels = crate::settings::offered_bypass_key_labels();
                         let combo_w = winui::combo_fit_width(&p, &labels, 80.0, 140.0);
                         let combo_x = (14.0 + winui::text_width(&p, label) + 10.0)
@@ -6176,7 +6182,7 @@ impl OptionsDialog {
                         }
                         let at = keys
                             .iter()
-                            .position(|k| *k == mdm_ipc::capture::clean_bypass_key(&bypass))
+                            .position(|k| *k == TDM_ipc::capture::clean_bypass_key(&bypass))
                             .unwrap_or(0);
                         if let Some(i) = winui::combo_light(
                             ui,
@@ -6210,22 +6216,30 @@ impl OptionsDialog {
             Sub::Progress {
                 mut show,
                 mut minimized,
+                mut side_by_side,
             } => {
                 let out = window(
                     ctx,
                     "opt-progress",
                     // i18n: window title: Options → Downloads → Edit... (the progress window's settings)
                     "Download progress dialog",
-                    [400.0, 196.0],
+                    [400.0, PROGRESS_DIALOG_H],
                     false,
                     LIGHT_BG(),
-                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized),
+                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized, &mut side_by_side),
                 );
                 match out {
-                    Outcome::Open => self.sub = Some(Sub::Progress { show, minimized }),
+                    Outcome::Open => {
+                        self.sub = Some(Sub::Progress {
+                            show,
+                            minimized,
+                            side_by_side,
+                        })
+                    }
                     Outcome::Done(()) => {
                         self.s.show_progress = show;
                         self.s.show_progress_minimized = minimized;
+                        self.s.download_windows_side_by_side = side_by_side;
                     }
                     Outcome::Closed => {}
                 }
@@ -6360,7 +6374,7 @@ impl OptionsDialog {
                                 && winui::button_light(
                                     ui,
                                     r(o, set_up_at.0, y, set_up_at.1, 25.0),
-                                    // i18n: button in Test browser integration: register MDM's helper with the browsers
+                                    // i18n: button in Test browser integration: register TDM's helper with the browsers
                                     "Set it up",
                                     ButtonKind::Normal,
                                     false,
@@ -7102,8 +7116,15 @@ fn read_sites_file(path: &std::path::Path) -> std::io::Result<String> {
 
 /// Downloads → Customize "Download progress" dialog → Edit... (#1041): whether a download's
 /// progress window opens when it starts, minimized or not (#1966), and where to find it when it
-/// doesn't.
-fn progress_dialog(ui: &mut Ui, o: Pos2, show: &mut bool, minimized: &mut bool) -> Outcome<()> {
+/// doesn't; and whether several download windows (progress, Download complete) open over each other
+/// or side by side in a corner of the screen (#3020).
+fn progress_dialog(
+    ui: &mut Ui,
+    o: Pos2,
+    show: &mut bool,
+    minimized: &mut bool,
+    side_by_side: &mut bool,
+) -> Outcome<()> {
     let p = ui.painter().clone();
     let mut choice = match (*show, *minimized) {
         (false, _) => 2,
@@ -7169,7 +7190,80 @@ fn progress_dialog(ui: &mut Ui, o: Pos2, show: &mut bool, minimized: &mut bool) 
             14.0,
         );
     }
-    ok_cancel(ui, o, 232.0, 164.0, true)
+    winui::paragraph(
+        &p,
+        o.x + 14.0,
+        o.y + 168.0,
+        // i18n: Options → Downloads → Edit...: over two choices, how the progress and Download complete windows open when there are several: "Over each other" or "Side by side in a corner of the screen"
+        crate::i18n::t("When several download windows are open"),
+        LIGHT_TEXT(),
+        o.x + 386.0,
+        14.0,
+    );
+    let fixed = windows_place_note();
+    let over = winui::radio_light(
+        ui,
+        o + vec2(28.0, 196.0),
+        !*side_by_side || fixed.is_some(),
+        // i18n: Options → Downloads → Edit...: several download windows open over each other, each a small step further down and to the side, like a fan of cards, so that every title bar can be seen
+        "Over each other, a step apart",
+        fixed.is_none(),
+    );
+    let beside = winui::radio_light(
+        ui,
+        o + vec2(28.0, 218.0),
+        *side_by_side && fixed.is_none(),
+        // i18n: Options → Downloads → Edit...: several download windows open one beside the other in the bottom corner of the screen, none over another
+        "Side by side in a corner of the screen",
+        fixed.is_none(),
+    );
+    if over.clicked() {
+        *side_by_side = false;
+    } else if beside.clicked() {
+        *side_by_side = true;
+    }
+    if let Some(i) = winui::radio_keys(ui, &[over, beside]) {
+        *side_by_side = i == 1;
+    }
+    if let Some(note) = fixed {
+        winui::paragraph(
+            &p,
+            o.x + 14.0,
+            o.y + 242.0,
+            note,
+            LIGHT_TEXT(),
+            o.x + 386.0,
+            14.0,
+        );
+    }
+    ok_cancel(ui, o, 232.0, PROGRESS_DIALOG_H - 32.0, true)
+}
+
+/// The Download progress dialog's height: with room for [`windows_place_note`] where there is one.
+const PROGRESS_DIALOG_H: f32 = if cfg!(any(target_os = "linux", target_os = "macos")) {
+    312.0
+} else {
+    276.0
+};
+
+/// Why the choice of how several download windows open does nothing here, if it doesn't: Wayland
+/// lets no program place its windows, and on macOS TDM doesn't read the screen's free area (the
+/// corner to put them in).
+fn windows_place_note() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    if crate::unix::on_wayland() {
+        // i18n: Options → Downloads → Edit..., Linux: under two greyed choices of how several download windows open (Wayland is a display system's name)
+        return Some(crate::i18n::t(
+            "On Wayland, your desktop decides where windows open.",
+        ));
+    }
+    if cfg!(target_os = "macos") {
+        // i18n: Options → Downloads → Edit..., macOS: under two greyed choices of how several download windows open
+        return Some(crate::i18n::t(
+            "On macOS, they always open over each other.",
+        ));
+    }
+    None
 }
 
 pub(crate) fn ok_cancel(ui: &mut Ui, o: Pos2, x: f32, y: f32, valid: bool) -> Outcome<()> {
@@ -7241,7 +7335,7 @@ fn tab_row(
 }
 
 /// The sections a phone lists (page, tab title), in the tabs' order. Not on Android: Sounds (no
-/// sound player there yet) and Remote (no desktop browser add-on to pair with a phone's MDM).
+/// sound player there yet) and Remote (no desktop browser add-on to pair with a phone's TDM).
 const PHONE_SECTIONS: [(usize, &str); 10] = [
     (0, "General"),
     (1, "File types"),
@@ -7374,7 +7468,7 @@ fn tabs(ui: &mut Ui, o: Pos2, page: usize) -> Option<usize> {
         (4, crate::i18n::mark("Connection"), 330.0, 419.0, 349.0),
         (
             REMOTE_PAGE,
-            // i18n: tab title: control MDM from a phone or another computer on the local network
+            // i18n: tab title: control TDM from a phone or another computer on the local network
             crate::i18n::mark("Remote"),
             380.0,
             419.0,
@@ -8105,17 +8199,17 @@ fn kept_text(kept: crate::secrets::Kept) -> Option<&'static str> {
         Kept::Portable => crate::i18n::mark(
             "This portable copy keeps sign-ins and passwords in its own settings, which only you can read.",
         ),
-        // i18n: Options → Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+        // i18n: Options → Accounts (Linux): the system keyring is locked (TDM never unlocks it: that would ask for its password), so the sign-ins stay in TDM's settings folder, which only the user's account may read
         Kept::Locked => crate::i18n::mark(
             "The system keyring is locked and TDM doesn't unlock it, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
         #[cfg(windows)]
-        // i18n: Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
+        // i18n: Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in TDM's settings, encrypted so that only this Windows account can read them
         Kept::Missing => crate::i18n::mark(
             "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in TDM's settings, encrypted for your Windows account.",
         ),
         #[cfg(not(windows))]
-        // i18n: Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
+        // i18n: Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in TDM's settings folder, which only the user's account may read
         Kept::Missing => crate::i18n::mark(
             "No system keyring answered, so sign-ins and passwords are kept in TDM's settings, which only you can read.",
         ),
@@ -8138,7 +8232,7 @@ fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Un
             )
         }
         crate::finish::Until::Restart => {
-            // i18n: Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
+            // i18n: Options, Downloads, under "Show download complete dialog": snoozed with "Until TDM restarts"
             crate::i18n::t("Download complete is snoozed until TDM restarts").to_owned()
         }
     };
@@ -8451,7 +8545,8 @@ mod tests {
             dlg.sub,
             Some(Sub::Progress {
                 show: false,
-                minimized: false
+                minimized: false,
+                side_by_side: false
             })
         ));
     }
@@ -8462,17 +8557,18 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
+        let mut side_by_side = false;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
         });
         click(&ctx, pos2(34.0, 94.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(!show);
         assert!(matches!(out, Outcome::Open));
-        click(&ctx, pos2(268.0, 174.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(!show);
@@ -8484,18 +8580,52 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
+        let mut side_by_side = false;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
         });
         click(&ctx, pos2(34.0, 72.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(show && minimized);
-        click(&ctx, pos2(268.0, 174.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(show && minimized);
+        assert!(!side_by_side);
+    }
+
+    /// Several download windows open over each other until side by side is chosen, and OK keeps
+    /// the choice; over each other again, too. (Where the choice does nothing it is greyed.)
+    #[test]
+    fn the_download_progress_dialog_chooses_how_several_windows_open() {
+        if windows_place_note().is_some() {
+            return;
+        }
+        let ctx = context();
+        let mut show = true;
+        let mut minimized = false;
+        let mut side_by_side = Settings::default().download_windows_side_by_side;
+        assert!(!side_by_side);
+        let mut out = Outcome::Open;
+        frame(&ctx, Vec::new(), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
+        });
+        click(&ctx, pos2(34.0, 224.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
+        });
+        assert!(side_by_side);
+        assert!(matches!(out, Outcome::Open));
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
+        });
+        assert!(matches!(out, Outcome::Done(())));
+        assert!(side_by_side && show && !minimized);
+        click(&ctx, pos2(34.0, 202.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
+        });
+        assert!(!side_by_side);
     }
 }
