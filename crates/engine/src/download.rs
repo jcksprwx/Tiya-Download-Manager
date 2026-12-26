@@ -550,6 +550,10 @@ pub enum Error {
     /// segment (not a failure).
     #[error("much slower than the other connections; reconnecting")]
     SlowConnection,
+    /// This connection went silent while others kept receiving: it reconnects for the rest of
+    /// its segment (not a failure, and not counted as shed).
+    #[error("stalled; reconnecting")]
+    Stalled,
     /// The finished file doesn't have the expected hash; it stays as the part file.
     #[error("the file's {0} checksum doesn't match (the data is kept; redownload it)")]
     ChecksumMismatch(&'static str),
@@ -7047,7 +7051,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             }
             Err(e) if mirror.is_some() && crate::mirrors::mirror_fault(&e) => {
                 ctx.shared.with_planner(|p| p.release(id));
-                if !matches!(e, Error::SlowConnection) {
+                if !matches!(e, Error::SlowConnection | Error::Stalled) {
                     ctx.mirror_failed(mirror.unwrap_or(0), &e);
                 }
             }
@@ -7079,7 +7083,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     return Err(e);
                 }
                 // Shed: reconnect at once for the rest of the segment (not a failure).
-                if matches!(e, Error::SlowConnection) {
+                if matches!(e, Error::SlowConnection | Error::Stalled) {
                     ctx.shared.event(format!("Connection {}: {e}", id + 1));
                     continue;
                 }
@@ -9051,7 +9055,7 @@ async fn receive(
                         }
                         if ctx.shared.with_planner(|p| p.stalled(id)) {
                             out.finish(&mut pace).await?;
-                            return Err(Error::SlowConnection);
+                            return Err(Error::Stalled);
                         }
                     }
                 }

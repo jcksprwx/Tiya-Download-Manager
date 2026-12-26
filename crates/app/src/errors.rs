@@ -104,6 +104,7 @@ pub fn describe(e: &Error) -> String {
         Error::SlowConnection => {
             t("much slower than the other connections; reconnecting").to_owned()
         }
+        Error::Stalled => t("stalled; reconnecting").to_owned(),
         Error::ChecksumMismatch(algorithm) => fmt(
             t("the file's {algorithm} checksum doesn't match (the data is kept; redownload it)"),
             &[("algorithm", &ltr(algorithm))],
