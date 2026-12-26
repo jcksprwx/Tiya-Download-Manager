@@ -1042,6 +1042,24 @@
 	Close	Close
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Close a menu or dialog	Close a menu or dialog
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, close every tab shown
+	Close all	Close all
+#. text in phonebrowser.rs
+#. the phone's browser: a button over a private tab: close every private tab (their history and cookies go)
+	Close private tabs	Close private tabs
+#. text in phonebrowser.rs
+#. the phone's browser: a button, close a tab
+	Close tab	Close tab
+#. text in phonesystem.rs
+#. the phone's queue page: when the queue is done, the app closes
+	Close the app	Close the app
+#. message or event log entry in the main window
+#. the notice shown as the user turns off TDM's icon in the notification area (system tray), while closing the window keeps TDM running
+	Closing the window keeps TDM running, without an icon. Start TDM again to bring the window back, or choose Tasks → Exit to quit.	Closing the window keeps TDM running, without an icon. Start TDM again to bring the window back, or choose Tasks → Exit to quit.
+#. text in a dialog box
+#. Certificate warning: the certificate's subject Common Name (CN)
+	CN: {cn}	CN: {cn}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cocos (Keeling) Islands	Cocos (Keeling) Islands
@@ -2701,6 +2719,9 @@
 	TDM has no copy for this system: install Node.js or Deno, or use another program	TDM has no copy for this system: install Node.js or Deno, or use another program
 #. text in softgl.rs
 	TDM has no data folder	TDM has no data folder
+#. message or event log entry in the main window
+#. the notice shown as the user turns off TDM's icon in the notification area (system tray), while closing the window quits TDM
+	TDM no longer shows an icon in the notification area. If its window is hidden, start TDM again to bring it back.	TDM no longer shows an icon in the notification area. If its window is hidden, start TDM again to bring it back.
 #. text in remote.rs
 #. remote control page (on a phone): no pairing code is shown in TDM; "Pair a device" is TDM's button
 	TDM shows no code now. Click Pair a device there first.	TDM shows no code now. Click Pair a device there first.
@@ -4138,7 +4159,10 @@
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
 #. checkbox in the Options window
 	Show start download dialog	Show start download dialog
-#. checkbox in the Options window; checkbox in the Scheduler window
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: TDM has its icon in the notification area (system tray; the menu bar on macOS); unticked, TDM shows no icon there and goes on running without it
+	Show the icon in the notification area	Show the icon in the notification area
+#. checkbox in the Options window; text in phoneoptions.rs; checkbox in the Scheduler window; text in settingsnames.rs
 	Show warning before stopping downloads	Show warning before stopping downloads
 #. text in a download's progress window
 	Shown while the torrent is downloading.	Shown while the torrent is downloading.
@@ -4388,6 +4412,9 @@
 #. text in the Options window
 #. tooltip of "Launch Tiya Download Manager on startup": started with the computer, TDM's window stays hidden, its icon in the notification area (system tray)
 	Started with the computer, it waits in the notification area	Started with the computer, it waits in the notification area
+#. text in the Options window
+#. tooltip of "Launch Mister Download Manager on startup" while "Show the icon in the notification area" is unticked: started with the computer, TDM's window stays hidden and there is no icon
+	Started with the computer, its window stays hidden. Start TDM again to show it	Started with the computer, its window stays hidden. Start TDM again to show it
 #. message or event log entry in the main window
 #. {version} = a version number; {format} = a video format code (keep the braces as they are)
 	Started with yt-dlp {version} ({format})	Started with yt-dlp {version} ({format})
@@ -5311,6 +5338,12 @@
 	Trackers to add to {name}, one address a line:	Trackers to add to {name}, one address a line:
 #. text in a download's progress window
 	Transfer rate	Transfer rate
+#. message or event log entry in the main window
+#. title of the notice shown as the user turns off TDM's icon in the notification area (system tray)
+	Tray icon off	Tray icon off
+#. text in phonesystem.rs
+#. the phone's queue page: how many times a failed download is tried again
+	Tries for a failed download	Tries for a failed download
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Trinidad and Tobago	Trinidad and Tobago
@@ -5437,7 +5470,12 @@
 #. text in the Link grabber window
 #. Link grabber button (IDM's): untick every link
 	Uncheck all	Uncheck all
-#. item in the Categories tree in the main window; text in remote.rs
+#. text in the Options window
+#. tooltip of "Show the icon in the notification area", unticked: TDM runs with no icon; how its window comes back
+	Unchecked, TDM runs without an icon: start TDM again to bring back a closed window	Unchecked, TDM runs without an icon: start TDM again to bring back a closed window
+#. text in phonedl.rs; text in phonekit.rs
+	Undo	Undo
+#. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
 	Unfinished	Unfinished
@@ -7304,6 +7342,7 @@ menu	&Stop Download	&Stop Download
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&System font	&System font
 #. menu command in the main window
+#. View menu: a check item: TDM's icon in the notification area (system tray) shows
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Tray icon	&Tray icon
 #. menu command in the main window

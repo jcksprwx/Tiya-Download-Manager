@@ -466,6 +466,14 @@ pub struct Settings {
     /// closing quits). On by default, for existing lists too, in every copy. Only where a tray
     /// shows TDM's icon.
     pub close_to_tray: bool,
+    /// General: "Show the icon in the notification area" (View → Tray icon too). Off: TDM makes
+    /// no icon, and takes the one it has away at once; closing the window still keeps TDM running
+    /// with [`Settings::close_to_tray`] on, and starting TDM again shows the window. On by
+    /// default, for existing lists too.
+    pub tray_icon: bool,
+    /// General (macOS): "Hide the Dock icon when closing the main window": hidden to the menu
+    /// bar, TDM leaves the Dock too, while the menu bar shows its icon. Off by default (#1125:
+    /// the Dock icon is the way back when the menu bar's icon is hidden or off).
     /// General: "Show downloads when the notification area icon is clicked" (#1365): a click on
     /// the icon shows the downloads panel (traypanel.rs), a double click the window; unticked,
     /// the click shows the window again or hides it there, as before. Ticked for a new list; a
@@ -1026,6 +1034,7 @@ impl Default for Settings {
             minimize_to_tray: true,
             tray_panel: true,
             close_to_tray: true,
+            tray_icon: true,
             keep_private_downloads: true,
             private_notice_shown: false,
             stats_record: true,
@@ -3626,6 +3635,16 @@ pub(crate) mod sealed {
             let s: crate::settings::Settings =
                 serde_json::from_value(serde_json::json!({ "close_to_tray": false })).unwrap();
             assert!(!s.close_to_tray);
+        }
+
+        #[test]
+        fn the_tray_icon_shows_unless_turned_off() {
+            let s: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({})).unwrap();
+            assert!(s.tray_icon, "a list from before the option keeps its icon");
+            let off: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({ "tray_icon": false })).unwrap();
+            assert!(!off.tray_icon);
         }
 
         #[test]

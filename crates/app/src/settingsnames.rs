@@ -1,4 +1,4 @@
-﻿//! Each setting's name and its value in words, for the import review (#1891, settingsio.rs):
+//! Each setting's name and its value in words, for the import review (#1891, settingsio.rs):
 //! Options' own wording where the setting is in Options, else a plain one, and every value as
 //! the person who chose it would say it ("Manual proxy/socks configuration", "Off", "10
 //! KB/sec", a folder's path), never a key or a bare number. A new setting gets its row here:
@@ -461,6 +461,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "tray_icon",
+        crate::i18n::mark("Show the icon in the notification area"),
+        How::Plain,
+    ),
+    (
         "tray_panel",
         crate::i18n::mark("Show downloads when the notification area icon is clicked"),
         How::Plain,
@@ -606,21 +611,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
-<<<<<<< HEAD
-=======
         "download_windows_side_by_side",
         // i18n: Import settings: download windows (progress, Download complete) open side by side in a corner of the screen, not over each other
         crate::i18n::mark("Download windows: side by side in a corner"),
         How::Plain,
     ),
     (
-        "progress_details",
-        // i18n: Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
-        crate::i18n::mark("Download progress: show details"),
-        How::Plain,
-    ),
-    (
->>>>>>> ec90187a (Several download windows open over each other, a step apart (#3680))
         "only_add_to_queue",
         crate::i18n::mark("Do not start downloading, only add files to the queue"),
         How::Plain,
@@ -816,7 +812,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     (
         "torrent_no_magnets",
-        // i18n: Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+        // i18n: Torrent settings: TDM doesn't take magnet links (from the browser or the system); another torrent program gets them
         crate::i18n::mark("Leave magnet links to another program"),
         How::Plain,
     ),
@@ -885,7 +881,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     (
         "torrent_watch_dir",
-        // i18n: Import settings: Torrent settings: the folder MDM watches for .torrent files
+        // i18n: Import settings: Torrent settings: the folder TDM watches for .torrent files
         crate::i18n::mark("Watched folder for .torrent files"),
         // i18n: Import settings: no watched folder
         How::Text(crate::i18n::mark("None")),

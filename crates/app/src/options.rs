@@ -188,6 +188,17 @@ const TRANSFER: &str = crate::i18n::mark("Export / Import...");
 const REMOTE_PAGE: usize = 11;
 /// The most tries Options → Connection's "Retries when a download fails" allows (#2694).
 const RETRIES_MAX: u32 = 20;
+
+/// Where General's checkboxes start, and how far apart they are (14, were 15; macOS has a row
+/// more): Send crash reports automatically, the last, still ends before the shortcut's row.
+const GENERAL_TOP: f32 = if cfg!(target_os = "macos") {
+    78.0
+} else {
+    91.0
+};
+const GENERAL_STEP: f32 = 14.0;
+/// How far down General goes from the shortcut's row on (for "Delete files for good", #2661).
+const GENERAL_REST: f32 = 15.0;
 /// Test browser integration: from a check's line to the path under it (#818).
 const DETAIL_H: f32 = 18.0;
 /// What the Sites Logins list shows in place of a password: the same for every one; nothing
@@ -1462,7 +1473,10 @@ impl OptionsDialog {
         if portable {
             s.launch_on_startup = false;
         }
-        let checks: [(f32, &mut bool, &str); 11] = [
+        let wanted = s.tray_icon;
+        #[cfg(target_os = "macos")]
+        let can_hide_dock = s.close_to_tray && wanted;
+        let checks = [
             (
                 90.0,
                 &mut s.launch_on_startup,
@@ -1534,6 +1548,13 @@ impl OptionsDialog {
                 // i18n: checkbox: closing keeps TDM running, in the notification area when available or else the taskbar, instead of quitting
                 crate::i18n::mark("Keep running when closing the window"),
             ),
+            // TDM's (#2741): no icon at all. Minimize and the icon's click, above and below, are
+            // greyed with it off.
+            (
+                &mut s.tray_icon,
+                // i18n: checkbox, Options → General: TDM has its icon in the notification area (system tray; the menu bar on macOS); unticked, TDM shows no icon there and goes on running without it
+                crate::i18n::mark("Show the icon in the notification area"),
+            ),
             // TDM's (#1365): a click on the tray icon shows the downloads panel (traypanel.rs);
             // unticked, it shows or hides the window as before.
             (
@@ -1546,16 +1567,39 @@ impl OptionsDialog {
         // Greyed where no tray shows TDM's icon (some Linux desktops): nothing could bring the
         // window back from there.
         let tray = crate::tray::available();
-        for (i, (y, v, label)) in checks.into_iter().enumerate() {
+        // The icon's own box is never greyed: with no icon wanted, closing keeps TDM running on
+        // those desktops too.
+        //
+        // One row each, GENERAL_STEP apart from GENERAL_TOP: the last is Send crash reports
+        // automatically (#2707), whose answer has a file of its own.
+        let row_step = GENERAL_STEP;
+        let rows = checks.len();
+        for (i, (v, label)) in checks.into_iter().enumerate() {
+            let y = GENERAL_TOP + row_step * i as f32;
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
             // extensions: an IDM-era Chrome policy with no meaning for TDM's extension (MV3):
             // shown as IDM has it, greyed (D-021).
-            let enabled = !(portable && i == 0) && i != 2 && (i < 8 || tray);
+            let enabled = match i {
+                0 => !portable,
+                2 => false,
+                // Keep running when closing the window: with no icon wanted, it runs without.
+                9 => tray || !wanted,
+                // Minimize to the notification area, and what a click on the icon does.
+                8 | 11 => tray && wanted,
+                #[cfg(target_os = "macos")]
+                12 => tray && can_hide_dock,
+                _ => true,
+            };
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
-                check.on_hover_text(if crate::can_start_in_tray() {
-                    // i18n: tooltip of "Launch Tiya Download Manager on startup": started with the computer, TDM's window stays hidden, its icon in the notification area (system tray)
+                check.on_hover_text(if !wanted {
+                    // i18n: tooltip of "Launch Mister Download Manager on startup" while "Show the icon in the notification area" is unticked: started with the computer, TDM's window stays hidden and there is no icon
+                    crate::i18n::t(
+                        "Started with the computer, its window stays hidden. Start TDM again to show it",
+                    )
+                } else if crate::can_start_in_tray() {
+                    // i18n: tooltip of "Launch Mister Download Manager on startup": started with the computer, TDM's window stays hidden, its icon in the notification area (system tray)
                     crate::i18n::t("Started with the computer, it waits in the notification area")
                 } else {
                     // i18n: the same tooltip where no notification area (system tray) shows TDM's icon (some Linux desktops): its window starts minimized instead
@@ -1586,6 +1630,11 @@ impl OptionsDialog {
                     "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
                 ));
             } else if i == 10 && check.hovered() {
+                // i18n: tooltip of "Show the icon in the notification area", unticked: TDM runs with no icon; how its window comes back
+                check.on_hover_text(crate::i18n::t(
+                    "Unchecked, TDM runs without an icon: start TDM again to bring back a closed window",
+                ));
+            } else if i == 11 && check.hovered() {
                 // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on TDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
                     "Checked, a click on TDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
@@ -1611,7 +1660,41 @@ impl OptionsDialog {
         } else if s.stats_record {
             self.delete_stats = false;
         }
-        let o = o + vec2(0.0, 2.0);
+        // TDM's (#2707): the answer to the crash report window's "Send crash reports
+        // automatically?", changed here; the last report filed, to follow on GitHub.
+        let y = GENERAL_TOP + row_step * rows as f32;
+        let last = crate::crashsend::last_issue()
+            .filter(|_| self.crash_read)
+            .map(|n| {
+                crate::i18n::fmt(
+                    // i18n: Options → General, after "Send crash reports automatically": a link to the GitHub issue the last automatic crash report was filed as; {number} is the issue's number
+                    crate::i18n::t("Last report: #{number}"),
+                    &[("number", &n.to_string())],
+                )
+            });
+        let link_x = last.as_ref().map(|l| 392.0 - winui::text_width(&p, l));
+        let crash = winui::checkbox_light_until(
+            ui,
+            o + vec2(30.0, y),
+            &mut self.crash_send,
+            // i18n: checkbox: TDM sends its crash, freeze and internal error reports to its developers by itself (the user agreed); unticked, the crash report window offers to send each one from the browser
+            crate::i18n::mark("Send crash reports automatically"),
+            self.crash_read,
+            link_x.map(|x| x - 8.0),
+        );
+        if crash.hovered() {
+            // i18n: tooltip of "Send crash reports automatically": what is sent and what isn't, and what happens when unticked
+            crash.on_hover_text(crate::i18n::t(
+                "Checked, a crash, freeze or internal error is reported to TDM's developers by itself: where in TDM's code it happened, and which TDM and system it ran on. Nothing personal. Unchecked, the crash report window offers to send each report from your browser",
+            ));
+        }
+        if let (Some(label), Some(x), Some(n)) = (&last, link_x, crate::crashsend::last_issue())
+            && winui::link(ui, &p, o.x + x, o.y + y + 10.0, label, "crash-last-issue")
+        {
+            crate::launch::open(TDM_crash::auto::issue_url(n));
+        }
+        // The rest of the page a row lower, for "Delete files for good" (#2661).
+        let o = o + vec2(0.0, GENERAL_REST);
         // TDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
         // the main window (Windows and macOS).
         let hk_supported = cfg!(any(windows, target_os = "macos"));
@@ -8520,6 +8603,53 @@ mod tests {
                 .unwrap_or_else(|| panic!("{label} is a tab"));
             assert_eq!(tab.position_in_set(), Some(place), "{label}");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn general_keeps_panel_and_dock_settings_separate() {
+        let ctx = context();
+        let settings = Settings::default();
+        let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
+        // The tray panel's row is the 12th, the Dock's the 13th (then Send crash reports
+        // automatically, #2707), after Show the icon in the notification area (#2741).
+        let row = |k: f32| GENERAL_TOP + GENERAL_STEP * k + 6.0;
+        let (panel, dock) = (row(11.0), row(12.0));
+        frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
+        click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(dlg.s.hide_dock_on_close);
+        assert!(dlg.s.tray_panel);
+        click(&ctx, pos2(36.0, panel), |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(!dlg.s.tray_panel);
+        assert!(dlg.s.hide_dock_on_close);
+        dlg.s.close_to_tray = false;
+        click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(dlg.s.hide_dock_on_close, "disabled while closing quits");
+    }
+
+    /// #2741: Show the icon in the notification area, unticked: Minimize to the notification area
+    /// and the icon's click are greyed and keep their choice; Keep running when closing the window
+    /// still changes.
+    #[test]
+    fn general_without_the_icon_greys_what_needs_it() {
+        let ctx = context();
+        let settings = Settings::default();
+        let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
+        let row = |k: f32| pos2(36.0, GENERAL_TOP + GENERAL_STEP * k + 6.0);
+        let (minimize, close, icon, panel) = (row(8.0), row(9.0), row(10.0), row(11.0));
+        frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(dlg.s.tray_icon);
+        click(&ctx, icon, |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(!dlg.s.tray_icon);
+        for at in [minimize, panel] {
+            click(&ctx, at, |ui| dlg.general(ui, Pos2::ZERO));
+        }
+        assert!(dlg.s.minimize_to_tray && dlg.s.tray_panel, "greyed");
+        click(&ctx, close, |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(!dlg.s.close_to_tray);
+        click(&ctx, icon, |ui| dlg.general(ui, Pos2::ZERO));
+        assert!(dlg.s.tray_icon);
+        assert!(!dlg.s.close_to_tray, "the other choices stay");
     }
 
     /// #1041: Downloads → Customize "Download progress" dialog → Edit... opens its dialog, with
