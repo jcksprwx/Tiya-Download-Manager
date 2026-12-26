@@ -4,7 +4,7 @@
 //! Connection...), and applied to the engine's request.
 
 use egui::{Pos2, Ui, vec2};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderName, USER_AGENT};
 use tdm_ipc::siterules::{self, HeaderError};
 
 use crate::model::OwnRequest;
@@ -28,7 +28,7 @@ pub fn add_headers(headers: &mut HeaderMap, agent: &mut Option<String>, list: &[
         }
         if let (Ok(n), Ok(v)) = (
             HeaderName::from_bytes(name.as_bytes()),
-            HeaderValue::from_str(value),
+            mdm_engine::header_value(value),
         ) {
             headers.insert(n, v);
         }
@@ -655,6 +655,19 @@ fn header_error(e: &HeaderError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_headers_with_letters_beyond_ascii_are_sent_as_typed() {
+        let (mut headers, mut agent) = (HeaderMap::new(), None);
+        let list = [
+            ("X-Own".to_owned(), "Jos\u{e9} \u{645}".to_owned()),
+            ("X-Broken".to_owned(), "a\r\nX-Other: 1".to_owned()),
+        ];
+        add_headers(&mut headers, &mut agent, &list);
+        let sent = headers.get("x-own").map(|v| v.as_bytes());
+        assert_eq!(sent, Some("Jos\u{e9} \u{645}".as_bytes()));
+        assert_eq!(headers.get("x-broken"), None, "a line break is refused");
+    }
 
     #[test]
     fn a_downloads_own_settings_come_last() {

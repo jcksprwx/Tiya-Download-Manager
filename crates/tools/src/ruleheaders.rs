@@ -1,16 +1,8 @@
 //! The site rules' headers (Options → Connection → Site rules, #1778) as the engine asks for
 //! them: for the address of each request a download makes. The app and the command line share it.
 
-<<<<<<< HEAD
+use tdm_engine::ruleheaders::{RuleHeaders, Ruled};
 use tdm_ipc::siterules::{self, Applied, SiteRule};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, USER_AGENT};
-
-/// What `rules` add to a download's requests; None when none of them sets a header or a
-/// User-Agent.
-pub fn rule_headers(rules: &[SiteRule]) -> Option<tdm_engine::ruleheaders::RuleHeaders> {
-=======
-use mdm_engine::ruleheaders::{RuleHeaders, Ruled};
-use mdm_ipc::siterules::{self, Applied, SiteRule};
 use reqwest::header::{HeaderName, USER_AGENT};
 
 /// Whether any of `named_by`, the addresses that named a download's own (its page, its Referer, a
@@ -28,32 +20,23 @@ pub fn over_https<'a>(named_by: impl IntoIterator<Item = Option<&'a str>>) -> bo
 /// What `rules` add to a download's requests; None when none of them sets a header or a
 /// User-Agent. `named_over_https`: what named the download's address was HTTPS ([`over_https`]).
 pub fn rule_headers(rules: &[SiteRule], named_over_https: bool) -> Option<RuleHeaders> {
->>>>>>> 79a30c78 (Site rules: a choice about unprotected (http) addresses (#3692))
     let rules: Vec<SiteRule> = rules
         .iter()
         .filter(|r| !r.headers.is_empty() || !r.user_agent.trim().is_empty())
         .cloned()
         .collect();
-<<<<<<< HEAD
-    (!rules.is_empty()).then(|| {
-        tdm_engine::ruleheaders::RuleHeaders::new(move |url| {
-            headers_of(&siterules::for_url(&rules, &[], url))
-        })
-    })
-=======
     let any = !rules.is_empty();
     let at = move |url: &url::Url| headers_of(&siterules::for_url(&rules, &[], url));
     any.then(|| RuleHeaders::new(at, named_over_https))
->>>>>>> 79a30c78 (Site rules: a choice about unprotected (http) addresses (#3692))
 }
 
 /// The headers `site`, what the rules give an address, adds to a request there: a rule's own
-/// User-Agent before one among its headers, and none MDM sets itself (a Range); and
+/// User-Agent before one among its headers, and none TDM sets itself (a Range); and
 /// which of them the rules let go over plain HTTP.
 pub(crate) fn headers_of(site: &Applied) -> Ruled {
     let mut out = Ruled::default();
     for (name, value) in &site.headers {
-        // A header MDM sets itself, or one the engine couldn't send (a hand-edited
+        // A header TDM sets itself, or one the engine couldn't send (a hand-edited
         // file), is left out.
         if siterules::RESERVED_HEADERS
             .iter()
@@ -63,7 +46,7 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
         }
         if let (Ok(n), Ok(v)) = (
             HeaderName::from_bytes(name.as_bytes()),
-            HeaderValue::from_str(value),
+            tdm_engine::header_value(value),
         ) {
             if site.over_http.iter().any(|o| o.eq_ignore_ascii_case(name)) {
                 out.plain.push(n.clone());
@@ -72,13 +55,8 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
         }
     }
     // The rules' own User-Agent, before one among their headers.
-<<<<<<< HEAD
-    if let Some(Ok(agent)) = site.user_agent.as_deref().map(HeaderValue::from_str) {
-        out.insert(USER_AGENT, agent);
-=======
-    if let Some(Ok(agent)) = site.user_agent.as_deref().map(mdm_engine::header_value) {
+    if let Some(Ok(agent)) = site.user_agent.as_deref().map(tdm_engine::header_value) {
         out.headers.insert(USER_AGENT, agent);
->>>>>>> 79a30c78 (Site rules: a choice about unprotected (http) addresses (#3692))
     }
     out
 }
@@ -86,6 +64,26 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letters_beyond_ascii_are_sent_as_typed() {
+        let rules = [SiteRule {
+            site: "a.test".into(),
+            user_agent: "Agent/1 (Z\u{fc}rich)".into(),
+            headers: vec![
+                ("X-Key".into(), "cl\u{e9} \u{645}".into()),
+                ("X-Broken".into(), "a\r\nX-Other: 1".into()),
+            ],
+            ..SiteRule::default()
+        }];
+        let url = "http://a.test/f".parse().unwrap();
+        let sent = headers_of(&siterules::for_url(&rules, &[], &url));
+        let sent = |name: &str| sent.headers.get(name).map(|v| v.as_bytes().to_vec());
+        let text = |t: &str| Some(t.as_bytes().to_vec());
+        assert_eq!(sent("x-key"), text("cl\u{e9} \u{645}"));
+        assert_eq!(sent("user-agent"), text("Agent/1 (Z\u{fc}rich)"));
+        assert_eq!(sent("x-broken"), None, "a line break is refused");
+    }
 
     #[test]
     fn what_named_an_address_over_https() {
