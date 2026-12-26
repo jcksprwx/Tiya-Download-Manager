@@ -1658,7 +1658,7 @@ fn window_protocol() -> Option<Protocol> {
     return if crate::unix::on_wayland() {
         (!crate::unix::desktop_has_taskbar()).then_some(Protocol::Wayland)
     } else {
-        crate::unix::csd::tiling_window_manager().then_some(Protocol::X11)
+        (!crate::unix::desktop_has_taskbar()).then_some(Protocol::X11)
     };
     #[cfg(not(all(target_os = "linux", not(test))))]
     None
