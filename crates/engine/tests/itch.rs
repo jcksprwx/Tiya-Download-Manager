@@ -132,7 +132,7 @@ async fn a_resumed_download_is_renewed_again() {
     let state = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().path())
-        .find(|p| p.to_string_lossy().ends_with(".mdm.json"))
+        .find(|p| p.to_string_lossy().ends_with(".tdm.json"))
         .expect("a resume state");
     itch::expire(s.addr().port());
     let before = count(&s, "api");
