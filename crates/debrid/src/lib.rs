@@ -225,7 +225,7 @@ pub(crate) trait Keyed {
 
 impl Keyed for reqwest::RequestBuilder {
     fn bearer(self, key: &str) -> Self {
-        match mdm_engine::header_value(&format!("Bearer {key}")) {
+        match tdm_engine::header_value(&format!("Bearer {key}")) {
             Ok(mut value) => {
                 value.set_sensitive(true);
                 self.header(reqwest::header::AUTHORIZATION, value)
@@ -1235,7 +1235,7 @@ mod tests {
     #[test]
     fn a_key_with_letters_beyond_ascii_is_sent() {
         let base = Url::parse("http://127.0.0.1/").unwrap();
-        let http = Http::new(&mdm_engine::Options::default(), Services::at(&base)).unwrap();
+        let http = Http::new(&tdm_engine::Options::default(), Services::at(&base)).unwrap();
         let asked = |key: &str| http.get(&base).bearer(key).build();
         let request = asked("cl\u{e9}").expect("built");
         let sent = &request.headers()[reqwest::header::AUTHORIZATION];

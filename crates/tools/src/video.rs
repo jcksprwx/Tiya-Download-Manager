@@ -740,7 +740,7 @@ async fn fetch_external_sub_bytes(
                 .filter(|s| !s.is_empty())
         })
     {
-        req = req.header(REFERER, mdm_engine::header_value(r).ok()?);
+        req = req.header(REFERER, tdm_engine::header_value(r).ok()?);
     }
     if let Some(or) = sub
         .origin
@@ -755,10 +755,10 @@ async fn fetch_external_sub_bytes(
                 .filter(|s| !s.is_empty())
         })
     {
-        req = req.header(ORIGIN, mdm_engine::header_value(or).ok()?);
+        req = req.header(ORIGIN, tdm_engine::header_value(or).ok()?);
     }
     if let Some(c) = sub_cookie_header(&url, browser) {
-        req = req.header(COOKIE, mdm_engine::header_value(&c).ok()?);
+        req = req.header(COOKIE, tdm_engine::header_value(&c).ok()?);
     }
     let mut resp = tokio::time::timeout(Duration::from_secs(15), req.send())
         .await
@@ -1688,7 +1688,7 @@ impl Looks {
     /// state of a stream downloaded alone (`<stem>.webm`, for a sound to convert), which are told
     /// from a plain download's of that name by the page the state is for.
     pub fn own_streams(&mut self, dir: &Path, stem: &str, page: &url::Url) -> Vec<PathBuf> {
-        use mdm_engine::{naming, state};
+        use tdm_engine::{naming, state};
         let prefix = format!("{}.", stem.to_lowercase());
         let listing = self.listing(dir);
         let mut own = Vec::new();

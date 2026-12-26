@@ -276,7 +276,7 @@ fn the_edge_addons_copy_is_served() {
 fn the_apps_check_is_answered_and_leaves_nothing() {
     let dir = data_dir("check", serde_json::json!({}));
     let app = fake_app(&dir, "ok");
-    let check = serde_json::from_str(mdm_ipc::extension::HOST_CHECK).unwrap();
+    let check = serde_json::from_str(tdm_ipc::extension::HOST_CHECK).unwrap();
     let (replies, ok) = run(&dir, CALLER, &[check]);
     assert!(ok);
     assert_eq!(replies.len(), 1, "{replies:?}");

@@ -1,4 +1,4 @@
-﻿//! Settings as a portable text (#1891): Options → Export / Import... (and the phone's Settings →
+//! Settings as a portable text (#1891): Options → Export / Import... (and the phone's Settings →
 //! Export and import) write them to a file or copy them as text, and read either back. One
 //! format for both, readable JSON that survives a chat or a mail:
 //!
@@ -1792,7 +1792,7 @@ mod tests {
     /// it comes in as the text has it.
     #[test]
     fn an_import_never_ticks_the_http_box_for_a_sign_in_of_this_computer() {
-        let rule = |http_too: bool, headers: &[(&str, &str)]| mdm_ipc::siterules::SiteRule {
+        let rule = |http_too: bool, headers: &[(&str, &str)]| tdm_ipc::siterules::SiteRule {
             site: "files.test".into(),
             http_too,
             headers: headers

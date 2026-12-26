@@ -49,7 +49,7 @@ fn magnet(hash: &str) -> Option<String> {
     if !hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return None;
     }
-    let hash = mdm_torrent::trackers::magnet_hash(&format!("magnet:?xt=urn:btih:{hash}"))?;
+    let hash = tdm_torrent::trackers::magnet_hash(&format!("magnet:?xt=urn:btih:{hash}"))?;
     Some(format!("magnet:?xt=urn:btih:{hash}"))
 }
 

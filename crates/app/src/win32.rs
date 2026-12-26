@@ -9997,7 +9997,7 @@ pub fn repair_browsers() {
 /// The helper program Chrome (or, without an entry of its own, another Chromium browser) starts:
 /// what its registry entry's manifest names, when it is there.
 pub fn chromium_host() -> Option<std::path::PathBuf> {
-    use mdm_ipc::browsers::{Family, Holder, WINDOWS_HOST_KEYS};
+    use tdm_ipc::browsers::{Family, Holder, WINDOWS_HOST_KEYS};
     host_holders()
         .into_iter()
         .zip(WINDOWS_HOST_KEYS)
@@ -10024,7 +10024,7 @@ pub fn command_prompt() -> std::path::PathBuf {
 /// program) with `/d /s /c "<the helper> <the extension's origin> --parent-window=0" < <pipe> >
 /// <pipe>`, in the helper's folder and with no window (`launch_context_win.cc`). A ComSpec that
 /// isn't Command Prompt, a policy or security software that stops it then keeps Chrome and Edge
-/// out while Firefox connects. The question is [`mdm_ipc::extension::HOST_CHECK`]: nothing is
+/// out while Firefox connects. The question is [`tdm_ipc::extension::HOST_CHECK`]: nothing is
 /// noted or started for it.
 #[allow(unsafe_code)]
 pub fn try_host_as_chromium(
@@ -10113,7 +10113,7 @@ pub fn try_host_as_chromium(
         .map_err(|e| format!("{}: {e}", comspec.to_string_lossy()))?;
 
     let until = std::time::Instant::now() + limit;
-    let question = mdm_ipc::extension::HOST_CHECK.as_bytes();
+    let question = tdm_ipc::extension::HOST_CHECK.as_bytes();
     let mut to_send = Some([&(question.len() as u32).to_le_bytes()[..], question].concat());
     let (mut listening, mut talking) = (false, false);
     let mut heard: Vec<u8> = Vec::new();

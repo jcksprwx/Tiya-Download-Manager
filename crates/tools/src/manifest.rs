@@ -834,14 +834,14 @@ impl Hops<'_> {
                 // The Cookie header the browser sent for this address: never a cookie jar
                 // (a whole site's cookies) made into one.
                 if let Some(c) = given(&self.from.cookies) {
-                    req = req.header(COOKIE, mdm_engine::header_value(&c).ok()?);
+                    req = req.header(COOKIE, tdm_engine::header_value(&c).ok()?);
                 }
                 if let Some(r) = given(&self.from.referer) {
-                    req = req.header(REFERER, mdm_engine::header_value(&r).ok()?);
+                    req = req.header(REFERER, tdm_engine::header_value(&r).ok()?);
                 }
                 // The page's Origin, as its player sent it (#900).
                 if let Some(o) = given(&self.from.origin) {
-                    req = req.header(ORIGIN, mdm_engine::header_value(&o).ok()?);
+                    req = req.header(ORIGIN, tdm_engine::header_value(&o).ok()?);
                 }
             }
             let mut resp = req.send().await.ok()?;
@@ -1494,7 +1494,7 @@ mod tests {
             ..browser()
         };
         let rt = tokio::runtime::Runtime::new().unwrap();
-        let opts = crate::net(mdm_engine::Proxy::None);
+        let opts = crate::net(tdm_engine::Proxy::None);
         rt.block_on(fetch_within(&s.url("/v/v720.m3u8"), &from, &opts, BUDGET));
         let seen = s.seen();
         assert!(!seen.is_empty(), "the stream was asked for");

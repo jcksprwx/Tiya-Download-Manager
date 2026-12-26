@@ -223,7 +223,7 @@ fn read(url: &Url, browser: &FromBrowser, reader: &crate::streams::Engine) -> Op
     for (name, value) in [(REFERER, &browser.referer), (COOKIE, &browser.cookies)] {
         if let Some(v) = value
             .as_deref()
-            .and_then(|v| mdm_engine::header_value(v).ok())
+            .and_then(|v| tdm_engine::header_value(v).ok())
         {
             headers.insert(name, v);
         }

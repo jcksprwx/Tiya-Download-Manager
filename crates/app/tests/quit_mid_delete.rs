@@ -150,7 +150,7 @@ fn files_left_by_an_end_in_the_middle_of_a_delete_go_at_the_next_start() {
 /// made: those are in torrents.rs's own tests), in a folder with a file of the person's.
 #[tokio::test]
 async fn a_torrents_files_left_by_an_end_in_the_middle_go_at_the_next_start() {
-    use mdm_torrent::librqbit;
+    use tdm_torrent::librqbit;
     let root = tempfile::tempdir().unwrap();
     let (data, downloads) = (root.path().join("data"), root.path().join("downloads"));
     let folder = downloads.join("Long course");

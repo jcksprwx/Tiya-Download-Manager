@@ -390,8 +390,8 @@ mod tests {
         };
         write(dir.path(), &p).unwrap();
         // A down adapter refuses at once, before any server is asked.
-        let net = mdm_engine::Options {
-            route: mdm_engine::Route::Down {
+        let net = tdm_engine::Options {
+            route: tdm_engine::Route::Down {
                 label: "Offline test".into(),
             },
             ..Default::default()

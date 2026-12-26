@@ -87,7 +87,7 @@ pub struct Doom {
 /// Where `path` is among a download's files: itself, or for a piece of a video's stream the
 /// folder its pieces wait in.
 fn at(path: &Path) -> &Path {
-    mdm_tools::pieces::folder_of(path).unwrap_or(path)
+    tdm_tools::pieces::folder_of(path).unwrap_or(path)
 }
 
 /// What is at a recorded file's path at a later start.

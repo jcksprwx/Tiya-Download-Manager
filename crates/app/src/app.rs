@@ -500,8 +500,8 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
             .flatten()
         {
             held.push(place.clone());
-            held.push(mdm_engine::state::state_path(place));
-            held.push(mdm_engine::naming::part_path(place));
+            held.push(tdm_engine::state::state_path(place));
+            held.push(tdm_engine::naming::part_path(place));
         }
         if let Some(v) = &i.video {
             held.extend(v.parts.iter().chain(&v.chapter_files).cloned());
@@ -513,7 +513,7 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
     Box::new(move |file, by_name| {
         let own = held.contains(&low(file));
         // A piece is whose its folder is.
-        let file = mdm_tools::pieces::folder_of(file).unwrap_or(file);
+        let file = tdm_tools::pieces::folder_of(file).unwrap_or(file);
         let path = low(file);
         let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
         own || by_name
@@ -625,7 +625,7 @@ impl LeftoverSearch {
             .into_iter()
             .filter(|f| {
                 // A piece is whose its folder is.
-                let f = mdm_tools::pieces::folder_of(f).unwrap_or(f);
+                let f = tdm_tools::pieces::folder_of(f).unwrap_or(f);
                 let name = f
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
@@ -2487,7 +2487,7 @@ fn extra_trackers_note(added: Option<usize>) -> Option<String> {
 /// Whether an HTTPS page named a download's address, by the browser's request for it (`context`)
 /// or by what its `row` of the list keeps.
 fn named_over_https(context: &ipc::Command, row: Option<&Item>) -> bool {
-    mdm_tools::ruleheaders::over_https([
+    tdm_tools::ruleheaders::over_https([
         context.page_url.as_deref(),
         context.referer.as_deref(),
         context.origin.as_deref(),
@@ -2902,7 +2902,7 @@ pub fn auth_headers(login: Option<&(String, String)>) -> HeaderMap {
 pub fn token_headers(login: Option<&(String, String)>) -> HeaderMap {
     let mut h = HeaderMap::new();
     if let Some((_, token)) = login.filter(|(_, t)| !t.trim().is_empty())
-        && let Ok(mut v) = mdm_engine::header_value(&format!("Bearer {}", token.trim()))
+        && let Ok(mut v) = tdm_engine::header_value(&format!("Bearer {}", token.trim()))
     {
         v.set_sensitive(true);
         h.insert(AUTHORIZATION, v);
@@ -6666,7 +6666,7 @@ impl App {
             (reqwest::header::COOKIE, &context.cookies),
             (reqwest::header::CONTENT_TYPE, &post_type.cloned()),
         ] {
-            if let Some(v) = v.as_deref().and_then(|v| mdm_engine::header_value(v).ok()) {
+            if let Some(v) = v.as_deref().and_then(|v| tdm_engine::header_value(v).ok()) {
                 headers.insert(name, v);
             }
         }
@@ -24907,7 +24907,7 @@ mod mark_hook_tests {
         const PAGE: &str = "https://site.test/files";
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let url: url::Url = lab.url("/gen/1K/f.bin").parse().unwrap();
         let mut app = app();
@@ -24923,7 +24923,7 @@ mod mark_hook_tests {
         let got = |parts: RequestParts| {
             lab.clear_log();
             rt.block_on(async {
-                mdm_engine::probe(url.clone(), parts.headers, &parts.opts)
+                tdm_engine::probe(url.clone(), parts.headers, &parts.opts)
                     .await
                     .unwrap();
                 lab.settled().await;
@@ -27692,7 +27692,7 @@ mod start_disk_tests {
             again,
             video(4, &dir, "Clip.mp4"),
         ]);
-        let part = |name: &str| mdm_engine::naming::part_path(&at(name));
+        let part = |name: &str| tdm_engine::naming::part_path(&at(name));
         for held in [
             at("plain.ZIP"),
             part("Plain.zip"),
@@ -28369,7 +28369,7 @@ mod start_disk_tests {
 #[cfg(test)]
 mod early_finish_tests {
     use super::*;
-    use mdm_labserver::{Config, Faults, LabServer, content};
+    use tdm_labserver::{Config, Faults, LabServer, content};
     use std::path::Path;
 
     const SIZE: u64 = 40_000;
@@ -28486,7 +28486,7 @@ mod early_finish_tests {
         until(app, "its start", |app| !app.items.is_empty());
         let end = Instant::now() + Duration::from_secs(30);
         while app.items[0].live.as_ref().unwrap().dl.snapshot().state
-            != mdm_engine::download::State::Done
+            != tdm_engine::download::State::Done
         {
             assert!(Instant::now() < end, "never whole");
             // sleep-ok: a poll interval

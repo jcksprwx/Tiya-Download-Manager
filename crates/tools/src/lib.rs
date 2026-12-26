@@ -472,7 +472,7 @@ pub async fn install_latest(
 /// forgotten only once MDM's own is there: with none, a failed install leaves everything as it was.
 pub async fn use_own(
     dir: &Path,
-    net: &mdm_engine::Options,
+    net: &tdm_engine::Options,
     progress: Option<&update::Progress>,
 ) -> Result<Installed, Error> {
     if chosen::in_use(dir, chosen::Helper::YtDlp).is_none() {

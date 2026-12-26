@@ -609,7 +609,7 @@ impl VideoDialog {
                 .video
                 .as_ref()
                 .and_then(|(_, c)| c.get(self.chosen))
-                .is_some_and(|c| mdm_tools::resolve::thumbnail_only(&c.selector))
+                .is_some_and(|c| tdm_tools::resolve::thumbnail_only(&c.selector))
     }
 
     /// The choice downloads no video or sound: the subtitles or the picture alone.
@@ -2606,11 +2606,11 @@ fn sub_items(subs: &[SubChoice], looked_up: bool, all: bool) -> Vec<String> {
 /// `pref` (the last choice) for the video `v`: a playlist's "Each video's own language" is, for
 /// one looked up, that language's subtitles.
 fn pref_for(v: &Video, pref: &Subs) -> Subs {
-    use mdm_tools::resolve::OwnSubs;
+    use tdm_tools::resolve::OwnSubs;
     if pref.langs.first().map(String::as_str) != Some(ORIGINAL) {
         return pref.clone();
     }
-    let langs = match mdm_tools::resolve::own_subs(v, crate::i18n::code()) {
+    let langs = match tdm_tools::resolve::own_subs(v, crate::i18n::code()) {
         OwnSubs::Found(s) | OwnSubs::Unsaid(s) => {
             return Subs {
                 langs: vec![s.code],
@@ -3032,10 +3032,10 @@ fn explained(
     e: &str,
     sent: bool,
     private: bool,
-    store: Option<&mdm_tools::proc::BrowserCookies>,
+    store: Option<&tdm_tools::proc::BrowserCookies>,
 ) -> String {
     // Cookies that couldn't be read have their own remedy (`lookup_error`).
-    let unread = store.is_some() && mdm_tools::proc::cookie_trouble(e);
+    let unread = store.is_some() && tdm_tools::proc::cookie_trouble(e);
     if !unread && youtube_gave_nothing(e) {
         // A page to reload is most likely an answer to the cookies: they are no remedy for it. A
         // phone has no such setting; a private window's look-up never uses it.
@@ -3043,7 +3043,7 @@ fn explained(
             && !sent
             && store.is_none()
             && !private
-            && mdm_tools::cookiefile::chosen().is_none()
+            && tdm_tools::cookiefile::chosen().is_none()
             && !cfg!(target_os = "android");
         let text = if can_choose_cookies {
             // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, and no browser cookies were used; {error} = yt-dlp's words
@@ -3073,7 +3073,7 @@ fn youtube_gave_nothing(e: &str) -> bool {
     let lower = e.to_ascii_lowercase();
     lower.contains("[youtube]")
         && (lower.contains("requested format is not available") || page_to_reload(e))
-        && !mdm_tools::proc::runtime_missing_failure(e)
+        && !tdm_tools::proc::runtime_missing_failure(e)
 }
 
 /// The size the server says for a plain file at `page`, asked as the browser would (its Referer,
@@ -3503,7 +3503,7 @@ mod tests {
     /// setting named only for the first, and only to one it can help.
     #[test]
     fn youtube_giving_nothing_says_what_to_try() {
-        use mdm_tools::proc::FromBrowser;
+        use tdm_tools::proc::FromBrowser;
         let nothing = [
             "yt-dlp failed: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats",
             "yt-dlp failed: [youtube] x: The page needs to be reloaded.",
@@ -3534,7 +3534,7 @@ mod tests {
             }
         }
         // The chosen browser's cookies couldn't be read: that has its own remedy, kept.
-        let chrome = mdm_tools::proc::BrowserCookies::new("chrome", "").unwrap();
+        let chrome = tdm_tools::proc::BrowserCookies::new("chrome", "").unwrap();
         for e in nothing {
             let locked = format!("{e} (cookies are not decrypted: v20)");
             let said = explained(&locked, false, false, Some(&chrome));
@@ -3550,7 +3550,7 @@ mod tests {
         }
         // A JavaScript runtime missing has its own note, another site or refusal its own words.
         for other in [
-            format!("{} ({})", nothing[0], mdm_tools::proc::NO_JS_RUNTIME),
+            format!("{} ({})", nothing[0], tdm_tools::proc::NO_JS_RUNTIME),
             "yt-dlp failed: [vimeo] x: Requested format is not available".to_owned(),
             "yt-dlp failed: [youtube] x: Video unavailable".to_owned(),
         ] {
@@ -4370,7 +4370,7 @@ mod tests {
         assert_eq!(add.context.cookies, None);
         // The picture only the page has (#3524): the page itself, asked as the browser did.
         let film = d.chosen;
-        d.video.as_mut().unwrap().1[film].selector = mdm_tools::resolve::THUMB_ONLY.into();
+        d.video.as_mut().unwrap().1[film].selector = tdm_tools::resolve::THUMB_ONLY.into();
         let add = added(&d);
         assert_eq!(add.page.as_str(), page);
         assert_eq!(add.context.cookies.as_deref(), Some("session=1"));
@@ -4565,7 +4565,7 @@ mod tests {
         d.tools = Some((
             None,
             None,
-            Some(mdm_tools::Installed {
+            Some(tdm_tools::Installed {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             }),
@@ -4584,7 +4584,7 @@ mod tests {
             _ => panic!("a playlist is added"),
         };
         let add = added(&d);
-        assert_eq!(add.selector, mdm_tools::resolve::SUBS_ONLY);
+        assert_eq!(add.selector, tdm_tools::resolve::SUBS_ONLY);
         assert_eq!(add.subs, own(false), "no video to put them in");
         assert_eq!((add.ext, add.container), ("srt", Container::Mp4));
         assert_eq!(add.remember, Some(own(true)));
@@ -4655,7 +4655,7 @@ mod tests {
     #[test]
     fn thumbnail_only_saves_the_picture_alone() {
         let ffmpeg = || {
-            Some(mdm_tools::Installed {
+            Some(tdm_tools::Installed {
                 version: "test".into(),
                 exe: PathBuf::from("ffmpeg"),
             })
@@ -4681,7 +4681,7 @@ mod tests {
         let Some(VideoOut::One(add)) = d.added() else {
             panic!("one download")
         };
-        assert_eq!(add.selector, mdm_tools::resolve::THUMB_ONLY);
+        assert_eq!(add.selector, tdm_tools::resolve::THUMB_ONLY);
         assert_eq!(add.subs, Subs::default(), "no subtitles with it");
         assert_eq!(add.container, Container::Mp4, "no MKV of it");
         assert_eq!(

@@ -127,8 +127,8 @@ fn picks(merge: bool) -> Vec<Pick> {
     }
     // Only the subtitles, last as for a single video (#2542).
     out.push(Pick {
-        label: crate::videodlg::choice_label(mdm_tools::resolve::SUBS_ONLY_LABEL),
-        selector: mdm_tools::resolve::SUBS_ONLY.into(),
+        label: crate::videodlg::choice_label(tdm_tools::resolve::SUBS_ONLY_LABEL),
+        selector: tdm_tools::resolve::SUBS_ONLY.into(),
         ext: "srt",
     });
     out
@@ -831,10 +831,10 @@ mod tests {
         // #611: the "Audio only" ones save only the sound, the heights don't.
         // The last saves only the subtitles, with or without ffmpeg.
         for last in [m.last().unwrap(), plain.last().unwrap()] {
-            assert_eq!(last.selector, mdm_tools::resolve::SUBS_ONLY);
+            assert_eq!(last.selector, tdm_tools::resolve::SUBS_ONLY);
             assert!(!last.sound_only());
         }
-        let videos = |p: &&Pick| p.selector != mdm_tools::resolve::SUBS_ONLY;
+        let videos = |p: &&Pick| p.selector != tdm_tools::resolve::SUBS_ONLY;
         for p in m.iter().chain(&plain).filter(videos) {
             let audio = p.selector == "ba" || p.ext != "mp4";
             assert_eq!(p.sound_only(), audio, "{}", p.selector);

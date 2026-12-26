@@ -3846,7 +3846,7 @@ mod tests {
     async fn a_torrent_stopped_while_it_starts_ends_as_last_clicked() {
         use futures::FutureExt;
         let data = format!("mdm-torrent-stop-tests-{}", std::process::id());
-        mdm_ipc::set_data_dir(std::env::temp_dir().join(data));
+        tdm_ipc::set_data_dir(std::env::temp_dir().join(data));
         let pair = Pair::new().await;
         save_torrent(&pair.hash, &pair.bytes).unwrap();
         let (host, rt) = (Host::new(None), tokio::runtime::Handle::current());

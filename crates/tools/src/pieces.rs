@@ -3680,7 +3680,7 @@ mod tests {
     ) -> (Ended, Vec<String>, bool, usize) {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (served, whole) = lab_playlist(&lab, n, "");
         let never: Vec<usize> = (0..served.len())
@@ -3771,7 +3771,7 @@ mod tests {
     fn a_stop_during_a_look_up_loses_no_piece() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
-            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .block_on(tdm_labserver::LabServer::start(Default::default()))
             .unwrap();
         let (list, whole) = lab_playlist(&lab, 4, "");
         let mut expired = list.clone();

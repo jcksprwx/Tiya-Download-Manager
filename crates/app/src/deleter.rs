@@ -330,7 +330,7 @@ fn delete_one(r: &mut Ready, remove: &Remove, bin: &Bin, stayed: &Stayed) -> Wen
     }
     // The folders a video's pieces waited in, once nothing is in them any more.
     let mut folders: Vec<&Path> = (r.working.iter().filter(|f| f.beside))
-        .filter_map(|f| mdm_tools::pieces::folder_of(&f.path))
+        .filter_map(|f| tdm_tools::pieces::folder_of(&f.path))
         .filter(|f| Some(*f) != d.place.parent())
         .collect();
     folders.dedup();
@@ -403,7 +403,7 @@ fn delete_batch(
                 .doomed
                 .place
                 .parent()
-                .is_some_and(mdm_engine::docs::is_dir);
+                .is_some_and(tdm_engine::docs::is_dir);
             if let Some(j) = journal.as_mut().filter(|_| there) {
                 j.trying();
             } else {
@@ -1376,7 +1376,7 @@ mod tests {
         for begun in [false, true] {
             let (_dir, d, records) = folders();
             let place = d.join("setup.exe");
-            let state = mdm_engine::state::state_path(&place);
+            let state = tdm_engine::state::state_path(&place);
             std::fs::write(&place, b"the old one").unwrap();
             std::fs::write(&state, b"old state").unwrap();
             let batch = vec![Doomed::clearing(

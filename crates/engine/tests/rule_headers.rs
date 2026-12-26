@@ -120,9 +120,9 @@ async fn each_request_carries_the_headers_of_its_own_address() {
 /// over https (`RuleHeaders::new`).
 #[tokio::test]
 async fn the_choice_about_http_addresses() {
-    use mdm_engine::ruleheaders::Ruled;
+    use tdm_engine::ruleheaders::Ruled;
     use reqwest::header::{AUTHORIZATION, COOKIE};
-    let ways: &[bool] = if mdm_engine::browserlike::AVAILABLE {
+    let ways: &[bool] = if tdm_engine::browserlike::AVAILABLE {
         &[false, true]
     } else {
         &[false]
@@ -175,7 +175,7 @@ async fn the_choice_about_http_addresses() {
                     Err(e) => {
                         assert!(!sent, "{what}: {e}");
                         assert!(
-                            matches!(e, mdm_engine::Error::RuleKeptBack(s) if s.as_u16() == 403),
+                            matches!(e, tdm_engine::Error::RuleKeptBack(s) if s.as_u16() == 403),
                             "{what}: {e}"
                         );
                     }
@@ -197,7 +197,7 @@ async fn the_choice_about_http_addresses() {
 /// check that lets nothing through stays a bot check: ticking the box needn't help there.
 #[tokio::test]
 async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named() {
-    let browser_like = mdm_engine::browserlike::AVAILABLE;
+    let browser_like = tdm_engine::browserlike::AVAILABLE;
     for (check, through, kept_back) in [
         ("browser_only=1", browser_like, false),
         ("browser_only=1&require_cookie=rule", false, browser_like),
@@ -230,12 +230,12 @@ async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named(
             Err(e) => {
                 assert!(!through, "{check}: {e}");
                 assert_eq!(
-                    matches!(e, mdm_engine::Error::RuleKeptBack(s) if s.as_u16() == 403),
+                    matches!(e, tdm_engine::Error::RuleKeptBack(s) if s.as_u16() == 403),
                     kept_back,
                     "{check}: {e}"
                 );
                 assert_eq!(
-                    matches!(e, mdm_engine::Error::BotCheck),
+                    matches!(e, tdm_engine::Error::BotCheck),
                     check.starts_with("browser_only") && !browser_like,
                     "{check}: {e}"
                 );
@@ -254,7 +254,7 @@ async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named(
 /// of them, as it does for the request that came the whole way.
 #[tokio::test]
 async fn the_way_through_https_is_remembered() {
-    if !mdm_engine::browserlike::AVAILABLE {
+    if !tdm_engine::browserlike::AVAILABLE {
         return;
     }
     let (first, ruled) = (lab().await, lab().await);
@@ -294,7 +294,7 @@ async fn the_way_through_https_is_remembered() {
     let _ = dl.wait().await;
     all_carried(&ruled, [true, true, true, false, false], "before the stop").await;
     ruled.clear_log();
-    let state = mdm_engine::state::state_path(&path);
+    let state = tdm_engine::state::state_path(&path);
     Download::resume(state, HeaderMap::new(), options())
         .unwrap()
         .wait()

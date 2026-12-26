@@ -80,7 +80,7 @@ fn check_windows(root: &std::path::Path) {
     assert!(tdm_tools::refreshable(&dir), "a managed copy is refreshed");
 
     ancient_not_taken(&dir, &root.join("bin/yt-dlp.exe"));
-    assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
+    assert_eq!(tdm_tools::installed(&dir), Some(own.clone()));
 
     // Once MDM's own copy is gone: as on a fresh MDM.
     std::fs::remove_file(&own.exe).unwrap();
@@ -293,10 +293,10 @@ fn gallery_dl(
 /// it still answers so, and used once the person has updated it in place (`yt-dlp -U`), its new
 /// version kept.
 #[cfg(unix)]
-fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tools::Installed) {
+fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &tdm_tools::Installed) {
     use std::time::{Duration, SystemTime};
 
-    use mdm_tools::chosen::{Helper, chosen};
+    use tdm_tools::chosen::{Helper, chosen};
     let kept = dir.join("programs.json");
     // The program says `version`, its file's time `age` seconds ago.
     let says = |version: &str, age: u64| {
@@ -311,7 +311,7 @@ fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tool
         serde_json::json!({"yt-dlp": {"version": "2022.11.11", "exe": exe}}).to_string(),
     )
     .unwrap();
-    assert_eq!(mdm_tools::installed(dir).as_ref(), Some(own));
+    assert_eq!(tdm_tools::installed(dir).as_ref(), Some(own));
     assert_eq!(
         chosen(dir, Helper::YtDlp).unwrap().version,
         "2022.11.11",
@@ -319,7 +319,7 @@ fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tool
     );
 
     says("2026.12.12", 10);
-    let now = mdm_tools::installed(dir).unwrap();
+    let now = tdm_tools::installed(dir).unwrap();
     assert_eq!((now.version.as_str(), &*now.exe), ("2026.12.12", exe));
     let text = std::fs::read_to_string(&kept).unwrap();
     assert!(
@@ -331,15 +331,15 @@ fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tool
 /// The ancient yt-dlp picked in Helpers ("Use another program..."): refused, saying which release
 /// MDM needs, and nothing chosen.
 fn ancient_not_taken(dir: &std::path::Path, exe: &std::path::Path) {
-    use mdm_tools::chosen::{Helper, choose, chosen};
+    use tdm_tools::chosen::{Helper, choose, chosen};
     match choose(dir, Helper::YtDlp, exe) {
-        Err(mdm_tools::Error::TooOld {
+        Err(tdm_tools::Error::TooOld {
             name,
             version,
             oldest,
         }) => assert_eq!(
             (name, version.as_str(), oldest),
-            ("yt-dlp", ANCIENT, mdm_tools::OLDEST_YTDLP)
+            ("yt-dlp", ANCIENT, tdm_tools::OLDEST_YTDLP)
         ),
         other => panic!("an ancient yt-dlp taken: {other:?}"),
     }

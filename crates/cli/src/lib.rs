@@ -1352,7 +1352,7 @@ fn note_when_stopped(rt: &tokio::runtime::Runtime) {
             _ = brk.recv() => {}
             _ = close.recv() => {}
         }
-        mdm_tools::proc::end_all();
+        tdm_tools::proc::end_all();
         many::note_last();
         std::process::exit(STOPPED);
     });
@@ -2676,8 +2676,8 @@ type LookedPage = (
 
 /// The yt-dlp the video commands run. One of the person's too old for MDM is passed over (#2731),
 /// said plainly.
-fn ytdlp_in(dir: &std::path::Path) -> anyhow::Result<mdm_tools::Installed> {
-    use mdm_tools::chosen::{Helper, chosen, too_old};
+fn ytdlp_in(dir: &std::path::Path) -> anyhow::Result<tdm_tools::Installed> {
+    use tdm_tools::chosen::{Helper, chosen, too_old};
     let old = chosen(dir, Helper::YtDlp)
         .filter(|mine| too_old(Helper::YtDlp, &mine.version))
         .map(|old| {
@@ -2685,10 +2685,10 @@ fn ytdlp_in(dir: &std::path::Path) -> anyhow::Result<mdm_tools::Installed> {
                 "your yt-dlp {} ({}) is too old: MDM needs {} or newer",
                 old.version,
                 old.exe.display(),
-                mdm_tools::OLDEST_YTDLP
+                tdm_tools::OLDEST_YTDLP
             )
         });
-    let tool = mdm_tools::installed(dir).ok_or_else(|| match &old {
+    let tool = tdm_tools::installed(dir).ok_or_else(|| match &old {
         Some(why) => anyhow::anyhow!("{why}; run install-ytdlp for MDM's own copy"),
         None => anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"),
     })?;
@@ -3088,7 +3088,7 @@ fn parse_headers(raw: &[String]) -> anyhow::Result<HeaderMap> {
             .with_context(|| format!("header `{h}` needs `Name: value`"))?;
         headers.insert(
             HeaderName::try_from(k.trim())?,
-            mdm_engine::header_value(v.trim())?,
+            tdm_engine::header_value(v.trim())?,
         );
     }
     Ok(headers)
@@ -3112,13 +3112,13 @@ fn build_headers_with(
 ) -> anyhow::Result<HeaderMap> {
     let mut map = parse_headers(headers)?;
     if let Some(r) = referer.filter(|s| !s.trim().is_empty()) {
-        map.insert(REFERER, mdm_engine::header_value(r.trim())?);
+        map.insert(REFERER, tdm_engine::header_value(r.trim())?);
     }
     if let Some(ua) = user_agent.filter(|s| !s.trim().is_empty()) {
-        map.insert(USER_AGENT, mdm_engine::header_value(ua.trim())?);
+        map.insert(USER_AGENT, tdm_engine::header_value(ua.trim())?);
     }
     if let Some(c) = read_cookie(cookie, stdin)? {
-        map.insert(COOKIE, mdm_engine::header_value(c.trim())?);
+        map.insert(COOKIE, tdm_engine::header_value(c.trim())?);
     }
     Ok(map)
 }
@@ -3454,7 +3454,7 @@ mod tests {
     #[test]
     fn the_videos_own_language_stands_alone() {
         let own = subs_arg("Original", false, false);
-        assert_eq!(own.langs, [mdm_tools::video::ORIGINAL]);
+        assert_eq!(own.langs, [tdm_tools::video::ORIGINAL]);
         for (typed, ok) in [("original", true), ("en,fr", true), ("original,en", false)] {
             let got = video_get(&["https://v.example/1", "--subs", typed]);
             assert_eq!(got.is_ok(), ok, "{typed}");

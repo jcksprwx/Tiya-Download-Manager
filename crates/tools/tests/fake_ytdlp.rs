@@ -1503,8 +1503,8 @@ fn fake_list(list: &str, whole: bool, items: Option<String>, quiet: bool) -> Exi
 /// page's trailers): listed, then the second and the third downloaded, each saves its own bytes;
 /// still its own once a new video at the top has moved them; and none once it is gone.
 fn one_page_checks(me: &Path) {
-    use mdm_labserver::{Config, LabServer, content};
-    use mdm_tools::playlist::Listing;
+    use tdm_labserver::{Config, LabServer, content};
+    use tdm_tools::playlist::Listing;
     const SIZE: u64 = 1 << 20;
     const PAGE_URL: &str = "https://store.example/app/105600/";
     let rt = tokio::runtime::Runtime::new().unwrap();
@@ -1536,7 +1536,7 @@ fn one_page_checks(me: &Path) {
     let ends = Instant::now() + Duration::from_secs(120);
     let download = |url: &str| {
         let out = tempfile::tempdir().unwrap();
-        let engine = mdm_tools::streams::Engine {
+        let engine = tdm_tools::streams::Engine {
             handle: rt.handle().clone(),
             opts: Default::default(),
             named_over_https: false,
@@ -2428,7 +2428,7 @@ fn thumbnail_only_checks(me: &Path) {
                 automatic: true,
                 embed: false,
             },
-            Some(mdm_tools::streams::Engine {
+            Some(tdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
                 opts: Default::default(),
             }),
@@ -2486,7 +2486,7 @@ fn thumbnail_only_checks(me: &Path) {
     assert_eq!(asked, ["/gone.jpg", "/page.html", "/small.jpg"]);
 
     // None named, and none that comes: said so, nothing saved.
-    let failed = |p: &mdm_tools::video::Progress| match &p.state {
+    let failed = |p: &tdm_tools::video::Progress| match &p.state {
         State::Failed(e) => e.clone(),
         other => panic!("no picture: {other:?}"),
     };
@@ -2543,7 +2543,7 @@ fn name_taken_check(me: &Path) {
     };
     assert_eq!(
         p.state,
-        State::Failed(mdm_tools::ownfiles::NAME_TAKEN.into())
+        State::Failed(tdm_tools::ownfiles::NAME_TAKEN.into())
     );
     assert_eq!(
         std::fs::read_to_string(&theirs).unwrap(),
@@ -2592,7 +2592,7 @@ fn subs_only_checks(me: &Path) {
         std::fs::read_to_string(out.path().join("subs-asked.txt")).unwrap_or_default()
     };
     let own = Subs {
-        langs: vec![mdm_tools::video::ORIGINAL.into()],
+        langs: vec![tdm_tools::video::ORIGINAL.into()],
         automatic: false,
         embed: false,
     };
@@ -2666,9 +2666,9 @@ fn subs_only_checks(me: &Path) {
     // A list: a video refused is set aside at once, the others go on. The third in a row means
     // that the site slows MDM down: then it waits as long as the site asks, says so, and asks
     // again.
-    mdm_tools::subs::save_a_list(true);
+    tdm_tools::subs::save_a_list(true);
     let en = subs(&["en"]);
-    let waits = |p: &mdm_tools::video::Progress| -> Vec<String> {
+    let waits = |p: &tdm_tools::video::Progress| -> Vec<String> {
         let log = log_of(p).into_iter();
         log.filter(|t| t.contains("asking again in")).collect()
     };
@@ -2691,7 +2691,7 @@ fn subs_only_checks(me: &Path) {
     );
     // A site asked through libcurl: its wait is read on the error output, and nothing of a
     // request, its cookies least of all, comes into a message or the log.
-    let untold = |p: &mdm_tools::video::Progress| {
+    let untold = |p: &tdm_tools::video::Progress| {
         let all = format!("{p:?} {:?}", log_of(p));
         for of_curl in [MADE_UP, "cookie", "< ", "Connected to"] {
             assert!(!all.contains(of_curl), "{of_curl}: {all}");
@@ -2720,11 +2720,11 @@ fn subs_only_checks(me: &Path) {
     untold(&p);
     // It asks for hours: given up on, the next video not even asked for by a list.
     for n in 1..=3 {
-        assert!(!mdm_tools::subs::gave_up("busy.example"), "{n}");
+        assert!(!tdm_tools::subs::gave_up("busy.example"), "{n}");
         let (_p, files, _o) = download_as(me, "refuse-for:7200", &en, SUBS_ONLY, "Talk");
         assert!(files.is_empty(), "{files:?}");
     }
-    assert!(mdm_tools::subs::gave_up("busy.example"));
+    assert!(tdm_tools::subs::gave_up("busy.example"));
     // Nor by a download whose turn comes now (the window starts several).
     let (p, files, out) = download_as(me, "refuse-for:7200", &en, SUBS_ONLY, "Talk");
     assert!(
@@ -2733,7 +2733,7 @@ fn subs_only_checks(me: &Path) {
         p.state
     );
     assert!(files.is_empty() && asked(&out).is_empty(), "{files:?}");
-    mdm_tools::subs::answered("busy.example");
+    tdm_tools::subs::answered("busy.example");
     // A translation refused, however often, is no sign of that.
     let translation = page(r#""language": "pt","#, "").replace(
         r#""en": [{"name": "English"}]"#,
@@ -2756,7 +2756,7 @@ fn subs_only_checks(me: &Path) {
             "{log:?}"
         );
     }
-    mdm_tools::subs::save_a_list(false);
+    tdm_tools::subs::save_a_list(false);
 
     // Another program saves a file of that name while it waits: it stays as it is.
     name_taken_check(me);

@@ -2416,7 +2416,7 @@ pub fn note_window(hidden: bool, minimized: bool) {
 fn again_args(window: u8) -> Vec<&'static str> {
     let mut args = vec![crate::update::UPDATED];
     match window {
-        HIDDEN => args.push(mdm_ipc::FROM_HOST),
+        HIDDEN => args.push(tdm_ipc::FROM_HOST),
         MINIMIZED => args.push(START_MINIMIZED),
         _ => {}
     }
@@ -3584,20 +3584,20 @@ mod tests {
     fn started_again_the_window_stays_where_it_was() {
         use crate::update::UPDATED;
         assert_eq!(again_args(IN_SIGHT), [UPDATED]);
-        assert_eq!(again_args(HIDDEN), [UPDATED, mdm_ipc::FROM_HOST]);
+        assert_eq!(again_args(HIDDEN), [UPDATED, tdm_ipc::FROM_HOST]);
         assert_eq!(again_args(MINIMIZED), [UPDATED, START_MINIMIZED]);
         // Hidden, it opens nothing: the command only says how the start goes.
         let args = again_args(HIDDEN)
             .into_iter()
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        let cmd = mdm_ipc::parse_args(&args).unwrap();
+        let cmd = tdm_ipc::parse_args(&args).unwrap();
         assert!(cmd.hidden && !cmd.startup && cmd.show.is_none());
         let args = again_args(MINIMIZED)
             .into_iter()
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        assert!(mdm_ipc::parse_args(&args).is_none());
+        assert!(tdm_ipc::parse_args(&args).is_none());
     }
 
     /// #3345: a new window waits while the graphics card is busy, at most `NEW_WINDOW_WAIT`

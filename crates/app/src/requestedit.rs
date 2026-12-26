@@ -28,7 +28,7 @@ pub fn add_headers(headers: &mut HeaderMap, agent: &mut Option<String>, list: &[
         }
         if let (Ok(n), Ok(v)) = (
             HeaderName::from_bytes(name.as_bytes()),
-            mdm_engine::header_value(value),
+            tdm_engine::header_value(value),
         ) {
             headers.insert(n, v);
         }

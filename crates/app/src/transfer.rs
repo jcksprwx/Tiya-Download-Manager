@@ -202,8 +202,8 @@ impl Login {
 
 impl Imported {
     /// The browser's request it is asked and downloaded with.
-    pub fn request(&self) -> mdm_ipc::Command {
-        mdm_ipc::Command {
+    pub fn request(&self) -> tdm_ipc::Command {
+        tdm_ipc::Command {
             referer: self.referer.clone(),
             page_url: self.page.clone(),
             cookies: self.cookies.clone(),

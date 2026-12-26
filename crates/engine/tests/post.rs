@@ -480,7 +480,7 @@ async fn a_forms_final_address_gets_the_referer_a_browser_sends() {
     let dir = tempfile::tempdir().unwrap();
     let dest = Destination::File(dir.path().join("report.pdf"));
     let (site, files, req, opts) = a_form_with_its_file_elsewhere(&all, dest).await;
-    let looked = mdm_engine::probe(req.url.clone(), req.headers.clone(), &opts).await;
+    let looked = tdm_engine::probe(req.url.clone(), req.headers.clone(), &opts).await;
     assert!(
         looked.is_ok(),
         "{looked:?}: asked with {:?}",
@@ -509,7 +509,7 @@ async fn stop_part_way(dl: Download, asked: &Server) {
         .await
         .unwrap_or_else(|_| panic!("no data: asked with {:?}", referers(asked)));
     dl.cancel();
-    assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
+    assert!(matches!(dl.wait().await, Err(tdm_engine::Error::Cancelled)));
 }
 
 /// A link that led to the file by itself, though the browser's own address was known too: stopped,
@@ -547,7 +547,7 @@ async fn a_resumed_link_that_led_there_keeps_its_referer() {
     };
     stop_part_way(Download::start(req, opts.clone()), &files).await;
     let before = files.seen().len();
-    let state = mdm_engine::state::state_path(&path);
+    let state = tdm_engine::state::state_path(&path);
     let out = Download::resume(state, headers, opts).unwrap().wait().await;
     assert_eq!(std::fs::read(out.unwrap().path).unwrap(), all);
     let asked = referers(&files);
@@ -570,7 +570,7 @@ async fn a_resumed_form_keeps_the_referer_a_browser_sends() {
     let headers = req.headers.clone();
     stop_part_way(Download::start(req, opts.clone()), &files).await;
     let before = files.seen().len();
-    let state = mdm_engine::state::state_path(&path);
+    let state = tdm_engine::state::state_path(&path);
     let opts = Options {
         browser_final: None,
         ..opts

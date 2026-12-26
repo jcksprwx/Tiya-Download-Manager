@@ -129,7 +129,7 @@ fn header_map(headers: &[(String, String)]) -> HeaderMap {
     for (k, v) in headers {
         if let (Ok(k), Ok(v)) = (
             HeaderName::from_bytes(k.as_bytes()),
-            mdm_engine::header_value(v),
+            tdm_engine::header_value(v),
         ) {
             map.insert(k, v);
         }

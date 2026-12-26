@@ -629,9 +629,9 @@ pub struct Item {
     /// file there isn't one of these (another program saved it since).
     #[serde(
         default,
-        skip_serializing_if = "mdm_tools::ownfiles::OwnFiles::is_unknown"
+        skip_serializing_if = "tdm_tools::ownfiles::OwnFiles::is_unknown"
     )]
-    pub(crate) own_files: mdm_tools::ownfiles::OwnFiles,
+    pub(crate) own_files: tdm_tools::ownfiles::OwnFiles,
     /// The file the user chose to replace with this download (#1088: Download File Info's Save
     /// dialog asked "Replace?" and was answered Yes). While the download's place is that file
     /// ([`Item::replaces`]), the engine replaces it as the download completes, never before
@@ -1022,13 +1022,13 @@ fn without_queries(text: &str) -> String {
 
 /// The engine's own error when `why`, a video's failure in the tools' English, is a stream refused
 /// without a site rule's sign-in.
-fn kept_back(why: &str) -> Option<mdm_engine::Error> {
+fn kept_back(why: &str) -> Option<tdm_engine::Error> {
     [
         reqwest::StatusCode::UNAUTHORIZED,
         reqwest::StatusCode::FORBIDDEN,
     ]
     .into_iter()
-    .map(mdm_engine::Error::RuleKeptBack)
+    .map(tdm_engine::Error::RuleKeptBack)
     .find(|e| why.ends_with(&e.to_string()))
 }
 
