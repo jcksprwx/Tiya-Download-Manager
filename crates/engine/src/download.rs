@@ -6956,9 +6956,41 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             });
             return Ok(());
         }
-        let Some(a) = ctx.shared.with_planner(|p| p.assign(id, after.take())) else {
-            ctx.shared.conn(id, ConnView::finish);
-            return Ok(());
+        let a = loop {
+            enum Pick {
+                Got(crate::planner::Assignment),
+                Wait,
+                Done,
+            }
+            let pick = ctx.shared.with_planner(|p| {
+                if let Some(a) = p.assign(id, after.take()).or_else(|| p.take_stalled(id)) {
+                    Pick::Got(a)
+                } else if p.active_workers() > 0 {
+                    Pick::Wait
+                } else {
+                    Pick::Done
+                }
+            });
+            match pick {
+                Pick::Got(a) => break a,
+                Pick::Done => {
+                    ctx.shared.conn(id, ConnView::finish);
+                    return Ok(());
+                }
+                Pick::Wait => {
+                    ctx.shared.conn(id, ConnView::finish);
+                    tokio::select! {
+                        _ = ctx.cancel.cancelled() => {
+                            return if ctx.shared.with_planner(|p| p.active_workers() == 0) {
+                                Ok(())
+                            } else {
+                                Err(Error::Cancelled)
+                            };
+                        }
+                        () = tokio::time::sleep(Duration::from_millis(250)) => {}
+                    }
+                }
+            }
         };
         // Its own address, or a mirror in use (#1693); the first answer is the own address's.
         let mut target = if first.is_some() {
@@ -9016,6 +9048,10 @@ async fn receive(
                                 Some(end) => Received::Complete(end),
                                 None => Received::Lost,
                             });
+                        }
+                        if ctx.shared.with_planner(|p| p.stalled(id)) {
+                            out.finish(&mut pace).await?;
+                            return Err(Error::SlowConnection);
                         }
                     }
                 }
