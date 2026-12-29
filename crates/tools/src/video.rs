@@ -3287,10 +3287,7 @@ fn supervise(
                             let mut p = progress.lock().unwrap();
                             if p.state != State::Stopped {
                                 p.speed = 0.0;
-                                p.state = State::Failed(
-                                    "No subtitles were saved: the site gave none of those chosen"
-                                        .into(),
-                                );
+                                p.state = State::Failed(nothing_saved(&problems));
                             }
                             return;
                         }
