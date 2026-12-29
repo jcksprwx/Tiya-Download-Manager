@@ -104,6 +104,8 @@ pub struct Faults {
     pub oss_encode: Option<bool>,
     /// Delay before sending response headers, ms.
     pub latency_ms: Option<u64>,
+    /// `Retry-After` header seconds on 503 refusals.
+    pub retry_after: Option<u64>,
     /// Delay before answering a request that asks for a range, ms (on top of `latency_ms`): the
     /// probe's plain GET runs ahead of the range attempts, as on a busy machine.
     pub range_latency_ms: Option<u64>,
@@ -224,6 +226,7 @@ impl Faults {
             content_md5: over.content_md5.clone().or(self.content_md5.clone()),
             oss_encode: over.oss_encode.or(self.oss_encode),
             latency_ms: over.latency_ms.or(self.latency_ms),
+            retry_after: over.retry_after.or(self.retry_after),
             range_latency_ms: over.range_latency_ms.or(self.range_latency_ms),
             range_rate: over.range_rate.or(self.range_rate),
             require_cookie: over.require_cookie.clone().or(self.require_cookie.clone()),

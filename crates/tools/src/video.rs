@@ -498,14 +498,20 @@ const SUB_EXTS: [&str; 4] = ["srt", "vtt", "ass", "ttml"];
 /// own format, usually WebVTT), or embedded into the video with ffmpeg (yt-dlp removes the
 /// separate files then).
 fn subtitle_args(subs: &Subs, ffmpeg: bool) -> Vec<String> {
-    if subs.langs.is_empty() {
+    let yt_langs: Vec<&str> = subs
+        .langs
+        .iter()
+        .map(String::as_str)
+        .filter(|l| !l.starts_with("ext:"))
+        .collect();
+    if yt_langs.is_empty() {
         return Vec::new();
     }
-    let langs = if subs.langs.len() == 1 && subs.langs[0] == ALL_UPLOADERS {
+    let langs = if yt_langs.len() == 1 && yt_langs[0] == ALL_UPLOADERS {
         // Not the chat replay of a live stream, which yt-dlp lists with them.
         "all,-live_chat".to_owned()
     } else {
-        subs.langs.join(",")
+        yt_langs.join(",")
     };
     let embed = subs.embed && ffmpeg;
     let mut out: Vec<String> = Vec::new();

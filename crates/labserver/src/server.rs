@@ -2101,13 +2101,21 @@ pub(crate) async fn serve(
     if let Some(ms) = f.range_latency_ms.filter(|_| entry.range.is_some()) {
         tokio::time::sleep(Duration::from_millis(ms)).await;
     }
+    let unavailable = || match f.retry_after {
+        Some(secs) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [(header::RETRY_AFTER, secs.to_string())],
+        )
+            .into_response(),
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
     if every(n, f.fail_every) {
         shared.record(entry, 503, "fault:fail_every");
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        return unavailable();
     }
     if f.fail_first.is_some_and(|k| n <= k) {
         shared.record(entry, 503, "fault:fail_first");
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        return unavailable();
     }
     let page_now = f.html_after.is_some_and(|after| {
         let key = format!("html_after:{}?{query}", entry.path);
@@ -2143,7 +2151,7 @@ pub(crate) async fn serve(
             entry.held = slots.iter().map(|u| u.held()).collect();
             drop(active);
             shared.record(entry, 503, "fault:max_conns");
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return unavailable();
         }
         ActiveSlot::take_locked(&shared, slots, entry.peer.ip())
     };

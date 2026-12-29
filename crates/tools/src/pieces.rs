@@ -970,7 +970,7 @@ const BUSY_AT_LEAST: usize = 2;
 
 /// What every connection shares.
 struct Run {
-    client: reqwest::Client,
+    direct: Direct,
     /// The browser-like connection, once a piece needed it (or the playlist did): every request
     /// goes on it from then on (#1289).
     browser: Mutex<Option<Connection>>,
@@ -1069,10 +1069,7 @@ pub async fn download(
     let Some(first) = pieces.first() else {
         return Ended::Failed("no pieces".into());
     };
-    let client = match tdm_engine::http_client(&opts, &first.url) {
-        Ok(c) => c,
-        Err(e) => return Ended::Failed(e.to_string()),
-    };
+    let direct = Direct::new(&opts);
     let n = pieces.len();
     // An earlier run's pieces count only for the same stream and the same pieces; so does
     // what it joined of them.
@@ -1152,7 +1149,7 @@ pub async fn download(
         shared.note("The pieces go on the way a browser connects, as the playlist did".into());
     }
     let run = Arc::new(Run {
-        client,
+        direct,
         browser: Mutex::new(browser),
         opts: opts.clone(),
         headers,
@@ -1491,10 +1488,24 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 Err(PieceError::Refused(e)) => {
                     return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
                 }
-                Err(PieceError::Dead(e) | PieceError::Empty(e)) => {
+                Err(PieceError::Dead(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
                     if !relist(&run, i, generation).await {
                         return Err(PieceError::Dead(e));
+                    }
+                }
+                Err(PieceError::Empty(e)) => {
+                    failures += 1;
+                    run.shared.note(format!("Piece {}: {e}", i + 1));
+                    if failures > run.max_retries {
+                        skip_gone(&run, i, &e, false)?;
+                        join_whole(&run).await;
+                        break;
+                    }
+                    let wait = run.retry_delay * 2u32.saturating_pow(failures - 1);
+                    tokio::select! {
+                        _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
+                        _ = tokio::time::sleep(wait.min(Duration::from_secs(30))) => {}
                     }
                 }
                 // Refused (401, 403): its address expired, and a new list is asked for. Before
@@ -1963,13 +1974,11 @@ async fn ask(
     let browser = match run.browser() {
         Some(b) => b,
         None => {
-            let req = run.client.get(url.clone()).headers(headers.clone());
             let sent = tokio::select! {
                 _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
-                r = req.send() => r,
+                r = run.direct.get(url, &headers, run.secure.load(Ordering::SeqCst)) => r,
             };
-            let resp = sent.map_err(|e| PieceError::Again(e.to_string()))?;
-            let kept_back = false;
+            let (resp, kept_back) = sent.map_err(PieceError::Again)?;
             let status = resp.status();
             let browser = browserlike::refuses_programs(status, resp.headers())
                 .then(|| run.browser_for(url, what, status.as_u16()))
@@ -2050,6 +2059,11 @@ async fn fetch_piece(
             retry_after(resp.headers()),
         ));
     }
+    let is_image = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.trim_start().to_ascii_lowercase().starts_with("image/"));
     // A part asked and the whole file answered (a server that ignores `Range`): only the part is
     // the piece, cut from the file as it comes; the rest isn't read.
     let cut = piece.range.filter(|_| status == 200);
@@ -2161,6 +2175,18 @@ async fn fetch_piece(
         undo(got);
         return Err(PieceError::Empty(format!(
             "{} holds no media: a web page came instead ({got} bytes)",
+            run.one()
+        )));
+    }
+    if run.files.is_none()
+        && (is_image
+            || body.starts_with(b"\x89PNG\r\n\x1a\n")
+            || body.starts_with(b"GIF8")
+            || body.starts_with(b"\xFF\xD8\xFF"))
+    {
+        undo(got);
+        return Err(PieceError::Empty(format!(
+            "{} holds no media: a picture came instead ({got} bytes)",
             run.one()
         )));
     }

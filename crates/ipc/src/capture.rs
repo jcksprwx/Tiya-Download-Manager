@@ -614,7 +614,10 @@ pub fn local_allowed(url: &url::Url, page: Option<&url::Url>) -> bool {
             return false;
         };
         h.eq_ignore_ascii_case("localhost")
-            || h.parse::<std::net::IpAddr>().is_ok_and(|ip| {
+            || h.trim_start_matches('[')
+                .trim_end_matches(']')
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| {
                 ip.is_loopback()
                     || match ip {
                         std::net::IpAddr::V4(v4) => v4.is_private() || v4.is_link_local(),
