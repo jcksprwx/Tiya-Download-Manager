@@ -5,7 +5,7 @@
 # Tiya Download Manager (TDM)
 
 **Fast, free, open-source download manager for Windows, Linux, and macOS.**  
-*Multi-connection acceleration · Crash-safe resume · BitTorrent · Web video & playlist capture · Download statistics · Mini mode · 87 languages — zero ads, trials, or sign-ups.*
+*Multi-connection acceleration · Crash-safe resume · Customizable toolbar · BitTorrent · Web video & playlist capture · Download statistics · Mini mode — zero ads, trials, or sign-ups.*
 
 <p>
   <a href="https://tdm.pages.dev"><img src="https://img.shields.io/badge/Website-tdm.pages.dev-1f63d6?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Website"></a>
@@ -61,8 +61,8 @@
     </td>
     <td align="center" width="215">
       <img src="docs/images/icons/languages.png" width="64" alt=""><br>
-      <b>87 Languages</b><br>
-      <sub>Full RTL layout support, 10 themes (Classic default) &amp; UI scaling</sub>
+      <b>Customizable UI</b><br>
+      <sub>Custom toolbar layout, 10 themes (Classic default), RTL support &amp; UI scaling</sub>
     </td>
     <td align="center" width="215">
       <img src="docs/images/icons/free.png" width="64" alt=""><br>
@@ -155,17 +155,17 @@ Both programs downloaded identical files from the local test server ([`crates/la
       <ul>
         <li><b>Multi-Connection Acceleration:</b> Splits files into parallel HTTP/HTTPS streams with live segment rebalancing and running connection counts.</li>
         <li><b>Crash-Safe Resume &amp; Backups:</b> Atomic <code>.tdm.part</code> / <code>.tdm.json</code> state, automatic generationed list backups, and portable unfinished download export/import.</li>
-        <li><b>Mirrors &amp; Expired Link Renewal:</b> Multi-mirror segment downloading, CDN byte-compare without ETags, and one-click refresh for expired links &amp; video URLs.</li>
-        <li><b>Per-Site Rules &amp; Privacy:</b> Custom <code>User-Agent</code>, headers, per-site proxies, VPN kill-switch binding, encrypted DNS, and MD5/SHA-256 verification.</li>
+        <li><b>Mirrors, Stalled Takeover &amp; Link Renewal:</b> Multi-mirror segment downloading, automatic stalled-connection takeover, CDN byte-compare without ETags, and expiring link renewal (including <code>itch.io</code> &amp; long videos).</li>
+        <li><b>Per-Site Rules &amp; Privacy:</b> Custom <code>User-Agent</code>, headers across stream pieces &amp; redirects, IDN domain rules (e.g. <code>bücher.de</code>), per-site proxies, VPN kill-switch binding, encrypted DNS, and MD5/SHA-256 verification.</li>
       </ul>
     </td>
     <td valign="top" width="50%">
       <h3>🎬 Video, Playlists &amp; Browser Extension</h3>
       <ul>
-        <li><b>Video &amp; Gallery Capture:</b> 4K/60fps, <b>Save as MKV</b>, audio-only with cover art, multi-language audio tracks, and <b>Subtitles only</b> (single videos &amp; playlists) via <code>yt-dlp</code> &amp; <code>gallery-dl</code>.</li>
-        <li><b>Streamed Video Preview:</b> Preview HLS &amp; DASH streams while they are still downloading.</li>
-        <li><b>Smart <code>yt-dlp</code> Recovery:</b> Detects missing JS runtimes and outdated system <code>yt-dlp</code> errors, offering managed Node.js or TDM's own auto-updated <code>yt-dlp</code>.</li>
-        <li><b>Browser Popup Controls:</b> Chrome, Edge, Firefox, Brave, Opera &amp; Vivaldi — <b>Pause on this site</b>, quality picker, video-only / no-sound modes, and bulk page link/image capture.</li>
+        <li><b>Video &amp; Gallery Capture:</b> 4K/60fps, <b>Save as MKV</b>, audio-only with cover art, multi-language audio tracks, direct Tumblr video downloads, and <b>Subtitles only</b> (with clear failure reasons) via <code>yt-dlp</code> &amp; <code>gallery-dl</code>.</li>
+        <li><b>Streamed Video Preview &amp; Piece Safety:</b> Preview HLS &amp; DASH streams while downloading, plus automatic retry/skip when a server returns a picture or HTML page instead of media.</li>
+        <li><b>Smart <code>yt-dlp</code> Recovery:</b> Checks picked <code>yt-dlp</code> versions, detects missing JS runtimes and outdated installs, and offers managed Node.js or TDM's own auto-updated <code>yt-dlp</code>.</li>
+        <li><b>Browser Popup Controls:</b> Chrome, Edge, Firefox, Brave, Opera &amp; Vivaldi — multi-video page detection, WebM/FLAC/Opus capture, <b>Pause on this site</b>, web-component bypass key, and bulk page link/image capture.</li>
       </ul>
     </td>
   </tr>
@@ -173,7 +173,7 @@ Both programs downloaded identical files from the local test server ([`crates/la
     <td valign="top" width="50%">
       <h3>🌐 Full BitTorrent Client</h3>
       <ul>
-        <li><b>Magnet, <code>.torrent</code> &amp; RSS:</b> Watched <code>.torrent</code> folder, multi-open, and optional magnet association switch.</li>
+        <li><b>Magnet, Info Hash, <code>.torrent</code> &amp; RSS:</b> Add from info hash alone or multi-network magnets, watched <code>.torrent</code> folder settings, <code>Magnet</code> Source column label, and optional magnet association switch.</li>
         <li><b>Protocol Encryption &amp; Web Seeds:</b> Encrypted peer connections (qBittorrent/libtorrent MSE compatible), HTTP/HTTPS web seeds, and auto-stop when enough seeds are sharing.</li>
         <li><b>In-Torrent Controls:</b> Search/filter files (text, globs, <code>/regex/</code>), per-file/folder priority, live file/folder rename, tracker editor, peer add/ban, and per-torrent share limits.</li>
       </ul>
@@ -181,10 +181,10 @@ Both programs downloaded identical files from the local test server ([`crates/la
     <td valign="top" width="50%">
       <h3>📊 Productivity, Stats &amp; Customization</h3>
       <ul>
+        <li><b>Customizable Toolbar &amp; Sharp UI:</b> Choose buttons, order, icon size, and label placement (<code>View → Toolbar → Customize...</code>) with a 12-button default layout (<code>Add URL</code>, <code>Add Torrent</code>, <code>Batch Download</code>, <code>Import</code>, <code>Resume</code>, <code>Stop</code>, <code>Delete</code>, <code>Stop All</code>, <code>Delete Completed</code>, <code>Scheduler</code>, <code>Options</code>, <code>Preview</code>) and crisp vector arrows/icons at every scale.</li>
         <li><b>Download Statistics &amp; Mini Mode:</b> <b>Summary</b> (daily bar chart, total data, avg speed), <b>Where from</b>, and <b>Reliability</b> tabs, plus a compact floating <b>Mini mode</b> window.</li>
-        <li><b>Recycle Bin / Trash &amp; Smart List:</b> Sends deleted finished files safely to Recycle Bin / Trash (never silently deleting if refused), virtualized list for thousands of rows, 19 columns, and <b>Delete Missing</b>.</li>
-        <li><b>Link Grabber &amp; Queues:</b> Web-page file picking, magnet &amp; Batch download tabs, drag-and-drop onto queues, <code>.url</code> / <code>.desktop</code> shortcuts, and <b>Exit when done</b> countdown.</li>
-        <li><b>Themes, CLI &amp; MCP:</b> 10 themes (<b>Classic</b> default), software drawing fallback, <code>TiyaDownloadManager-cli</code>, HTTP API, and <code>TiyaDownloadManager-mcp</code> for AI assistants (<a href="docs/ai-assistants.md">guide</a>).</li>
+        <li><b>Recycle Bin / Trash &amp; Smart List:</b> Sends deleted finished files safely to Recycle Bin / Trash, virtualized list for thousands of rows, incremental quit-mid-delete recovery, 19 columns, and <b>Delete Missing</b>.</li>
+        <li><b>Link Grabber, Queues &amp; CLI/RPC:</b> Web-page file picking, magnet &amp; Batch download tabs, UTF-8 ZIP preview, 10 themes (<b>Classic</b> default), LTR/RTL direction, <code>TiyaDownloadManager-cli</code>, aria2 RPC, and <code>TiyaDownloadManager-mcp</code> (<a href="docs/ai-assistants.md">guide</a>).</li>
       </ul>
     </td>
   </tr>
